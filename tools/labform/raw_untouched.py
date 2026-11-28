@@ -98,6 +98,9 @@ def main(src, out):
                 return out
             if colfmt(wo, sheet_xml(zo, ws.title)[0]) != colfmt(wq, sheet_xml(zq, qt)[0]):
                 diff.append('열 기본 서식(글꼴 등) 다름')
+            ph = lambda wb_, x_: (lambda m: (wb_._fonts[int(m.group(1))].name, wb_._fonts[int(m.group(1))].sz) if m else None)(re.search(r'<phoneticPr\b[^>]*fontId="(\d+)"', x_))
+            if ph(wo, sheet_xml(zo, ws.title)[0]) != ph(wq, sheet_xml(zq, qt)[0]):
+                diff.append('윗주(phoneticPr) 글꼴 다름')
             for k in so:
                 if so[k] != sq[k]:
                     diff.append(f'{k} 다름')

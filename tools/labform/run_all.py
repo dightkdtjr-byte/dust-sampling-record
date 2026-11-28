@@ -190,6 +190,25 @@ def run(path):
     k = SR.unify_scripts(b, [sh for sh, _ in forms] + others)
     if k:
         log.append(f'위첨자·아래첨자 통일 {k}칸 (Sm3·m3의 3 위첨자, 화학식 숫자·RRFavg 아래첨자)')
+    # 원본부터 있던 파일 문제: 가리키는 곳이 없는 이름 정의(#REF!)와 한 그림 파일 안의 겹친 도형 번호(cNvPr id)
+    wbx = b.text('xl/workbook.xml')
+    dead = re.findall(r'<definedName\b[^>]*name="([^"]+)"[^>]*>[^<]*#REF![^<]*</definedName>', wbx)
+    if dead:
+        b.put('xl/workbook.xml', re.sub(r'<definedName\b[^>]*>[^<]*#REF![^<]*</definedName>', '', wbx))
+        log.append(f'가리키는 곳이 없는 이름 정의(#REF!) {len(dead)}개 지움: {", ".join(dead)}')
+    import raw_layout as RL2
+    raw_dps = {RL2.drawing_of(b, sh_) for sh_ in getattr(b, 'raw_sheets', [])}     # 기기 자료 시트 그림은 손대지 않음
+    for dp_ in [p_ for p_ in b.parts if re.match(r'xl/drawings/drawing\d+\.xml$', p_) and p_ not in raw_dps]:
+        dx_ = b.text(dp_); ids = re.findall(r'<xdr:cNvPr id="(\d+)"', dx_)
+        if len(ids) != len(set(ids)):
+            nxt = [max(int(i) for i in ids) + 1]; seen_ = set()
+            def renum(m_):
+                if m_.group(1) in seen_:
+                    nxt[0] += 1
+                    return f'<xdr:cNvPr id="{nxt[0] - 1}"'
+                seen_.add(m_.group(1)); return m_.group(0)
+            b.put(dp_, re.sub(r'<xdr:cNvPr id="(\d+)"', renum, dx_))
+            log.append(f'{dp_}: 겹친 도형 번호 다시 매김')
     import anonymize as AN
     k = AN.anonymize(b)
     if k:

@@ -172,7 +172,8 @@ def align(b, sheet, area, ws=None):
             if type(x).__name__ == 'MergedCell' or x.value is None or (isinstance(x.value, str) and not x.value.strip()):
                 continue
             a, top, z, bot = M.get((r, c), (c, r, c, r))
-            v = str(x.value)
+            v = x.value.text if type(x.value).__name__ == 'ArrayFormula' else str(x.value)   # 배열 수식도 수식 (중금속 검량선 표: 수식 글자 길이로 왼쪽 정렬되던 것)
+            v = v if v.startswith('=') or type(x.value).__name__ != 'ArrayFormula' else '=' + v
             numbered = re.fullmatch(r'\d{1,2}', str(ws.cell(r, c1).value or '').strip())
             if c == c1:
                 h = 'center'
@@ -191,8 +192,8 @@ def align(b, sheet, area, ws=None):
                     h = 'left'
                 else:
                     continue
-            elif not v.startswith('=') and (LEGEND.match(v) or v.strip().startswith('*') or '\n' in v.strip() or len(v) > 25):
-                h = 'left'
+            elif not v.startswith('=') and (LEGEND.match(v) or v.strip().startswith('*') or ('\n' in v.strip() and ' ' in v.strip()) or len(v) > 25):
+                h = 'left'      # 줄글만 왼쪽. 띄어쓰기 없는 lot 번호 "2601PRJ03356\nB" 같은 표 값은 가운데
             else:
                 h = 'center'
             cur = (x.alignment.horizontal or 'general', x.alignment.vertical or 'bottom')

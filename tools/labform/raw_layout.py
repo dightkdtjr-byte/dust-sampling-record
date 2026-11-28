@@ -343,8 +343,12 @@ def fit_sheet(b, sheet, ws):
     for pg in pages:
         rows_ = [x for a, e in pg for x in range(a, e + 1)]
         ph = sum(H[x] for x in rows_) * s
-        if len(pages) > 1 and any(e - a > 30 for a, e in pg) and titles is None:
-            titles = r1
+        # 머리 줄 반복은 맨 위 표 묶음이 실제로 여러 쪽에 걸쳐 갈라질 때만 (v2.3.2 재검증: PAHs 계산과정은 표가 갈라지지 않는데
+        # 2쪽 위에 RAW DATA 머리 줄이 찍혔음)
+        if titles is None and len(pages) > 1:
+            a0, e0 = blocks[0]
+            if a0 == r1 and sum(1 for pg_ in pages if any(a <= e0 and e >= a0 for a, e in pg_)) > 1:
+                titles = r1
         extra = (H[titles] * s if titles and pg[0][0] != r1 else 0)
         # 줄마다 f배 늘리되, 찍힌 높이가 42pt(약 1.5 cm)를 넘는 줄은 거기서 멈춤 (원래 그보다 높은 머리 줄은 그대로).
         # 쪽 높이를 넘지 않는 가장 큰 f (3배까지)를 이분법으로 찾는다
@@ -462,6 +466,25 @@ def trim_form_merges(b, sheet):
         if new:
             _set_styles(b, sheet, new)
     return [f'병합 칸을 인쇄 영역 안으로: {o}' for o in out]
+
+
+def drawing_of(b, sheet):
+    """시트의 그림 파일 경로 (없으면 None)"""
+    x = b.sx(sheet)
+    d = re.search(r'<drawing r:id="([^"]+)"', x)
+    if not d:
+        return None
+    idx = list(b.sheets).index(sheet)
+    wbx = b.text('xl/workbook.xml'); rels = b.text('xl/_rels/workbook.xml.rels')
+    rid = re.findall(r'<sheet [^>]*r:id="([^"]+)"', wbx)[idx]
+    t = re.search(rf'Id="{rid}"[^>]*Target="([^"]+)"', rels) or re.search(rf'Target="([^"]+)"[^>]*Id="{rid}"', rels)
+    sp = 'xl/' + t.group(1).lstrip('/').replace('xl/', '')
+    rp = sp.replace('worksheets/', 'worksheets/_rels/') + '.rels'
+    if rp not in b.parts:
+        return None
+    r = b.text(rp)
+    t2 = re.search(rf'Id="{d.group(1)}"[^>]*Target="([^"]+)"', r) or re.search(rf'Target="([^"]+)"[^>]*Id="{d.group(1)}"', r)
+    return 'xl/drawings/' + t2.group(1).split('/')[-1] if t2 else None
 
 
 def _pic_boxes(b, sheet):

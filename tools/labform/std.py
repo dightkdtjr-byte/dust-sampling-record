@@ -9,7 +9,9 @@ from tplkit import CELL, split_ref, escape
 
 MDW = 8                       # 기본 글꼴(돋움 11)의 숫자 한 자 너비(px)
 SIGN_W = 17.5                 # 서명 칸 하나의 너비(글자 수)
-TOTAL_PX = 1048               # 인쇄되는 열 너비의 합(px): 먼지 양식(A~J)의 값
+TOTAL_PX = 1048               # 인쇄되는 열 너비의 합(px, 열마다 여백 5점을 더한 옛 셈): 먼지 양식(A~J)의 값
+REAL_PX = 998                 # 엑셀 화면 너비(열마다 trunc(8w+0.5))의 합: 모든 양식 같게 (v2.3.2 재검증: 열 수에 따라 998/993/988px로 달랐음)
+planned_total = lambda ncols: REAL_PX + 5 * ncols
 ROW1, ROW2 = 30.75, 59.25     # 서명란 이름 줄·서명 줄 높이(pt)
 # 인쇄 배율은 숫자로 박지 않고 "한 쪽 너비에 맞춤"으로 둔다: 배율을 박으면 프린터·글꼴에 따라 마지막 열이 다음 쪽으로 넘어갈 수 있다.
 # 모든 양식의 열 너비 합(TOTAL_PX)과 여백이 같으므로 엑셀이 정하는 배율도 모두 같다 (이 너비·여백에서는 65~66%).
@@ -101,7 +103,8 @@ class Layout:
         self.merge = {}
         self.merges = []
         for m in ws.merged_cells.ranges:
-            self.merges.append((m.min_col, m.min_row, m.max_col, m.max_row))
+            if m.max_col >= c1 and m.min_col <= c2:     # 인쇄 영역 밖 열의 병합 칸(암모니아 M21:M38 등)은 쪽 나눔을 막지 않게 뺌
+                self.merges.append((m.min_col, m.min_row, m.max_col, m.max_row))
             for r in range(m.min_row, m.max_row + 1):
                 for c in range(m.min_col, m.max_col + 1):
                     self.merge[(r, c)] = (m.min_col, m.min_row, m.max_col, m.max_row)
@@ -128,9 +131,9 @@ class Layout:
                 self.w = dict(like.w)
                 self.notes.append('서명란 없음 → 첫 장과 같은 열 너비')
             else:
-                tot = sum(self.w0.values()); acc = 0; cols = sorted(self.w0)
+                tot = sum(self.w0.values()); acc = 0; cols = sorted(self.w0); T = planned_total(len(cols))
                 for i, c in enumerate(cols):
-                    p = round(TOTAL_PX * self.w0[c] / tot) if i < len(cols) - 1 else TOTAL_PX - acc
+                    p = round(T * self.w0[c] / tot) if i < len(cols) - 1 else T - acc
                     acc += p; self.w[c] = width_of(p)
                 self.notes.append('서명란 없음 → 열 너비를 같은 비율로 맞춤')
             return
@@ -150,7 +153,8 @@ class Layout:
                 for c, p in zip(range(a, z + 1), parts):
                     newpx[c] = p
         rest = [c for c in range(self.c1, self.c2 + 1) if c not in sign_cols]
-        rest_target = TOTAL_PX - sum(newpx.values())
+        T = planned_total(len(self.w))
+        rest_target = T - sum(newpx.values())
         rest_tot = sum(self.w0[c] for c in rest)
         acc = 0
         for i, c in enumerate(rest):
@@ -160,7 +164,7 @@ class Layout:
             newpx[c] = p; acc += p
         for c, p in newpx.items():
             self.w[c] = width_of(p)
-        assert sum(px(self.w[c]) for c in self.w) == TOTAL_PX, (self.sheet, sum(px(self.w[c]) for c in self.w))
+        assert sum(px(self.w[c]) for c in self.w) == T, (self.sheet, sum(px(self.w[c]) for c in self.w))
         self.h[self.r1] = ROW1; self.h[self.r1 + 1] = ROW2
         self.notes.append(f'서명란 열 {[(CL(a), CL(z)) for a, z in groups]} → 칸마다 {SIGN_W}자 너비, 나머지 열 ×{rest_target / sum(px(self.w0[c]) for c in rest):.3f}')
 
@@ -229,6 +233,17 @@ class Layout:
             self._yb_rows |= {q for q in range(self.r1, self.r2 + 1) if re.sub(r'\s', '', str(self.ws.cell(q, self.c1).value or '')) == '(여백)'}
         return r in self._yb_rows
 
+    def tail_ok(self, r):
+        """맨 끝 빈 줄을 4pt까지 낮춰도 되는 줄: 차트·그림이 걸친 줄, 여러 줄 병합 칸(기록란)·(여 백) 줄은 안 됨
+        (v2.3.2 재검증: 암모니아 검정곡선 차트가 54 %로, 알데하이드 14번 기록란이 1.1 cm로 눌렸음)"""
+        if not hasattr(self, '_boxrows'):
+            self._boxrows = {q for (c0, top, c1_, bot) in self.merges if bot > top for q in range(top, bot + 1)}
+        return self.row_empty(r) and not self.yeobaek(r) and r not in self.covered_rows() and r not in self._boxrows
+
+    def tail_floor(self, r):
+        """맨 끝 빈 줄을 줄일 때 남길 높이: 원래 높이의 40 % (4pt 이상) — 기록란이 한 줄 띠가 되지 않게"""
+        return max(4.0, 0.4 * self.h0.get(r, self.h[r]))
+
     def can_break_after(self, r):
         return not any(top <= r < bot for (_, top, _, bot) in self.merges)
 
@@ -277,9 +292,9 @@ class Layout:
             # 맨 끝 빈 줄(쓰는 칸)을 4pt까지 낮춰 얻는 자리
             room = 0.0
             for r in range(e_, a_, -1):
-                if not self.row_empty(r) or self.yeobaek(r):
+                if not self.tail_ok(r):
                     break
-                room += H[r] - 4
+                room += max(0.0, H[r] - self.tail_floor(r))
             return room
         def fit_page(a_, e_, dry):
             over = total(a_, e_) - PAGE_PT
@@ -290,9 +305,9 @@ class Layout:
             if over <= tail_room(a_, e_):
                 if not dry:
                     for r in range(e_, a_, -1):
-                        if over <= 0 or not self.row_empty(r) or self.yeobaek(r):
+                        if over <= 0 or not self.tail_ok(r):
                             break
-                        cut = min(over, H[r] - 4); H[r] = round(H[r] - cut, 2); over -= cut
+                        cut = min(over, max(0.0, H[r] - self.tail_floor(r))); H[r] = round(H[r] - cut, 2); over -= cut
                     self.notes.append(f'{a_}~{e_}행: 맨 끝 빈 줄 높이를 줄여 한 쪽에 넣음')
                 return True
             return False
@@ -301,8 +316,8 @@ class Layout:
             if k not in fits:
                 fits[k] = fit_page(bpos[i] + 1, bpos[j], True)
             return fits[k]
-        INF = (10 ** 9, 0, 0.0)
-        best = [INF] * len(bpos); prev = [None] * len(bpos); best[0] = (0, 0, 0.0)
+        INF = (10 ** 9, 0, 0, 0, 0.0)
+        best = [INF] * len(bpos); prev = [None] * len(bpos); best[0] = (0, 0, 0, 0, 0.0)
         for j in range(1, len(bpos)):
             for i in range(j - 1, -1, -1):
                 if total(bpos[i] + 1, bpos[j]) > PAGE_PT * 1.25:
@@ -310,9 +325,13 @@ class Layout:
                 if best[i] == INF or not ok(i, j):
                     continue
                 fill = min(1.0, total(bpos[i] + 1, bpos[j]) / PAGE_PT)
-                # 같은 쪽 수면 번호 항목 안(새 표 머리 앞)에서 나누는 횟수가 적은 것, 그다음 고르게 찬 것 (중금속 14번 항목이 갈리던 것)
+                # 같은 쪽 수면: 줄을 눌러야 들어가는 쪽이 적은 것 → 번호 항목 안(새 표 머리 앞)에서 나누는 횟수가 적은 것 → 고르게 찬 것
+                # (중금속 14번 항목이 갈리던 것. 항목을 지키려고 차트·기록란을 누르는 배치는 고르지 않음 — v2.3.2 재검증)
+                over_ = max(0.0, total(bpos[i] + 1, bpos[j]) - PAGE_PT)
+                forced = 1 if over_ > 0 else 0
                 inside = 1 if (j < len(bpos) - 1 and not numrow1(bpos[j] + 1)) else 0
-                cand_ = (best[i][0] + 1, best[i][1] + inside, best[i][2] + (1 - fill) ** 2)     # 마지막 쪽도 같은 무게: 거의 빈 마지막 쪽보다 고르게 찬 쪽들
+                # 쪽 수 → 눌러야 하는 쪽 수 → 눌러야 하는 높이(5pt 단위) → 항목 안 나눔 → 고르게 (알데하이드 14번 기록란이 눌리던 것)
+                cand_ = (best[i][0] + 1, best[i][1] + forced, best[i][2] + round(over_ / 5), best[i][3] + inside, best[i][4] + (1 - fill) ** 2)
                 if cand_ < best[j]:
                     best[j] = cand_; prev[j] = i
         if best[-1] != INF:
@@ -347,14 +366,14 @@ class Layout:
                     # 넘치는 것이 맨 끝 빈 줄뿐이면 그 줄을 낮춘다 (빈 줄 하나만 다음 쪽으로 넘어가지 않게)
                     tail = []
                     for r in range(e, a, -1):
-                        if not self.row_empty(r) or self.yeobaek(r):
+                        if not self.tail_ok(r):
                             break
                         tail.append(r)
                     over = total(a, e) - PAGE_PT
-                    room = sum(H[r] - 4 for r in tail)
+                    room = sum(max(0.0, H[r] - self.tail_floor(r)) for r in tail)
                     if tail and over <= room:
                         for r in tail:
-                            cut = min(over, H[r] - 4); H[r] = round(H[r] - cut, 2); over -= cut
+                            cut = min(over, max(0.0, H[r] - self.tail_floor(r))); H[r] = round(H[r] - cut, 2); over -= cut
                         self.notes.append(f'{a}~{e}행: 맨 끝 빈 줄 {tail} 높이를 줄여 한 쪽에 넣음')
                         break
                     cand = [r for r in range(a, e) if self.can_break_after(r) and total(a, r) <= PAGE_PT]

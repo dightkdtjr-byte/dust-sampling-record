@@ -15,7 +15,7 @@ import openpyxl
 from openpyxl.utils import get_column_letter as CL, range_boundaries
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from form_style import raw_borders
-from std import SIGN_W, TOTAL_PX, ROW1, ROW2, MARGINS, PAGE_PT, DOCNO, px, text_px, wrap_lines
+from std import SIGN_W, TOTAL_PX, REAL_PX, ROW1, ROW2, MARGINS, PAGE_PT, DOCNO, px, text_px, wrap_lines
 
 warnings.filterwarnings('ignore')
 SIGN_WORDS = ('담당', '기술책임자', '담당자', '품질책임자', '검토', '승인', '작성')
@@ -141,7 +141,7 @@ for f in files:
         if isinstance(v, str) and re.sub(r'\s', '', v) in SIGN_WORDS:
             a, _, z, _ = M.get((r1, c), (c, r1, c, r1))
             sign.append(sum(int(col_w(ws, k) * 8 + 0.5) for k in range(a, z + 1)))   # 엑셀 화면 너비(px) = trunc(8w+0.5), 여러 열 서명 칸도 같아야 함
-    tot = sum(px(col_w(ws, c)) for c in range(c1, c2 + 1))
+    tot = sum(int(col_w(ws, c) * 8 + 0.5) for c in range(c1, c2 + 1))     # 엑셀 화면 너비 합 — 모든 양식 같아야 함
     ps, pm = ws.page_setup, ws.page_margins
     fit = ws.sheet_properties.pageSetUpPr.fitToPage if ws.sheet_properties.pageSetUpPr else False
     row = dict(form=form, sign=sign, h1=row_h(ws, r1), h2=row_h(ws, r1 + 1), total=tot,
@@ -155,8 +155,8 @@ for f in files:
             bad(form, '①', f'서명 칸 너비 {w}px (기준 {int(SIGN_W * 8 + 0.5)}px)')
     if abs(row['h1'] - ROW1) > .01 or abs(row['h2'] - ROW2) > .01:
         bad(form, '①', f'서명란 줄 높이 {row["h1"]}/{row["h2"]}pt (기준 {ROW1}/{ROW2})')
-    if tot != TOTAL_PX:
-        bad(form, '①', f'인쇄 열 너비 합 {tot}px (기준 {TOTAL_PX}px) → 배율이 달라짐')
+    if tot != REAL_PX:
+        bad(form, '①', f'인쇄 열 너비 합 {tot}px (기준 {REAL_PX}px) → 양식마다 표 너비가 달라짐')
     from std import WORST_SCALE
     if fit or ps.scale != WORST_SCALE:
         bad(form, '①', f'배율 설정 {row["fit"]} (기준: {WORST_SCALE} % 고정)')
@@ -178,7 +178,7 @@ for f in files:
         if b in starts and not re.fullmatch(r'\d{1,2}', str(ws.cell(b, c1).value or '').strip()) and len(_gr) >= 3 and len(_gr) >= 0.6 * len(_fill):
             bad(form, '②', f'표 머리 줄({b}행 "{str(ws.cell(b, c1).value).strip()[:8]}")이 쪽 끝에 혼자 남고 자료는 다음 쪽으로 감')
         for (a, top, z, bot) in set(M.values()):
-            if top <= b < bot:
+            if top <= b < bot and z >= c1 and a <= c2:      # 인쇄 영역 밖 열의 병합 칸은 찍히지 않음
                 bad(form, '②', f'병합 칸 {CL(a)}{top}:{CL(z)}{bot} 가 쪽 사이로 잘림')
     for a, b in zip(cuts, cuts[1:]):
         h = sum(row_h(ws, r) for r in range(a + 1, b + 1) if not ws.row_dimensions[r].hidden)   # 숨긴 줄은 인쇄 안 됨
@@ -301,7 +301,7 @@ for f in files:
         pa_ = wsx.print_area[0] if isinstance(wsx.print_area, (list, tuple)) else wsx.print_area
         ax = pa_.split('!')[-1].replace('$', '')
         cx1, _, cx2, _ = range_boundaries(ax)
-        if sum(px(col_w(wsx, k)) for k in range(cx1, cx2 + 1)) != TOTAL_PX:
+        if sum(int(col_w(wsx, k) * 8 + 0.5) for k in range(cx1, cx2 + 1)) != REAL_PX:
             continue   # 기록부 양식이 아닌 계산·자료 시트는 글꼴·바닥글만 맞춘다
         lay2 = _Layout(bk2, wsx.title, ax)
         wr2 = CR.fit_cells(lay2)

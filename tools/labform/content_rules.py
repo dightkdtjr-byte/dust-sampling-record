@@ -53,13 +53,16 @@ def _keep_raw_fonts(b, st):
     cm = re.search(r'<cellXfs count="(\d+)">(.*?)</cellXfs>', st, re.S)
     xfs = re.findall(r'<xf\b[^>]*/>|<xf\b[^>]*>.*?</xf>', cm.group(2), re.S)
     font_map, xf_map, new_fonts, new_xfs = {}, {}, [], []
+    def clone_font(fid):
+        if fid not in font_map:
+            font_map[fid] = len(fonts) + len(new_fonts)
+            new_fonts.append(fonts[fid].replace('<font', '<keepfont', 1).replace('</font>', '</keepfont>'))
+        return font_map[fid]
     def clone_xf(i):
         if i in xf_map:
             return xf_map[i]
         x = xfs[i]; fid = int((re.search(r'fontId="(\d+)"', x) or [0, 0])[1])
-        if fid not in font_map:
-            font_map[fid] = len(fonts) + len(new_fonts)
-            new_fonts.append(fonts[fid].replace('<font', '<keepfont', 1).replace('</font>', '</keepfont>'))
+        clone_font(fid)
         y = re.sub(r'fontId="\d+"', f'fontId="{font_map[fid]}"', x) if 'fontId=' in x else x.replace('<xf ', f'<xf fontId="{font_map[fid]}" ', 1)
         xf_map[i] = len(xfs) + len(new_xfs); new_xfs.append(y)
         return xf_map[i]
@@ -69,9 +72,10 @@ def _keep_raw_fonts(b, st):
         x2 = re.sub(r'<c r="([A-Z]+\d+)"(?![^>]*\ss=")', lambda m: f'<c r="{m.group(1)}" s="{clone_xf(0)}"', x2)   # 서식 번호가 없는 칸 = 0번 서식
         x2 = re.sub(r'(<row\b[^>]*?\ss=")(\d+)(")', lambda m: m.group(1) + str(clone_xf(int(m.group(2)))) + m.group(3), x2)
         x2 = re.sub(r'(<col\b[^>]*?\sstyle=")(\d+)(")', lambda m: m.group(1) + str(clone_xf(int(m.group(2)))) + m.group(3), x2)   # 열 기본 서식은 style="N"
+        x2 = re.sub(r'(<phoneticPr\b[^>]*?\sfontId=")(\d+)(")', lambda m: m.group(1) + str(clone_font(int(m.group(2)))) + m.group(3), x2)   # 윗주 글꼴도 원본대로
         if x2 != x:
             b.setsx(sh, x2)
-    if new_xfs:
+    if new_xfs or new_fonts:
         st = st.replace(fm.group(0), f'<fonts count="{len(fonts) + len(new_fonts)}"{fm.group(2)}>{fm.group(3)}{"".join(new_fonts)}</fonts>')
         cm = re.search(r'<cellXfs count="(\d+)">(.*?)</cellXfs>', st, re.S)
         st = st.replace(cm.group(0), f'<cellXfs count="{len(xfs) + len(new_xfs)}">{cm.group(2)}{"".join(new_xfs)}</cellXfs>')
@@ -413,17 +417,20 @@ def fit_cells(lay):
                 continue                 # 문서번호 칸은 바닥글로 옮겨 지우므로 높이를 잡지 않는다 (전에는 빈 띠로 남음)
             # 다른 시트의 글자 칸을 그대로 보여 주는 수식(='시험기록부 (H2O2)'!G30:H30): 그 글자로 높이를 잡는다
             # (전에는 수식이라 건너뛰어 암모니아 BA·전체 시트의 제조방법 글자가 위아래로 잘림). 칸 값(수식)은 바꾸지 않음
+            a, top, z, bot = lay.box(r, c)
+            z = min(z, lay.c2)
+            inner = (sum(px(lay.w[k]) for k in range(a, z + 1)) - 6) * FIT
             is_ref = False
             if isinstance(v, str) and v.startswith('='):
                 m_ = re.fullmatch(r"=(?:'([^']+)'|([^'!=]+))!\$?([A-Z]{1,3})\$?(\d+)(?::\$?[A-Z]{1,3}\$?\d+)?", v)
                 s2 = m_ and (m_.group(1) or m_.group(2))
                 if s2 and s2 in ws.parent.sheetnames:
                     tv = ws.parent[s2][f'{m_.group(3)}{m_.group(4)}'].value
-                    if isinstance(tv, str) and tv.strip() and not tv.startswith('='):
+                    # 줄글(띄어쓰기·줄바꿈 있음)이 칸보다 길 때만 그 글자로 줄 높이를 잡는다. 시료명 같은 한 덩어리나 칸에 들어가는 글자는
+                    # 다른 수식 칸처럼 "셀에 맞춤" (v2.3.2 재검증: 시료명 칸 28개의 셀에 맞춤이 빠져 양끝이 잘렸음)
+                    if (isinstance(tv, str) and tv.strip() and not tv.startswith('=') and re.search(r'[ \n]', tv.strip())
+                            and any(measure(t, cell.font.sz or 11, bool(cell.font.b)) > inner for t in tv.split('\n'))):
                         v = tv; is_ref = True
-            a, top, z, bot = lay.box(r, c)
-            z = min(z, lay.c2)
-            inner = (sum(px(lay.w[k]) for k in range(a, z + 1)) - 6) * FIT
             avail = sum(lay.h[k] for k in range(top, bot + 1))
             ref = f'{CL(c)}{r}'
             if not is_ref and (not isinstance(v, str) or v.startswith('=')):
@@ -455,6 +462,7 @@ def fit_cells(lay):
                 continue
             else:
                 new_size = size
+                v = re.sub(r'(?<=[가-힣])\n(?=[가-힣])', '', v)     # 낱말 가운데의 줄바꿈("이\n를", "사용\n한다")은 이어 붙이고 다시 나눔
                 got = split_lines(v, inner, new_size, bold, measure)
                 one = ' '.join(v.split())
                 if got is None and top < bot and hpx > inner * 2 and measure(one, size, bold) <= (hpx - 6) * FIT and not is_ref:
@@ -474,7 +482,7 @@ def fit_cells(lay):
                     lay.notes.append(f'{ref} "{v[:12].strip()}" 글자 {size:g}→{new_size:g}pt')
                     size = new_size
                 newv = '\n'.join(got)
-                if newv != v and not is_ref:
+                if newv != cell.value and not is_ref:
                     b.setv(sheet, ref, newv)
                     lay.notes.append(f'{ref} "{v[:12].strip()}" 띄어쓰기 자리에서 {len(got)}줄로')
                 need = len(got)
@@ -513,17 +521,32 @@ def tidy_other(b, sheet):
     notes = examples(b, sheet, area, fill=False)
     ws = load(b)[sheet]
     S = Styles(b); s_xml = b.sx(sheet); new = {}
+    from std import text_px
+    M = {(g.min_row, g.min_col): (g.min_col, g.max_col) for g in ws.merged_cells.ranges}
+    inside = {(r, c) for g in ws.merged_cells.ranges for r in range(g.min_row, g.max_row + 1) for c in range(g.min_col, g.max_col + 1)}
+    wpx = lambda c: int((ws.column_dimensions[CL(c)].width or ws.sheet_format.defaultColWidth or 8.43) * 8)
+    ntext = 0
     for row in ws.iter_rows():
         for cell in row:
             v = cell.value
-            if v is None or type(cell).__name__ == 'MergedCell' or (isinstance(v, str) and not v.startswith('=')):
+            if v is None or type(cell).__name__ == 'MergedCell':
                 continue
             if cell.alignment.shrink_to_fit or cell.alignment.wrap_text:
+                continue
+            if isinstance(v, str) and not v.startswith('='):
+                # 글자 칸: 칸(병합 칸)보다 길고 옆 칸이 차 있거나 병합 칸이라 넘쳐 보일 수 없으면 셀에 맞춤 (잘려 찍히지 않게, v2.3.2 재검증:
+                # PAHs 계산과정 'Injection Concentration (ng/ml)' 머리글·회수율 표 시료명이 잘림)
+                a, z = M.get((cell.row, cell.column), (cell.column, cell.column))
+                inner = sum(wpx(k) for k in range(a, z + 1)) - 6
+                longest = max(text_px(t, cell.font.sz or 11, bool(cell.font.b), False) for t in v.split('\n'))
+                blocked = a != z or ws.cell(cell.row, z + 1).value is not None or (cell.row, z + 1) in inside
+                if longest > inner and blocked:
+                    new[(cell.row, cell.column)] = S.with_shrink(_cell_style(s_xml, cell.coordinate, None, {}, cell.column)); ntext += 1
                 continue
             new[(cell.row, cell.column)] = S.with_shrink(_cell_style(s_xml, cell.coordinate, None, {}, cell.column))
     if new:
         _set_styles(b, sheet, new)
-        notes.append(f'숫자·수식 칸 {len(new)}개 셀에 맞춤')
+        notes.append(f'숫자·수식 칸 {len(new) - ntext}개' + (f', 칸보다 긴 글자 칸 {ntext}개' if ntext else '') + ' 셀에 맞춤')
     return notes
 
 

@@ -228,7 +228,7 @@ def tidy_desc(d):
     d = d.replace('ug/mL', 'μg/mL').replace('mmH2O', 'mmH₂O').replace('(Cl-)', '(Cl⁻)').replace('mmHg)', 'mmHg)')
     d = re.sub(r'\b(S?m)3\b', lambda m: m.group(1) + '³', d)
     d = re.sub(r'\(\s+', '(', d); d = re.sub(r'\s+\)', ')', d)
-    d = re.sub(r'([가-힣])\((?![^()]*\)[가-힣])', r'\1 (', d)       # 괄호 앞 띄어쓰기 (벤조(a)피렌처럼 괄호 뒤에 글자가 바로 이어지는 화학명은 그대로)
+    d = re.sub(r'([가-힣])\((?!(?:[a-z]|\d+(?:,\d+)*)\)[가-힣])', r'\1 (', d)       # 괄호 앞 띄어쓰기 (벤조(a)피렌처럼 괄호 안이 위치 기호 한 자인 화학명은 그대로)
     d = d.replace('(sL)', '(L)').replace('1 atm)', '1 atm)')
     return d
 

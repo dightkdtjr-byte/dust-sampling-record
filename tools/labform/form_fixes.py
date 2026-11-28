@@ -257,13 +257,16 @@ def blank_rows(b, path):
         for r in range(8, 14):
             raw = f'rawdata!H{r + 6}'
             note(_set(b, '계산과정', f'B{r}', '=' + num0(raw)), f'계산과정!B{r}', '기기값 빈칸이면 빈칸(평균에서 뺌), n.a. 같은 글자는 0, 숫자 모양 글자는 숫자로')
-        note(_set(b, '계산과정', 'E3', '=IF(COUNT(C3:C5)=0,"",(IF(ISNUMBER(C3),C3*D3,0)+IF(ISNUMBER(C4),C4*D4,0)+IF(ISNUMBER(C5),C5*D5,0))/COUNT(C3:C5))'),
-             '계산과정!E3', '시료 평균은 측정한 반복만')
+        dil = lambda x: f'IF(ISNUMBER({x}),{x},1)'      # 희석배수 칸이 비면 1 (0을 곱해 평균을 끌어내리지 않게, 페놀 f와 같게)
+        note(_set(b, '계산과정', 'E3', f'=IF(COUNT(C3:C5)=0,"",(IF(ISNUMBER(C3),C3*{dil("D3")},0)+IF(ISNUMBER(C4),C4*{dil("D4")},0)+IF(ISNUMBER(C5),C5*{dil("D5")},0))/COUNT(C3:C5))'),
+             '계산과정!E3', '시료 평균은 측정한 반복만, 희석배수가 비면 1')
+        for r0 in (8, 11):          # 반복이 모두 비면 빈칸 (#DIV/0!가 인쇄되지 않게, 결과는 F3이 0으로 처리)
+            note(_set(b, '계산과정', f'C{r0}', f'=IF(COUNT(B{r0}:B{r0 + 2})=0,"",AVERAGE(B{r0}:B{r0 + 2}))'), f'계산과정!C{r0}', '반복이 모두 비면 빈칸')
         note(_set(b, '계산과정', 'F3', '=IF(COUNT(B8:B10)=0,0,C8)'), '계산과정!F3', '현장바탕을 측정하지 않았으면 0')
         first = next((ws.title for ws in b.wb.worksheets if '시험기록부' in str(ws['A1'].value or '').replace(' ', '')), None)
         if first:   # 브로민·플루오린도 염화수소처럼 (빈 반복 × 시료량은 엑셀에서 #VALUE!)
-            note(_set(b, first, 'F21', '=IF(COUNT(D21:D23)=0,"",(IF(ISNUMBER(D21),D21*E21,0)+IF(ISNUMBER(D22),D22*E22,0)+IF(ISNUMBER(D23),D23*E23,0))/COUNT(D21:D23))'),
-                 f'{first}!F21', '시료 평균은 측정한 반복만')
+            note(_set(b, first, 'F21', f'=IF(COUNT(D21:D23)=0,"",(IF(ISNUMBER(D21),D21*{dil("E21")},0)+IF(ISNUMBER(D22),D22*{dil("E22")},0)+IF(ISNUMBER(D23),D23*{dil("E23")},0))/COUNT(D21:D23))'),
+                 f'{first}!F21', '시료 평균은 측정한 반복만, 희석배수가 비면 1')
     if any(k in base for k in ('아세트알데하이드', '포름알데하이드', '폼알데하이드')) and W('계산과정'):
         for r0 in (8, 11, 14, 17):     # 반복 평균: 모두 비면 빈칸 (AVERAGE가 #DIV/0!)
             note(_set(b, '계산과정', f'C{r0}', f'=IF(COUNT(B{r0}:B{r0 + 2})=0,"",AVERAGE(B{r0}:B{r0 + 2}))'), '계산과정!C8·C11·C14·C17', '반복을 모두 분석하지 않았으면 빈칸')
@@ -300,8 +303,11 @@ def blank_rows(b, path):
             # 엑셀이 날짜·시각으로 바꿔 넣은 값이면 시각 부분, 비면 빈칸
             rb = f"'Raw data'!B{r + 12}"
             t = f'RIGHT(TRIM({rb}),8)'
-            note(_set(b, '계산과정', f'B{r}', f'=IFERROR(IF(ISNUMBER({rb}),MOD({rb},1),IF(TRIM({rb})="","",TIME(VALUE(MID({t},1,2)),VALUE(MID({t},4,2)),VALUE(MID({t},7,2))))),"")'),
-                 '계산과정!B2:B121', '시각을 시·분·초 숫자로 (TIMEVALUE는 엑셀 설정에 따라 #VALUE!), 비면 빈칸')
+            # 끝 8글자가 hh:mm:ss 꼴일 때만 그 자리에서 꺼내고(엑셀 지역 설정과 무관), 아니면(초 소수점·hh:mm·오후 등) VALUE·TIMEVALUE로
+            hms = f'TIME(VALUE(MID({t},1,2)),VALUE(MID({t},4,2)),VALUE(MID({t},7,2)))'
+            alt = f'IFERROR(MOD(VALUE(TRIM({rb})),1),IFERROR(MOD(TIMEVALUE(MID(TRIM({rb}),FIND(" ",TRIM({rb})&" ")+1,30)),1),""))'
+            note(_set(b, '계산과정', f'B{r}', f'=IFERROR(IF(ISNUMBER({rb}),MOD({rb},1),IF(TRIM({rb})="","",IF(AND(MID({t},3,1)=":",MID({t},6,1)=":"),{hms},{alt}))),"")'),
+                 '계산과정!B2:B121', '시각을 시·분·초 숫자로 (끝이 hh:mm:ss면 그 자리에서, 아니면 VALUE·TIMEVALUE), 비면 빈칸')
             ev = b.wb['계산과정'][f'E{r}'].value
             if isinstance(ev, str) and ev.startswith('=') and not ev.startswith(f'=IF(C{r}="",""'):
                 note(_wrap_blank(b, '계산과정', f'E{r}', f'C{r}'), '계산과정!E2:E121', '측정이 없는 시각은 빈칸 (빈칸 × K는 엑셀에서 #VALUE!)')
@@ -313,7 +319,7 @@ def blank_rows(b, path):
         if sh:
             for r in range(32, 38):
                 note(_set(b, sh, f'{col}{r}', '=' + gcms(f'K{r - 16}', f'O{r - 16}')), f'{sh}!{col}32:{col}37', GCMS_WHY)
-                note(_set(b, sh, f'H{r}', f'=IF({col}{r}="","",{col}{r}*G{r}{k})'), f'{sh}!H32:H37', '최종 결과값 = 시료 농도 × 희석배수 (원본은 숫자 0으로 박혀 있어 시료 농도가 결과에 들어가지 않음)')
+                note(_set(b, sh, f'H{r}', f'=IF({col}{r}="","",{col}{r}*IF(ISNUMBER(G{r}),G{r},1){k})'), f'{sh}!H32:H37', '최종 결과값 = 시료 농도 × 희석배수(비면 1) (원본은 숫자 0으로 박혀 있어 시료 농도가 결과에 들어가지 않음)')
             S_, B_ = f'AVERAGE(H35:H37){d}', f'IF(COUNT(H32:H34)=0,0,AVERAGE(H32:H34){d})'
             note(_set(b, sh, 'I32', f'=IF(COUNT(H35:H37)=0,"",IF({S_}-{B_}<0,0,TRUNC(ROUND({S_}-{B_},8),3)))'), f'{sh}!I32', '시료 평균 − 바탕 평균 (바탕을 분석하지 않았으면 0), 시료가 모두 비면 빈칸')
     if 'PAHs' in base and W('계산과정'):
@@ -348,10 +354,19 @@ def audit_fixes(b, path):
     # 페놀: 기록부 희석배수 f(F21:F23)가 계산에 들어가지 않았다 (원본부터). 계산식 C = (a−b) × 20 × f / Vs 그대로: 시료 줄마다 (시료 − 바탕 평균) × f.
     # f 칸이 비면 1
     if '페놀' in base and W('계산과정') and first:
+        for r in range(3, 9):       # 분석하지 않은 값(빈칸)은 평균에서 뺌 (사용자 결정, 사이안화수소·황화수소와 같게. 원본은 빈칸이 0으로 평균에 들어감)
+            v = str(b.wb['계산과정'][f'E{r}'].value or '')
+            if re.fullmatch(rf'=B{r}\*10', v):
+                note(_set(b, '계산과정', f'E{r}', f'=IF(B{r}="","",B{r}*10)'), '계산과정!E3:E8', '측정값 빈칸이면 평균에서 뺌')
+        bl = 'IF(COUNT($L$3:$L$5)=0,0,AVERAGE($L$3:$L$5))'    # 바탕을 하나도 측정하지 않았으면 0
         for i, r in enumerate((6, 7, 8)):
             fc = f'{first}!F{21 + i}'
-            note(_set(b, '계산과정', f'M{r}', f'=IFERROR((L{r}-AVERAGE($L$3:$L$5))*IF(ISNUMBER({fc}),{fc},1),"")'),
-                 f'계산과정!M{r}', f'(시료 − 바탕 평균) × 희석배수 f({fc}) (원본은 f를 적어도 계산에 안 들어감, 계산식 (a−b)×20×f/Vs)')
+            fv = f'IF(TRIM({fc}&"")="",1,IF(ISNUMBER({fc}),{fc},IFERROR(VALUE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(TRIM({fc}),"배",""),"×",""),"x","")),1)))'
+            note(_set(b, '계산과정', f'M{r}', f'=IFERROR((L{r}-{bl})*{fv},"")'),
+                 f'계산과정!M{r}', f'(시료 − 바탕 평균) × 희석배수 f({fc}, 비면 1, "2배"·"x2"·숫자 모양 글자도 숫자로) (원본은 f를 적어도 계산에 안 들어감, 계산식 (a−b)×20×f/Vs)')
+        v = str(b.wb[first]['E21'].value or '')
+        if v.startswith('=IF(AVERAGE(계산과정!E3:E5)'):
+            note(_set(b, first, 'E21', '=IF(COUNT(계산과정!E3:E5)=0,0,IF(AVERAGE(계산과정!E3:E5)<0,0,AVERAGE(계산과정!E3:E5)))'), f'{first}!E21', '바탕 평균: 측정한 것만, 없으면 0')
     # SOx·NOx·CO: 실측산소가 비면 결과가 빈칸이 되거나 그 회차만 빠진 평균이 경고 없이 나옴 → 결과까지 "실측산소 입력".
     # NOx·CO 줄의 실측산소(=$G$5)는 엑셀에서 빈 칸이면 0 → 0 %로 보정돼 작게 나옴 → 빈 칸은 빈칸 그대로
     if 'SOx' in base and W('계산과정') and first:
@@ -377,6 +392,32 @@ def audit_fixes(b, path):
             F27 = "'계산과정(As)'!F27"
             if m and 'ISNUMBER(' not in m.group(2):
                 note(_set(b, fs, 'L23', f'=IF({m.group(1)}="","",IF(ISNUMBER({F27}),{m.group(2)},{F27}))'), f'{fs}!L23', f'보정값이 "{NEED_O2}"이면 그 글자를 결과까지')
+    # 비소: 기록부 표준산소 칸 K18에 "-"·"X"를 적으면(표준산소 없음, 다른 기록부와 같은 약속 문자) 결과가 빈칸 → 보정 안 한 값
+    if '비소' in base:
+        fs = next((t for t in b.sheets if t.startswith('시험기록부(As)')), None)
+        if fs:
+            v = str(b.wb[fs]['D18'].value or '')
+            if 'IF(K18="",' in v:
+                note(_set(b, fs, 'D18', v.replace('IF(K18="",', 'IF(OR(K18="",K18="-",K18="X"),')), f'{fs}!D18', '표준산소 칸 "-"·"X"는 표준산소 없음 (보정 안 한 값, 원본은 결과 빈칸)')
+    # SOx: 기록부 측정 농도·실측산소 표시 칸 — 계산과정 칸이 비면 빈칸 (엑셀은 빈 칸 참조를 0으로 찍음)
+    if 'SOx' in base and first and W('계산과정'):
+        for r in range(23, 32):
+            for c, src in (('D', 'D'), ('F', 'G')):
+                v = str(b.wb[first][f'{c}{r}'].value or '')
+                m = re.fullmatch(rf'=계산과정!{src}(\d+)', v)
+                if m:
+                    x = f'계산과정!{src}{m.group(1)}'
+                    note(_set(b, first, f'{c}{r}', f'=IF({x}="","",{x})'), f'{first}!D23:D31·F23:F31', '계산과정 칸이 비면 빈칸 (0.00으로 찍히지 않게)')
+    # 총탄화수소: K가 기록부(F18)와 계산과정(D2) 두 곳에 따로 있어 계산과정 최종 결과값이 기록부 결과와 어긋날 수 있음 → 계산과정은 기록부 값을
+    if '총탄화수소' in base and first and W('계산과정') and isinstance(b.wb['계산과정']['D2'].value, (int, float)):
+        note(_set(b, '계산과정', 'D2', f'={first}!F18'), '계산과정!D2', f'K = 기록부 {first}!F18 (한 곳에서만 입력)')
+    # 암모니아 H2O2·(전체): 측정결과 옆 표준산소 "(12)"가 숫자로 박혀 있어 표준산소가 없어도 찍힘 → BA 시트처럼 계산과정 표준산소에서
+    if '암모니아' in base and W('계산과정'):
+        for sh, o in (('시험기록부 (H2O2)', 'O10'), ('시험기록부 (전체)', 'O4')):
+            if W(sh) and str(b.wb[sh]['F17'].value or '').strip() == '(12)':
+                note(_set(b, sh, 'F17', f'=IF(계산과정!{o}="","","("&계산과정!{o}&")")'), f'{sh}!F17', '표준산소 표시를 계산과정 값에서 (숫자 "(12)" 대신)')
+                from form_style import Styles, _set_styles, _cell_style      # 수식 칸은 셀에 맞춤 (서식 기준)
+                S_ = Styles(b); _set_styles(b, sh, {(17, 6): S_.with_shrink(_cell_style(b.sx(sh), 'F17', None, {}, 6))})
     # 중금속: 시험기한의 13시 전 규칙이 시각(E6) 대신 라벨 칸 F6("시")을 봄 → 늘 거짓 (원본부터, 다른 16개 기록부는 시각 칸)
     if '중금속' in base:
         for ws in b.wb.worksheets:
@@ -422,10 +463,15 @@ def audit_fixes(b, path):
         for ws in b.wb.worksheets:
             if '시험기록부' not in str(ws['A1'].value or '').replace(' ', '') or ws.title in VOCS:
                 continue
-            for r in range(26, 41):
-                nm = str(ws[f'A{r}'].value or '').strip()
-                if nm in VOCS and W(nm) and '주입량' in str(ws['F25'].value or ''):
-                    note(_set(b, ws.title, f'F{r}', f"='{nm}'!E32"), f'{ws.title}!F26:F37', '시료 주입량을 그 물질 시트 값으로 (원본은 다른 물질 칸이나 200으로 박힘)')
+            if '주입량' not in str(ws['F25'].value or ''):
+                continue
+            for r in range(26, 41):          # 물질 목록(A열)은 엑셀 매크로가 탭 색 있는 시트로 다시 채우므로, 다른 열(D·G·I)처럼 A열 이름을 따라감
+                if str(ws[f'D{r}'].value or '').startswith('=') or str(ws[f'A{r}'].value or '').strip():
+                    note(_set(b, ws.title, f'F{r}', f'=IFERROR(INDIRECT("\'"&A{r}&"\'!E32"),"")'), f'{ws.title}!F26:F40', '시료 주입량을 그 줄 물질(A열) 시트 값으로 (원본은 다른 물질 칸이나 200으로 박힘)')
+        for sh in VOCS:             # 인쇄 영역 밖 '최종농도' 보조 칸을 결과 경로와 같게 (원본: 희석배수 없이 ROUND 3자리)
+            if W(sh) and str(b.wb[sh]['Q53'].value or '').startswith('=ROUND('):
+                note(_set(b, sh, 'Q53', '=IFERROR(AVERAGE(H32:H34),"")'), f'{sh}!Q53·R53', '최종농도 보조 칸 = 결과 경로 값 (희석배수·바탕 반영)')
+                _set(b, sh, 'R53', '=I32')
     if '중금속' in base and W('베릴륨화합물'):
         v = str(b.wb['베릴륨화합물']['F20'].value or '')
         if 'Cd' in v and not v.startswith('='):
@@ -514,33 +560,76 @@ def dyn_digits(b, cells, SHEET='기준', COL=None):
 
 
 def helper_digits(b, path, rows, SHEET='기준', COL=None):
-    """계산과정의 '최종 결과값' 보조 칸을 기록부 결과 경로와 같은 규칙(계산 자릿수에서 버림)으로: 염화수소 O3, 총탄화수소 E122
-    (전에는 ROUND(…, 2)라 같은 시료가 계산과정 0.15, 기록부 0.14처럼 다르게 보임)"""
-    base = os.path.basename(path); log = []
-    if not rows or '계산과정' not in b.sheets:
-        return log
-    E = f"'{SHEET}'!${(COL or {}).get('calc', 'E')}${rows[0]['row']}"
-    for key, ref in (('염화수소', 'O3'), ('총탄화수소', 'E122')):
-        if key not in base:
-            continue
-        v = str(b.wb['계산과정'][ref].value or '')
-        m = re.fullmatch(r'=IFERROR\(ROUND\((.*),\s*\d+\),""\)', v) or re.fullmatch(r'=ROUND\((.*),\s*\d+\)', v)
-        if m and _set(b, '계산과정', ref, f'=IFERROR(TRUNC(ROUND({m.group(1)},{E}+5),{E}),"")'):
-            log.append(f'계산과정!{ref}: 최종 결과값 보조 칸을 기록부 결과 경로처럼 계산 자릿수에서 버림')
+    """계산과정의 '최종 결과값' 보조 칸·기록부의 보정값 표시 칸을 기록부 결과 경로와 같은 규칙(계산 자릿수에서 버림)으로.
+    (log, 표시 칸 [(시트, 칸, 기준 줄)]) — 표시 칸은 유효숫자 표시에서 계산 자릿수 이상으로 보이게 결과 경로 칸과 같이 다룬다"""
+    base = os.path.basename(path); log = []; cells = []
+    if not rows:
+        return log, cells
+    Ec = (COL or {}).get('calc', 'E')
+    E = f"'{SHEET}'!${Ec}${rows[0]['row']}"
+    if '계산과정' in b.sheets:
+        for key, ref in (('염화수소', 'O3'), ('총탄화수소', 'E122')):
+            if key not in base:
+                continue
+            v = str(b.wb['계산과정'][ref].value or '')
+            m = re.fullmatch(r'=IFERROR\(ROUND\((.*),\s*\d+\),""\)', v) or re.fullmatch(r'=ROUND\((.*),\s*\d+\)', v)
+            if m and _set(b, '계산과정', ref, f'=IFERROR(TRUNC(ROUND({m.group(1)},{E}+5),{E}),"")'):
+                log.append(f'계산과정!{ref}: 최종 결과값 보조 칸을 기록부 결과 경로처럼 계산 자릿수에서 버림')
+            cells.append(('계산과정', ref, rows[0]['row']))
+            if key == '총탄화수소':
+                cells += [('계산과정', f'F{r}', rows[0]['row']) for r in range(2, 122)]
+    # 암모니아 BA: 보정값 표시 칸이 (전체) 시트 칸을 그대로 가져와 (전체)의 계산 자릿수로 버려짐 → BA 자기 계산과정 값·자기 기준 줄로
+    if '암모니아' in base and '시험기록부(BA)' in b.sheets and '계산과정' in b.sheets:
+        rb = next((r['row'] for r in rows if r['sheet'] == '시험기록부(BA)'), None)
+        v = str(b.wb['시험기록부(BA)']['K24'].value or '')
+        if rb and "'시험기록부 (전체)'!K24" in v:
+            Eb = f"'{SHEET}'!${Ec}${rb}"
+            if _set(b, '시험기록부(BA)', 'K24', f'=IF(ISNUMBER(계산과정!R7),TRUNC(ROUND(계산과정!R7,{Eb}+5),{Eb}),계산과정!R7&"")'):
+                log.append(f"시험기록부(BA)!K24: 보정값 표시를 자기 계산과정 값(R7)·자기 기준 {rb}행 계산 자릿수로 (전에는 (전체) 시트 칸)")
     # 기록부의 보정값 표시 칸 IF(ISNUMBER(x),TRUNC(ROUND(x,n+5),n),x&"") (post_apply에서 만든 것): 그 기록부의 계산 자릿수를 따라가게
     one = {}
     for r in rows:
         one.setdefault(r['sheet'], set()).add(r['row'])
-    disp = re.compile(r'^=IF\(ISNUMBER\((.+?)\),TRUNC\(ROUND\(\1,(\d+)\),(\d+)\),\1&""\)$')
+    disp = re.compile(r'^=IF\(ISNUMBER\((.+?)\),TRUNC\(ROUND\(\1,(.+?)\),(.+?)\),\1&""\)$')
     for sh, rs in one.items():
         if len(rs) != 1 or sh not in b.sheets:
             continue
-        E = f"'{SHEET}'!${(COL or {}).get('calc', 'E')}${next(iter(rs))}"
+        row_ = next(iter(rs)); E1 = f"'{SHEET}'!${Ec}${row_}"
         for row in b.wb[sh].iter_rows():
             for c in row:
                 m = disp.match(str(c.value or ''))
-                if m and int(m.group(2)) == int(m.group(3)) + 5 and _set(b, sh, c.coordinate, '=' + _dyn(c.value[1:], E)):
-                    log.append(f'{sh}!{c.coordinate}: 보정값 표시 칸의 버림 자릿수를 계산 자릿수 참조로')
+                if not m:
+                    continue
+                if re.fullmatch(r'\d+', m.group(2)) and re.fullmatch(r'\d+', m.group(3)) and int(m.group(2)) == int(m.group(3)) + 5:
+                    if _set(b, sh, c.coordinate, '=' + _dyn(c.value[1:], E1)):
+                        log.append(f'{sh}!{c.coordinate}: 보정값 표시 칸의 버림 자릿수를 계산 자릿수 참조로')
+                ec = re.search(r"'" + re.escape(SHEET) + r"'!\$" + Ec + r"\$(\d+)", str(b.wb[sh][c.coordinate].value))
+                cells.append((sh, c.coordinate, int(ec.group(1)) if ec else row_))
+    return log, cells
+
+
+def trunc_value_cells(b, cells, SHEET='기준', COL=None):
+    """결과 칸이 읽는 값 칸(R)을 계산 자릿수에서 버린 값으로: 결과 옆에 찍히는 값이 엑셀 표시 반올림(1.535)이 아니라 결과와 같은 규칙의
+    값(1.534 → 결과 1.53)이 되게. 결과 수식은 다시 버려도 같음(멱등). 글자("실측산소 입력", "12.3(12)")는 그대로 (v2.3.2 재검증)"""
+    Ec = (COL or {}).get('calc', 'E'); log = []; seen = set()
+    for sh, ref, row in cells:
+        if (sh, ref) in seen or sh not in b.sheets:
+            continue
+        seen.add((sh, ref))
+        v = b.wb[sh][ref].value
+        if not (isinstance(v, str) and v.startswith('=')):
+            continue
+        E = f"'{SHEET}'!${Ec}${row}"
+        body = v[1:]
+        if 'TRUNC(ROUND(' in body and f"'{SHEET}'!$" in body:
+            continue                 # 이미 계산 자릿수에서 버림
+        if body.startswith('IFERROR(') and body.endswith(',"")'):
+            x = body[len('IFERROR('):-len(',"")')]
+            nf = f'=IFERROR(IF(ISNUMBER({x}),TRUNC(ROUND({x},{E}+5),{E}),{x}),"")'
+        else:
+            nf = f'=IF(ISNUMBER({body}),TRUNC(ROUND({body},{E}+5),{E}),{body})'
+        if _set(b, sh, ref, nf):
+            log.append(f'{sh}!{ref}: 결과가 읽는 값 칸을 계산 자릿수({E})에서 버린 값으로 (결과 옆에 찍히는 값이 결과와 같은 규칙)')
     return log
 
 
@@ -810,25 +899,79 @@ def _value_cf(tl, S, d, k, E):
     return f.replace('<', '&lt;').replace('>', '&gt;')
 
 
-def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_cells=()):
+def fmt_with_decs(nf, d):
+    r"""칸 자체 표시 형식(nf)에서 소수 자릿수만 d로 바꾼 형식: 구역(;)마다, 따옴표 글자·[Red]·\x·_x는 그대로 (예: "("#")" → "("#.0")",
+    0.000_);[Red]\(0.000\) → 0.00000_);[Red]\(0.00000\)). 일반(General)이면 0.000… (v2.3.2: 전에는 형식 전체를 바꿔 괄호·빨간 음수가 사라짐)"""
+    if not nf or nf == 'General':
+        return '0' if d == 0 else '0.' + '0' * d
+    out = []
+    for sec in re.findall(r'(?:"[^"]*"|\\.|[^;])+|(?<=;)(?=;)|(?<=;)$', nf):
+        toks = re.findall(r'"[^"]*"|\[[^\]]*\]|\\.|_.|\*.|[^"\[\\_*]+', sec)
+        done = False
+        for i, t in enumerate(toks):
+            if done or t[0] in '"[\\_*':
+                continue
+            m = re.search(r'[#0?,]*[#0?](?:\.[#0?]*)?', t)
+            if m:
+                ip = re.match(r'[#0?,]*[#0?]', m.group(0)).group(0)
+                if d > 0 and '0' not in ip:      # "#"뿐이면 소수 앞 0이 빠지므로(.5) 마지막 자리를 0으로
+                    ip = ip[:-1] + '0'
+                toks[i] = t[:m.start()] + ip + ('.' + '0' * d if d > 0 else '') + t[m.end():]
+                done = True
+        out.append(''.join(toks))
+    return ';'.join(out)
+
+
+def _dxf_for(b, code, cache):
+    """표시 형식 code만 바꾸는 조건부 서식 스타일(dxf) 번호 (같은 형식은 하나)"""
+    if code in cache:
+        return cache[code]
+    from xml.sax.saxutils import escape as _esc
+    st = b.text('xl/styles.xml')
+    m = re.search(r'<dxfs count="\d+"\s*/>', st)
+    if m:
+        st = st.replace(m.group(0), '<dxfs count="0"></dxfs>')
+    m = re.search(r'<dxfs count="(\d+)">(.*?)</dxfs>', st, re.S)
+    if not m:
+        st = re.sub(r'(</cellStyles>)', r'\1<dxfs count="0"></dxfs>', st, count=1)
+        m = re.search(r'<dxfs count="(\d+)">(.*?)</dxfs>', st, re.S)
+    items = re.findall(r'<dxf>.*?</dxf>|<dxf/>', m.group(2), re.S)
+    xc = _esc(code, {'"': '&quot;'})
+    old = next((i for i, it in enumerate(items) if it.startswith('<dxf><numFmt ') and it.endswith(f' formatCode="{xc}"/></dxf>')), None)
+    if old is None:
+        ids = [int(x) for x in re.findall(r'numFmtId="(\d+)"', st)]
+        items.append(f'<dxf><numFmt numFmtId="{max(ids + [163]) + 1}" formatCode="{xc}"/></dxf>'); old = len(items) - 1
+    st = st.replace(m.group(0), f'<dxfs count="{len(items)}">{"".join(items)}</dxfs>')
+    b.put('xl/styles.xml', st)
+    cache[code] = old
+    return old
+
+
+def _norm_unit(u):
+    return re.sub(r'\s', '', str(u or '')).lower().replace('³', '3').replace('μ', 'u').replace('µ', 'u')
+
+
+def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_cells=(), direct_cells=()):
     """측정값 칸 (기록부·계산과정 시트의 숫자 칸): 자릿수가 길게 들어와도 '기준' 시트 N열(측정값 유효숫자, 기본 3)의 개수로 보이게.
     저장값·계산은 그대로 (표시 형식만, 조건부 서식). 정수는 그대로(희석배수 1이 1.00이 되지 않게), 큰 수는 정수부 그대로(1000.7 → 1001).
-    - 원래 소수 자리가 정해진 칸(저울값 0.0000 등)은 그 자리보다 줄이지 않음 (사용자 결정, v2.3.2)
+    - 원래 소수 자리가 정해진 칸(저울값 0.0000 등)은 그 자리보다 줄이지 않음 (사용자 결정, v2.3.2). 칸 형식의 글자·괄호·빨간 음수는 그대로
     - 값보다 긴 0을 덧붙이지 않음 (0.9 → 0.9, 버림한 0.56 → 0.56)
-    - 결과가 읽는 칸(결과 경로)은 계산 자릿수보다 짧게 보이지 않음: MAX(유효숫자 규칙, '기준' 계산 자릿수)
-    - 칸마다 그 칸이 계산에 쓰이는 물질의 N (결과에서 거슬러 올라가 찾음: SOx·NOx·CO, 암모니아, 중금속 7종)
+    - 결과 단위 칸은 계산 자릿수보다 짧게 보이지 않음: MAX(유효숫자 규칙, '기준' 계산 자릿수). 결과가 직접 읽는 칸(direct_cells)과,
+      결과에서 거슬러 올라가는 칸 가운데 머리글 단위가 결과 단위와 같은 칸(NOx 측정 농도 ppm 등). 부피(L)·산소(%)처럼 단위가 다르면 유효숫자만
+    - 칸마다 그 칸이 계산에 쓰이는 물질의 N (결과에서 거슬러 올라가 찾음: SOx·NOx·CO, 암모니아, 중금속 7종), 요약 시트는 INDIRECT가 가리키는 물질
     - 양식에 비어 있던 입력 칸(결과 계산에 쓰이는 칸)·요약 시트도
-    빼는 칸: 기기 자료 시트, 날짜·시각·%·글자 칸, 결과 칸, 방법검출한계·정량한계·허가배출기준 칸, 시험 기초자료 유효숫자 칸"""
+    빼는 칸: 기기 자료 시트, 날짜·시각·%·글자 칸, 결과 칸, 방법검출한계·정량한계·허가배출기준 칸(요약 시트의 옮긴 칸 포함), 시험 기초자료 유효숫자 칸"""
     from openpyxl.utils import range_boundaries, get_column_letter as CL_
     from raw_layout import is_raw_paste
     col = (COL or {}).get('sig_val', 'N'); ecol = (COL or {}).get('calc', 'E')
-    log = []; D = None
+    log = []; cache = {}
     if not rows:
         return log
     by_sheet = {}
     for r in rows:
         by_sheet.setdefault(r['sheet'], []).append(r)
     first = rows[0]
+    unit_of = {r['row']: _norm_unit(r.get('unit')) for r in rows}
     raws = {ws.title for ws in b.wb.worksheets if '시험기록부' not in _norm(ws['A1'].value) and is_raw_paste(ws)}
     skip = {(r['sheet'], r.get('mdl_cell')) for r in rows} | {(r['sheet'], r.get('loq_cell')) for r in rows} | {(r['sheet'], r.get('method_cell')) for r in rows}
     for r in rows:
@@ -839,10 +982,33 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
             m = re.fullmatch(r"\$?([A-Z]+)\$?(\d+)", str(P).split('!')[-1]) if P else None
             if m:
                 skip.add((sh, f'{m.group(1)}{m.group(2)}'))
-    # 결과 경로 칸 → 기준 줄, 그 칸들에서 거슬러 올라간 선행 칸 → 기준 줄 (먼저 만난 물질)
+    ind_re = re.compile(r'INDIRECT\("\'"&\$?A\$?(\d+)&"\'!\$?([A-Z]{1,3})\$?(\d+)"\)')
+    def refs_of(ws, v):
+        if not (isinstance(v, str) and v.startswith('=')):
+            return []
+        out = _refs(v[1:], ws.title)
+        for m in ind_re.finditer(v):            # 요약 시트: INDIRECT("'"&A26&"'!I32") → A26에 적힌 시트의 I32
+            nm = str(ws.cell(int(m.group(1)), 1).value or '').strip()
+            if nm in b.sheets:
+                out.append((nm, f'{m.group(2)}{m.group(3)}'))
+        return out
+    def mirror(ws, v):
+        """칸 하나를 그대로 보여 주는 수식(=X, =IFERROR(X,""), INDIRECT)의 대상"""
+        if not (isinstance(v, str) and v.startswith('=')):
+            return None
+        body = re.sub(r'^IFERROR\((.*),""\)$', r'\1', v[1:])
+        m = ind_re.fullmatch(body)
+        if m:
+            nm = str(ws.cell(int(m.group(1)), 1).value or '').strip()
+            return (nm, f'{m.group(2)}{m.group(3)}') if nm in b.sheets else None
+        m = re.fullmatch(r"(?:(?:'((?:[^']|'')+)'|([^\s!(),=<>&\"'+*/:;^-]+))!)?\$?([A-Z]{1,3})\$?(\d+)", body)
+        if m:
+            return ((m.group(1) or '').replace("''", "'") or m.group(2) or ws.title, f'{m.group(3)}{m.group(4)}')
+        return None
     pathrow = {}
     for sh, ref, row in path_cells:
         pathrow.setdefault((sh, ref), row)
+    direct = {(sh, ref): row for sh, ref, row in direct_cells}
     owner = {}
     for r in rows:
         todo = [k for k, v in pathrow.items() if v == r['row']]
@@ -852,11 +1018,9 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
             owner.setdefault((sh, ref), r['row'])
             if sh not in b.sheets:
                 continue
-            v = b.wb[sh][ref].value
-            if isinstance(v, str) and v.startswith('='):
-                for k in _refs(v[1:], sh):
-                    if k not in seen and k[0] in b.sheets and k[0] != SHEET and k[0] not in raws:
-                        seen.add(k); todo.append(k)
+            for k in refs_of(b.wb[sh], b.wb[sh][ref].value):
+                if k not in seen and k[0] in b.sheets and k[0] != SHEET and k[0] not in raws:
+                    seen.add(k); todo.append(k)
     from collections import Counter
     row_owner = {}                   # 같은 줄의 다른 칸이 주로 쓰이는 물질 (계산과정에 물질별 줄이 쌓인 SOx·NOx·CO, 암모니아)
     cnt = {}
@@ -869,14 +1033,34 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
     name_row = {}
     for r in rows:
         name_row.setdefault(_norm(r['sheet']), r['row']); name_row.setdefault(_norm(r['item']), r['row'])
+    def header_text(ws, r, c, M):
+        """칸의 머리글: 같은 열 위쪽(12줄까지)의 첫 글자 칸 + 같은 줄 왼쪽 글자 칸들"""
+        texts = []
+        for rr in range(r - 1, max(0, r - 13), -1):
+            tl = M.get((rr, c), (rr, c))
+            v = ws.cell(*tl).value
+            if isinstance(v, str) and v.strip() and not v.startswith('='):
+                texts.append(v); break
+        for cc in range(c - 1, 0, -1):
+            tl = M.get((r, cc), (r, cc))
+            v = ws.cell(*tl).value
+            if isinstance(v, str) and v.strip() and not v.startswith('='):
+                texts.append(v)
+        return _norm_unit(' '.join(texts))
     for ws in b.wb.worksheets:
         if ws.sheet_state != 'visible' or ws.title == SHEET or ws.title in raws:
             continue
         form = '시험기록부' in _norm(ws['A1'].value)
         mine = by_sheet.get(ws.title)
+        own1 = mine[0]['row'] if mine and len({r['row'] for r in mine}) == 1 else None
         lab = {ref for ref, _, _ in lab_cells(ws)} if form else set()
         pa = ws.print_area; pa = pa[0] if isinstance(pa, (list, tuple)) else pa
         c1, r1, c2, r2 = range_boundaries(pa.split('!')[-1].replace('$', '')) if pa else (1, 1, ws.max_column, ws.max_row)
+        M = {}
+        for g in ws.merged_cells.ranges:
+            for rr in range(g.min_row, g.max_row + 1):
+                for cc in range(g.min_col, g.max_col + 1):
+                    M[(rr, cc)] = (g.min_row, g.min_col)
         groups = {}
         for row in ws.iter_rows(min_row=r1, max_row=r2, min_col=c1, max_col=c2):
             for c in row:
@@ -891,21 +1075,34 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
                     continue
                 if key in skip or c.coordinate in lab:
                     continue
-                refs = _refs(v[1:], ws.title) if isinstance(v, str) else []
-                if key not in pathrow and any(s2 == SHEET for s2, _ in refs):
+                refs = refs_of(ws, v)
+                mt = mirror(ws, v)
+                pkey = key if key in pathrow else (mt if mt in pathrow else None)
+                dkey = key if key in direct else (mt if mt in direct else None)
+                if pkey is None and any(s2 == SHEET for s2, _ in refs):
                     continue                 # '기준' 값을 보여 주는 칸 (방법검출한계 등)
-                if any(k in skip for k in refs) and key not in pathrow:
-                    continue                 # 결과·허가배출기준을 옮겨 보여 주는 칸 (요약 시트)
+                if pkey is None and any(k in skip for k in refs):
+                    continue                 # 결과·허가배출기준·방법검출한계를 옮겨 보여 주는 칸 (요약 시트 포함)
                 k = fmt_decs(c.number_format)
                 if k == 'skip':
                     continue
                 # 이 칸의 유효숫자를 정하는 기준 줄
-                rr = pathrow.get(key) or owner.get(key)
+                rr = pathrow.get(pkey) if pkey else None
+                if rr is None and own1 is not None:
+                    rr = own1                # 물질이 하나인 시트: 그 물질 (공용 칸을 옮긴 칸도)
+                if rr is None:
+                    rr = owner.get(key)
                 if rr is None:               # 결과 계산에 쓰이는 칸을 옮겨 보여 주는 칸: 그 칸의 물질
                     rr = next((owner[k_] for k_ in refs if k_ in owner), None)
                 if rr is None:
                     rr = row_owner.get((ws.title, c.row))
-                if rr is None and mine:      # 한 시트에 물질이 여럿(SOx·NOx·CO): 칸 위쪽에서 가장 가까운 결과 칸의 물질
+                if rr is None:               # 줄 이름(같은 줄 왼쪽 글자)이 물질 이름 (SOx 시험 기초자료 질소산화물·일산화탄소 줄)
+                    for cc in range(c.column - 1, 0, -1):
+                        t = _norm(ws.cell(*M.get((c.row, cc), (c.row, cc))).value)
+                        hit = next((rw for nm, rw in name_row.items() if nm and nm in t), None) if t else None
+                        if hit:
+                            rr = hit; break
+                if rr is None and mine:      # 한 시트에 물질이 여럿: 칸 위쪽에서 가장 가까운 결과 칸의 물질
                     rr = max(mine, key=lambda r: max([int(re.sub(r'[A-Z$]', '', it['result'])) for it in r['results']
                                                       if int(re.sub(r'[A-Z$]', '', it['result'])) <= c.row] or [-1]))['row']
                 if rr is None and '중금속' in os.path.basename(path) and 3 <= c.column <= 9 and not form:
@@ -916,15 +1113,23 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
                     rr = name_row.get(_norm(ws.cell(c.row, 1).value))
                 if rr is None:
                     rr = first['row']
-                E = f"N('{SHEET}'!${ecol}${pathrow[key]})" if key in pathrow else ''
-                groups.setdefault((rr, k, E), set()).add((c.row, c.column))
+                # 계산 자릿수 바닥: 결과가 직접 읽는 칸, 또는 결과 경로·선행 칸 가운데 머리글 단위가 결과 단위와 같은 칸
+                erow = None
+                if dkey:
+                    erow = direct[dkey]
+                elif pkey or key in owner:
+                    er = pathrow.get(pkey) if pkey else owner.get(key)
+                    u = unit_of.get(er)
+                    if u and u in header_text(ws, c.row, c.column, M):
+                        erow = er
+                E = f"N('{SHEET}'!${ecol}${erow})" if erow else ''
+                groups.setdefault((rr, k, E, c.number_format if k is not None else None), set()).add((c.row, c.column))
         if not groups:
             continue
-        D = D or _numfmt_dxfs(b, SIG_DECS)
         s = b.sx(ws.title)
         pri = max([int(x) for x in re.findall(r'priority="(\d+)"', s)] + [0])
         cf = ''; n = 0; nfix = npath = 0
-        for (row_, k, E), cells in sorted(groups.items(), key=lambda t: (t[0][0], -1 if t[0][1] is None else t[0][1], t[0][2])):
+        for (row_, k, E, nf), cells in sorted(groups.items(), key=lambda t: (t[0][0], -1 if t[0][1] is None else t[0][1], t[0][2], t[0][3] or '')):
             S = f"N('{SHEET}'!${col}${row_})"
             for ra, ca, rb, cb in _rects(cells):
                 tl = f'{CL_(ca)}{ra}'
@@ -932,14 +1137,15 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
                 rules = ''
                 for d in (SIG_DECS if k is None else range(k + 1, SIG_DECS.stop)):
                     pri += 1
-                    rules += f'<cfRule type="expression" dxfId="{D[d]}" priority="{pri}"><formula>{_value_cf(tl, S, d, k, E)}</formula></cfRule>'
+                    rules += f'<cfRule type="expression" dxfId="{_dxf_for(b, fmt_with_decs(nf, d), cache)}" priority="{pri}"><formula>{_value_cf(tl, S, d, k, E)}</formula></cfRule>'
                 if rules:
                     cf += f'<conditionalFormatting sqref="{sq}">{rules}</conditionalFormatting>'
             n += len(cells); nfix += len(cells) if k is not None else 0; npath += len(cells) if E else 0
+        s = b.sx(ws.title)
         m = re.search(r'<(dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|drawing|legacyDrawing|tableParts|extLst)\b', s)
         s = s[:m.start()] + cf + s[m.start():] if m else s.replace('</worksheet>', cf + '</worksheet>')
         b.setsx(ws.title, s)
-        log.append(f'{ws.title}: 측정값 유효숫자 표시 {n}칸 (고정 소수 칸 {nfix}: 그 자리보다 안 줄임, 결과 경로 {npath}: 계산 자릿수 이상, 기준 {", ".join(str(x) for x in sorted({g[0] for g in groups}))}행 N열)')
+        log.append(f'{ws.title}: 측정값 유효숫자 표시 {n}칸 (고정 소수 칸 {nfix}: 그 자리보다 안 줄임, 계산 자릿수 바닥 {npath}칸, 기준 {", ".join(str(x) for x in sorted({g[0] for g in groups}))}행 N열)')
     return log
 
 
@@ -977,10 +1183,14 @@ def zero_and_text(b):
     ① 음수를 0으로 바꿀 때 글자 "0"이 아니라 숫자 0: 글자 "0"은 엑셀에서 어떤 숫자보다 크게 비교돼 불검출 판정·반올림이 틀어지고, 같은 줄에 0.0000과 0이 섞여 보인다
     ② 기기 값을 읽는 칸: 숫자가 아닌 값("-", "<0.001", "N/A" 등 기기가 검출 못 했다는 표시)은 0으로 본다. 원래는 그대로 넘어가 평균이 안 나오고 최종 농도가 빈칸이 됐다. 빈 칸은 그대로 빈칸"""
     log = []
+    from raw_layout import is_raw_paste
+    raws = [ws.title for ws in b.wb.worksheets if '시험기록부' not in str(ws['A1'].value or '').replace(' ', '') and is_raw_paste(ws)]
+    # 기기 값이 띄어쓰기뿐인 칸도 빈칸(분석 안 함)으로: IF(기기칸="","",…) → IF(TRIM(기기칸&"")="","",…) (IC 3종과 같게)
+    raw_blank = re.compile(r"IF\((?P<r>(?:" + '|'.join(re.escape("'" + t + "'") + '|' + re.escape(t) for t in raws) + r")!\$?[A-Z]+\$?\d+)=\"\",\"\"") if raws else None
     for ws in b.wb.worksheets:
         if '시험기록부' in str(ws['A1'].value or '').replace(' ', '') or ws.title == '기준':
             continue
-        n1 = n2 = 0
+        n1 = n2 = n3 = 0
         for row in ws.iter_rows():
             for c in row:
                 v = c.value
@@ -990,10 +1200,14 @@ def zero_and_text(b):
                 n1 += w != v
                 w2 = RAWREAD.sub(lambda m: f'IF({m["r"]}="","",IF(ISNUMBER({m["r"]}),MAX({m["r"]},0),IFERROR(MAX(VALUE({m["r"]}),0),0)))', w)
                 n2 += w2 != w
-                if w2 != v:
-                    _set(b, ws.title, c.coordinate, w2)
+                w3 = raw_blank.sub(lambda m: f'IF(TRIM({m["r"]}&"")="",""', w2) if raw_blank else w2
+                n3 += w3 != w2
+                if w3 != v:
+                    _set(b, ws.title, c.coordinate, w3)
         if n1:
             log.append(f'{ws.title}: 음수일 때 글자 "0" → 숫자 0 ({n1}칸)')
         if n2:
             log.append(f'{ws.title}: 기기 값이 "-" 같은 글자면 0(불검출)으로 계산 ({n2}칸, 원래는 최종 농도가 빈칸)')
+        if n3:
+            log.append(f'{ws.title}: 기기 값이 띄어쓰기뿐이면 빈칸(분석 안 함)으로 ({n3}칸)')
     return log

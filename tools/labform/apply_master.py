@@ -117,6 +117,8 @@ def add_sheet(b, rows):
 # ── 수식 바꾸기 ──
 def set_formula(b, sheet, ref_, formula, shrink=True):
     b.setf(sheet, ref_, formula)
+    if sheet in b.wb.sheetnames:     # 메모리 속 표 값도 같이 (뒤 단계가 옛 수식을 읽고 덮어쓰지 않게 — v2.3.2 비소 결과 칸)
+        b.wb[sheet][ref_].value = '=' + formula
     if shrink == 'auto' and sheet in b.wb.sheetnames:
         # 글자 결과 칸(시험방법): 옆 빈칸으로 이어져 보일 수 있으면 셀에 맞춤을 켜지 않는다 (content_rules.fit_cells와 같은 조건)
         ws = b.wb[sheet]; c = ws[ref_]
@@ -564,9 +566,12 @@ def apply(path, items, dst):
     rowof = lambda item, sheet: next((r['row'] for r in rows if r['item'] == item and r['sheet'] == sheet), None)
     path_rows = [(sh, ref_, rowof(it_, s_)) for sh, ref_, it_, s_ in path_cells if rowof(it_, s_)]
     FIX_LOG.extend(FF.dyn_digits(b, path_rows, SHEET, COL))
-    FIX_LOG.extend(FF.helper_digits(b, path, rows, SHEET, COL))
+    r_rows = [(sh, ref_, rowof(it_, s_)) for sh, ref_, it_, s_ in R_CELLS if rowof(it_, s_)]
+    FIX_LOG.extend(FF.trunc_value_cells(b, r_rows, SHEET, COL))
+    hlog, hcells = FF.helper_digits(b, path, rows, SHEET, COL)
+    FIX_LOG.extend(hlog); path_rows += hcells
     SIG_LOG.extend(FF.sig_figs(b, path, rows, SHEET, COL))   # 시험 기초자료 유효숫자 표시 ('기준' L·M열)
-    SIG_LOG.extend(FF.value_sig_figs(b, path, rows, SHEET, COL, PERMITS, path_rows))   # 측정값 유효숫자 표시 ('기준' N열)
+    SIG_LOG.extend(FF.value_sig_figs(b, path, rows, SHEET, COL, PERMITS, path_rows, r_rows + hcells))   # 측정값 유효숫자 표시 ('기준' N열)
     b.finish(dst)
     return rows, log
 
