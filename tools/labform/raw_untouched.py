@@ -50,7 +50,7 @@ def fmt(c):
 
 def shape(x, dx):
     """비교할 모양: 열 너비, 줄 높이·숨김, 병합, 인쇄 설정, 그림 자리"""
-    cols = re.findall(r'<col\b[^>]*/>', x)
+    cols = [re.sub(r'\sstyle="\d+"', '', c) for c in re.findall(r'<col\b[^>]*/>', x)]   # 열 서식 번호는 통합 문서마다 달라 내용(colfmt)으로 따로 견줌
     rows = [(m.group(1), (re.search(r'\sht="([^"]+)"', m.group(2)) or [0, ''])[1], 'hidden="1"' in m.group(2)) for m in re.finditer(r'<row r="(\d+)"([^>]*)>', x)]
     merges = sorted(re.findall(r'<mergeCell ref="([^"]+)"', x))
     page = [re.sub(r'\s+r:id="[^"]*"', '', t) for t in re.findall(r'<(?:pageSetup|pageMargins|printOptions|pageSetUpPr|sheetFormatPr|rowBreaks|colBreaks)\b[^>]*>', x)]
@@ -86,6 +86,18 @@ def main(src, out):
             if ds:
                 diff.append(f'서식 다른 칸 {len(ds)}개 {sorted(ds)[:5]}')
             so, sq = shape(*sheet_xml(zo, ws.title)), shape(*sheet_xml(zq, qt))
+            # 열 기본 서식의 실제 내용 (새로 쳐 넣는 칸의 글꼴·숫자 형식·맞춤)
+            def colfmt(wb_, x_):          # <col style="N">가 있는 열만: 그 서식의 글꼴·숫자 형식 (서식 없는 열은 통합 문서 기본 글꼴 — 아래 설명)
+                out = {}
+                for m in re.finditer(r'<col\b([^>]*)/>', x_):
+                    st = re.search(r'\sstyle="(\d+)"', m.group(1))
+                    if not st:
+                        continue
+                    xf = wb_._cell_styles[int(st.group(1))]; f = wb_._fonts[xf.fontId]
+                    out[(re.search(r'min="(\d+)"', m.group(1)).group(1), re.search(r'max="(\d+)"', m.group(1)).group(1))] = (f.name, f.sz, f.b, xf.numFmtId)
+                return out
+            if colfmt(wo, sheet_xml(zo, ws.title)[0]) != colfmt(wq, sheet_xml(zq, qt)[0]):
+                diff.append('열 기본 서식(글꼴 등) 다름')
             for k in so:
                 if so[k] != sq[k]:
                     diff.append(f'{k} 다름')
