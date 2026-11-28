@@ -67,7 +67,8 @@ def _keep_raw_fonts(b, st):
         x = b.sx(sh)
         x2 = re.sub(r'(<c r="[A-Z]+\d+"[^>]*?\ss=")(\d+)(")', lambda m: m.group(1) + str(clone_xf(int(m.group(2)))) + m.group(3), x)
         x2 = re.sub(r'<c r="([A-Z]+\d+)"(?![^>]*\ss=")', lambda m: f'<c r="{m.group(1)}" s="{clone_xf(0)}"', x2)   # 서식 번호가 없는 칸 = 0번 서식
-        x2 = re.sub(r'(<(?:row|col)\b[^>]*?\ss=")(\d+)(")', lambda m: m.group(1) + str(clone_xf(int(m.group(2)))) + m.group(3), x2)
+        x2 = re.sub(r'(<row\b[^>]*?\ss=")(\d+)(")', lambda m: m.group(1) + str(clone_xf(int(m.group(2)))) + m.group(3), x2)
+        x2 = re.sub(r'(<col\b[^>]*?\sstyle=")(\d+)(")', lambda m: m.group(1) + str(clone_xf(int(m.group(2)))) + m.group(3), x2)   # 열 기본 서식은 style="N"
         if x2 != x:
             b.setsx(sh, x2)
     if new_xfs:
@@ -396,7 +397,7 @@ def _join_parts(parts, inner, size, bold, measure, out, text):
 
 def fit_cells(lay):
     """Layout의 열 너비·줄 높이로 글자가 칸에 들어가게 한다. 줄바꿈을 켜야 하는 칸 목록을 돌려준다."""
-    from std import px, text_px
+    from std import px, text_px, is_docno
     from form_style import Styles, _set_styles, _cell_style
     b, sheet, ws = lay.b, lay.sheet, lay.ws
     S = Styles(b)
@@ -408,14 +409,24 @@ def fit_cells(lay):
         for c in range(lay.c1, lay.c2 + 1):
             cell = ws.cell(r, c)
             v = cell.value
-            if type(cell).__name__ == 'MergedCell' or v is None:
-                continue
+            if type(cell).__name__ == 'MergedCell' or v is None or is_docno(v):
+                continue                 # 문서번호 칸은 바닥글로 옮겨 지우므로 높이를 잡지 않는다 (전에는 빈 띠로 남음)
+            # 다른 시트의 글자 칸을 그대로 보여 주는 수식(='시험기록부 (H2O2)'!G30:H30): 그 글자로 높이를 잡는다
+            # (전에는 수식이라 건너뛰어 암모니아 BA·전체 시트의 제조방법 글자가 위아래로 잘림). 칸 값(수식)은 바꾸지 않음
+            is_ref = False
+            if isinstance(v, str) and v.startswith('='):
+                m_ = re.fullmatch(r"=(?:'([^']+)'|([^'!=]+))!\$?([A-Z]{1,3})\$?(\d+)(?::\$?[A-Z]{1,3}\$?\d+)?", v)
+                s2 = m_ and (m_.group(1) or m_.group(2))
+                if s2 and s2 in ws.parent.sheetnames:
+                    tv = ws.parent[s2][f'{m_.group(3)}{m_.group(4)}'].value
+                    if isinstance(tv, str) and tv.strip() and not tv.startswith('='):
+                        v = tv; is_ref = True
             a, top, z, bot = lay.box(r, c)
             z = min(z, lay.c2)
             inner = (sum(px(lay.w[k]) for k in range(a, z + 1)) - 6) * FIT
             avail = sum(lay.h[k] for k in range(top, bot + 1))
             ref = f'{CL(c)}{r}'
-            if not isinstance(v, str) or v.startswith('='):
+            if not is_ref and (not isinstance(v, str) or v.startswith('=')):
                 # 날짜·숫자·수식: 셀에 맞춤 (### 대신 작게)
                 # 단, 글자 결과가 옆 빈칸으로 넘쳐 보일 수 있는 왼쪽 정렬 수식 칸(표시 형식이 일반)은 줄이지 않는다
                 text_spill = (isinstance(v, str) and (cell.number_format or 'General') == 'General' and a == z and top == bot
@@ -446,7 +457,7 @@ def fit_cells(lay):
                 new_size = size
                 got = split_lines(v, inner, new_size, bold, measure)
                 one = ' '.join(v.split())
-                if got is None and top < bot and hpx > inner * 2 and measure(one, size, bold) <= (hpx - 6) * FIT:
+                if got is None and top < bot and hpx > inner * 2 and measure(one, size, bold) <= (hpx - 6) * FIT and not is_ref:
                     rotate[(r, c)] = True
                     if one != v:
                         b.setv(sheet, ref, one)
@@ -463,7 +474,7 @@ def fit_cells(lay):
                     lay.notes.append(f'{ref} "{v[:12].strip()}" 글자 {size:g}→{new_size:g}pt')
                     size = new_size
                 newv = '\n'.join(got)
-                if newv != v:
+                if newv != v and not is_ref:
                     b.setv(sheet, ref, newv)
                     lay.notes.append(f'{ref} "{v[:12].strip()}" 띄어쓰기 자리에서 {len(got)}줄로')
                 need = len(got)

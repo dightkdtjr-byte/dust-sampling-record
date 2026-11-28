@@ -21,6 +21,14 @@ def sheet_xml(z, name):
             p = 'xl/' + t.group(1).lstrip('/').replace('xl/', '')
             x = z.read(p).decode()
             d = re.search(r'<drawing r:id="([^"]+)"', x); dx = ''
+            ps = re.search(r'<pageSetup\b[^>]*r:id="([^"]+)"', x)     # 시트별 프린터 설정(바이너리): 연결 대상이 있고 내용이 같아야 함
+            if ps:
+                rp = p.replace('worksheets/', 'worksheets/_rels/') + '.rels'
+                r = z.read(rp).decode() if rp in z.namelist() else ''
+                t3 = re.search(rf'Id="{ps.group(1)}"[^>]*Target="([^"]+)"', r) or re.search(rf'Target="([^"]+)"[^>]*Id="{ps.group(1)}"', r)
+                tp = 'xl/printerSettings/' + t3.group(1).split('/')[-1] if t3 else None
+                import hashlib
+                x += '<!--printer:' + (hashlib.md5(z.read(tp)).hexdigest() if tp and tp in z.namelist() else '없음(끊어진 연결)') + '-->'
             if d:
                 rp = p.replace('worksheets/', 'worksheets/_rels/') + '.rels'
                 r = z.read(rp).decode()
@@ -46,8 +54,9 @@ def shape(x, dx):
     rows = [(m.group(1), (re.search(r'\sht="([^"]+)"', m.group(2)) or [0, ''])[1], 'hidden="1"' in m.group(2)) for m in re.finditer(r'<row r="(\d+)"([^>]*)>', x)]
     merges = sorted(re.findall(r'<mergeCell ref="([^"]+)"', x))
     page = [re.sub(r'\s+r:id="[^"]*"', '', t) for t in re.findall(r'<(?:pageSetup|pageMargins|printOptions|pageSetUpPr|sheetFormatPr|rowBreaks|colBreaks)\b[^>]*>', x)]
+    printer = re.findall(r'<!--printer:([^>]*)-->', x)
     anchors = re.findall(r'<xdr:from>.*?</xdr:from>(?:<xdr:to>.*?</xdr:to>)?|<xdr:ext cx="\d+" cy="\d+"/>', dx, re.S)
-    return dict(열너비=cols, 줄=rows, 병합=merges, 인쇄설정=page, 그림=anchors)
+    return dict(열너비=cols, 줄=rows, 병합=merges, 인쇄설정=page, 그림=anchors, 프린터설정=printer)
 
 
 def main(src, out):

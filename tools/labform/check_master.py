@@ -221,7 +221,10 @@ def check_title(r):
 
 if __name__ == '__main__':
     rows = json.load(open(sys.argv[1], encoding='utf8'))
-    refs = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), 'ref_rules.json'), encoding='utf8')) if os.path.exists(os.path.join(os.path.dirname(sys.argv[1]), 'ref_rules.json')) else {}
+    rp_ = os.path.join(os.path.dirname(sys.argv[1]), 'ref_rules.json')
+    if not os.path.exists(rp_):
+        sys.exit(f'!! {rp_} 없음: 원문 대조 규칙 파일이 있어야 대조할 수 있음')
+    refs = json.load(open(rp_, encoding='utf8'))
     total = {'적합': 0, '검토': 0, '부적합': 0}
     for r in rows:
         res = check(r) + (check_ref(r, refs) if refs else []) + check_title(r)

@@ -7,7 +7,7 @@
 #   ⑤ 정렬·글꼴이 원본과 같은가 (--ref)
 #   ⑥ 문서번호가 인쇄되는 모든 시트의 바닥글에 있고, PDF 모든 쪽에 찍히는가 (--pdf)
 #   ⑦ 정렬이 정렬 기준(layout_rules.py)과 같은가: 기준을 한 번 더 적용해도 바뀌는 칸이 없어야 한다
-#   ⑧ 수식·그림: 기준대로 놓였는가(다시 적용해도 1px 넘게 움직이지 않음), 수식이 계산식 칸·기호 설명을 침범하지 않는가
+#   ⑧ 수식·그림: 기준대로 놓였는가(다시 적용해도 1px 넘게 움직이지 않음), 수식이 계산식 칸·기호 설명을 침범하지 않는가, 사진이 글자를 가리지 않는가
 #   ⑨ 위첨자·아래첨자: 글자 칸에 평문 Sm3·m3·화학식 숫자(NH3·H2S…)·RRFavg가 남지 않았는가, 예시 이름이 오설록인가
 # 원본과 정리본은 파일 이름 앞부분(확장자·'labtest-' 뺀 것)으로 짝짓는다.
 import sys, os, re, glob, subprocess, warnings, zipfile
@@ -140,7 +140,7 @@ for f in files:
         v = ws.cell(r1, c).value
         if isinstance(v, str) and re.sub(r'\s', '', v) in SIGN_WORDS:
             a, _, z, _ = M.get((r1, c), (c, r1, c, r1))
-            sign.append(sum(px(col_w(ws, k)) for k in range(a, z + 1)))
+            sign.append(sum(int(col_w(ws, k) * 8 + 0.5) for k in range(a, z + 1)))   # 엑셀 화면 너비(px) = trunc(8w+0.5), 여러 열 서명 칸도 같아야 함
     tot = sum(px(col_w(ws, c)) for c in range(c1, c2 + 1))
     ps, pm = ws.page_setup, ws.page_margins
     fit = ws.sheet_properties.pageSetUpPr.fitToPage if ws.sheet_properties.pageSetUpPr else False
@@ -151,8 +151,8 @@ for f in files:
     if len(sign) < 2:
         bad(form, '①', '서명란(담당·기술책임자)을 찾지 못함')
     for w in sign:
-        if w != px(SIGN_W):
-            bad(form, '①', f'서명 칸 너비 {w}px (기준 {px(SIGN_W)}px)')
+        if w != int(SIGN_W * 8 + 0.5):
+            bad(form, '①', f'서명 칸 너비 {w}px (기준 {int(SIGN_W * 8 + 0.5)}px)')
     if abs(row['h1'] - ROW1) > .01 or abs(row['h2'] - ROW2) > .01:
         bad(form, '①', f'서명란 줄 높이 {row["h1"]}/{row["h2"]}pt (기준 {ROW1}/{ROW2})')
     if tot != TOTAL_PX:
@@ -181,7 +181,7 @@ for f in files:
             if top <= b < bot:
                 bad(form, '②', f'병합 칸 {CL(a)}{top}:{CL(z)}{bot} 가 쪽 사이로 잘림')
     for a, b in zip(cuts, cuts[1:]):
-        h = sum(row_h(ws, r) for r in range(a + 1, b + 1))
+        h = sum(row_h(ws, r) for r in range(a + 1, b + 1) if not ws.row_dimensions[r].hidden)   # 숨긴 줄은 인쇄 안 됨
         if h > PAGE_PT + 0.5:
             bad(form, '②', f'{a + 1}~{b}행 높이 {h:.1f}pt > 한 쪽 {PAGE_PT:.1f}pt → 엑셀이 중간에서 자동으로 나눔')
 
@@ -368,6 +368,33 @@ for f in files:
                         cx0, cy0, cy1 = G.x(c), G.y(r), G.y(r + 1)
                         if x1 > cx0 + 2 and y1 > cy0 + 2 and y0 < cy1 - 2 and x0 < G.x(c2 + 1):
                             bad(form, '⑧', f'수식이 기호 설명 {CL(c)}{r}과 겹침')
+
+        # 사진(그림)이 글자를 가리지 않는가: 사진 상자와 글자가 찍히는 자리(정렬·글자 폭으로 추정)가 겹치면 문제
+        # (v2.3.2 재검증: 사이안화수소 14번 메모가 pH 시험지 사진 밑에 들어감). 계산식·기호 설명 그림은 뺌
+        for i, a in enumerate(LR._anchors(bk.text(part))):
+            ax = a.group(0)
+            if '<xdr:pic>' not in ax or re.search(r'name="(계산식|기호 설명)', ax):
+                continue
+            px0, py0, px1, py1 = before[i]
+            for row_ in ws.iter_rows(min_row=r1, max_row=r2, min_col=c1, max_col=c2):
+                for cell in row_:
+                    v = cell.value
+                    if type(cell).__name__ == 'MergedCell' or not isinstance(v, str) or not v.strip() or v.startswith('='):
+                        continue
+                    ca, ct, cz, cb = M.get((cell.row, cell.column), (cell.column, cell.row, cell.column, cell.row))
+                    cx0, cx1, cy0, cy1 = G.x(ca), G.x(cz + 1), G.y(ct), G.y(cb + 1)
+                    if px1 <= cx0 or px0 >= cx1 or py1 <= cy0 or py0 >= cy1:
+                        continue
+                    sz = cell.font.sz or 11
+                    lines = [t for t in v.split('\n') if t.strip()] or [v]
+                    tw = min(cx1 - cx0 - 6, max(text_px(t.strip(), sz, bool(cell.font.b), False) for t in lines))
+                    hz = cell.alignment.horizontal
+                    tx0 = cx0 + 3 if hz in (None, 'general', 'left', 'justify', 'distributed') else (cx1 - 3 - tw if hz == 'right' else (cx0 + cx1 - tw) / 2)
+                    th = min(cy1 - cy0, len(lines) * sz * 1.45 * 96 / 72)
+                    ty0 = cy0 if cell.alignment.vertical == 'top' else (cy1 - th if cell.alignment.vertical == 'bottom' else (cy0 + cy1 - th) / 2)
+                    ox = max(0, min(px1, tx0 + tw) - max(px0, tx0)); oy = max(0, min(py1, ty0 + th) - max(py0, ty0))
+                    if ox * oy > 0.2 * tw * th:
+                        bad(form, '⑧', f'사진이 글자 {cell.coordinate} "{v.strip()[:12]}"의 {ox * oy / (tw * th):.0%}를 가림')
 
     # ⑥ 문서번호: 기록부 시트(A1이 "시험기록부")는 바닥글에 있고, 로우데이터·계산과정 시트에는 없어야 한다
     is_form_ws = lambda s: re.sub(r'\s', '', str(s['A1'].value or '')).startswith('시험기록부')

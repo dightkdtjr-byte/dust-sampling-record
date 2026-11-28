@@ -217,6 +217,9 @@ def _freeze_anchors(dx, colpx, rowpt):
     return re.sub(r'<xdr:twoCellAnchor\b([^>]*)>(.*?)</xdr:twoCellAnchor>', size, dx, flags=re.S)
 
 
+MIN_SCALE = 0.595
+
+
 def fit_sheet(b, sheet, ws):
     """계산과정·검정곡선 같은 시트를 쪽에 꽉 차게: 표·차트 묶음이 갈라지지 않게 쪽을 나누고, 열 너비·줄 높이를 늘려 쪽을 채운다.
     배율·쪽 나눔은 숫자로 고정 (엑셀·LibreOffice가 따로 쪽을 나누지 않게)"""
@@ -324,7 +327,8 @@ def fit_sheet(b, sheet, ws):
             s = round(s_w * (1 - k * 0.01), 3)
             r_ = plan(land, s)
             if r_:
-                key = (len(r_[0]), -s)
+                # 글자가 너무 작아지지 않게: 배율 60 % 이상인 배치를 먼저 (PAHs 계산과정이 세로 한 쪽 41 %로 10pt 글자가 4pt로 찍히던 것)
+                key = (s < MIN_SCALE, len(r_[0]), -s)
                 if best is None or key < best[0]:
                     best = (key, land, s, r_)
     if best is None:
@@ -458,3 +462,83 @@ def trim_form_merges(b, sheet):
         if new:
             _set_styles(b, sheet, new)
     return [f'병합 칸을 인쇄 영역 안으로: {o}' for o in out]
+
+
+def _pic_boxes(b, sheet):
+    """시트 그림(사진)의 자리 [(from 열, from 줄, to 열, to 열 안 오프셋, to 줄)] — 0부터 센 열·줄 (twoCellAnchor 그림만)"""
+    x = b.sx(sheet)
+    d = re.search(r'<drawing r:id="([^"]+)"', x)
+    if not d:
+        return []
+    idx = list(b.sheets).index(sheet)
+    sp = b.sheet_part(sheet) if hasattr(b, 'sheet_part') else None
+    if sp is None:
+        wbx = b.text('xl/workbook.xml'); rels = b.text('xl/_rels/workbook.xml.rels')
+        rid = re.findall(r'<sheet [^>]*r:id="([^"]+)"', wbx)[idx]
+        t = re.search(rf'Id="{rid}"[^>]*Target="([^"]+)"', rels) or re.search(rf'Target="([^"]+)"[^>]*Id="{rid}"', rels)
+        sp = 'xl/' + t.group(1).lstrip('/').replace('xl/', '')
+    rp = sp.replace('worksheets/', 'worksheets/_rels/') + '.rels'
+    if rp not in b.parts:
+        return []
+    r = b.text(rp)
+    t2 = re.search(rf'Id="{d.group(1)}"[^>]*Target="([^"]+)"', r) or re.search(rf'Target="([^"]+)"[^>]*Id="{d.group(1)}"', r)
+    dp = 'xl/drawings/' + t2.group(1).split('/')[-1]
+    if dp not in b.parts:
+        return []
+    out = []
+    for m in re.finditer(r'<xdr:twoCellAnchor\b.*?</xdr:twoCellAnchor>', b.text(dp), re.S):
+        a = m.group(0)
+        if '<xdr:pic>' not in a:
+            continue
+        fr = re.search(r'<xdr:from><xdr:col>(\d+)</xdr:col><xdr:colOff>-?\d+</xdr:colOff><xdr:row>(\d+)</xdr:row>', a)
+        to = re.search(r'<xdr:to><xdr:col>(\d+)</xdr:col><xdr:colOff>(-?\d+)</xdr:colOff><xdr:row>(\d+)</xdr:row>', a)
+        if fr and to:
+            out.append((int(fr.group(1)), int(fr.group(2)), int(to.group(1)), int(to.group(2)), int(to.group(3))))
+    return out
+
+
+def text_beside_picture(b, sheet, ws):
+    """기록부: 글자가 든 병합 칸 안에 사진이 들어 있으면(사진이 병합 칸 왼쪽 끝이 아닌 곳에서 시작) 병합 칸을 사진 자리와 글자 자리로
+    나눠 글자가 사진 오른쪽에 찍히게 한다. 원본은 글자 앞에 띄어쓰기를 잔뜩 넣어 사진 오른쪽으로 밀었는데, 띄어쓰기를 정리하면서
+    글자가 사진 밑으로 들어갔다 (사이안화수소 14번 메모, v2.3.2 재검증). 사이 테두리는 그리지 않는다"""
+    from openpyxl.utils import range_boundaries, get_column_letter as CL
+    from form_style import Styles, _set_styles, _cell_style
+    pics = _pic_boxes(b, sheet)
+    if not pics:
+        return []
+    x = b.sx(sheet); out = []
+    for mm in re.finditer(r'<mergeCell ref="([A-Z]+\d+:[A-Z]+\d+)"/>', x):
+        c1, r1, c2, r2 = range_boundaries(mm.group(1))
+        v = ws.cell(r1, c1).value
+        if not (isinstance(v, str) and v.strip() and not v.startswith('=')):
+            continue
+        for fc, fr, tc, toff, tr in pics:
+            if not (r1 - 1 <= fr and tr <= r2 - 1 and c1 - 1 < fc and tc <= c2 - 1):
+                continue
+            pc = tc + 1 if toff > 0 else tc            # 사진이 끝나는 열 (1부터)
+            if pc >= c2 or sum((ws.column_dimensions[CL(k)].width or 9) for k in range(pc + 1, c2 + 1)) < 25:
+                continue
+            new_txt = f'{CL(pc + 1)}{r1}:{CL(c2)}{r2}'; new_pic = f'{CL(c1)}{r1}:{CL(pc)}{r2}'
+            x = x.replace(mm.group(0), f'<mergeCell ref="{new_pic}"/><mergeCell ref="{new_txt}"/>')
+            x = re.sub(r'<mergeCells count="\d+"', f'<mergeCells count="{len(re.findall(r"<mergeCell ref=", x))}"', x)
+            b.setsx(sheet, x)
+            S = Styles(b); xs = b.sx(sheet)
+            st0 = _cell_style(xs, f'{CL(c1)}{r1}', None, {}, c1)
+            bx = S.border_xml((re.search(r'borderId="(\d+)"', S.xf(st0)) or [0, '0'])[1])
+            cur = [(re.search(rf'<{n_} style="([^"]+)"', bx) or [0, None])[1] for n_ in ('left', 'right', 'top', 'bottom')]
+            # 좁아진 글자 칸에 맞춰 띄어쓰기 자리에서 줄을 나눔 (글자 맞춤 기준과 같게) + 줄바꿈
+            from std import px, text_px, style_with_wrap
+            from content_rules import split_lines, FIT
+            fnt = ws.cell(r1, c1).font
+            inner = (sum(px(ws.column_dimensions[CL(k)].width or 9) for k in range(pc + 1, c2 + 1)) - 6) * FIT
+            got = split_lines(' '.join(v.split()), inner, fnt.sz or 11, bool(fnt.b), lambda t, sz, bd: text_px(t, sz, bd, False))
+            nv = '\n'.join(got) if got else v
+            b.setv(sheet, f'{CL(c1)}{r1}', None)
+            b.setv(sheet, f'{CL(pc + 1)}{r1}', nv)
+            st1 = S.with_border(st0, (None, cur[1], cur[2], cur[3]))
+            if '\n' in nv:
+                st1 = style_with_wrap(b, st1)
+            _set_styles(b, sheet, {(r1, pc + 1): st1})
+            out.append(f'{sheet}!{mm.group(1)}: 사진({CL(fc + 1)}~{CL(pc)}열) 옆으로 글자 칸을 {new_txt}로 나눔')
+            break
+    return out

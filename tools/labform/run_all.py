@@ -176,6 +176,7 @@ def run(path):
     import raw_layout as RL
     for sheet, _ in forms:
         log += RL.trim_form_merges(b, sheet)
+        log += RL.text_beside_picture(b, sheet, load(b)[sheet])
     import equations as EQ                   # 계산식을 한 모양의 식 그림으로
     from openpyxl.utils import range_boundaries as _rb
     log += EQ.apply(b, path, [sh for sh, _ in forms], {sh: _rb(ar)[2] for sh, ar in forms}, load(b))

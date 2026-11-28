@@ -18,8 +18,10 @@ WORST_SCALE = 66              # 기록부 인쇄 배율(%) 고정. 너비 맞춤
 # 쪽 높이가 흔들린다 (엑셀에서 쪽 끝 표가 다음 쪽으로 밀림). 66 %로 고정하면 어느 프로그램에서도 너비가 한 쪽에 들어가고 쪽 높이가 같다
 PAGE_PT = (11.69 - MARGINS['top'] - MARGINS['bottom']) * 72 / (WORST_SCALE / 100) * 0.975  # 한 쪽에 들어가는 줄 높이 합(pt)
 DOCNO = re.compile(r'[A-Z]{2,6}-[A-Z]{1,4}-\d{1,3}-\d{1,3}')
-# 문서번호 칸: 칸 전체가 "■ MAMO-QP-14-01" 꼴 (시료명 "0629-TCW-#A1-DMDS-FB-1-1" 같은 것을 문서번호로 잘못 읽지 않게)
-DOCNO_CELL = re.compile(r'\s*■?\s*[A-Z]{2,6}-[A-Z]{1,4}-\d{1,3}-\d{1,3}\s*')
+# 문서번호 칸: 칸 전체가 "■ MAMO-QP-14-01" 꼴 (시료명 "0629-TCW-#A1-DMDS-FB-1-1" 같은 것을 문서번호로 잘못 읽지 않게).
+# ■가 반드시 있어야 함: 19개 원본의 문서번호 칸은 모두 ■로 시작하고, ■ 없는 시약 lot 번호 "IC-MAN-04-1"(염화수소·플루오린·브로민)을
+# 문서번호로 읽어 지우던 것을 막음 (v2.3.2 재검증)
+DOCNO_CELL = re.compile(r'\s*■\s*[A-Z]{2,6}-[A-Z]{1,4}-\d{1,3}-\d{1,3}\s*')
 is_docno = lambda v: isinstance(v, str) and DOCNO_CELL.fullmatch(v) is not None
 
 px = lambda w: int(w * MDW + 5)
@@ -94,6 +96,8 @@ class Layout:
         dflt_h = ws.sheet_format.defaultRowHeight or 13.5
         self.h = {r: (ws.row_dimensions[r].height if ws.row_dimensions[r].height is not None else dflt_h) for r in range(r1, r2 + 1)}
         self.h0 = dict(self.h)
+        # 숨긴 줄은 인쇄되지 않으므로 쪽 높이 합에서 뺀다 (VOCs 요약 37~40행: 전에는 세어서 반쯤 빈 두 쪽으로 나뉨)
+        self.hidden = {r for r in range(r1, r2 + 1) if ws.row_dimensions[r].hidden}
         self.merge = {}
         self.merges = []
         for m in ws.merged_cells.ranges:
@@ -138,8 +142,9 @@ class Layout:
             if a == z:
                 newpx[a] = target
             else:
-                # 여러 열을 합친 서명 칸: 합이 한 칸짜리 서명 칸과 같은 px이 되게 나눈다
-                want = px(SIGN_W)
+                # 여러 열을 합친 서명 칸: 엑셀에서 보이는 너비가 한 칸짜리 서명 칸과 같게 나눈다. px()는 열마다 여백 5점을 더한 값이라
+                # (엑셀 화면 너비 = trunc(8w+0.5) = px − 5) 열 수만큼 5점씩 더 준다 (전에는 두 열짜리가 5점 좁았음: 135 대 140)
+                want = px(SIGN_W) + 5 * (z - a)
                 parts = [max(12, round(want * self.w0[c] / tot)) for c in range(a, z + 1)]
                 parts[-1] += want - sum(parts)
                 for c, p in zip(range(a, z + 1), parts):
@@ -207,10 +212,22 @@ class Layout:
     # ── ④ 쪽 나누기 ──
     def row_empty(self, r):
         # 여러 줄에 걸친 병합 칸에 글자가 있으면 그 줄들은 빈 줄이 아니다 (줄이면 병합 칸 글자가 잘림: VOCs 기기 조건 D16:J19)
+        # 단, "(여 백)" 표시만 든 병합 칸(남은 칸이 비어 있다는 표시)은 빈 자리로 본다: 줄여도 표시는 남음 (중금속 7종 26~28행)
         if not hasattr(self, '_text_rows'):
             self._text_rows = {q for (c0, top, c1_, bot) in self.merges if bot > top and self.ws.cell(top, c0).value not in (None, '')
+                               and re.sub(r'\s', '', str(self.ws.cell(top, c0).value)) != '(여백)'
                                for q in range(top, bot + 1)}
+        if r not in self._text_rows and re.sub(r'\s', '', str(self.ws.cell(r, self.c1).value or '')) == '(여백)':
+            return True
         return r not in self._text_rows and all(self.ws.cell(r, c).value is None for c in range(self.c1, self.c2 + 1))
+
+    def yeobaek(self, r):
+        """(여 백) 표시가 든 줄 (줄일 수는 있지만 4pt까지 낮추면 표시가 잘림)"""
+        if not hasattr(self, '_yb_rows'):
+            self._yb_rows = {q for (c0, top, c1_, bot) in self.merges if re.sub(r'\s', '', str(self.ws.cell(top, c0).value or '')) == '(여백)'
+                             for q in range(top, bot + 1)}
+            self._yb_rows |= {q for q in range(self.r1, self.r2 + 1) if re.sub(r'\s', '', str(self.ws.cell(q, self.c1).value or '')) == '(여백)'}
+        return r in self._yb_rows
 
     def can_break_after(self, r):
         return not any(top <= r < bot for (_, top, _, bot) in self.merges)
@@ -230,7 +247,8 @@ class Layout:
 
     def paginate(self, hints):
         H = self.h
-        total = lambda a, b: sum(H[r] for r in range(a, b + 1))
+        hid = self.hidden
+        total = lambda a, b: sum(H[r] for r in range(a, b + 1) if r not in hid)
         starts = set(self.section_starts())
         # 번호 없는 회색 머리 줄(표 머리, 예: "시료명") 바로 뒤에서는 나누지 않는다: 머리 줄만 앞 쪽에 남고 자료가 다음 쪽으로 가면 안 됨
         # (자료 첫 줄의 세로 병합 머리 "흡수액"도 회색이라 항목 시작처럼 보인다)
@@ -259,7 +277,7 @@ class Layout:
             # 맨 끝 빈 줄(쓰는 칸)을 4pt까지 낮춰 얻는 자리
             room = 0.0
             for r in range(e_, a_, -1):
-                if not self.row_empty(r):
+                if not self.row_empty(r) or self.yeobaek(r):
                     break
                 room += H[r] - 4
             return room
@@ -272,7 +290,7 @@ class Layout:
             if over <= tail_room(a_, e_):
                 if not dry:
                     for r in range(e_, a_, -1):
-                        if over <= 0 or not self.row_empty(r):
+                        if over <= 0 or not self.row_empty(r) or self.yeobaek(r):
                             break
                         cut = min(over, H[r] - 4); H[r] = round(H[r] - cut, 2); over -= cut
                     self.notes.append(f'{a_}~{e_}행: 맨 끝 빈 줄 높이를 줄여 한 쪽에 넣음')
@@ -283,8 +301,8 @@ class Layout:
             if k not in fits:
                 fits[k] = fit_page(bpos[i] + 1, bpos[j], True)
             return fits[k]
-        INF = (10 ** 9, 0.0)
-        best = [INF] * len(bpos); prev = [None] * len(bpos); best[0] = (0, 0.0)
+        INF = (10 ** 9, 0, 0.0)
+        best = [INF] * len(bpos); prev = [None] * len(bpos); best[0] = (0, 0, 0.0)
         for j in range(1, len(bpos)):
             for i in range(j - 1, -1, -1):
                 if total(bpos[i] + 1, bpos[j]) > PAGE_PT * 1.25:
@@ -292,7 +310,9 @@ class Layout:
                 if best[i] == INF or not ok(i, j):
                     continue
                 fill = min(1.0, total(bpos[i] + 1, bpos[j]) / PAGE_PT)
-                cand_ = (best[i][0] + 1, best[i][1] + (1 - fill) ** 2)     # 마지막 쪽도 같은 무게: 거의 빈 마지막 쪽보다 고르게 찬 쪽들
+                # 같은 쪽 수면 번호 항목 안(새 표 머리 앞)에서 나누는 횟수가 적은 것, 그다음 고르게 찬 것 (중금속 14번 항목이 갈리던 것)
+                inside = 1 if (j < len(bpos) - 1 and not numrow1(bpos[j] + 1)) else 0
+                cand_ = (best[i][0] + 1, best[i][1] + inside, best[i][2] + (1 - fill) ** 2)     # 마지막 쪽도 같은 무게: 거의 빈 마지막 쪽보다 고르게 찬 쪽들
                 if cand_ < best[j]:
                     best[j] = cand_; prev[j] = i
         if best[-1] != INF:
@@ -327,7 +347,7 @@ class Layout:
                     # 넘치는 것이 맨 끝 빈 줄뿐이면 그 줄을 낮춘다 (빈 줄 하나만 다음 쪽으로 넘어가지 않게)
                     tail = []
                     for r in range(e, a, -1):
-                        if not self.row_empty(r):
+                        if not self.row_empty(r) or self.yeobaek(r):
                             break
                         tail.append(r)
                     over = total(a, e) - PAGE_PT
@@ -381,11 +401,12 @@ class Layout:
     def squeeze(self, a, e, dry=False):
         # 넘치는 만큼: 먼저 내용 없는 큰 줄(여백·그림 자리)을 35%까지, 그래도 모자라면 넉넉한 줄 전체를 3%까지 줄인다
         H = self.h
-        over = sum(H[r] for r in range(a, e + 1)) - PAGE_PT
+        hid = getattr(self, 'hidden', set())
+        over = sum(H[r] for r in range(a, e + 1) if r not in hid) - PAGE_PT
         if over <= 0:
             return True
         # 줄일 수 있는 빈 줄: 큰 빈 줄(45pt 이상) + 빈 줄이 3줄 이상 이어진 곳(차트·그림 자리)
-        emp = [r for r in range(a, e + 1) if self.row_empty(r)]
+        emp = [r for r in range(a, e + 1) if self.row_empty(r) and r not in hid]
         runs, cur_ = [], []
         for r in emp:
             if cur_ and r != cur_[-1] + 1:
@@ -397,7 +418,7 @@ class Layout:
         cand_ = {r for run in runs for r in run if len(run) >= 3} | {r for r in emp if H[r] >= 45}
         fill = sorted(cand_ - under)
         chart = sorted(cand_ & under)
-        loose = [r for r in range(a, e + 1) if r not in cand_ and H[r] >= 26 and r not in (self.r1, self.r1 + 1)
+        loose = [r for r in range(a, e + 1) if r not in cand_ and r not in hid and H[r] >= 26 and r not in (self.r1, self.r1 + 1)
                  and r not in getattr(self, 'tight', set())]   # 글자가 꽉 찬 줄은 줄이지 않는다
         steps = [(fill, 0.35, '빈 줄'), (chart, 0.15, '그림 자리 빈 줄'), (loose, 0.03, '줄 높이를 고르게')]
         if over > sum(sum(H[r] for r in rows) * k for rows, k, _ in steps):

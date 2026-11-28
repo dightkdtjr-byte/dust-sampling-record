@@ -228,7 +228,7 @@ def tidy_desc(d):
     d = d.replace('ug/mL', 'μg/mL').replace('mmH2O', 'mmH₂O').replace('(Cl-)', '(Cl⁻)').replace('mmHg)', 'mmHg)')
     d = re.sub(r'\b(S?m)3\b', lambda m: m.group(1) + '³', d)
     d = re.sub(r'\(\s+', '(', d); d = re.sub(r'\s+\)', ')', d)
-    d = re.sub(r'([가-힣])\(', r'\1 (', d)       # 괄호 앞 띄어쓰기
+    d = re.sub(r'([가-힣])\((?![^()]*\)[가-힣])', r'\1 (', d)       # 괄호 앞 띄어쓰기 (벤조(a)피렌처럼 괄호 뒤에 글자가 바로 이어지는 화학명은 그대로)
     d = d.replace('(sL)', '(L)').replace('1 atm)', '1 atm)')
     return d
 
@@ -311,7 +311,8 @@ def apply(b, path, sheets, print_cols, wb):
         # 4) 기호 설명: 칸 글자를 기호(식과 같은 조판)·콜론 맞춘 표 그림으로
         for cells, c1, c2 in _legend_spec(path, sheet):
             c2 = c2 or print_cols[sheet]
-            texts = [str(ws[ref].value or '') for ref in cells]
+            import names as NM                 # 물질 이름은 공정시험기준 표기로 (기록부 글자는 apply_master에서 바꾸는데 범례 그림은 여기서 굳어짐: 스틸렌 → 스타이렌)
+            texts = [NM.rename_text(str(ws[ref].value or ''), NM.pairs_for(path)) for ref in cells]
             if not any(t.strip() for t in texts):
                 continue
             rows = set()

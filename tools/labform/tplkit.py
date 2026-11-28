@@ -288,8 +288,11 @@ class Book:
         self.parts.pop('xl/calcChain.xml', None)
         ct = self.text('[Content_Types].xml')
         ct = re.sub(r'<Override[^>]*calcChain[^>]*/>', '', ct)
+        # (아직 어떤 시트가 가리키는 프린터 설정 — 기기 자료 시트처럼 손대지 않은 시트 — 은 남긴다: 지우면 끊어진 연결이 남음)
+        rels_txt = ' '.join(self.text(p) for p in self.parts if p.endswith('.rels'))
         for p in [p for p in self.parts if p.startswith('xl/printerSettings/')]:
-            self.parts.pop(p)
+            if p.split('/')[-1] not in rels_txt:
+                self.parts.pop(p)
         rels = self.text('xl/_rels/workbook.xml.rels')
         rels = re.sub(r'<Relationship\b[^>]*calcChain[^>]*/>', '', rels)
         self.put('xl/_rels/workbook.xml.rels', rels)

@@ -416,6 +416,9 @@ def apply(path, items, dst):
     SIG_LOG[:] = []
     cell_re = re.compile(r"(?:(?:'([^']+)'|([^\s!(),=<>&\"'+*/-]+))!)?\$?([A-Z]{1,3})\$?(\d+)(?![\d(])")
     R_CELLS = []        # 결과가 읽는 계산값 칸 (계산 자릿수가 정해진 뒤 앞선 반올림을 버림으로 바꾼다)
+    R_RANGE = []        # 결과가 범위로 읽는 칸 (예: 암모니아 전체 MAX(K21:L32)) — 박힌 버림 자릿수만 '기준' 참조로
+    range_re = re.compile(r"(?:(?:'([^']+)'|([^\s!(),=<>&\"'+*/-]+))!)?\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)")
+    from openpyxl.utils import column_index_from_string as CI, get_column_letter as GL
     for it in items:
         for c in it['compares']:
             R = c[0] if isinstance(c[0], str) else ''
@@ -423,6 +426,11 @@ def apply(path, items, dst):
                 sh = m.group(1) or m.group(2) or it['sheet']
                 if sh in b.sheets:
                     R_CELLS.append((sh, f'{m.group(3)}{m.group(4)}', it['item'], it['sheet']))
+            for m in range_re.finditer(R):
+                sh = m.group(1) or m.group(2) or it['sheet']
+                c1, r1, c2, r2 = CI(m.group(3)), int(m.group(4)), CI(m.group(5)), int(m.group(6))
+                if sh in b.sheets and (c2 - c1 + 1) * (r2 - r1 + 1) <= 200:
+                    R_RANGE += [(sh, f'{GL(cc)}{rr}', it['item'], it['sheet']) for cc in range(c1, c2 + 1) for rr in range(r1, r2 + 1)]
     # 한 줄 = (시트, 방법검출한계 칸) 묶음
     groups = []
     for it in items:
@@ -544,14 +552,21 @@ def apply(path, items, dst):
         if pa:
             log += align(b, sh, pa.split('!')[-1].replace('$', ''))
     FIX_LOG.extend(FF.post_apply(b, path))     # 표준산소 연결·산소 보정 규칙 등 마지막 손질 (link_o2 뒤)
-    SIG_LOG.extend(FF.sig_figs(b, path, rows, SHEET, COL))   # 시험 기초자료 유효숫자 표시 ('기준' L·M열)
-    SIG_LOG.extend(FF.value_sig_figs(b, path, rows, SHEET, COL, PERMITS))   # 측정값 유효숫자 표시 ('기준' N열)
     done = set()
     for sh, ref_, item, sheet in R_CELLS + [(sh, ref_, it_, s_) for (sh, ref_, it_, s_) in FF.o2_cells(b, path, R_CELLS)]:
         calc = next((r['calc'] for r in rows if r['item'] == item and r['sheet'] == sheet), None)
         if (sh, ref_) not in done and FF.strip_pre_rounding(b, sh, ref_, calc):
             FIX_LOG.append(f'{sh}!{ref_}: 결과가 읽는 계산값의 반올림을 계산 자릿수({calc}) 버림으로 (맺음은 결과 칸에서 한 번)')
         done.add((sh, ref_))
+    # 박힌 버림 자릿수 → '기준' 계산 자릿수 참조 (자릿수를 바꾸면 따라가게, v2.3.2 재검증)
+    path_cells = R_CELLS + R_RANGE
+    path_cells += FF.hop_cells(b, path_cells, SHEET)
+    rowof = lambda item, sheet: next((r['row'] for r in rows if r['item'] == item and r['sheet'] == sheet), None)
+    path_rows = [(sh, ref_, rowof(it_, s_)) for sh, ref_, it_, s_ in path_cells if rowof(it_, s_)]
+    FIX_LOG.extend(FF.dyn_digits(b, path_rows, SHEET, COL))
+    FIX_LOG.extend(FF.helper_digits(b, path, rows, SHEET, COL))
+    SIG_LOG.extend(FF.sig_figs(b, path, rows, SHEET, COL))   # 시험 기초자료 유효숫자 표시 ('기준' L·M열)
+    SIG_LOG.extend(FF.value_sig_figs(b, path, rows, SHEET, COL, PERMITS, path_rows))   # 측정값 유효숫자 표시 ('기준' N열)
     b.finish(dst)
     return rows, log
 
@@ -563,8 +578,9 @@ if __name__ == '__main__':
     import names as NM
     TITLES.update(NM.official_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work', 'ref_zip')))
     rp = os.path.join(os.path.dirname(os.path.abspath(master)), 'ref_rules.json')
-    if os.path.exists(rp):
-        REFS.update(json.load(open(rp, encoding='utf8')))
+    if not os.path.exists(rp):     # 없으면 원문 대조 수정(자릿수·단위·시험방법 버전)이 조용히 빠진다 (v2.3.2 재검증에서 발견)
+        sys.exit(f'!! {rp} 없음: 원문 대조 규칙 파일을 master.json과 같은 폴더에 두세요 (verify_round.sh처럼 work/ref_rules.json 복사)')
+    REFS.update(json.load(open(rp, encoding='utf8')))
     os.makedirs(dst, exist_ok=True)
     import extract_master as EM
     allrows = []
