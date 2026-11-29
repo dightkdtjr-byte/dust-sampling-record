@@ -399,6 +399,18 @@ def _join_parts(parts, inner, size, bold, measure, out, text):
     return lines
 
 
+ENDINGS = ('를', '을', '이', '가', '는', '은', '의', '에', '에서', '으로', '로', '와', '과', '도', '만', '한다', '하다', '한', '하여', '된다', '함', '됨', '임')
+
+
+def join_breaks(v):
+    """한글 사이 줄바꿈: 뒤 조각이 조사·어미(를·을·한다…)면 앞 낱말에 붙이고(원본 "이\n를", "사용\n한다."), 아니면 띄어쓰기로
+    (v2.3.2 3차 재검증: "표준산소적용\n총 Hg"가 "적용총"으로 붙던 것)"""
+    def rep(m):
+        nxt = re.match(r'[가-힣]+', v[m.end():]).group(0)
+        return '' if nxt in ENDINGS else ' '
+    return re.sub(r'(?<=[가-힣])\n(?=[가-힣])', rep, v)
+
+
 def fit_cells(lay):
     """Layout의 열 너비·줄 높이로 글자가 칸에 들어가게 한다. 줄바꿈을 켜야 하는 칸 목록을 돌려준다."""
     from std import px, text_px, is_docno
@@ -428,9 +440,13 @@ def fit_cells(lay):
                     tv = ws.parent[s2][f'{m_.group(3)}{m_.group(4)}'].value
                     # 줄글(띄어쓰기·줄바꿈 있음)이 칸보다 길 때만 그 글자로 줄 높이를 잡는다. 시료명 같은 한 덩어리나 칸에 들어가는 글자는
                     # 다른 수식 칸처럼 "셀에 맞춤" (v2.3.2 재검증: 시료명 칸 28개의 셀에 맞춤이 빠져 양끝이 잘렸음)
-                    if (isinstance(tv, str) and tv.strip() and not tv.startswith('=') and re.search(r'[ \n]', tv.strip())
-                            and any(measure(t, cell.font.sz or 11, bool(cell.font.b)) > inner for t in tv.split('\n'))):
-                        v = tv; is_ref = True
+                    if isinstance(tv, str) and tv.strip() and not tv.startswith('=') and re.search(r'[ \n]', tv.strip()):
+                        sz_ = cell.font.sz or 11; bd_ = bool(cell.font.b)
+                        lines_ = split_lines(' '.join(join_breaks(tv).split()), inner, sz_, bd_, measure) or tv.split('\n')
+                        avail_ = sum(lay.h[k] for k in range(top, bot + 1))
+                        # 한 줄이 칸보다 길거나, 칸 너비로 나눈 줄 수가 칸 높이에 안 들어가면 그 글자로 줄 높이를 잡음 (암모니아 BA·전체 제조방법 7줄)
+                        if any(measure(t, sz_, bd_) > inner for t in tv.split('\n')) or len(lines_) * sz_ * LINE + 4 > avail_ + 0.5:
+                            v = tv; is_ref = True
             avail = sum(lay.h[k] for k in range(top, bot + 1))
             ref = f'{CL(c)}{r}'
             if not is_ref and (not isinstance(v, str) or v.startswith('=')):
@@ -443,6 +459,9 @@ def fit_cells(lay):
                     lay.notes.append(f'!! {ref} 넘쳐 보여야 할 칸에 셀에 맞춤이 켜져 있음')
                 if not text_spill and not cell.alignment.shrink_to_fit and not cell.alignment.wrap_text:
                     shrink[(r, c)] = True
+                elif (cell.alignment.wrap_text and not cell.alignment.shrink_to_fit and (cell.number_format or 'General') not in ('General', '@')
+                      and re.fullmatch(r'[#0.,?_ )\-]+', (cell.number_format or '').split(';')[0])):
+                    shrink[(r, c)] = True      # 숫자 형식 칸은 줄바꿈이 소용없어 ### 대신 셀에 맞춤 (황화수소 농도 K21)
                 continue
             if not v.strip():
                 continue
@@ -462,12 +481,12 @@ def fit_cells(lay):
                 continue
             else:
                 new_size = size
-                v = re.sub(r'(?<=[가-힣])\n(?=[가-힣])', '', v)     # 낱말 가운데의 줄바꿈("이\n를", "사용\n한다")은 이어 붙이고 다시 나눔
+                v = join_breaks(v)     # 낱말 가운데의 줄바꿈("이\n를", "사용\n한다")은 이어 붙이고, 낱말 사이 줄바꿈은 띄어쓰기로 바꿔 다시 나눔
                 got = split_lines(v, inner, new_size, bold, measure)
                 one = ' '.join(v.split())
                 if got is None and top < bot and hpx > inner * 2 and measure(one, size, bold) <= (hpx - 6) * FIT and not is_ref:
                     rotate[(r, c)] = True
-                    if one != v:
+                    if one != cell.value and not is_ref:      # 원래 값과 견줌 (줄바꿈이 남아 줄바꿈 꺼진 세로 칸에서 낱말이 붙던 것)
                         b.setv(sheet, ref, one)
                     lay.notes.append(f'{ref} "{one[:12]}" 좁고 긴 칸이라 90° 돌려 세로로')
                     continue
@@ -539,7 +558,7 @@ def tidy_other(b, sheet):
                 a, z = M.get((cell.row, cell.column), (cell.column, cell.column))
                 inner = sum(wpx(k) for k in range(a, z + 1)) - 6
                 longest = max(text_px(t, cell.font.sz or 11, bool(cell.font.b), False) for t in v.split('\n'))
-                blocked = a != z or ws.cell(cell.row, z + 1).value is not None or (cell.row, z + 1) in inside
+                blocked = a != z or ws.cell(cell.row, z + 1).value is not None or (cell.row, z + 1) in inside or z >= ws.max_column
                 if longest > inner and blocked:
                     new[(cell.row, cell.column)] = S.with_shrink(_cell_style(s_xml, cell.coordinate, None, {}, cell.column)); ntext += 1
                 continue

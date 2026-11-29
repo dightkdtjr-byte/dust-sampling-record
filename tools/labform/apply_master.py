@@ -567,8 +567,10 @@ def apply(path, items, dst):
     path_rows = [(sh, ref_, rowof(it_, s_)) for sh, ref_, it_, s_ in path_cells if rowof(it_, s_)]
     FIX_LOG.extend(FF.dyn_digits(b, path_rows, SHEET, COL))
     r_rows = [(sh, ref_, rowof(it_, s_)) for sh, ref_, it_, s_ in R_CELLS if rowof(it_, s_)]
-    FIX_LOG.extend(FF.trunc_value_cells(b, r_rows, SHEET, COL))
+    tlog, tdone = FF.trunc_value_cells(b, r_rows, SHEET, COL, extra=FF.trunc_extra(b, path, rows), rows=rows, share=path_rows)
+    FIX_LOG.extend(tlog)
     hlog, hcells = FF.helper_digits(b, path, rows, SHEET, COL)
+    hcells += tdone
     FIX_LOG.extend(hlog); path_rows += hcells
     SIG_LOG.extend(FF.sig_figs(b, path, rows, SHEET, COL))   # 시험 기초자료 유효숫자 표시 ('기준' L·M열)
     SIG_LOG.extend(FF.value_sig_figs(b, path, rows, SHEET, COL, PERMITS, path_rows, r_rows + hcells))   # 측정값 유효숫자 표시 ('기준' N열)

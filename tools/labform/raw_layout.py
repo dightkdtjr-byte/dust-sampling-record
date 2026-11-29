@@ -396,6 +396,21 @@ def fit_sheet(b, sheet, ws):
     x = x.replace('<pageMargins', '<printOptions horizontalCentered="1"' + (' verticalCentered="1"' if one else '') + '/><pageMargins', 1)
     b.setsx(sheet, x)
     b.print_area(sheet, f'{CL(c1)}{r1}:{CL(c2)}{r2}')
+    # 인쇄 영역 마지막 열의 글자 칸이 칸보다 길면 셀에 맞춤 (오른쪽 빈칸으로 넘쳐도 인쇄 영역 밖이라 잘림: PAHs 계산과정 N4)
+    from std import text_px
+    from form_style import Styles, _set_styles, _cell_style
+    S_ = Styles(b); xs = b.sx(sheet); new_ = {}
+    cwf = col_widths(b.sx(sheet))
+    mcover = {(r_, c_) for g in ws.merged_cells.ranges for r_ in range(g.min_row, g.max_row + 1) for c_ in range(g.min_col, g.max_col + 1)}
+    for rr in range(r1, r2 + 1):
+        cell = ws.cell(rr, c2); v = cell.value
+        if not (isinstance(v, str) and v.strip() and not v.startswith('=')) or cell.alignment.shrink_to_fit or cell.alignment.wrap_text or (rr, c2) in mcover:
+            continue
+        w_ = int((cwf[0].get(c2, (cwf[1], False))[0] or 9) * 8) - 6
+        if max(text_px(t, cell.font.sz or 11, bool(cell.font.b), False) for t in v.split('\n')) > w_:
+            new_[(rr, c2)] = S_.with_shrink(_cell_style(xs, f'{CL(c2)}{rr}', None, {}, c2))
+    if new_:
+        _set_styles(b, sheet, new_)
     if titles:
         _print_titles(b, sheet, titles)
     return f'{sheet}: {"가로" if land else "세로"} {len(pages)}쪽, 배율 {int(s * 100)}%, 표 묶음 {len(blocks)}개를 쪽 사이에서 가르지 않음, 너비 ×{fw:.2f}' + (f', 머리 줄 {titles}행 쪽마다 반복' if titles else '')
