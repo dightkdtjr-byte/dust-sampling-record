@@ -50,7 +50,7 @@ def case():
     f = '시험기록부_사이안화수소.xlsx'; V, t, Pa, g = gas(); fbv = [round(U(0, 0.02), 4) for _ in range(3)]; sv = [round(U(0.03, 0.9), 4) for _ in range(3)]
     put(f, '계산과정', {**{f'B{3 + i}': fbv[i] for i in range(3)}, **{f'B{6 + i}': sv[i] for i in range(3)}, 'M3': V, 'L3': t, 'I3': Pa, 'J3': g})
     E.append((f, '시험기록부', (mean(sv) - mean(fbv)) * 25 * 10 / Vs(V, t, Pa, g / 13.6) * 22.4 / 26.017))
-    # 황화수소 (ES 01310.1): 0.698 × (a−b) × 1000/Vs, a = 농도(mg/L) × 0.02 L × (200/20)
+    # 황화수소 (ES 01310.1d 식 7): 0.698 × (a−b) × 10 × 1000/Vs, a = 농도(mg/L) × 0.02 L (분취 20 mL), 10 = 200/20
     f = '시험기록부_황화수소.xlsx'; V, t, Pa, g = gas(); fbv = [round(U(0, 0.01), 4) for _ in range(3)]; sv = [round(U(0.02, 0.8), 4) for _ in range(3)]; s, m = o2()
     put(f, '계산과정', {**{f'B{3 + i}': fbv[i] for i in range(3)}, **{f'B{6 + i}': sv[i] for i in range(3)}, 'K3': V, 'J3': t, 'G3': Pa, 'H3': g, 'M3': s, 'N3': m})
     E.append((f, '시험기록부', corr(0.698 * (mean(sv) - mean(fbv)) * 0.02 * 10 * 1000 / Vs(V, t, Pa, g / 13.6), s, m)))

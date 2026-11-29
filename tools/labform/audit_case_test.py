@@ -178,7 +178,7 @@ for sh, row, args in (('시험기록부 (H2O2)', 2, ('F13', 'F10', 'N10', 'O10',
 x = nh3x('nh3_e4', 'F7', 'F4', 'N4', 'O4', 'P4')
 chk('암모니아 (전체) 보정값 = 자기 계산 자릿수(4)로 한 번 버림', nv('nh3_e4', '시험기록부 (전체)', 'K24'), trunc(x, 4))
 c = lambda r: nv('h2s_o2', '계산과정', r)
-x = 0.698 * (c('E6') - c('E3')) * 1000 / c('L3') * (21 - c('M3')) / (21 - c('N3'))
+x = 0.698 * (c('E6') - c('E3')) * 10 * 1000 / c('L3') * (21 - c('M3')) / (21 - c('N3'))   # 원문 식 7 (E열 = 분취 20 mL 속 질량)
 E, F = nv('h2s_o2', '기준', 'E2'), nv('h2s_o2', '기준', 'F2')
 got = str(nv('h2s_o2', None, 'D17'))
 chk('황화수소 산소 보정 결과 (버림 한 번)', got.split('(')[0].strip().split(' ')[0] if got != '불검출' else got, str(r_half(trunc(x, E), F)) if float(r_half(trunc(x, E), F)) >= float(nv('h2s_o2', '기준', 'G2') or 0) else '불검출')

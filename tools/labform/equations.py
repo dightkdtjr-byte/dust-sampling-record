@@ -25,7 +25,8 @@ TEX = {
     'nh3': r'C = \dfrac{(a - b) \times 25}{V_s}',
     'h2s': r'C = \dfrac{(a - b) \times 0.698 \times V\!/20 \times 1000}{V_s}',
     'phenol': T('페놀화합물 농도 (ppm)') + r'\ = \dfrac{(a - b) \times 20 \times f}{V_s}',
-    'ald': T('알데하이드 농도 (ppm)') + r'\ = \dfrac{(A_a - A_b) \times V}{V_m \times \dfrac{P_a}{760} \times \dfrac{273}{273 + T_a}} \times \dfrac{22.4}{\mathit{MW}_a} \times B',
+    # ES 01501.1d 식 3 (V_m = 표준상태로 환산한 시료채취량 — 기록부 표·계산과정도 환산한 값을 씀). 원본 식은 V_m에 압력·온도 항을 또 곱해 그려져 있었음
+    'ald': T('알데하이드 농도 (ppm)') + r'\ = \dfrac{(A_a - A_b) \times V}{V_m} \times \dfrac{22.4}{\mathit{MW}_a} \times B',
     'hg': T('수은화합물 농도 (mg/Sm') + r'^3' + T(')') + r'\ = \dfrac{m_{\mathrm{(HCl)Hg}} + m_{\mathrm{(sol)Hg}}}{V_s} \times 10^{-3}',
     'hg_hcl': r'm_{\mathrm{(HCl)Hg}} = \left[\,\{C_{\mathrm{(HCl)Hg}} \times V_{\mathrm{f(HCl)}}\} - \{C_{\mathrm{(HCl\,bk)Hg}} \times V_{\mathrm{f(HCl\,bk)}}\}\,\right]',
     'hg_sol': r'm_{\mathrm{(sol)Hg}} = \left[\,\{C_{\mathrm{(sol)Hg}} \times V_{\mathrm{f(sol)}}\} - \{C_{\mathrm{(sol\,bk)Hg}} \times V_{\mathrm{f(sol\,bk)}}\}\,\right]',
@@ -215,6 +216,10 @@ SYM = {
 }
 
 
+# 식에서 뺀 기호의 설명 줄 (알데하이드: 원문 식 3에는 압력·온도 항이 없음)
+LEGEND_DROP = {'_아세트알데하이드': {'P_a', 'T_a'}, '_폼알데하이드': {'P_a', 'T_a'}, '_포름알데하이드': {'P_a', 'T_a'}}
+
+
 def _legend_spec(path, sheet):
     if _spec_for(path, sheet) is None:
         return []
@@ -321,6 +326,8 @@ def apply(b, path, sheets, print_cols, wb):
                 rows |= set(range(g.min_row, g.max_row + 1)) if g else {ws[ref].row}
             r1, r2 = min(rows), max(rows)
             entries = parse_legend('\n'.join(texts))
+            drop = next((v for k, v in LEGEND_DROP.items() if k in os.path.basename(path)), set())
+            entries = [e for e in entries if e[0] not in drop]
             wpx = sum(int((ws.column_dimensions[CL(c)].width or 9) * MDW) for c in range(c1, c2 + 1))
             maxw = int(wpx - 2 * PAD_X)
             lid = 'lg_' + hashlib.md5(json.dumps([entries, maxw], ensure_ascii=False).encode()).hexdigest()[:10]

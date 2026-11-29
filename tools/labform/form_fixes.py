@@ -1,6 +1,6 @@
 # 원본 기록부의 계산 수식 오류 고치기 (결과 수식 앞 단계). 독립 수식 감사(LibreOffice에 값을 넣어 재현)로 찾고,
 # 원본 파일·공정시험기준 원문으로 하나씩 확인한 것만 고친다. 각 항목에 근거를 적는다.
-import re, os
+import re, os, posixpath
 
 VOCS = ['Benzene', '1,3-Butadiene', 'Dichloromethane', 'Trichloroethylene', 'Tetrachloroethylene', '1,2-Dichloroethane',
         'Chloroform', 'Acrylonitrile', 'Styrene', 'Ethylbenzene', 'Carbon tetrachloride', 'VInyl chloride']
@@ -183,6 +183,7 @@ def post_apply(b, path):
                 log.append(f'{sh}: 표준산소가 없으면 보정 전 값의 큰 값 (원본은 MAX(…)="" 비교가 늘 거짓이라 0 → 불검출)')
     log += blank_rows(b, path)
     log += audit_fixes(b, path)
+    log += text_fixes(b, path)
     log += qa_fixes(b, path)
     log += zero_and_text(b)
     # 글자가 될 수 있는 칸(빈칸 "" 또는 "실측산소 입력")을 ROUND로 감싼 표시 칸: 숫자일 때만 맺고 아니면 그대로 (엑셀은 ROUND("")가 #VALUE!)
@@ -417,9 +418,23 @@ def audit_fixes(b, path):
                 if re.fullmatch(rf'=IF\(B{r}="","",B{r}\*C{r}\*D{r}\)', str(cs[f'E{r}'].value or '')):
                     note(_set(b, '계산과정', f'E{r}', f'=IF(B{r}="","",B{r}*{dilf(f"C{r}")}*D{r})'), '계산과정!E열', '희석배수 C가 비면 1, "2배"도 숫자로 (전에는 빈 칸이 0으로 곱해져 평균에 들어감)')
         if '황화수소' in base:
+            # ES 01310.1d 식 7: C = (a − b) × 10 × 0.698 / Vs, a·b = 정량에 쓴 20 mL 속 황화이온 질량, 10 = 200 mL / 20 mL.
+            # 원본은 D열에 0.2(= 0.02 L × 10)를 곱해 a에 10배가 이미 들어가 있고 농도 식에는 10이 없었음 → 결과는 같지만
+            # 기록부 표의 a·b(질량)와 계산식(V/20)으로 손계산하면 10배가 됨. 표의 a·b를 원문대로(농도 × 0.02 L), 10은 농도 식에서
             for r in range(3, 9):
                 if re.fullmatch(rf'=IF\(B{r}="","",B{r}\*0\.2\*C{r}\)', str(cs[f'D{r}'].value or '')):
-                    note(_set(b, '계산과정', f'D{r}', f'=IF(B{r}="","",B{r}*0.2*{dilf(f"C{r}")})'), '계산과정!D3:D8', '희석배수 C가 비면 1, "2배"도 숫자로')
+                    note(_set(b, '계산과정', f'D{r}', f'=IF(B{r}="","",B{r}*0.02*{dilf(f"C{r}")})'), '계산과정!D3:D8',
+                         '분취 20 mL 속 질량 a = 농도 × 0.02 L × 희석배수 (원문 식 7, 원본은 0.2로 10배가 미리 들어감). 희석배수 C가 비면 1, "2배"도 숫자로')
+            if str(cs['O6'].value or '') == '=0.698*(E6-E3)*1000/L3':
+                note(_set(b, '계산과정', 'O6', '=0.698*(E6-E3)*10*1000/L3'), '계산과정!O6', '10 = 전체 200 mL / 정량에 쓴 20 mL (원문 식 7의 V/20, 원본은 D열 0.2에 들어 있었음)')
+                # 기록부 표의 a·b(질량 mg)는 원본 서식이 소수 한 자리(0.0)라 원문대로 1/10이 된 값이 0.0으로만 보임 → 계산과정 D열과 같은 0.0000
+                rec = next((ws.title for ws in b.wb.worksheets if '시험기록부' in str(ws['A1'].value or '').replace(' ', '')), None)
+                if rec:
+                    for ref in ('D21', 'D22', 'D23', 'F21', 'H21'):
+                        c = b.wb[rec][ref]; st = b.style_of(rec, ref)
+                        if isinstance(c.value, str) and c.value.startswith('=') and st is not None and c.number_format == '0.0':
+                            b.setf(rec, ref, c.value[1:], style=b.style_with_format(st, '0.0000')); c.number_format = '0.0000'
+                            note(True, f'{rec}!{ref}', '질량 표시 0.0 → 0.0000 (분취 20 mL 속 질량, 값이 작아 0.0으로만 보이지 않게)')
         if '수은' in base:      # 분석하지 않은 반복(Hg ng 빈칸)은 평균에서 뺌 (사용자 결정 c, 원본은 0으로 평균에 들어감) + 희석배수
             for r in range(3, 15):
                 if re.fullmatch(rf'=(?:IFERROR\()?C{r}/D{r}\*E{r}(?:,""\))?', str(cs[f'F{r}'].value or '')):
@@ -520,6 +535,30 @@ def audit_fixes(b, path):
         if 'Cd' in v and not v.startswith('='):
             b.setv('베릴륨화합물', 'F20', v.replace('Cd', 'Be')); b.wb['베릴륨화합물']['F20'].value = v.replace('Cd', 'Be')
             note(True, '베릴륨화합물!F20', '머리글 "바탕시료 Cd 농도" → "Be" (D20만 고쳐져 있었음)')
+    # 중금속 금속 시트 기기 조작조건(D10)의 파장: 기기 자료(Raw data) 머리글의 실제 파장으로, 단위 Hz → nm
+    #   원본: 구리 Cu 327.393(기기는 324.752), 크로뮴·베릴륨은 다른 금속(Cu·Cd) 줄을 복사, 카드뮴 288.802(기기는 228.802), 일곱 시트 모두 단위 Hz
+    if '중금속' in base and W('Raw data'):
+        SYMS = {'구리': 'Cu', '납': 'Pb', '아연': 'Zn', '크로뮴': 'Cr', '크롬': 'Cr', '니켈': 'Ni', '카드뮴': 'Cd', '베릴륨': 'Be'}
+        wl = {}
+        for row in b.wb['Raw data'].iter_rows(max_row=60):
+            for c in row:
+                m = re.match(r'\s*([A-Z][a-z]?)\s+(\d{3}\.\d{1,3})\s*(?:\n|\(|$)', str(c.value or ''))
+                if m and '(IS)' not in str(c.value):
+                    wl.setdefault(m.group(1), m.group(2))
+        for sh in list(b.sheets):
+            sym = next((v for k, v in SYMS.items() if sh == k + '화합물'), None)
+            v = b.wb[sh]['D10'].value if sym else None
+            if not (sym and isinstance(v, str) and sym in wl):
+                continue
+            new = re.sub(r'(?m)^([A-Z][a-z]?)\s+\d{3}\.\d{1,3}\s*(?:Hz|nm)\s*$', f'{sym} {wl[sym]} nm', v, count=1)
+            if new != v:
+                b.setv(sh, 'D10', new); b.wb[sh]['D10'].value = new
+                old = re.search(r'(?m)^([A-Z][a-z]?\s+\d{3}\.\d{1,3}\s*(?:Hz|nm))\s*$', v)
+                note(True, f'{sh}!D10', f'파장 "{old.group(1) if old else "?"}" → "{sym} {wl[sym]} nm" (기기 자료 머리글의 파장, 단위 nm)')
+    # PAHs: 계산과정 B87(RE_STD 평균)이 시료 줄(78)과 빈 줄(81)까지 평균 (C87:F87은 79:80, 복사 오류, 원본부터. 결과에는 안 쓰이는 칸)
+    if 'PAHs' in base and W('계산과정') and str(b.wb['계산과정']['B87'].value or '') == '=IFERROR(AVERAGE(B78:B81),"")' \
+            and str(b.wb['계산과정']['C87'].value or '') == '=IFERROR(AVERAGE(C79:C80),"")':
+        note(_set(b, '계산과정', 'B87', '=IFERROR(AVERAGE(B79:B80),"")'), '계산과정!B87', 'RE_STD 평균 범위를 C87:F87과 같게 79:80 (원본은 78:81)')
     # PAHs: 계산과정 B8이 B16을 검사하고 B17을 돌려줌 (복사 오류, 원본부터)
     if 'PAHs' in base and W('계산과정'):
         v = str(b.wb['계산과정']['B8'].value or '')
@@ -1338,6 +1377,124 @@ def value_sig_figs(b, path, rows, SHEET='기준', COL=None, permits=None, path_c
         s = s[:m.start()] + cf + s[m.start():] if m else s.replace('</worksheet>', cf + '</worksheet>')
         b.setsx(ws.title, s)
         log.append(f'{ws.title}: 측정값 유효숫자 표시 {n}칸 (고정 소수 칸 {nfix}: 그 자리보다 안 줄임, 계산 자릿수 바닥 {npath}칸, 기준 {", ".join(str(x) for x in sorted({g[0] for g in groups}))}행 N열)')
+    return log
+
+
+# 글자·단위·차트 고치기 (값·계산은 그대로). 근거: 같은 파일 안의 자료(검정곡선 표·기기 자료 머리글·계산과정 단위)와 같은 꼴의 다른 기록부
+#   (파일 이름 정규식(옛 이름 포함), 시트, 칸, 바꿀 글자, 새 글자, 이유)
+TEXT_FIXES = [
+    ('암모니아', '시험기록부(BA)', 'D11', 'y = 0.4277x - 0.0069', 'y = 0.4277x + 0.0069', '상관식 절편 부호 (검정곡선 표로 다시 구하면 +0.0069)'),
+    ('암모니아', '시험기록부 (H2O2)', 'D11', '농도범위 : 0 ~ 1 μL/mL', '농도범위 : 0.1 ~ 1 μL/mL', '농도범위 = 표준 0.1~1 (상관식도 0 없이 6점)'),
+    ('암모니아', '시험기록부(BA)', 'D11', '농도범위 : 0 ~ 1 μL/mL', '농도범위 : 0.1 ~ 1 μL/mL', '농도범위 = 표준 0.1~1 (상관식도 0 없이 6점)'),
+    ('황화수소', '시험기록부', 'D11', '농도범위 : 0 ~ 1.0 mg/L', '농도범위 : 0.2 ~ 1.0 mg/L', '농도범위 = 표준 0.2~1.0 (상관식도 0 없이)'),
+    ('수은', '시험기록부', 'D11', 'Mercury 0.5 ng ~ 10 ng', 'Mercury 0.3 ng ~ 30 ng', '농도범위 = 검정곡선 표 0.3~30 ng'),
+    ('염화수소', '시험기록부', 'D20', '(mg/mL)', '(ug/mL)', '단위: 기기 값·계산과정·기호 설명이 ug/mL (브로민·플루오린과 같게)'),
+    ('염화수소', '시험기록부', 'F20', '(mg/mL)', '(ug/mL)', '단위 ug/mL'),
+    ('염화수소', '시험기록부', 'G20', '(mg/mL)', '(ug/mL)', '단위 ug/mL'),
+    ('브로민|브롬', '계산과정', 'H2', 'Vs (SL)', 'Vs (L)', '가스미터에서 읽은 부피 (표준상태는 N열, 염화수소·플루오린과 같게)'),
+    ('사이안화수소|시안화수소', '계산과정', 'B2', '사이안화수소\n농도', '사이안화 이온\n농도', '기기 값은 사이안화 이온(CN⁻) 농도 (식의 26.017 = CN⁻, 기록부·기호 설명도 CN⁻)'),
+    ('사이안화수소|시안화수소', '계산과정', 'E2', '시료 HCN 질량', '시료 CN- 질량', 'CN⁻ 질량'),
+    ('사이안화수소|시안화수소', '계산과정', 'F2', '평균시료 HCN 질량', '평균시료 CN- 질량', 'CN⁻ 질량'),
+    ('먼지', '계산과정', 'C2', '여지\n무게', '먼지\n무게', '채취 전후 무게 차 = 먼지 무게 (기록부·기호 설명 md = 먼지량)'),
+    ('PAHs', '시험기록부', 'F15', '(ng/m3)', '(ng/Sm3)', '표준상태 단위 (같은 표 H15·J15, 결과 ng/Sm3)'),
+    ('PAHs', '계산과정', 'G93', 'Conc.(ng/m3)', 'Conc.(ng/Sm3)', 'Vm(Sm3)로 나눈 값'),
+    ('CS2', '시험기록부-이황화탄소', 'U4', 'Conc.(ppb)', 'Conc.(ppm)', '표준 5.01 ppm 희석값 (검량선 표 F44 ppm)'),
+    ('이황화메틸', '시험기록부-이황화메틸', 'U15', '평균농도(ppm)', '평균농도(ppb)', '평균하는 S열이 ppb'),
+    ('알데하이드', '시험기록부', 'D10', '\n5) Detector', '\n7) Detector', '번호 5)가 두 번 → 7)'),
+] + [('중금속', f'{m}화합물', 'H20', '가스량(L)', '가스량(m3)', '값은 계산과정 C18 = m³ (1.05 m³, L로 읽으면 1000배 차이)')
+       for m in ('구리', '납', '아연', '크로뮴', '크롬', '니켈', '카드뮴', '베릴륨')]
+# 글자 오타 (기기 자료 시트 빼고 모든 시트)
+TYPOS = [('검정곡성', '검정곡선'), ('UV0Sis', 'UV-Vis')]
+# 차트 글자·계열 (파일 이름에 든 말, 차트가 놓인 시트, 바꿀 글자, 새 글자, 이유)
+CHART_FIXES = [
+    ('암모니아', '시험기록부(BA)', "'시험기록부 (H2O2)'!$", "'시험기록부(BA)'!$", 'BA 검정곡선 차트가 H2O2 시트 표준을 그림 (복사 흔적) → BA 표준'),
+    ('암모니아', '시험기록부(BA)', 'y = 0.4277x - 0.0069', 'y = 0.4277x + 0.0069', '추세선 글 절편 부호'),
+    ('암모니아', '시험기록부 (전체)', 'y = 0.4246x - 0.0009', 'y = 0.4253x - 0.0064', '추세선 글 = 그려진 표준의 회귀 (H2O2 상관식과 같음)'),
+    ('암모니아', '시험기록부 (전체)', 'R² = 0.9999', 'R² = 0.9997', '결정계수'),
+    ('암모니아', '*', 'Absorbence', 'Absorbance', '축 제목 오타'),
+    ('페놀', '시험기록부', 'y = 0.130 x - 0.010', 'y = 0.131 x - 0.010', '추세선 글 = 표준 회귀 (기울기 0.13056)'),
+    ('페놀', '시험기록부', 'R² = 0.995', 'R² = 0.994', '결정계수 0.99415'),
+    ('이황화메틸', '시험기록부-이황화메틸', 'Concentration(ppm)', 'Concentration(ppb)', 'x축 = ppb 표준 (S열)'),
+    ('플루오린|불소', '시험기록부', '<a:t>불소</a:t>', '<a:t>플루오린</a:t>', '차트 제목을 공정시험기준 표기로'),
+]
+
+
+def _charts_of(b, sheet):
+    """시트에 놓인 차트 파트들"""
+    sp = b.sheets[sheet]; rp = sp.replace('worksheets/', 'worksheets/_rels/') + '.rels'
+    out = []
+    for d in re.findall(r'Target="([^"]*drawings/drawing\d+\.xml)"', b.text(rp) if rp in b.parts else ''):
+        dp = posixpath.normpath(posixpath.join(posixpath.dirname(sp), d)); drp = dp.replace('drawings/', 'drawings/_rels/') + '.rels'
+        for c in re.findall(r'Target="([^"]*charts/chart\d+\.xml)"', b.text(drp) if drp in b.parts else ''):
+            out.append(posixpath.normpath(posixpath.join(posixpath.dirname(dp), c)))
+    return out
+
+
+def text_fixes(b, path):
+    from raw_layout import is_raw_paste
+    base = os.path.basename(path); log = []
+    for key, sh, ref, old, new, why in TEXT_FIXES:
+        if re.search(key, base) and sh in b.sheets:
+            v = b.wb[sh][ref].value
+            if isinstance(v, str) and not v.startswith('=') and old in v:
+                b.setv(sh, ref, v.replace(old, new, 1)); b.wb[sh][ref].value = v.replace(old, new, 1)
+                log.append(f'{sh}!{ref}: "{old}" → "{new}" ({why})')
+    for ws in b.wb.worksheets:
+        if is_raw_paste(ws):
+            continue
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if isinstance(v, str) and not v.startswith('=') and any(o in v for o, _ in TYPOS):
+                    w = v
+                    for o, n in TYPOS:
+                        w = w.replace(o, n)
+                    b.setv(ws.title, c.coordinate, w); c.value = w
+                    log.append(f'{ws.title}!{c.coordinate}: 오타 ' + ', '.join(f'{o}→{n}' for o, n in TYPOS if o in v))
+    for key, sh, old, new, why in CHART_FIXES:
+        if not re.search(key, base):
+            continue
+        for s2 in ([sh] if sh != '*' else list(b.sheets)):
+            if s2 not in b.sheets:
+                continue
+            for cp in _charts_of(b, s2):
+                x = b.text(cp)
+                if old in x:
+                    b.put(cp, x.replace(old, new)); log.append(f'{s2} 차트 {posixpath.basename(cp)}: "{old}" → "{new}" ({why})')
+    # 여러 물질 시트가 있는 기록부(중금속·VOCs): 물질 시트의 시험검사기간을 요약 시트와 같게 (요약 시트만 예시 값이 바뀌어
+    # 물질 시트 기간·시험기한이 요약과 달랐음: 중금속 6일 ↔ 2일, VOCs 9일 → 시험기한 4/13 ↔ 4/2)
+    lab = lambda v: re.sub(r'\s', '', str(v or '')) == '시험검사기간'
+    def period_cell(ws):
+        for row in ws.iter_rows(max_row=12):
+            for c in row:
+                if lab(c.value):
+                    return ws.cell(c.row, c.column + 1)
+    summ = next((t for t in b.sheets if t in ('시험기록부-금속화합물', '시험기록부-VOCs')), None)
+    if summ:
+        sc = period_cell(b.wb[summ])
+        for t in b.sheets:
+            if t == summ or t not in b.wb.sheetnames:      # 기준 시트는 XML에만 있음
+                continue
+            ws = b.wb[t]
+            if is_raw_paste(ws):
+                continue
+            pc = period_cell(ws)
+            if sc is None or pc is None or (isinstance(pc.value, str) and pc.value.startswith('=')):
+                continue
+            st = b.style_of(t, pc.coordinate)
+            f = f"'{summ}'!{sc.coordinate}"
+            b.setf(t, pc.coordinate, f, style=b.style_with_format(st, '0"일"') if st is not None else None); pc.value = '=' + f; pc.number_format = '0"일"'
+            log.append(f'{t}!{pc.coordinate}: 시험검사기간 = 요약 시트 {summ}!{sc.coordinate} (고정 값 {"6일" if "금속" in summ else "9일"}이 요약과 달랐음)')
+    # SOx: 공정시험기준 정량한계 칸이 숫자 0 → 기준 시트 값('-': 원문에 제시값 없음)
+    if 'SOx' in base and '기준' in b.sheets:      # 기준 시트(add_sheet)는 XML에만 있음: 줄 순서 황산화물·질소산화물·일산화탄소
+        rec = next((t for t in b.sheets if t.startswith('시험기록부-SOx')), None)
+        kx = b.sx('기준')
+        if rec:
+            for r0, row, want in ((18, 2, '황산화물'), (19, 3, '질소산화물'), (20, 4, '일산화탄소')):
+                c = b.wb[rec][f'J{r0}']; item = str(b.wb[rec][f'D{r0}'].value or '').strip()
+                if c.value == 0 and item == want and want in kx:
+                    _set(b, rec, f'J{r0}', f"='기준'!$H${row}")
+                    log.append(f'{rec}!J{r0}: 정량한계 0 → 기준 시트 {item} 값 (원문에 제시값 없음 "-")')
     return log
 
 
