@@ -48,6 +48,29 @@
   .loading.on { display:flex; }
   @media (max-width:560px) { .bar { padding:0 8px; gap:2px; overflow-x:auto; } .bar .mark { display:none; } .ver { display:none; } .hero { padding:20px; } .hero h1 { font-size:26px; } }
   @media (prefers-reduced-motion:reduce) { .card { transition:none; } }
+  /* 전체 설정 (배경·테마·계절: 성적서·시험기록부·처음 화면이 같이 따름) */
+  .setbtn { border:0; background:rgba(255,255,255,.12); color:#fff; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; flex:none; }
+  .setbtn:hover { background:rgba(255,255,255,.2); }
+  .homeset { position:fixed; top:14px; right:16px; z-index:5; border:1px solid var(--line); background:rgba(255,255,255,.9); color:var(--ink); padding:7px 14px; border-radius:999px;
+             font-size:13px; font-weight:700; box-shadow:var(--shadow); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .homeset:hover { background:#fff; }
+  body.app .homeset { display:none; }
+  .setbtn:focus-visible, .homeset:focus-visible, .opt:focus-visible, .sheet-x:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
+  .modal { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(20,28,34,.45); }
+  .modal.on { display:flex; }
+  .sheet { width:100%; max-width:540px; max-height:calc(100% - 32px); overflow:auto; background:var(--paper); color:var(--ink); border-radius:16px; box-shadow:0 24px 48px -20px rgba(20,28,34,.6); padding:20px 22px 22px; }
+  .sheet-h { display:flex; align-items:flex-start; gap:12px; margin-bottom:6px; }
+  .sheet-h h2 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.02em; }
+  .sheet-h p { margin:2px 0 0; color:var(--soft); font-size:13px; }
+  .sheet-x { margin-left:auto; border:1px solid var(--line-2); background:var(--paper); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700; }
+  .sgroup { margin-top:16px; }
+  .sgroup h3 { margin:0 0 8px; font-size:13.5px; font-weight:800; }
+  .opts { display:flex; flex-wrap:wrap; gap:6px; }
+  .opt { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line-2); background:var(--paper); border-radius:999px; padding:6px 13px; font-size:13px; font-weight:700; color:var(--ink-2); }
+  .opt:hover { border-color:rgba(42,57,68,.45); }
+  .opt[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .sw { width:18px; height:18px; border-radius:50%; border:1px solid rgba(42,57,68,.25); flex:none; }
+  .snote { margin:16px 0 0; color:var(--soft); font-size:12.5px; }
 </style>
 </head>
 <body>
@@ -56,8 +79,17 @@
   <button class="tab" data-go="" aria-current="true">처음 화면</button>
   <span id="tabs"></span>
   <span class="grow"></span>
+  <button class="setbtn" type="button" data-settings aria-haspopup="dialog">설정</button>
   <span class="ver">__BUILT__</span>
 </nav>
+<button class="homeset" type="button" data-settings aria-haspopup="dialog">설정</button>
+<div class="modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="sheet">
+  <div class="sheet-h"><div><h2 id="setTitle">설정</h2><p>처음 화면·성적서·시험기록부에 같이 적용</p></div><button class="sheet-x" type="button" id="setClose">닫기</button></div>
+  <div class="sgroup"><h3>배경</h3><div class="opts" role="group" aria-label="배경" data-k="sky"></div></div>
+  <div class="sgroup"><h3>테마</h3><div class="opts" role="group" aria-label="테마" data-k="skyTheme"></div></div>
+  <div class="sgroup"><h3>계절 <span style="font-weight:500;color:var(--soft)">(철마다 동물이 달라짐)</span></h3><div class="opts" role="group" aria-label="계절" data-k="skySeason"></div></div>
+  <p class="snote">이 브라우저에 저장됩니다.</p>
+</div></div>
 <div id="spSky" aria-hidden="true"></div>
 <div id="home" class="sp-menu"><main>
   <h1 class="brand" id="brand" aria-label="__TITLE__"></h1>
@@ -108,7 +140,40 @@ window.addEventListener('hashchange', show);
 show();
 let SCENE = null;
 try { if (window.StackpilotScene) SCENE = StackpilotScene.mount(document.getElementById('spSky'), { theme: 'basic', mode: 'auto', season: 'auto', scope: 'menu' }); } catch (e) {}
-try { if (window.SPWordmark) SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }   // 시간대·계절에 따라 바뀌는 풍경
+let WM = null;
+try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }   // 시간대·계절에 따라 바뀌는 풍경
+// ── 전체 설정: 배경(시간대)·테마·계절. 브라우저 저장 'suite-sky'에 두고, 각 프로그램은 읽기만 한다
+//    (같은 출처의 틀 안 프로그램에는 저장하는 순간 storage 이벤트가 가서 바로 바뀐다)
+const SKY_KEY = 'suite-sky', SKY_DEF = { sky: 'auto', skyTheme: 'basic', skySeason: 'auto' };
+const SKY_OPTS = {
+  sky: [['auto', '시간대에 따라 자동'], ['morning', '아침'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']],
+  skyTheme: (window.StackpilotScene && StackpilotScene.themes || [{ id: 'basic', label: '기본' }, { id: 'fog', label: '안개' }, { id: 'sepia', label: '세피아' }, { id: 'blueprint', label: '청사진' }]).map(t => [t.id, t.label]),
+  skySeason: [['auto', '날짜에 따라 자동'], ['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']],
+};
+function readSky() { let s = null; try { s = JSON.parse(localStorage.getItem(SKY_KEY) || 'null'); } catch (e) {} const k = Object.assign({}, SKY_DEF, s && typeof s === 'object' ? s : {});
+  for (const f in SKY_OPTS) if (!SKY_OPTS[f].some(o => o[0] === k[f])) k[f] = SKY_DEF[f]; return k; }
+function applyHomeSky() { const k = readSky(); try { if (SCENE) { SCENE.setTheme(k.skyTheme); SCENE.setMode(k.sky); SCENE.setSeason(k.skySeason); } if (WM && WM.redraw) WM.redraw(); } catch (e) {} }
+function renderSettings() {
+  const k = readSky(), now = SCENE && SCENE.time ? SCENE.time() : 'day';
+  document.querySelectorAll('#setModal .opts').forEach(box => { const f = box.dataset.k;
+    box.innerHTML = SKY_OPTS[f].map(([v, label]) => { let sw = '';
+      if (f === 'skyTheme' && window.StackpilotScene) { try { const t = StackpilotScene.theme(v, now); sw = `<span class="sw" style="background:linear-gradient(${t.sky[0]},${t.sky[1] || t.sky[0]})"></span>`; } catch (e) {} }
+      return `<button type="button" class="opt" data-v="${v}" aria-pressed="${k[f] === v}">${sw}${esc(label)}</button>`; }).join(''); });
+}
+let setOpener = null;
+function openSettings(btn) { setOpener = btn || null; renderSettings(); $('#setModal').classList.add('on'); const f = $('#setModal .opt[aria-pressed="true"]') || $('#setClose'); f.focus(); }
+function closeSettings() { $('#setModal').classList.remove('on'); if (setOpener) setOpener.focus(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-settings]'); if (b) { openSettings(b); return; }
+  if (e.target.id === 'setModal' || e.target.id === 'setClose') { closeSettings(); return; }
+  const o = e.target.closest('#setModal .opt'); if (!o) return;
+  const f = o.parentElement.dataset.k, v = o.dataset.v, k = readSky(); k[f] = v;
+  try { localStorage.setItem(SKY_KEY, JSON.stringify(k)); } catch (x) {}
+  applyHomeSky(); renderSettings(); const again = $(`#setModal .opts[data-k="${f}"] .opt[data-v="${v}"]`); if (again) again.focus();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#setModal').classList.contains('on')) closeSettings(); });
+window.addEventListener('storage', e => { if (e.key === SKY_KEY) applyHomeSky(); });
+applyHomeSky();
 </script>
 </body>
 </html>

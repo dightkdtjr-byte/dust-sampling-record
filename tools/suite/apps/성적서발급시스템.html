@@ -673,7 +673,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「데이터 파일로 저장」으로 백업하세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">2.2.1</b></div><div><span class="muted">만든 사람</span><b>Lee sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">2.2.2</b></div><div><span class="muted">만든 사람</span><b>Lee sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -3332,7 +3332,7 @@ let toastTimer;
 function toast(msg){ let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t);} t.textContent=msg; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.hidden=true;},2600); }
 
 /* ---------------- 저장소: db 캐퍼빌리티 → 없으면 브라우저 localStorage ---------------- */
-const DEFAULT_SETTINGS = { sky:'auto', labName:'', formCode:'■ MAMO-QP-20-01', issuePrefix:'MAMO-'+new Date().getFullYear()+'-', defaultClient:'수도권대기환경청 대기총량과', stdO2:15, remark:'방법검출한계 미만은 불검출로 표시', defaultTestDays:9, extraDays:2, holidays:[] };
+const DEFAULT_SETTINGS = { sky:'auto', skyTheme:'basic', skySeason:'auto', labName:'', formCode:'■ MAMO-QP-20-01', issuePrefix:'MAMO-'+new Date().getFullYear()+'-', defaultClient:'수도권대기환경청 대기총량과', stdO2:15, remark:'방법검출한계 미만은 불검출로 표시', defaultTestDays:9, extraDays:2, holidays:[] };
 const state = { reports:{}, permits:{}, master:null, settings:null, cur:null, curDirty:false, permitDraft:null, view:'reports' };
 const Store = {
   mode:'local', db:null, canWrite:true, listeners:{},
@@ -4719,14 +4719,23 @@ function mountSpSky(theme, mode, season){
   if(window.__spSky.getMode()!==mode) window.__spSky.setMode(mode);
   return window.__spSky;
 }
-function applySky(){ const st=settings(); const mode=(st.sky||'auto'); const theme=(st.skyTheme||'basic');
-  try{ const sc=mountSpSky(theme, mode, st.skySeason||'auto'); if(!sc) return; const t=sc.time(); const info=sc.info(); const root=document.documentElement;
+/* 통합 화면(LABVAULT) 안에서는 배경·테마·계절을 처음 화면 › 설정에서 함께 정한다 (브라우저 저장 'suite-sky', 여기서는 읽기만) */
+const IN_SUITE = location.href==='about:srcdoc';
+function suiteSky(){ try{ const s=JSON.parse(localStorage.getItem('suite-sky')||'null'); return s&&typeof s==='object'?s:null; }catch(e){ return null; } }
+function applySky(){ const st=settings(); let g=IN_SUITE?suiteSky():null;
+  if(IN_SUITE && !g && state.settings && ((st.sky||'auto')!=='auto' || (st.skyTheme||'basic')!=='basic' || (st.skySeason||'auto')!=='auto')){   // 예전에 성적서 설정에서 고른 풍경을 전체 설정으로 한 번 옮김
+    g={ sky:st.sky||'auto', skyTheme:st.skyTheme||'basic', skySeason:st.skySeason||'auto' }; try{ localStorage.setItem('suite-sky', JSON.stringify(g)); }catch(e){} }
+  const src=g||st; const mode=(src.sky||'auto'); const theme=(src.skyTheme||'basic');
+  try{ const sc=mountSpSky(theme, mode, src.skySeason||'auto'); if(!sc) return; const t=sc.time(); const info=sc.info(); const root=document.documentElement;
     root.dataset.sky = info.stars ? 'night' : t; root.dataset.skyTheme = theme;
     // 하늘 위에 바로 놓이는 글자(제목·설명)는 풍경의 글자 로고 색을 따라간다
     const lum=(hex)=>{ const m=String(hex||'').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? (0.299*parseInt(m[1],16)+0.587*parseInt(m[2],16)+0.114*parseInt(m[3],16)) : 255; }; const darkSky=lum(info.sky[0])<110;   // 어두운 하늘이면 밝은 글자
     root.style.setProperty('--ink-out', darkSky ? '#eef3ff' : info.wm.ink); root.style.setProperty('--muted-out', darkSky ? '#c3cde4' : info.wm.mid); root.style.setProperty('--sp-accent', info.wm.accent);
   }catch(e){ console.warn(e); } }
 applySky(); setInterval(applySky, 60*1000);
+window.addEventListener('storage', e=>{ if(e.key==='suite-sky') applySky(); });
+if(IN_SUITE){ const f=['s-sky','s-skyTheme','s-skySeason'].map(id=>{ const el=document.getElementById(id); return el && el.closest('.field'); }).filter(Boolean);
+  if(f.length){ f.forEach(x=>x.hidden=true); const n=document.createElement('div'); n.className='field wide'; n.innerHTML='<label>배경·테마·계절</label><p class="help" style="margin:2px 0 0">LABVAULT 처음 화면 › 설정에서 바꿉니다 (성적서·시험기록부 같이)</p>'; f[0].parentNode.insertBefore(n, f[0]); } }
 async function boot(){
   show(hashView()==='edit'?'home':hashView());
   await Store.init();

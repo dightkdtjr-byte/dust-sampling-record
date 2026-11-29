@@ -10,7 +10,7 @@
       "desc": "성적서 발급 · 관리대장",
       "color": "#9A4B36",
       "file": "apps/성적서발급시스템.html",
-      "version": "2.2.1"
+      "version": "2.2.2"
     },
     {
       "id": "labform",
