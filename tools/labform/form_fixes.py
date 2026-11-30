@@ -1698,13 +1698,14 @@ def consistency_fixes(b, path):
             if isinstance(d9, str) and d9.count('(') == d9.count(')') + 1 and d9.rstrip().endswith('5977B'):
                 b.setv(t, 'D9', d9.rstrip() + ')'); ws['D9'].value = d9.rstrip() + ')'
                 log.append(f'{t}!D9: 괄호 짝 ")"')
-    # ② 암모니아: BA·전체 시트의 인수 시각(F6)·시험검사기간(I7)을 H2O2 시트로, 전체 시트 방법바탕·정량한계·방법검출한계(H16·J16·K16)도 (같은 값을 따로 적음)
+    # ② 암모니아: BA·전체 시트의 인수 시각(F6)·시험검사기간(I7)을 H2O2 시트로 (같은 값을 따로 적음)
+    #    (전체 시트 방법바탕·정량한계·방법검출한계 H16·J16·K16은 기준 시트 시험 기초자료 줄로 따로 관리·유효숫자 표시하므로 연결하지 않음)
     #    H2O2 시트의 표준산소·실측산소(D16·E16)는 H2O2 줄(계산과정 O10·P10) (BA 줄 O4·P4를 보여 계산에 쓴 값과 다를 수 있었음)
     if '암모니아' in base:
         h = '시험기록부 (H2O2)'
         if h in b.wb.sheetnames:
             H = b.wb[h]
-            for t, refs in (('시험기록부(BA)', ('F6', 'I7')), ('시험기록부 (전체)', ('F6', 'I7', 'H16', 'J16', 'K16'))):
+            for t, refs in (('시험기록부(BA)', ('F6', 'I7')), ('시험기록부 (전체)', ('F6', 'I7'))):
                 if t not in b.wb.sheetnames:
                     continue
                 for ref in refs:
