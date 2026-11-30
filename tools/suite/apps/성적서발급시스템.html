@@ -2845,7 +2845,7 @@ const renderScene = (themeId, time, scope, opts) => {
         ws.getCell(`A${r}`).value = i + 1; ws.getCell(`A${r}`).font = { name: '맑은 고딕', size: 9, color: { argb: 'FF999999' } }; ws.getCell(`A${r}`).alignment = { horizontal: 'right', vertical: 'middle' };
         set(`B${r}`, it.name);
         set(`C${r}`, it.unit || '');
-        set(`D${r}`, numIfExact(it.dl));
+        set(`D${r}`, numIfExact(it.dlNote || it.dl));
         set(`E${r}`, numIfExact(it.limit));
         set(`F${r}`, formatResult(it.result, it.dl, it.digits, settings.roundMode));
         set(`G${r}`, it.method || '', F_SMALL);
@@ -2875,7 +2875,7 @@ const renderScene = (themeId, time, scope, opts) => {
       { header: '검출한계', key: 'dl', width: 10 }, { header: '허가배출기준', key: 'l', width: 14 }, { header: '입력값', key: 'v', width: 12 }, { header: '표기값', key: 'f', width: 12 },
       { header: '자릿수', key: 'g', width: 8 }, { header: '측정분석방법', key: 'm', width: 36 }, { header: '기기명', key: 'i', width: 14 },
     ];
-    pages.forEach((pg) => pg.items.forEach((it) => raw.addRow({ p: pg.no, d: fmtDateDots(pg.group.sampleDate), n: it.name, u: it.unit, dl: it.dl, l: it.limit, v: it.result, f: formatResult(it.result, it.dl, it.digits, settings.roundMode), g: digitsWord(it.digits), m: (it.method || '').replace(/\n/g, ' '), i: it.instrument })));
+    pages.forEach((pg) => pg.items.forEach((it) => raw.addRow({ p: pg.no, d: fmtDateDots(pg.group.sampleDate), n: it.name, u: it.unit, dl: it.dlNote || it.dl, l: it.limit, v: it.result, f: formatResult(it.result, it.dl, it.digits, settings.roundMode), g: digitsWord(it.digits), m: (it.method || '').replace(/\n/g, ' '), i: it.instrument })));
     raw.getRow(1).font = { bold: true };
     return wb;
   }
@@ -3099,7 +3099,7 @@ const renderScene = (themeId, time, scope, opts) => {
         const r = 13 + k, c = tp.cols;
         setV(`${c.name}${r}`, richName(it.name));
         setV(`${c.unit}${r}`, it.unit || '');
-        setN(`${c.dl}${r}`, numIfExact(it.dl));
+        setN(`${c.dl}${r}`, numIfExact(it.dlNote || it.dl));
         setN(`${c.limit}${r}`, numIfExact(it.limit));
         setN(`${c.result}${r}`, resultWithO2(it, o2m));
         setV(`${c.method}${r}`, it.method || '');
@@ -3197,7 +3197,7 @@ const renderScene = (themeId, time, scope, opts) => {
         (r.items || []).filter((it) => (it.pageId || (pages[0] && pages[0].id)) === pg.id).sort((a, b) => orderOf(a) - orderOf(b)).forEach((it) => {
           const rawNum = parseNum(it.result);
           const row = ws.addRow({ no: r.issueNo || '', stack: r.stackName || '', client: r.client || '', pg: pi + 1, sd: fmtDateDots(pg.sampleDate), ap: pg.analysisPeriod || '',
-            name: it.name, unit: it.unit || '', dl: numIfExact(it.dl), lim: numIfExact(it.limit), raw: isNaN(rawNum) ? (it.result || '') : rawNum,
+            name: it.name, unit: it.unit || '', dl: numIfExact(it.dlNote || it.dl), lim: numIfExact(it.limit), raw: isNaN(rawNum) ? (it.result || '') : rawNum,
             disp: formatResult(it.result, it.dl, it.digits), ex: exceedFlag(it.result, it.dl, it.limit), dg: digitsWord(it.digits), method: String(it.method || '').replace(/\n/g, ' '), inst: it.instrument || '' });
           if (row.getCell('ex').value === '초과') row.getCell('ex').font = { bold: true, color: { argb: 'FFB4232C' } };
         });
@@ -3940,6 +3940,9 @@ function applyStack(replace){
 //   단위가 다르면 검출한계·자릿수도 그 단위로 (같은 종류끼리만: ng·µg·mg/Sm³, ppb·ppm). 바꿀 수 없는 단위면 물질목록 단위 + 확인 표시
 // ES 01525.1a 결과 표시: ng/Sm³ 소수점 첫째 자리, mg/Sm³로 쓸 때는 소수점 셋째 자리 (사용자 결정: 원문 그대로)
 const UNIT_ALT = { bap: { 'ng/sm³': { dl: '3.2', digits: 1 }, 'mg/sm³': { dl: '0.000 003 2', digits: 3 } } };
+// 검출한계는 원문 단위 그대로 보임 (사용자 결정): 벤조(a)피렌은 결과를 mg/Sm³로 써도 검출한계 칸은 "3.2 ng/Sm³" (불검출 판정은 같은 단위로 바꾼 값으로)
+const DL_AS_ES = { bap: { text: '3.2 ng/Sm³', unit: 'ng/sm³' } };
+function dlNoteFor(m, unit){ const e = m && DL_AS_ES[m.id]; return e && unitKey(unit) !== e.unit ? e.text : ''; }
 const UNIT_FACTOR = { 'ng/sm³': [1e-6, 'm'], 'µg/sm³': [1e-3, 'm'], 'mg/sm³': [1, 'm'], 'ppb': [1e-3, 'v'], 'ppm': [1, 'v'] };
 function unitKey(u){ return String(u||'').replace(/\s/g,'').replace(/㎥/g,'m³').replace(/m3$/i,'m³').replace(/^(ug|μg|㎍)/i,'µg').replace(/^㎎/,'mg').replace(/^㎚g/,'ng').toLowerCase().replace(/\/m³$/,'/sm³'); }
 function fmtDlNum(x){
@@ -3948,7 +3951,7 @@ function fmtDlNum(x){
 }
 function unitFor(m, pi){
   const mu = (m && m.unit) || '', pu = (pi && pi.unit) || '';
-  const base = { unit: mu || pu, dl: m ? m.dl : '', digits: m ? m.digits : 1, check: '' };
+  const base = { unit: mu || pu, dl: m ? m.dl : '', digits: m ? m.digits : 1, check: '', dlNote: dlNoteFor(m, mu || pu) };
   if (!m || !pu || unitKey(pu) === unitKey(mu)) return base;
   const a = UNIT_FACTOR[unitKey(mu)], b = UNIT_FACTOR[unitKey(pu)];
   if (!a || !b || a[1] !== b[1]) return { ...base, check: `허가배출기준 단위(${pu})와 물질목록 단위(${mu})가 달라 물질목록 단위로 씀` };
@@ -3956,7 +3959,7 @@ function unitFor(m, pi){
   const n = Number(String(m.dl||'').replace(/\s/g,''));
   const dl = alt ? alt.dl : (String(m.dl||'').trim() === '' || isNaN(n) ? m.dl : fmtDlNum(n * a[0] / b[0]));
   const digits = alt ? alt.digits : Math.max(0, (Number(m.digits) || 0) + Math.round(Math.log10(b[0] / a[0])));
-  return { unit: pu, dl, digits, check: '' };
+  return { unit: pu, dl, digits, check: '', dlNote: dlNoteFor(m, pu) };
 }
 function applyStackTo(r, permit, st){
   const prev = r.items||[];
@@ -3966,7 +3969,7 @@ function applyStackTo(r, permit, st){
     let m = master().find(x=>x.id===pi.masterId); if(!m){ m = SGS.matchMaster(pi.name, master()); if(m) pi.masterId=m.id; }
     const old = prev.find(o=>(pi.masterId && o.masterId===pi.masterId) || SGS.normName(o.name)===SGS.normName(pi.name));
     const u = unitFor(m, pi);
-    return { id:SGS.uid('it'), masterId:(m&&m.id)||pi.masterId||null, name:SGS.cleanDisplayName(pi.name), unit:u.unit, dl:u.dl, method:m?m.method:'', instrument:m?m.instrument:'', digits:u.digits,
+    return { id:SGS.uid('it'), masterId:(m&&m.id)||pi.masterId||null, name:SGS.cleanDisplayName(pi.name), unit:u.unit, dl:u.dl, dlNote:u.dlNote||'', method:m?m.method:'', instrument:m?m.instrument:'', digits:u.digits,
       limits:pi.limits||[], limit:'', limitAuto:true, note:pi.note||'', freq:pi.freq||'', tms: !!pi.tms, tmsGuess: !!pi.tmsGuess, pageId: old?old.pageId:firstPage, result: old?old.result:'', testDays: m?'':SGS.inferTestDays(pi.name)[0], needsCheck: !!pi.needsCheck || !!u.check, checkReason: [pi.checkReason, u.check].filter(Boolean).join(' · '), rawName: pi.rawName||'' };
   });
   refreshLimitsFor(r, permit); assignSortKeys(r);
@@ -4276,7 +4279,7 @@ function renderEntryGrid(){
       const v = inp.value;
       if(!it){
         if(v.trim()==='') return;
-        it = { id:SGS.uid('it'), masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, method:m.method, instrument:m.instrument, digits:m.digits, limits:[], limit:'', limitAuto:false, pageId: $('#entryPage').value || r.pages[0].id, result:v };
+        it = { id:SGS.uid('it'), masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, dlNote:dlNoteFor(m, m.unit), method:m.method, instrument:m.instrument, digits:m.digits, limits:[], limit:'', limitAuto:false, pageId: $('#entryPage').value || r.pages[0].id, result:v };
         r.items.push(it); div.classList.add('has');
       } else {
         it.result = v;
@@ -4357,7 +4360,7 @@ $('#advToggle').addEventListener('change',()=>renderItems());
 $('#btnAddItem').addEventListener('click',()=>{
   const m = master().find(x=>x.id===$('#addMasterSel').value); if(!m) return;
   const r = state.cur;
-  r.items.push({ id:SGS.uid('it'), masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, method:m.method, instrument:m.instrument, digits:m.digits, limits:[], limit:'', limitAuto:false, pageId:r.pages[0].id, result:'' });
+  r.items.push({ id:SGS.uid('it'), masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, dlNote:dlNoteFor(m, m.unit), method:m.method, instrument:m.instrument, digits:m.digits, limits:[], limit:'', limitAuto:false, pageId:r.pages[0].id, result:'' });
   markDirty(); renderItems(); renderEntryGrid(); renderDeadline(); renderPreview();
 });
 function renderDeadline(){
@@ -4399,7 +4402,7 @@ function renderPreviewSimple(){
   $('#preview').innerHTML = pages.map(pg=>{
     const fl = pg.group.flow||{};
     const rows = []; for(let i=0;i<SGS.ROWS_PER_PAGE;i++){ const it=pg.items[i];
-      if(it) rows.push(`<tr><td>${SGS.subscriptParts(it.name).map(p=>p.sub?`<sub>${esc(p.t)}</sub>`:esc(p.t)).join('')}</td>${cell(it.unit)}${cell(it.dl)}${cell(it.limit)}${cell(dispResult(it, r))}<td colspan="3" class="sm">${esc(it.method).replace(/\n/g,'<br>')}</td>${cell(it.instrument,'sm')}</tr>`);
+      if(it) rows.push(`<tr><td>${SGS.subscriptParts(it.name).map(p=>p.sub?`<sub>${esc(p.t)}</sub>`:esc(p.t)).join('')}</td>${cell(it.unit)}${cell(it.dlNote || it.dl)}${cell(it.limit)}${cell(dispResult(it, r))}<td colspan="3" class="sm">${esc(it.method).replace(/\n/g,'<br>')}</td>${cell(it.instrument,'sm')}</tr>`);
       else if(i===pg.items.length) rows.push(`<tr><td></td><td></td><td></td><td></td><td class="blank">- 이하여백 -</td><td colspan="3"></td><td></td></tr>`);
       else rows.push('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td colspan="3"></td><td></td></tr>'); }
     return `<div class="sheet"><table>
