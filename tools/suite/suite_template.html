@@ -135,6 +135,7 @@ function show() {
   Object.values(frames).forEach(f => f.classList.remove('on'));
   if (app) { const f = frameOf(app.id); if (f) f.classList.add('on'); document.title = app.title + ' · ' + TITLE; }
   else { document.title = TITLE; $('#loading').classList.remove('on'); }
+  if (setOpen()) closeSettings();   // 설정 창을 연 채 뒤로·앞으로 가면 창을 닫고 이 화면의 설정 단추로 초점
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-go]'); if (!t || t.disabled) return; location.hash = t.dataset.go ? '#app=' + t.dataset.go : ''; });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.card[data-go]')) location.hash = '#app=' + e.target.dataset.go; });
@@ -167,7 +168,10 @@ let setOpener = null;
 function setOpen() { return $('#setModal').classList.contains('on'); }
 function setBehind(on) { for (const el of document.body.children) if (el.id !== 'setModal' && el.tagName !== 'SCRIPT') el.inert = on; }
 function openSettings(btn) { if (setOpen()) return; setOpener = btn || document.activeElement; renderSettings(); $('#setModal').classList.add('on'); setBehind(true); const f = $('#setModal .opt[aria-pressed="true"]') || $('#setClose'); f.focus(); }
-function closeSettings() { if (!setOpen()) return; $('#setModal').classList.remove('on'); setBehind(false); const o = setOpener; setOpener = null; if (o && o.isConnected && o.getClientRects().length) o.focus(); }
+function closeSettings() { if (!setOpen()) return; $('#setModal').classList.remove('on'); setBehind(false); const o = setOpener; setOpener = null;
+  const shown = el => el && el.isConnected && el.getClientRects().length && !el.disabled && !el.closest('#setModal');   // 연 단추가 숨었으면(화면이 바뀜) 지금 화면의 설정 단추, 없으면 보이는 첫 단추
+  const t = [o, document.body.classList.contains('app') ? $('.setbtn') : $('.homeset')].find(shown) || [...document.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])')].find(shown);
+  if (t) t.focus(); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-settings]'); if (b) { openSettings(b); return; }
   if (e.target.id === 'setModal' || e.target.id === 'setClose') { closeSettings(); return; }

@@ -57,6 +57,12 @@
   .pagehead h1 { font-size:28px; font-weight:800; letter-spacing:-.02em; line-height:1.5; color:var(--ink-out); margin:0 0 4px; }
   .pagehead .sub { color:var(--muted-out); margin:0; font-size:14px; }
   .pagehead h1, .pagehead .sub { text-shadow:var(--halo-out, none); }   /* 해·달·구름이 글자 뒤에 와도 읽히게 반대 톤의 옅은 번짐 (applyInk) */
+  /* 하늘 위 제목·설명 뒤의 판: 하늘과 같은 그라데이션(화면 고정)이라 빈 하늘에서는 보이지 않고, 뒤의 구름·굴뚝·연기만 가린다 (skyInk, 성적서와 같게) */
+  .skyhead { position:relative; width:fit-content; max-width:100%; }
+  .skyhead::before { content:""; position:absolute; inset:-12px -16px; z-index:-1; pointer-events:none; background-image:var(--plate-out, none); background-attachment:fixed;
+    -webkit-mask-image:linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
+    mask-image:linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
+    -webkit-mask-composite:source-in; mask-composite:intersect; }
   .hero .lead { color:var(--ink-2); margin:10px 0 16px; font-size:14.5px; }
   .facts { display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--soft); font-size:13px; margin-bottom:18px; }
   .facts b { color:var(--ink); }
@@ -161,7 +167,8 @@
   @media (max-width:960px) { .hero { grid-template-columns:1fr; padding:22px; } .item-b { grid-template-columns:1fr; } .item-b > div + div { border-left:0; border-top:1px solid var(--line); } }
   @media (max-width:560px) { .fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .hero h1 { font-size:28px; } main { padding:22px 20px 60px; } .fhead, .rules { padding:18px; } .item-h, .item-b > div { padding-left:16px; padding-right:16px; } }
   @media (prefers-reduced-motion:reduce) { .btn, .card { transition:none; } }
-  @media print { .top, .tools, .btn, .try { display:none !important; } body { background:#fff; } .panel { box-shadow:none; } .pagehead h1, .pagehead .sub { text-shadow:none; } }
+  @media print { .top, .tools, .btn, .try { display:none !important; } body { background:#fff; } .panel { box-shadow:none; }
+    .pagehead h1, .pagehead .sub { text-shadow:none; } .pagehead h1 { color:var(--ink); } .pagehead .sub { color:var(--ink-2); } .skyhead::before { display:none; } }   /* 인쇄: 하늘이 없으니 하늘색 글자 대신 먹색 */
 </style>
 </head>
 <body>
@@ -358,7 +365,7 @@ function renderHome() {
   });
   const typing = document.activeElement && document.activeElement.id === 'q';
   $('#app').innerHTML = `
-  <div class="pagehead"><h1>시험기록부</h1><p class="sub">공정시험기준에 맞춘 기록부 ${FILE_LIST.length}종입니다. 물질별 기준을 확인·수정하고 엑셀 양식을 내려받으세요.</p></div>
+  <div class="pagehead skyhead"><h1>시험기록부</h1><p class="sub">공정시험기준에 맞춘 기록부 ${FILE_LIST.length}종입니다. 물질별 기준을 확인·수정하고 엑셀 양식을 내려받으세요.</p></div>
   <section class="panel hero" id="home">
     <div>
       <div class="facts"><span>기록부 <b>${FILE_LIST.length}</b>종</span><span>시험항목 <b>${items}</b>종</span><span>기준 <b>${DATA.length}</b>항목</span></div>
@@ -636,6 +643,8 @@ const suiteSky = () => { let s = null; try { s = JSON.parse(localStorage.getItem
 //  짙은 글자는 가장 어두운 후보에, 밝은 글자는 가장 밝은 후보에 대어 대비가 더 큰 쪽을 고른다
 //  글자 로고 색에서 출발해 대비(설명 5, 제목 4.5 이상이면서 설명보다 낮지 않게)가 모자라면 검정·흰색 쪽으로 조금씩 옮긴다
 //  해·달·구름이 글자 뒤에 와도 읽히게 반대 톤의 옅은 번짐(text-shadow)을 깐다
+//  판(.skyhead 뒤): 하늘과 같은 그라데이션을 화면에 고정해 거의 불투명하게 깔아 글자 뒤의 구름·새·굴뚝·연기를 가린다.
+//   뒤에 무엇이 오든(흰색·검정 끝까지) 설명 4.5·제목 3 이상이 남도록, 모자라면 판 색을 반대 톤 쪽으로 조금씩 옮긴다
 function skyInk(info) {
   const hex = h => { const m = String(h || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [m[1], m[2], m[3]].map(x => parseInt(x, 16)) : null; };
   const lin = c => (c /= 255) <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -653,12 +662,17 @@ function skyInk(info) {
     for (let k = 0; k <= 20; k++) { const m = mix(c, to, k / 20); if (ratio(lum(m), worst) >= need) return css(m); } return css(to); };
   const wm = info.wm || {}, h = mix(mix(s0, s1, 0.15), dark ? [255, 255, 255] : [0, 0, 0], 0.6).join(',');
   const mid = fit(wm.mid, dark ? '#4b5a63' : '#dfe5ef', 5), ink = fit(wm.ink, dark ? '#2a3944' : '#f4f6fb', Math.max(4.5, ratio(lum(hex(mid)), worst)));   // 제목은 설명보다 흐리지 않게
+  const opp = dark ? [255, 255, 255] : [0, 0, 0], A = 0.95, g0 = s0.map(v => v * grain), g1 = s1.map(v => v * grain), lm = lum(hex(mid)), li = lum(hex(ink));
+  const plateOk = k => [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].every(t => { const sky = mix(g0, g1, t), p = mix(sky, opp, k);
+    return [to, sky].every(b => { const l = lum(mix(b, p, A)); return ratio(lm, l) >= 4.6 && ratio(li, l) >= 3.2; }); });
+  let k = 0; while (k < 0.6 && !plateOk(k)) k += 0.05;
   return { dark, ink, mid,
-    halo: `0 0 1px rgba(${h},.9), 0 0 3px rgba(${h},.75), 0 0 10px rgba(${h},.55)` };
+    halo: `0 0 1px rgba(${h},.9), 0 0 3px rgba(${h},.75), 0 0 10px rgba(${h},.55)`,
+    plate: `linear-gradient(rgba(${mix(g0, opp, k)},${A}), rgba(${mix(g1, opp, k)},${A}))` };
 }
 function applyInk() {
   try { const k = skyInk(window.__scene.info()), r = document.documentElement.style;
-    r.setProperty('--ink-out', k.ink); r.setProperty('--muted-out', k.mid); r.setProperty('--halo-out', k.halo); } catch (e) {}
+    r.setProperty('--ink-out', k.ink); r.setProperty('--muted-out', k.mid); r.setProperty('--halo-out', k.halo); r.setProperty('--plate-out', k.plate); } catch (e) {}
 }
 function applySky() {
   const k = suiteSky();
