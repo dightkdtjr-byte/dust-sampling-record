@@ -218,15 +218,16 @@ def build(src, dst, curve_fix=True):
         b.setf(sh, 'Y31', f'IFERROR($Y$30-1+MATCH(계산과정!$L$19,INDEX({CV},$Y$30):검정곡선!$B$3000,0),"{CHK}")')
         b.setv(sh, 'X32', '표준 줄 수')
         b.setf(sh, 'Y32', f'IFERROR({AGG}(15,6,ROW({CV})/((ROW({CV})>$Y$31)*(LEN(TRIM({CV}&""))=0)),1)-$Y$31-1,"{CHK}")')
+        # 표 칸 수는 양식 그대로 (구리 등 6줄 33~38, 아연 8줄 33~40): 없던 줄에 새 칸을 만들지 않음 (인쇄 모양 그대로)
+        last = max(r for r in range(33, 41) if w[f'E{r}'].value is not None)
         b.setv(sh, 'X33', '확인')
-        b.setf(sh, 'Y33', f'IF(NOT(ISNUMBER($Y$32)),"{CHK}",IF($Y$32>8,"표 칸(8줄)보다 표준이 많음","정상"))')
+        b.setf(sh, 'Y33', f'IF(NOT(ISNUMBER($Y$32)),"{CHK}",IF($Y$32>{last - 32},"표 칸({last - 32}줄)보다 표준이 많음","정상"))')
         b.setv(sh, 'Z32', '차트 농도'); b.setv(sh, 'AA32', '차트 세기')
-        for r in range(33, 41):
+        for r in range(33, last + 1):
             k = r - 32
             for c, src in (('E', 'B'), ('G', 'D'), ('I', 'C')):
                 miss = f'"{CHK}"' if (r == 33 and c == 'E') else '""'
-                b.setf(sh, f'{c}{r}', f'IF(NOT(ISNUMBER($Y$32)),{miss},IF({k}<=$Y$32,INDEX(검정곡선!${src}$1:${src}$3000,$Y$31+{k}),""))',
-                       style_from=f'{c}33')
+                b.setf(sh, f'{c}{r}', f'IF(NOT(ISNUMBER($Y$32)),{miss},IF({k}<=$Y$32,INDEX(검정곡선!${src}$1:${src}$3000,$Y$31+{k}),""))')
             b.setf(sh, f'Z{r}', f'IF(ISNUMBER(G{r}),G{r},NA())')
             b.setf(sh, f'AA{r}', f'IF(ISNUMBER(I{r}),I{r},NA())')
     if curve_fix:

@@ -1477,6 +1477,43 @@ def neg_zero(b, path):
     return log
 
 
+def _rich_inline(b, sh, ref):
+    """글자 칸(inlineStr)의 평문 첨자(m3, Sm3, NH3 …)를 위·아래첨자 글자로 (scripts_rule.convert_si)"""
+    import scripts_rule as SR
+    fonts, font_of = SR._fonts(b)
+    x = b.sx(sh)
+    m = re.search(rf'<c r="{ref}"([^>]*)>\s*<is>(.*?)</is>\s*</c>', x, re.S)
+    if not m:
+        return False
+    st = re.search(r' s="(\d+)"', m.group(1))
+    fid = font_of[int(st.group(1))] if st and int(st.group(1)) < len(font_of) else 0
+    new = SR.convert_si('<si>' + m.group(2) + '</si>', fonts[fid] if fid < len(fonts) else fonts[0])
+    if not new:
+        return False
+    b.setsx(sh, x[:m.start(2)] + new[len('<si>'):-len('</si>')] + x[m.end(2):])
+    return True
+
+
+def _shrink_style(b, st):
+    """칸 서식 st를 본떠 "셀에 맞춤"을 켠 서식 번호 (수식·숫자 칸은 셀에 맞춤 — 9가지 기준 ④)"""
+    x = b.text('xl/styles.xml')
+    cx = re.search(r'<cellXfs count="(\d+)">(.*?)</cellXfs>', x, re.S)
+    xfs = re.findall(r'<xf\b[^>]*?(?:/>|>.*?</xf>)', cx.group(2), re.S)
+    xf = xfs[int(st)]
+    if 'shrinkToFit="1"' in xf:
+        return st
+    if '<alignment' in xf:
+        new = re.sub(r'<alignment\b', '<alignment shrinkToFit="1"', xf, count=1).replace('wrapText="1"', 'wrapText="0"')
+    elif xf.endswith('/>'):
+        new = xf[:-2] + ' applyAlignment="1"><alignment shrinkToFit="1"/></xf>'
+    else:
+        new = xf.replace('</xf>', '<alignment shrinkToFit="1"/></xf>')
+    if 'applyAlignment' not in new:
+        new = new.replace('<xf ', '<xf applyAlignment="1" ', 1)
+    b.put('xl/styles.xml', x.replace(cx.group(0), f'<cellXfs count="{int(cx.group(1)) + 1}">{cx.group(2)}{new}</cellXfs>'))
+    return str(int(cx.group(1)))
+
+
 def _charts_of(b, sheet):
     """시트에 놓인 차트 파트들"""
     sp = b.sheets[sheet]; rp = sp.replace('worksheets/', 'worksheets/_rels/') + '.rels'
@@ -1491,12 +1528,15 @@ def _charts_of(b, sheet):
 def text_fixes(b, path):
     from raw_layout import is_raw_paste
     base = os.path.basename(path); log = []
+    touched = set()
     for key, sh, ref, old, new, why in TEXT_FIXES:
         if re.search(key, base) and sh in b.sheets:
             v = b.wb[sh][ref].value
             if isinstance(v, str) and not v.startswith('=') and old in v:
                 b.setv(sh, ref, v.replace(old, new, 1)); b.wb[sh][ref].value = v.replace(old, new, 1)
-                log.append(f'{sh}!{ref}: "{old}" → "{new}" ({why})')
+                log.append(f'{sh}!{ref}: "{old}" → "{new}" ({why})'); touched.add((sh, ref))
+    for sh, ref in sorted(touched):     # 새로 쓴 글자의 m3·Sm3 같은 첨자도 서식 있는 글자로 (run_all의 첨자 규칙과 같게)
+        _rich_inline(b, sh, ref)
     for ws in b.wb.worksheets:
         if is_raw_paste(ws):
             continue
@@ -1541,7 +1581,7 @@ def text_fixes(b, path):
                 continue
             st = b.style_of(t, pc.coordinate)
             f = f"'{summ}'!{sc.coordinate}"
-            b.setf(t, pc.coordinate, f, style=b.style_with_format(st, '0"일"') if st is not None else None); pc.value = '=' + f; pc.number_format = '0"일"'
+            b.setf(t, pc.coordinate, f, style=_shrink_style(b, b.style_with_format(st, '0"일"')) if st is not None else None); pc.value = '=' + f; pc.number_format = '0"일"'
             log.append(f'{t}!{pc.coordinate}: 시험검사기간 = 요약 시트 {summ}!{sc.coordinate} (고정 값 {"6일" if "금속" in summ else "9일"}이 요약과 달랐음)')
     # SOx: 공정시험기준 정량한계 칸이 숫자 0 → 기준 시트 값('-': 원문에 제시값 없음)
     if 'SOx' in base and '기준' in b.sheets:      # 기준 시트(add_sheet)는 XML에만 있음: 줄 순서 황산화물·질소산화물·일산화탄소

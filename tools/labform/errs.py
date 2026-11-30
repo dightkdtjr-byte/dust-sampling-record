@@ -1,11 +1,24 @@
 import sys, glob, os, re, zipfile, openpyxl, warnings
 warnings.filterwarnings('ignore')
+def intended_na(lo_file):
+    """다시 계산하기 전 파일에서 수식이 NA()인 칸: 차트에 점을 찍지 않으려고 일부러 #N/A를 내는 칸 (인쇄 영역 밖 차트 자료)"""
+    stem = os.path.splitext(os.path.basename(lo_file))[0]
+    src = next(iter(glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(lo_file))), stem + '.xls[xm]'))), None)
+    if not src:
+        return set()
+    w = openpyxl.load_workbook(src)
+    return {(ws.title, c.coordinate) for ws in w.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str) and 'NA()' in c.value}
+
+
 for f in sorted(glob.glob(sys.argv[1] + '/*.xlsx')):
     wb = openpyxl.load_workbook(f, data_only=True)
     bad = []
+    skip = intended_na(f)
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for c in row:
+                if (ws.title, c.coordinate) in skip and c.value == '#N/A':
+                    continue
                 if isinstance(c.value, str) and c.value.strip() in ('#REF!', '#DIV/0!', '#VALUE!', '#N/A', '#NAME?', '#NUM!', '#NULL!', '#SPILL!', '#CALC!'):
                     bad.append(f'{ws.title}!{c.coordinate}={c.value}')
     print(os.path.basename(f), '오류 칸', len(bad), bad[:12])

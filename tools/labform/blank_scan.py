@@ -31,12 +31,15 @@ for d, name in ((A, '그대로'), (B, '빈 양식')):
     k = 0
     for p in sorted(glob.glob(os.path.join(d, 'lo', '*.xlsx'))):
         wb = openpyxl.load_workbook(p, data_only=True)
+        src = next(iter(glob.glob(os.path.join(d, os.path.splitext(os.path.basename(p))[0] + '.xls[xm]'))), None)
+        sw = openpyxl.load_workbook(src) if src else None       # 수식이 NA()인 칸 = 차트에 점을 안 찍으려고 일부러 낸 #N/A
+        na = {(w_.title, c_.coordinate) for w_ in sw.worksheets for r_ in w_.iter_rows() for c_ in r_ if isinstance(c_.value, str) and 'NA()' in c_.value} if sw else set()
         for ws in wb.worksheets:
             if name == '빈 양식' and '시험기록부' not in norm(ws['A1'].value):
                 continue   # 빈 양식: 기록부 시트만 (계산과정은 입력이 없으면 오류가 날 수 있음)
             for row in ws.iter_rows():
                 for c in row:
-                    if isinstance(c.value, str) and c.value.strip() in ERR:
+                    if isinstance(c.value, str) and c.value.strip() in ERR and not (c.value == '#N/A' and (ws.title, c.coordinate) in na):
                         k += 1
                         if k <= 30: print(f'   ✖ {name} {os.path.basename(p)[6:]} {ws.title}!{c.coordinate} {c.value}')
     tot[name] = k

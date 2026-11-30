@@ -33,8 +33,20 @@ corr = lambda c, s, m: c if s is None else c * (21 - s) / (21 - m)
 gas = lambda: (round(U(10, 40), 2), round(U(5, 35), 1), random.randint(740, 775), round(U(5, 40), 1))   # V, t, Pa, 게이지압(mmH2O)
 FILES = {os.path.basename(p): p for p in glob.glob(G + '/*.xls[xm]')}
 WB = {f: openpyxl.load_workbook(p) for f, p in FILES.items()}
+LOV = {}
+
+
 def raw_ref(f, sh, cell):   # =IF('Raw data'!I16="","",…) 꼴에서 원자료 칸
-    m = re.search(r"(?:'([^']+)'|([A-Za-z가-힣()]+))!\$?([A-Z]+)\$?(\d+)", WB[f][sh][cell].value)
+    v = WB[f][sh][cell].value
+    # v2.3.3 기기 자료를 이름·머리글로 찾는 칸: INDEX(기기 자료!$A$1:$AZ$3000, 찾은 줄 칸, 찾은 열 칸) → 다시 계산한 원래 파일에서 그 두 칸 값
+    m = re.search(r"INDEX\((?:'([^']+)'|([^!(),']+))!\$A\$1:\$AZ\$3000,\s*\$?([A-Z]+)\$?(\d+),\s*\$?([A-Z]+)\$?(\d+)\)", v)
+    if m:
+        if f not in LOV:
+            LOV[f] = openpyxl.load_workbook(os.path.join(G, 'lo', os.path.splitext(f)[0] + '.xlsx'), data_only=True)
+        w = LOV[f][sh]; r = w[m.group(3) + m.group(4)].value; c = w[m.group(5) + m.group(6)].value
+        from openpyxl.utils import get_column_letter
+        return (m.group(1) or m.group(2)), get_column_letter(int(c)) + str(int(r))
+    m = re.search(r"(?:'([^']+)'|([A-Za-z가-힣()]+))!\$?([A-Z]+)\$?(\d+)", v)
     return (m.group(1) or m.group(2)), m.group(3) + m.group(4)
 
 def case():
