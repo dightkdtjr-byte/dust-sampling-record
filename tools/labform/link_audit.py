@@ -44,10 +44,12 @@ OK = [(r'.*', r'.*', r'^[H-K](1[6-9]|2[0-9])$', '방법검출한계 칸 → 기�
       # v2.3.3: 기기 값 음수·"-"는 0, 빈칸만 평균에서 뺌 (사용자 결정) — 평균을 범위 대신 세 칸을 하나씩
       (r'.*알데하이드', r'C(8|11|14|17)', r'^B\d+:B\d+$', '평균: 빈칸만 빼고 음수·"-"는 0으로 (범위 대신 세 칸을 하나씩)'),
       # v2.3.3 rawfind: PAHs 기기 자료를 INDIRECT("'"&C$2&"'!D16") 고정 줄 대신 이름·머리글로 (시트 이름 칸 2행은 성분 확인에만 씀)
-      (r'PAHs', r'[B-N]([7-9]|[12]\d|3[0-6])', r'^[C-N]2$', '기기 자료를 시트 이름 칸(2행) + 고정 줄 대신 이름·머리글로 찾음')]
+      (r'PAHs', r'[B-N]([7-9]|[12]\d|3[0-6])', r'^[C-N]2$', '기기 자료를 시트 이름 칸(2행) + 고정 줄 대신 이름·머리글로 찾음'),
+      (r'이황화메틸', r'[FH](4[5-9]|50)', r'^[NO]\d+$', '검량선 표가 붙이는 칸을 직접 읽던 것을 이름으로 찾은 S·T열로')]
 # v2.3.3: 기기 자료를 고정 칸 대신 시료 이름·열 머리글로 찾는 기록부 (rawfind.py) — 그 시트를 가리키던 칸이 빠진 것은 의도한 변경
 RAWFIND = {'중금속': {'Raw data', '검정곡선'}, '비소화합물': {'rawdata(As)'}, '총탄화수소': {'Raw data'},
            '염화수소': {'rawdata'}, '플루오린화합물': {'rawdata'}, '브로민화합물': {'rawdata'}}
+RAWZONE = {'CS2': 'K1:S39', '이황화메틸': 'K1:Q39', 'VOCs': 'K1:S35'}      # GC/MS 기기 표 붙이는 칸 (rawfind/gcms.py)
 tot = collections.Counter(); bad = []
 for k in sorted(orig):
     if k not in gold: bad.append(f'{k}: 최종 파일 없음'); continue
@@ -73,6 +75,10 @@ for k in sorted(orig):
                 B = {(x[0] or b, x[1]) for x in refs(w)}
                 for sh_, r_ in A - B:
                     if sh_ in RAWFIND.get(k, ()) and (sh_, 'A1:AZ3000') in B:      # 새 수식이 그 기기 자료 시트 전체(A1:AZ3000)를 찾아 읽음
+                        tot['기기 자료를 이름·머리글로 찾게 바꾼 칸'] += 1
+                        continue
+                    z_ = RAWZONE.get(k)
+                    if z_ and (sh_, z_) in B and re.fullmatch(r'[K-S]\d+(:[K-S]\d+)?', r_):           # GC/MS: 기록부 시트 안 붙이는 칸 전체를 찾아 읽음
                         tot['기기 자료를 이름·머리글로 찾게 바꾼 칸'] += 1      # v2.3.3 rawfind.py: 고정 칸 → INDEX(기기 자료 전체, 찾은 줄, 찾은 열)
                         continue
                     if any(re.fullmatch(kk, k) and re.fullmatch(cc, c.coordinate) and re.fullmatch(gg, r_) for kk, cc, gg, _ in OK):

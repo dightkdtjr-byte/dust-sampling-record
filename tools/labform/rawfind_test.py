@@ -14,7 +14,7 @@ import lo_pool
 G, W = sys.argv[1], sys.argv[2]
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
 MSG = '기기 자료 확인'
-files = [p for p in sorted(glob.glob(os.path.join(G, '*.xls[xm]'))) if re.search('중금속|비소|염화수소|플루오린|브로민|총탄화수소|PAHs', os.path.basename(p))]
+files = [p for p in sorted(glob.glob(os.path.join(G, '*.xls[xm]'))) if re.search('중금속|비소|염화수소|플루오린|브로민|총탄화수소|PAHs|CS2|이황화메틸|VOCs', os.path.basename(p))]
 
 
 def has_rawfind(p):
@@ -38,9 +38,46 @@ def fb_rows(ws):
     return [r for r in range(1, ws.max_row + 1) if any(is_fb(ws.cell(r, c).value) for c in range(1, 4))]
 
 
+# 기록부 시트 안에 기기 표를 붙이는 칸 (GC/MS): 그 칸 안에서 옮겨 봄
+ZONES = {'CS2': (['시험기록부-이황화탄소'], 11, 19, 39), '이황화메틸': (['시험기록부-이황화메틸'], 11, 17, 39), 'VOCs': (None, 11, 19, 35)}
+
+
+def perturb_zone(ws, kind, c1, c2, r2):
+    grid = {(r, c): ws.cell(r, c).value for r in range(1, r2 + 1) for c in range(c1, c2 + 1)}
+    rows = [r for r in range(1, r2 + 1) if any(grid[(r, c)] not in (None, '') for c in range(c1, c2 + 1))]
+    fbr = [r for r in rows if is_fb(grid[(r, c1)])]
+    new = {}
+    for (r, c), v in grid.items():
+        if v in (None, ''):
+            continue
+        rr, cc = r, c
+        if kind in ('rows', 'both'):
+            rr += 3
+        if kind in ('col', 'both'):
+            cc += 1
+        if kind == 'ccv' and fbr and r >= fbr[0]:
+            rr += 1
+        if kind == 'nofb':
+            if r in fbr:
+                continue
+            rr -= sum(1 for x in fbr if x < r)
+        new[(rr, cc)] = v
+    if kind == 'ccv' and fbr:
+        for c in range(c1, c2 + 1):
+            v = grid[(fbr[0], c)]
+            new[(fbr[0], c)] = 'CCV_9' if c == c1 else (123.456 if isinstance(v, (int, float)) and not isinstance(v, bool) else v)
+    for r in range(1, r2 + 1):
+        for c in range(c1, c2 + 1):
+            ws.cell(r, c).value = new.get((r, c))
+
+
 def perturb(p, kind, dst):
     """기기 자료 시트 사본 바꾸기. 시료가 든 시트(현장바탕 줄이 있는 기기 자료)만 열·관리 시료 줄을 바꾸고, 줄 끼우기는 모든 기기 자료 시트"""
     wb = openpyxl.load_workbook(p, keep_vba=p.endswith('xlsm'))
+    for key, (shs, c1, c2, r2) in ZONES.items():
+        if key in os.path.basename(p):
+            for t in (shs or [t for t in wb.sheetnames if t not in ('시험기록부-VOCs', '기준')]):
+                perturb_zone(wb[t], kind, c1, c2, r2)
     for ws in raws(wb):
         thc = any(isinstance(c.value, str) and re.search(r'THC.*ppm', c.value, re.I) for row in ws.iter_rows(max_row=40) for c in row)
         data = bool(fb_rows(ws)) or thc

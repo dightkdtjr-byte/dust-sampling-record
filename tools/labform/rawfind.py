@@ -5,7 +5,7 @@
 import sys, os, re, glob, zipfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rawfind import metals, arsenic, thc, ic, pahs
+from rawfind import metals, arsenic, thc, ic, pahs, gcms
 
 BUILDERS = [
     # (파일 이름에 든 말, 만드는 함수, 알림 칸(시트, 칸), 기기 자료 시트들)
@@ -15,6 +15,11 @@ BUILDERS = [
     ('염화수소', lambda s, d: ic.build(s, d), ('계산과정', 'B41'), ['rawdata']),
     ('플루오린', lambda s, d: ic.build(s, d), ('계산과정', 'B41'), ['rawdata']),
     ('브로민', lambda s, d: ic.build(s, d), ('계산과정', 'B41'), ['rawdata']),
+    # GC/MS: 기기 표를 기록부 시트 안(붙이는 칸)에 붙임 → 빈 양식 판단은 그 붙이는 칸의 숫자로
+    ('CS2', lambda s, d: gcms.build(s, d), ('시험기록부-이황화탄소', 'BM2'), ["'시험기록부-이황화탄소'!$K$1:$S$39"]),
+    ('이황화메틸', lambda s, d: gcms.build(s, d), ('시험기록부-이황화메틸', 'BM2'), ["'시험기록부-이황화메틸'!$K$1:$Q$39"]),
+    ('VOCs', lambda s, d: gcms.build(s, d), ('시험기록부-VOCs', 'Z2'),
+     lambda bk: [f"'{t}'!$K$1:$S$35" for t in bk.sheets if t not in ('시험기록부-VOCs', '기준')]),
     ('PAHs', lambda s, d: pahs.build(s, d), ('계산과정', 'Q64'),
      ['Benzo(a)pyrene', 'd12-Benzo(e)pyrene', 'd12-Benzo(a)pyrene', 'd14-Terphenyl', 'd10-Fluoranthene', 'd10-Pyrene']),
 ]
@@ -49,10 +54,13 @@ def msg_cell(path, sheet, ref, raws):
     b = Book(path)
     assert b.wb[sheet][ref].value is None, f'{sheet}!{ref} 이미 씀'
     col, row = re.match(r'([A-Z]+)(\d+)', ref).groups()
-    lab = chr(ord(col[-1]) - 1) if len(col) == 1 else None
+    from openpyxl.utils import column_index_from_string as CI, get_column_letter as CL
+    lab = CL(CI(col) - 1) if CI(col) > 1 else None
     if lab and b.wb[sheet][f'{lab}{row}'].value is None:
         b.setv(sheet, f'{lab}{row}', '알림 글 (기기 자료 시트에 숫자가 없으면 빈칸)')
-    cnt = '+'.join(f"COUNT('{r}'!$A$1:$AZ$3000)" for r in raws)      # 숫자가 하나도 없으면 빈 양식 (연구소가 적은 제목 글자는 셈하지 않음)
+    if callable(raws):
+        raws = raws(b)
+    cnt = '+'.join(f"COUNT({r})" if '!' in r else f"COUNT('{r}'!$A$1:$AZ$3000)" for r in raws)      # 숫자가 하나도 없으면 빈 양식 (연구소가 적은 제목 글자는 셈하지 않음)
     # 빈 양식이면 띄어쓰기 한 칸(" "): 화면·인쇄는 빈칸이고, "알림이 있는지(<>"")" 검사는 그대로 참이라 뒤 계산이 멈춤
     b.setf(sheet, ref, f'IF({cnt}=0," ","{MSG}")')
     target = f"'{sheet}'!${col}${row}"

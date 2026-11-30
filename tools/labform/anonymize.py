@@ -81,8 +81,37 @@ if __name__ == '__main__':   # 마지막 단계로 폴더의 기록부를 제자
         b = Book(p); k = anonymize(b)
         if k:
             b.finish(p); tot += k
-    left = 0
+    # 쓰지 않는 Power Query 연결(쿼리 표가 없는 연결 + DataMashup): 쿼리 코드에 원본 작성자 컴퓨터의 사용자 폴더 경로가 남아 있음 → 지움
     import zipfile
+    nq = 0
+    for p in sorted(glob.glob(os.path.join(sys.argv[1], '*.xls[xm]'))):
+        z = zipfile.ZipFile(p); names = z.namelist()
+        if 'xl/connections.xml' not in names or any(n.startswith('xl/queryTables/') for n in names) or \
+                any('tableType="queryTable"' in z.read(n).decode('utf8', 'ignore') for n in names if n.startswith('xl/tables/')):
+            z.close(); continue
+        conn = z.read('xl/connections.xml').decode('utf8', 'ignore')
+        if 'Microsoft.Mashup' not in conn:
+            z.close(); continue
+        mash = {n for n in names if re.match(r'customXml/item\d+\.xml$', n) and b'D\x00a\x00t\x00a\x00M\x00a\x00s\x00h\x00u\x00p' in z.read(n)[:400]}
+        drop = {'xl/connections.xml'} | mash | {n.replace('customXml/', 'customXml/_rels/') + '.rels' for n in mash} | \
+               {n.replace('item', 'itemProps') for n in mash}
+        items = [(i, z.read(i.filename)) for i in z.infolist() if i.filename not in drop]; z.close()
+        out = []
+        for i, data in items:
+            if i.filename == 'xl/_rels/workbook.xml.rels':
+                data = re.sub(rb'<Relationship [^>]*Target="connections\.xml"[^>]*/>', b'', data)
+            if i.filename == '_rels/.rels' or i.filename.endswith('workbook.xml.rels'):
+                for n in mash:
+                    data = re.sub(rb'<Relationship [^>]*Target="[./]*' + re.escape(n.encode()) + rb'"[^>]*/>', b'', data)
+            if i.filename == '[Content_Types].xml':
+                for n in drop:
+                    data = re.sub(rb'<Override PartName="/' + re.escape(n.encode()) + rb'"[^>]*/>', b'', data)
+            out.append((i, data))
+        with zipfile.ZipFile(p, 'w', zipfile.ZIP_DEFLATED) as w:
+            for i, data in out:
+                w.writestr(i, data)
+        nq += 1; print(f'   {os.path.basename(p)}: 쓰지 않는 Power Query 연결 지움 ({len(drop)}개 부품, 쿼리 코드의 사용자 폴더 경로)')
+    left = 0
     for p in sorted(glob.glob(os.path.join(sys.argv[1], '*.xls[xm]'))):
         z = zipfile.ZipFile(p)
         for nme in z.namelist():
