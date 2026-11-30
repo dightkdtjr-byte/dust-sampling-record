@@ -126,8 +126,8 @@
   .fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 12px; }
   .field { display:flex; flex-direction:column; gap:4px; min-width:0; }
   .field.wide { grid-column:1 / -1; }
-  .field label { font-size:12px; font-weight:700; color:var(--ink-2); }
-  .field label i { font-style:normal; font-weight:500; color:var(--soft); }
+  .field label { font-size:12px; font-weight:700; color:var(--ink-2); flex:1 0 auto; }   /* 칸 이름이 두 줄로 넘어가도 한 줄의 입력칸은 아래 끝을 맞춤 */
+  .field label i { display:block; font-size:11.5px; font-style:normal; font-weight:500; color:var(--soft); }
   .field input, .field textarea { width:100%; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; min-width:0; }
   .field textarea { min-height:56px; resize:vertical; line-height:1.45; }
   .field input:disabled, .field textarea:disabled { background:var(--paper-2); color:var(--soft); }
@@ -472,7 +472,7 @@ function itemCard(r) {
   const evs = evidence(c);
   const sh = sheetLabel(c.sheet), where = (sh && sh !== c.item ? `시트 「${chem(sh)}」 · ` : '') + `결과 칸 ${esc(c.result)}`;   // 시트 이름이 항목 이름과 같으면(금속) 칸만
   const method = follower ? cur(ow).method : c.method, owName = chem(itemLabel(ow, cur(ow)));
-  const src = c.linked ? DATA.find(x => x.file === c.file && !x.linked) : null, srcHint = src ? `<span class="hint">${chem(itemLabel(src, cur(src)))} 값을 따름</span>` : '';   // 잠긴 칸은 어디 값을 쓰는지 밝힘
+  const src = c.linked ? DATA.find(x => x.file === c.file && !x.linked) : null, srcHint = src ? `<i>${chem(itemLabel(src, cur(src)))} 값을 따름</i>` : '';   // 잠긴 칸은 어디 값을 쓰는지 밝힘
   return `<section class="panel item" data-k="${esc(k)}">
     <div class="item-h"><h2>${chem(itemLabel(r, c))}</h2><span class="where">${where}</span><span class="grow"></span>
       ${changed(r) ? '<span class="pill edit">수정</span>' : ''}<span class="pill ${lv}">${LEVEL[lv]}</span>
@@ -485,8 +485,8 @@ function itemCard(r) {
           <div class="field"><label>계산 자릿수</label><input inputmode="numeric" data-f="calc" class="${ch('calc')} ${bad('calc')}" value="${esc(c.calc)}"></div>
           <div class="field"><label>최종 자릿수</label><input inputmode="numeric" data-f="final" class="${ch('final')} ${bad('final')}" value="${esc(c.final)}"></div>
           <div class="field"><label>단위</label><input data-f="unit" class="${ch('unit')}" value="${esc(unitShow(c.unit))}"></div>
-          <div class="field"><label>방법검출한계</label>${c.linked ? `<input disabled value="${esc(mdlValue(c))}">${srcHint}` : `<input inputmode="decimal" data-f="mdl" class="${ch('mdl')}" value="${esc(c.mdl)}">`}</div>
-          <div class="field"><label>정량한계</label>${c.linked ? `<input disabled value="${esc(loqValue(c))}">${srcHint}` : `<input inputmode="decimal" data-f="loq" class="${ch('loq')}" value="${esc(c.loq)}">`}</div>
+          <div class="field"><label>방법검출한계${srcHint}</label>${c.linked ? `<input disabled value="${esc(mdlValue(c))}">` : `<input inputmode="decimal" data-f="mdl" class="${ch('mdl')}" value="${esc(c.mdl)}">`}</div>
+          <div class="field"><label>정량한계${srcHint}</label>${c.linked ? `<input disabled value="${esc(loqValue(c))}">` : `<input inputmode="decimal" data-f="loq" class="${ch('loq')}" value="${esc(c.loq)}">`}</div>
           <div class="field"><label>판정값</label><input disabled value="최종 ${esc(judgeDigits(c))}자리 반올림값"></div>
           <div class="field"><label>기초자료 방법검출한계 유효숫자</label><input inputmode="numeric" data-f="sig_mdl" class="${ch('sig_mdl')} ${bad('sig_mdl')}" value="${esc(c.sig_mdl ?? '')}"></div>
           <div class="field"><label>기초자료 정량한계 유효숫자</label><input inputmode="numeric" data-f="sig_loq" class="${ch('sig_loq')} ${bad('sig_loq')}" value="${esc(c.sig_loq ?? '')}"></div>
