@@ -1758,7 +1758,7 @@ const renderScene = (themeId, time, scope, opts) => {
     M(33, '에틸벤젠', 'ppm', 0.03, '대기오염공정시험기준 ES 01511.1d', 'ATD-GC/MSD', 2, [], 'ethylbenzene'),
     M(34, '사염화탄소', 'ppm', 0.03, '대기오염공정시험기준 ES 01509.1d', 'ATD-GC/MSD', 2, [], 'ccl4'),
     M(35, '염화비닐', 'ppm', 0.03, '대기오염공정시험기준 ES 01509.1d', 'ATD-GC/MSD', 2, ['염화바이닐', '클로로에틸렌'], 'vcm'),
-    M(36, '벤조(a)피렌', 'mg/Sm³', '0.000 003 2', '대기오염공정시험기준 ES 01525.1a', 'GC/MSD', 7, ['다환방향족탄화수소류', '다환방향족탄화수소', '벤조a피렌', 'PAHs'], 'bap'),
+    M(36, '벤조(a)피렌', 'mg/Sm³', '0.000 003 2', '대기오염공정시험기준 ES 01525.1a', 'GC/MSD', 3, ['다환방향족탄화수소류', '다환방향족탄화수소', '벤조a피렌', 'PAHs'], 'bap'),
     M(37, '베릴륨', 'mg/Sm³', 0.008, '대기오염공정시험기준 ES 01409.2', 'ICP-OES', 3, ['베릴륨화합물', 'Be'], 'be'),
     M(38, '에틸렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01515.1d', 'GC/FID', 2, ['산화에틸렌'], 'eo'),
     M(39, '프로필렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01522.1b', 'GC/FID', 2, ['산화프로필렌'], 'po'),
@@ -3938,9 +3938,8 @@ function applyStack(replace){
 }
 // 성적서 단위: 허가증(검토 결과서) 허가배출기준의 단위를 따르고, 허가증에 단위가 없으면 물질목록(공정시험기준) 단위.
 //   단위가 다르면 검출한계·자릿수도 그 단위로 (같은 종류끼리만: ng·µg·mg/Sm³, ppb·ppm). 바꿀 수 없는 단위면 물질목록 단위 + 확인 표시
-// ES 01525.1a: ng/Sm³ 소수점 첫째 자리 (1 000 ng/Sm³ 이상이면 mg/Sm³ 셋째 자리도 됨). 허가증은 대부분 mg/Sm³라, mg로 쓸 때는 ng 첫째 자리와 같은 일곱째 자리
-//   (셋째 자리로 쓰면 1 000 ng/Sm³ 미만 결과가 모두 0.000으로 찍힘. 예: 12.3 ng/Sm³ → 0.000 012 3 mg/Sm³)
-const UNIT_ALT = { bap: { 'ng/sm³': { dl: '3.2', digits: 1 }, 'µg/sm³': { dl: '0.003 2', digits: 4 }, 'mg/sm³': { dl: '0.000 003 2', digits: 7 } } };
+// ES 01525.1a 결과 표시: ng/Sm³ 소수점 첫째 자리, mg/Sm³로 쓸 때는 소수점 셋째 자리 (사용자 결정: 원문 그대로)
+const UNIT_ALT = { bap: { 'ng/sm³': { dl: '3.2', digits: 1 }, 'mg/sm³': { dl: '0.000 003 2', digits: 3 } } };
 const UNIT_FACTOR = { 'ng/sm³': [1e-6, 'm'], 'µg/sm³': [1e-3, 'm'], 'mg/sm³': [1, 'm'], 'ppb': [1e-3, 'v'], 'ppm': [1, 'v'] };
 function unitKey(u){ return String(u||'').replace(/\s/g,'').replace(/㎥/g,'m³').replace(/m3$/i,'m³').replace(/^(ug|μg|㎍)/i,'µg').replace(/^㎎/,'mg').replace(/^㎚g/,'ng').toLowerCase().replace(/\/m³$/,'/sm³'); }
 function fmtDlNum(x){
