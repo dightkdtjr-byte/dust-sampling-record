@@ -43,6 +43,9 @@ OK = [(r'.*', r'.*', r'^[H-K](1[6-9]|2[0-9])$', '방법검출한계 칸 → 기�
       (r'황화수소', r'P3', r'^O6$', '산소 보정 식에 O6의 버리기 전 식을 넣음'),
       # v2.3.3: 기기 값 음수·"-"는 0, 빈칸만 평균에서 뺌 (사용자 결정) — 평균을 범위 대신 세 칸을 하나씩
       (r'.*알데하이드', r'C(8|11|14|17)', r'^B\d+:B\d+$', '평균: 빈칸만 빼고 음수·"-"는 0으로 (범위 대신 세 칸을 하나씩)')]
+# v2.3.3: 기기 자료를 고정 칸 대신 시료 이름·열 머리글로 찾는 기록부 (rawfind.py) — 그 시트를 가리키던 칸이 빠진 것은 의도한 변경
+RAWFIND = {'중금속': {'Raw data', '검정곡선'}, '비소화합물': {'rawdata(As)'}, '총탄화수소': {'Raw data'},
+           '염화수소': {'rawdata'}, '플루오린화합물': {'rawdata'}, '브로민화합물': {'rawdata'}}
 tot = collections.Counter(); bad = []
 for k in sorted(orig):
     if k not in gold: bad.append(f'{k}: 최종 파일 없음'); continue
@@ -67,6 +70,9 @@ for k in sorted(orig):
                 A = {full(*x) for x in refs(v) if not x[0] or x[0] in old_names or x[0] in rn}
                 B = {(x[0] or b, x[1]) for x in refs(w)}
                 for sh_, r_ in A - B:
+                    if sh_ in RAWFIND.get(k, ()) and (sh_, 'A1:AZ3000') in B:      # 새 수식이 그 기기 자료 시트 전체(A1:AZ3000)를 찾아 읽음
+                        tot['기기 자료를 이름·머리글로 찾게 바꾼 칸'] += 1      # v2.3.3 rawfind.py: 고정 칸 → INDEX(기기 자료 전체, 찾은 줄, 찾은 열)
+                        continue
                     if any(re.fullmatch(kk, k) and re.fullmatch(cc, c.coordinate) and re.fullmatch(gg, r_) for kk, cc, gg, _ in OK):
                         tot['의도한 변경으로 빠진 칸'] += 1
                     else:
