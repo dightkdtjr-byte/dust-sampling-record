@@ -41,6 +41,8 @@
   .grid .sp-card .sp-title { font-size:1.15rem; margin:0; }
   .grid .sp-card .sp-kicker { margin:0; }
   .grid .sp-card.off { opacity:.6; cursor:default; }
+  .sp-menu { --sp-accent:#c4523a; }   /* 카드 초점 테두리 색 (풍경 스크립트는 이 값을 설정 창에만 둠) */
+  .grid .sp-card:focus-visible { outline:3px solid var(--sp-accent, #c4523a); outline-offset:2px; }
   @media (max-width:640px) { .grid { grid-template-columns:1fr; } .brand .sp-wordmark { height:3.8rem; } #home main { padding-top:2.2rem; } }
   .frame { position:absolute; top:44px; left:0; right:0; bottom:0; border:0; width:100%; height:calc(100% - 44px); background:var(--bg); display:none; z-index:2; }
   .frame.on { display:block; }
@@ -119,9 +121,9 @@ function frameOf(id) {
   const bin = atob(src.textContent.trim()); const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const f = document.createElement('iframe'); f.className = 'frame'; f.title = id;
-  f.addEventListener('load', () => $('#loading').classList.remove('on'));
+  f.addEventListener('load', () => { $('#loading').classList.remove('on'); try { f.contentWindow.addEventListener('keydown', setKeys); } catch (e) {} });   // 초점이 틀 안에 있어도 설정 창의 Esc·Tab이 듣게
   f.srcdoc = new TextDecoder('utf-8').decode(bytes);
-  document.body.appendChild(f); frames[id] = f;
+  document.body.appendChild(f); frames[id] = f; if (setOpen()) f.inert = true;
   return f;
 }
 function show() {
@@ -160,9 +162,12 @@ function renderSettings() {
       if (f === 'skyTheme' && window.StackpilotScene) { try { const t = StackpilotScene.theme(v, now); sw = `<span class="sw" style="background:linear-gradient(${t.sky[0]},${t.sky[1] || t.sky[0]})"></span>`; } catch (e) {} }
       return `<button type="button" class="opt" data-v="${v}" aria-pressed="${k[f] === v}">${sw}${esc(label)}</button>`; }).join(''); });
 }
+// 설정 창이 열려 있는 동안 뒤(위 막대·처음 화면·프로그램 틀)는 inert로 막고, Tab은 창 안에서만 돈다. 닫으면 연 단추로 초점을 돌려준다
 let setOpener = null;
-function openSettings(btn) { setOpener = btn || null; renderSettings(); $('#setModal').classList.add('on'); const f = $('#setModal .opt[aria-pressed="true"]') || $('#setClose'); f.focus(); }
-function closeSettings() { $('#setModal').classList.remove('on'); if (setOpener) setOpener.focus(); }
+function setOpen() { return $('#setModal').classList.contains('on'); }
+function setBehind(on) { for (const el of document.body.children) if (el.id !== 'setModal' && el.tagName !== 'SCRIPT') el.inert = on; }
+function openSettings(btn) { if (setOpen()) return; setOpener = btn || document.activeElement; renderSettings(); $('#setModal').classList.add('on'); setBehind(true); const f = $('#setModal .opt[aria-pressed="true"]') || $('#setClose'); f.focus(); }
+function closeSettings() { if (!setOpen()) return; $('#setModal').classList.remove('on'); setBehind(false); const o = setOpener; setOpener = null; if (o && o.isConnected && o.getClientRects().length) o.focus(); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-settings]'); if (b) { openSettings(b); return; }
   if (e.target.id === 'setModal' || e.target.id === 'setClose') { closeSettings(); return; }
@@ -171,7 +176,15 @@ document.addEventListener('click', e => {
   try { localStorage.setItem(SKY_KEY, JSON.stringify(k)); } catch (x) {}
   applyHomeSky(); renderSettings(); const again = $(`#setModal .opts[data-k="${f}"] .opt[data-v="${v}"]`); if (again) again.focus();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#setModal').classList.contains('on')) closeSettings(); });
+function setKeys(e) {
+  if (!setOpen()) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeSettings(); return; }
+  if (e.key !== 'Tab') return;
+  const list = [...$('#setModal').querySelectorAll('button:not([disabled])')]; if (!list.length) return;
+  const first = list[0], last = list[list.length - 1], a = document.activeElement, inside = $('#setModal').contains(a);
+  if (!inside || (e.shiftKey && a === first) || (!e.shiftKey && a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+}
+document.addEventListener('keydown', setKeys);
 window.addEventListener('storage', e => { if (e.key === SKY_KEY) applyHomeSky(); });
 applyHomeSky();
 </script>

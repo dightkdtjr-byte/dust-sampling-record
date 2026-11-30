@@ -116,7 +116,11 @@ def build(src, dst, curve_fix=True):
     rep_rows(6, '현장바탕', FB_STEM)
     S('K9', '현장바탕 이름 기준')
     F('L9', f'IFERROR({AGG}(15,6,ROW({RA})/({BLK}*ISNUMBER(FIND("-"&UPPER(TRIM({SET_FB}))&"-",{NN}))),1),"")')
-    status(9, 6, 8)
+    # 자동으로 정했을 때 앞부분이 다른 현장바탕 이름(다른 굴뚝 자료)이 또 있으면 어느 것인지 모름 → 직접 지정해야
+    FBTOK = f'ISNUMBER(FIND("-"&UPPER(TRIM({SET_FB}))&"-",{NN}))'
+    F('T9', f'IF(OR($M$9<>"",{FB_STEM}=""),"",IFERROR({AGG}(15,6,ROW({RA})/({BLK}*{FBTOK}*(LEFT({NN},LEN({FB_STEM}))<>{FB_STEM})),1),""))')
+    F('U9', f'IF(ISNUMBER($T$9),"다른 현장바탕 이름도 있음("&INDEX({R},$T$9,{NAMEC})&"): M9 에 직접 지정","")')
+    F('N9', f'IF(OR(COUNT($N$6:$N$8)=0,SUMPRODUCT(($N$6:$N$8<>"")*ISTEXT($N$6:$N$8))>0,ISNUMBER($T$9)),"{CHK}","정상")')
     F('O9', f'IF($M$9<>"",$M$9,IF(ISNUMBER($L$9),INDEX({R},$L$9,{NAMEC})&"",""))')
     F('S9', f'IF($O$9="","",{NORM("$O$9")})')
     F('P9', STEM('$S$9'))
@@ -128,7 +132,10 @@ def build(src, dst, curve_fix=True):
     # 자동(첫 시료 모양 이름)으로 정했을 때, 다른 앞부분의 시료 모양 이름이 또 있으면 어느 시료인지 모름 → 직접 지정해야
     S('T4', '다른 시료 모양 이름 줄')
     F('T14', f'IF(OR($M$14<>"",ISNUMBER($R$14),{SM_STEM}=""),"",IFERROR({AGG}(15,6,ROW({RA})/({BLK}*{SAMPLELIKE}*(LEFT({NN},LEN({SM_STEM}))<>{SM_STEM})),1),""))')
-    F('N14', f'IF(OR(COUNT($N$11:$N$13)=0,SUMPRODUCT(($N$11:$N$13<>"")*ISTEXT($N$11:$N$13))>0,ISNUMBER($T$14)),"{CHK}","정상")')
+    # 현장바탕 이름에 굴뚝 앞부분이 있는데(FB 뺀 앞부분이 '-'보다 김) 그 앞부분의 시료가 없으면 다른 굴뚝 시료일 수 있음 → 직접 지정해야
+    MISMATCH = f'AND($M$14="",LEN($Q$14)>2,NOT(ISNUMBER($R$14)),ISNUMBER($L$14))'
+    F('N14', f'IF(OR(COUNT($N$11:$N$13)=0,SUMPRODUCT(($N$11:$N$13<>"")*ISTEXT($N$11:$N$13))>0,ISNUMBER($T$14),{MISMATCH}),"{CHK}","정상")')
+    F('U14', f'IF({MISMATCH},"현장바탕 이름과 앞부분이 같은 시료 이름 없음: M14 에 직접 지정","")')
     F('Q14', f'IF({FB_STEM}="","",IF(SUBSTITUTE({FB_STEM},"-"&UPPER(TRIM({SET_FB}))&"-","-")={FB_STEM},"",SUBSTITUTE({FB_STEM},"-"&UPPER(TRIM({SET_FB}))&"-","-")))')
     F('R14', f'IF($Q$14="","",IFERROR({AGG}(15,6,ROW({RA})/({BLK}*(({NN}=$Q$14&"1-")+({NN}=$Q$14&"2-")+({NN}=$Q$14&"3-"))),1),""))')
     F('S14', f'IF($M$14<>"",{NORM("$M$14")},IF(ISNUMBER($L$14),{NORM(f"INDEX({R},$L$14,{NAMEC})")},""))')
@@ -150,15 +157,17 @@ def build(src, dst, curve_fix=True):
 
     # 원소 열 (계산과정 C~I 열 아래, 41~46줄)
     S('A40', '기기 자료 위치(자동) · 원소 열 (인쇄 안 됨)')
-    S('A41', '원소 기호'); S('A42', '원래 머리글 (같은 원소 열이 여럿일 때 고름)'); S('A43', '같은 원소 둘째 열')
+    S('A41', '원소 기호'); S('A42', '원래 머리글 (같은 원소 열이 여럿이면 단위 앞 글자가 이것과 똑같은 열 하나)'); S('A43', '같은 원소 둘째 열')
     S('A44', '찾은 열 번호'); S('A45', '찾은 머리글'); S('A46', '상태')
     H = f'TRIM(SUBSTITUTE(SUBSTITUTE(INDEX({R},{HDR},0)&"",CHAR(10)," "),CHAR(13)," "))'
     for col, (sym, base) in sorted(elem_cols.items()):
         S(f'{col}41', sym); S(f'{col}42', base)
         cond = f'(UPPER(LEFT({H},LEN({col}$41)+1))=UPPER({col}$41)&" ")*ISNUMBER(FIND(UPPER({SET_UNIT}),UPPER({H})))'
         F(f'{col}43', f'IFERROR({AGG}(15,6,COLUMN({R1})/({cond}),2),"")')
+        # 같은 원소 열이 여럿이면 단위 앞 머리글이 원래 머리글과 똑같은 열 하나만 (앞부분만 같은 'uncorrected'·'Axial' 같은 열은 아님), 없거나 둘 이상이면 기기 자료 확인
+        exact = f'(UPPER(TRIM(LEFT({H},FIND("(",{H}&"(")-1)))=UPPER({col}$42))'
         F(f'{col}44', f'IF(NOT(ISNUMBER({HDR})),"{CHK}",IF(NOT(ISNUMBER({col}$43)),IFERROR({AGG}(15,6,COLUMN({R1})/({cond}),1),"{CHK}"),'
-                      f'IFERROR({AGG}(15,6,COLUMN({R1})/({cond}*(LEFT({H},LEN({col}$42))={col}$42)),1),"{CHK}")))')
+                      f'IF(SUMPRODUCT({cond}*{exact})=1,{AGG}(15,6,COLUMN({R1})/({cond}*{exact}),1),"{CHK}")))')
         F(f'{col}45', f'IF(ISNUMBER({col}$44),INDEX({R},{HDR},{col}$44)&"","")')
         F(f'{col}46', f'IF(AND(ISNUMBER({col}$44),{FB_STAT}="정상",{SM_STAT}="정상"),"정상","{CHK}")')
 
@@ -239,7 +248,7 @@ def build(src, dst, curve_fix=True):
             b.put(p, x)
     # dimension 고치기
     s = b.sx(CALC)
-    s = re.sub(r'<dimension ref="[^"]*"/>', '<dimension ref="A1:Y46"/>', s)
+    s = re.sub(r'<dimension ref="[^"]*"/>', '<dimension ref="A1:Y46"/>', s)   # (U9·U14 알림 글 포함)
     b.setsx(CALC, s)
     b.finish(dst)
     return b, elem_cols, changed

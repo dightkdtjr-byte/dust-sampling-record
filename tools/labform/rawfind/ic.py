@@ -184,6 +184,13 @@ def build(src, dst):
         S(f'F{rr}', None)
         F(f'G{rr}', status(rr)[1:])
         F(f'H{rr}', f'IF(AND(ISNUMBER($C$19),ISNUMBER($D{rr})),TRIM(INDEX({RNG},$C$19,$D{rr})&"")&" / "&$B$20,"")')
+    # 농도 열 단위 (열 제목 아래 3줄 안에서 '/'가 있거나 PP로 시작하는 칸): ug/mL·mg/L·ppm(모두 같은 값)만 받음, 다르면 결과에 '기기 자료 확인'
+    S('J18', '농도 단위'); S('K18', '단위 상태')
+    ucell = lambda k: f'TRIM(INDEX({RNG},$C$19+{k},$D$21)&"")'
+    isu = lambda x: f'OR(ISNUMBER(FIND("/",{x})),LEFT(UPPER({x}),2)="PP")'
+    F('J21', 'IF(COUNT($C$19,$D$21)<2,"",' + ''.join(f'IF({isu(ucell(k))},{ucell(k)},' for k in (1, 2, 3)) + '""))))')
+    UN = 'UPPER(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE($J$21,"\u00b5","u"),"\u03bc","u"),"\u039c","u")," ",""))'
+    F('K21', f'IF(OR($J$21="",ISNUMBER(MATCH({UN},{{"UG/ML","MG/L","PPM"}},0))),"정상","{CHECK}: 농도 단위 확인 (ug/mL·mg/L·ppm만)")')
     # 23..: 역할
     lab = {'현장바탕': '현장바탕', '시료': '시료', '표준': '표준'}
     for rr, (hr, kind, idx, k) in role_row.items():
@@ -203,7 +210,7 @@ def build(src, dst):
         return (f'IF(AND(ISNUMBER($D$19),ISNUMBER($D$21),COUNTIF($G${a}:$G${z},"여러 개")=0,COUNT($C${a}:$C${z})>0),0,1)')
     S(f'A{fr}', '현장바탕 확인'); F(f'C{fr}', grp(fb)); S(f'D{fr}', '0 = 정상, 1 = 기기 자료 확인')
     S(f'A{fr+1}', '시료 확인'); F(f'C{fr+1}', grp(sm))
-    S(f'A{fr+2}', '결과 확인'); F(f'C{fr+2}', f'IF(OR($C${fr}<>0,$C${fr+1}<>0),1,0)')
+    S(f'A{fr+2}', '결과 확인'); F(f'C{fr+2}', f'IF(OR($C${fr}<>0,$C${fr+1}<>0,$K$21<>"정상"),1,0)')
     S(f'A{fr+3}', 'rawdata 표준 줄 수'); F(f'C{fr+3}', f'IF(ISNUMBER($D$19),SUMPRODUCT(ISNUMBER(SEARCH("_STD",{NRM(NAMES)}))*1),0)')
     S(f'D{fr+3}', f'기록부 표 {sum(1 for v in role_row.values() if v[1] == "표준")}줄')
     FLAG_FB, FLAG_SM, FLAG_RES = f'$C${fr}', f'$C${fr+1}', f'$C${fr+2}'
@@ -224,6 +231,8 @@ def build(src, dst):
                 hr, kind, _, _ = role_row[rr]
                 rcell, ccell = f'{pre}$C${hr}', f'{pre}$D${colkey_row[rc]}'
                 body = REF.sub(f'INDEX({RNG},{rcell},{ccell})', v[1:])
+                if rc != d['ncol'] and REF.fullmatch(v[1:]):      # 값을 그대로 보여 주는 칸: 숫자 모양 글자도 숫자로 (표 서식대로)
+                    body = f'IFERROR(VALUE(TRIM({body})),{body})'
                 miss = '""' if kind != '표준' else f'"{CHECK}"'
                 new = f'IF(COUNT({rcell},{ccell})<2,{miss},{body})'
                 b.setf(sheet, c.coordinate, new)
@@ -246,7 +255,7 @@ def build(src, dst):
         changed.append((CALC, 'P3', v, '=' + new))
     # 브로민: 시험기록부 시료명이 rawdata를 바로 읽음 → 위에서 INDEX로 바뀜
     s = b.sx(CALC)
-    s = re.sub(r'<dimension ref="[^"]*"/>', f'<dimension ref="A1:P{fr+3}"/>', s)
+    s = re.sub(r'<dimension ref="[^"]*"/>', f'<dimension ref="A1:P{max(fr+3, 41)}"/>', s)
     b.setsx(CALC, s)
     b.finish(dst)
     return dict(file=key, derive={k: v for k, v in d.items() if k != 'refs'}, nrefs=len(d['refs']),

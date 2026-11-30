@@ -181,8 +181,13 @@ def build(src, dst):
         F(f'{g}{SH_CPOS}', f'IFERROR({AGG}(15,6,(ROW({Rg})*1000+COLUMN({Rg}))/(LEFT(UPPER(TRIM({Rg}&"")),10)="COMPONENT:"),1),"")')
         F(f'{g}{SH_COMP}', f'IF(ISNUMBER({g}${SH_CPOS}),IFERROR(TRIM(INDEX({Rg},INT({g}${SH_CPOS}/1000),{AGG}(15,6,COLUMN({R1g})/((COLUMN({R1g})>MOD({g}${SH_CPOS},1000))*(LEN(TRIM(INDEX({Rg},INT({g}${SH_CPOS}/1000),0)&""))>0)),1))&""),""),"")')
         cc = calc_col[sh]
+        # 표 안 성분 줄(면적 머리글 +3 줄, 바로 위 줄이 정량 채널 표시일 때만): 머리 줄(Component:) 없이 표만 붙여도 다른 성분이면 알림
+        tc = f'TRIM(INDEX({Rg},{g}${SH_HDR}+3,{g}${SH_AREA})&"")'
+        tcok = f'ISNUMBER(SEARCH({SET_QUANT},INDEX({Rg},{g}${SH_HDR}+2,{g}${SH_AREA})&""))'
+        bad = lambda x: f'AND({x}<>"",{NORM(x)}<>{NORM(f"${cc}$2")},{NORM(x)}<>{NORM(f"${cc}$6")})'
         F(f'{g}{SH_STAT}', f'IF(OR(NOT(ISNUMBER({g}${SH_HDR})),NOT(ISNUMBER({g}${SH_NAME}))),"{CHK} (이름 머리글 없음)",IF(NOT(ISNUMBER({g}${SH_AREA})),"{CHK} (면적 열 없음·여럿)",'
-                           f'IF(AND({g}${SH_COMP}<>"",{NORM(f"{g}${SH_COMP}")}<>{NORM(f"${cc}$2")},{NORM(f"{g}${SH_COMP}")}<>{NORM(f"${cc}$6")}),"{CHK} (다른 성분 자료: "&{g}${SH_COMP}&")","{OK}")))')
+                           f'IF({bad(f"{g}${SH_COMP}")},"{CHK} (다른 성분 자료: "&{g}${SH_COMP}&")",'
+                           f'IF(AND({tcok},{bad(tc)}),"{CHK} (다른 성분 표: "&{tc}&")","{OK}"))))')
 
     # ── 4. 기준 시트에서 역할별 줄 찾기 (P~U, 7~36줄)
     g0 = GRID[0]
@@ -281,8 +286,10 @@ def build(src, dst):
             new = f'IF(NOT(ISNUMBER($S{r})),IF($S{r}="","","{CHK}"),IF({val}="","",{val}))'
         else:
             val = f'INDEX({Rg},{g}{r},{g}${SH_AREA})'
+            clean = f'TRIM(SUBSTITUTE(SUBSTITUTE({val}&"","{NBSP}"," "),"{U3000}"," "))'
+            # 면적: 숫자(숫자 모양 글자 포함)는 음수면 0, 빈칸은 빈칸, 그 밖의 글자(n.a. 등)는 그대로 둠 (분석 물질은 아래에서 0, 내부표준은 기기 자료 확인)
             new = (f'IF(NOT(ISNUMBER($S{r})),IF($S{r}="","","{CHK}"),IF(OR(NOT(ISNUMBER({g}{r})),{g}${SH_STAT}<>"{OK}"),"{CHK}",'
-                   f'IF({val}="","",{val})))')
+                   f'IF({clean}="","",IF(ISNUMBER({val}),MAX(0,{val}),IFERROR(MAX(0,VALUE({clean})),{val})))))')
         changed[cell] = new
     for cell, new in changed.items():
         F(cell, new)
@@ -338,7 +345,7 @@ def build(src, dst):
     for r in range(94, 102):
         for c in 'BCDEF':
             F(f'{c}{r}', f'IF($A{r}="","",{G(f"{c}{r}")})')
-        F(f'G{r}', f'IF($A{r}="","",IF(COUNTIF(B{r}:F{r},"{CHK}")>0,"{CHK}",{G(f"G{r}")}))')
+        F(f'G{r}', f'IF($A{r}="","",IF(OR(COUNTIF(B{r}:F{r},"{CHK}")>0,NOT(N(C{r})>0)),"{CHK}",{G(f"G{r}")}))')
 
     # 시험기록부
     H = lambda ref: f(rec, ref)
@@ -349,7 +356,8 @@ def build(src, dst):
         j = find_close(inner, inner.index('IFERROR(') + 7)
         body = inner[:j + 1]
         rest = inner[j + 1:]
-        b.setf(REC, f'I{r}', f'IF(AND(ISTEXT(B{r}),B{r}<>""),IF(COUNTIF(D{r}:H{r},"{CHK}")>0,"{CHK}",{body}){rest}')
+        # 내부표준 면적(E)이 양수가 아니면(n.a.·빈칸·0) 그 주입은 계산할 수 없음 → 기기 자료 확인 (0으로 평균에 넣지 않음)
+        b.setf(REC, f'I{r}', f'IF(AND(ISTEXT(B{r}),B{r}<>""),IF(OR(COUNTIF(D{r}:H{r},"{CHK}")>0,NOT(N(E{r})>0)),"{CHK}",{body}){rest}')
     b.setf(REC, 'J21', f'IF(OR({CALC}!$S${ST_FB}<>"{OK}",{CALC}!$S${ST_SM}<>"{OK}",COUNTIF(I21:I26,"{CHK}")>0),"{CHK}",{H("J21")})')
     b.setf(REC, 'D17', f'IF(J21&""="{CHK}","{CHK}",{H("D17")})')
     b.setf(REC, 'J52', f'IF(COUNTIF(D53:F53,"{CHK}")>0,"{CHK}",{H("J52")})')

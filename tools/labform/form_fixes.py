@@ -28,7 +28,7 @@ FIXES = {
     '불소': [('계산과정', 'N3', None, '표준상태 시료채취량 분모를 760 mmHg로 (ES 01311.2 식: (Pa+Pm)/760)')],
     '플루오린': [('계산과정', 'N3', None, '표준상태 시료채취량 분모를 760 mmHg로 (ES 01311.2)')],
     '염화수소': [('계산과정', 'N3', None, '표준상태 시료채취량 분모를 760 mmHg로 (ES 01305.1e 식: (Pa+Pm)/760)')],
-    'VOCs': [('시험기록부-VOCs', 'A37', 'VInyl chloride', '요약에 빠진 염화바이닐 (수식은 있고 물질 이름만 비어 있었음)')],
+    'VOCs': [('시험기록부-VOCs', 'A37', 'Vinyl chloride', '요약에 빠진 염화바이닐 (수식은 있고 물질 이름만 비어 있었음; 시트 이름 VInyl chloride와는 대소문자만 달라 INDIRECT로 찾아짐)')],
 }
 
 
@@ -46,14 +46,19 @@ def dilf(x):
     return f'IF({blank(x)},1,IF({v}=0,1,{v}))'     # 0도 1 (빈 칸을 옮겨 온 칸은 엑셀에서 숫자 0, LibreOffice에서 글자 "0")
 
 
+def clean(x):
+    """숫자로 바꾸기 전 글자 정리: 줄바꿈 없는 띄어쓰기(U+00A0)·전각 띄어쓰기(U+3000)도 지움 (TRIM은 보통 띄어쓰기만 지움)"""
+    return f'TRIM(SUBSTITUTE(SUBSTITUTE({x}&"","\u00a0"," "),"　"," "))'
+
+
 def num0(x):
     """기기 값 x: 비면 빈칸(분석 안 함, 평균에서 뺌), 숫자는 그대로, 숫자 모양 글자(" 0.30 ")는 숫자로, 그 밖의 글자(n.a.·ND·"-")는 0(불검출)"""
-    return f'IF({blank(x)},"",IF(ISNUMBER({x}),{x},IFERROR(VALUE(TRIM({x})),0)))'
+    return f'IF({blank(x)},"",IF(ISNUMBER({x}),{x},IFERROR(VALUE({clean(x)}),0)))'
 
 
 def pos(x):
-    """기기 값 x (빈칸은 밖에서 거름): 숫자는 음수면 0, 숫자 모양 글자는 숫자로(음수면 0), 그 밖의 글자("-"·n.a.·ND·"<0.001")는 0"""
-    return f'IF(ISNUMBER({x}),MAX({x},0),IFERROR(MAX(VALUE(TRIM({x})),0),0))'
+    """기기 값 x (빈칸은 밖에서 거름): 숫자는 음수면 0, 숫자 모양 글자는 숫자로(음수면 0, 앞뒤 전각 띄어쓰기도 지움), 그 밖의 글자("-"·n.a.·ND·"<0.001")는 0"""
+    return f'IF(ISNUMBER({x}),MAX({x},0),IFERROR(MAX(VALUE({clean(x)}),0),0))'
 
 
 def num0p(x):
@@ -125,22 +130,24 @@ def apply(b, path):
 
 NEED_O2 = '실측산소 입력'
 # 표준산소(허가배출기준 괄호 안)가 있을 때만 실측산소로 보정. 표준산소가 없으면 보정하지 않은 값, 있는데 실측산소가 비면 "실측산소 입력"
+# 실측산소가 21 % 이상이면(보정식 분모가 0·음수) 같은 "실측산소 입력" (v2.3.3 독립 점검: 전에는 음수 보정값 → 불검출로 보였음, 프로그램과 같게)
+# 암모니아·황화수소: 한 흡수액(회차)을 분석하지 않아 보정 전 값이 빈칸이면 보정값도 빈칸 (전에는 빈칸 × 보정 → #VALUE!)
 # (사용자 결정. 원본은 실측산소가 비면 0 %로 보고 보정하거나, 괄호가 없으면 결과가 빈칸이었다)
 # 파일 이름 조각 → [(시트, 칸, 새 수식)]
 O2_FIX = {
-    '황화수소': [('계산과정', 'P3', '=IF(OR(M3="",M3="-",M3="X"),"",IF(N3="","{N}",O6*((21-M3)/(21-N3))))'),
+    '황화수소': [('계산과정', 'P3', '=IF(OR(M3="",M3="-",M3="X"),"",IF(OR(N3="",N(N3)>=21),"{N}",IF(ISNUMBER(O6),O6*((21-M3)/(21-N3)),"")))'),
                  ('시험기록부', 'L21', '=IF(OR(계산과정!M3="",계산과정!M3="-",계산과정!M3="X"),"",IF(ISNUMBER(계산과정!P3),ROUND(TRUNC(ROUND(계산과정!P3,\'기준\'!$E$2+5),\'기준\'!$E$2),\'기준\'!$F$2)&"("&계산과정!M3&")",계산과정!P3))')],   # 보정값 표시 칸: 맺음 규칙 같게, 글자면 그대로
-    '수은': [('계산과정', 'R3', '=IF(O3="","",IF(OR(Q15="",Q15="-",Q15="X"),O3,IF(Q16="","{N}",IF(N(O3)>0,O3*((21-Q15)/(21-Q16)),0))))')],
-    '암모니아': [('계산과정', 'R7', '=IF(OR(O4="",O4="-",O4="X"),"",IF(P4="","{N}",Q7*(21-O4)/(21-P4)))'),
-                 ('계산과정', 'R13', '=IF(OR(O10="",O10="-",O10="X"),"",IF(P10="","{N}",Q13*(21-O10)/(21-P10)))')],
-    '플루오린': [('계산과정', 'P3', '=IF(OR(L3="",L3="-",L3="X"),"",IF(M3="","{N}",ROUND((((E3-F3)*100)/N3)*(22.4/18.998)*((21-L3)/(21-M3)),2)&"("&L3&")"))')],
-    '불소': [('계산과정', 'P3', '=IF(OR(L3="",L3="-",L3="X"),"",IF(M3="","{N}",ROUND((((E3-F3)*100)/N3)*(22.4/18.998)*((21-L3)/(21-M3)),2)&"("&L3&")"))')],
-    '비소': [('계산과정(As)', 'F25', '=IF(OR(E21="",E21="-",E21="X"),"",IF(E22="","{N}",((H13+N13)/$E$23)*((21-$E$21)/(21-$E$22))))')],
-    '먼지': [('계산과정', 'N3', '=IF(OR(L$3="",L$3="-",L$3="X"),"",IF(M3="","{N}",K3*((21-L3)/(21-M3))))'),
+    '수은': [('계산과정', 'R3', '=IF(O3="","",IF(OR(Q15="",Q15="-",Q15="X"),O3,IF(OR(Q16="",N(Q16)>=21),"{N}",IF(N(O3)>0,O3*((21-Q15)/(21-Q16)),0))))')],
+    '암모니아': [('계산과정', 'R7', '=IF(OR(O4="",O4="-",O4="X"),"",IF(OR(P4="",N(P4)>=21),"{N}",IF(ISNUMBER(Q7),Q7*(21-O4)/(21-P4),"")))'),
+                 ('계산과정', 'R13', '=IF(OR(O10="",O10="-",O10="X"),"",IF(OR(P10="",N(P10)>=21),"{N}",IF(ISNUMBER(Q13),Q13*(21-O10)/(21-P10),"")))')],
+    '플루오린': [('계산과정', 'P3', '=IF(OR(L3="",L3="-",L3="X"),"",IF(OR(M3="",N(M3)>=21),"{N}",ROUND((((E3-F3)*100)/N3)*(22.4/18.998)*((21-L3)/(21-M3)),2)&"("&L3&")"))')],
+    '불소': [('계산과정', 'P3', '=IF(OR(L3="",L3="-",L3="X"),"",IF(OR(M3="",N(M3)>=21),"{N}",ROUND((((E3-F3)*100)/N3)*(22.4/18.998)*((21-L3)/(21-M3)),2)&"("&L3&")"))')],
+    '비소': [('계산과정(As)', 'F25', '=IF(OR(E21="",E21="-",E21="X"),"",IF(OR(E22="",N(E22)>=21),"{N}",((H13+N13)/$E$23)*((21-$E$21)/(21-$E$22))))')],
+    '먼지': [('계산과정', 'N3', '=IF(OR(L$3="",L$3="-",L$3="X"),"",IF(OR(M3="",N(M3)>=21),"{N}",K3*((21-L3)/(21-M3))))'),
              ('시험기록부', 'J18', '=IF(OR(계산과정!L3="",계산과정!L3="-",계산과정!L3="X"),ROUND(계산과정!K3,2),계산과정!N3)')],
-    '염화수소': [('계산과정', 'P3', '=IF(OR(L3="",L3="-",L3="X"),"",IF(M3="","{N}",ROUND((((E3-F3)*100)/N3)*(22.4/35.453)*((21-L3)/(21-M3)),2)&"("&L3&")"))')],
-    'SOx': [('계산과정', f'I{r}', f'=IF(D{r}="","",IF(OR(F{r}="",F{r}="-",F{r}="X"),D{r},IF(G{r}="","{{N}}",D{r}*((21-F{r})/(21-G{r})))))') for r in range(5, 14)],
-    '중금속': [('계산과정', f'{c}27', f'=IF(OR({c}$22="",{c}$22="-",{c}$22="X"),{c}25,IF($C$23="","{{N}}",{c}$25*((21-{c}$22)/(21-$C$23))))') for c in 'CDEFGHI'],
+    '염화수소': [('계산과정', 'P3', '=IF(OR(L3="",L3="-",L3="X"),"",IF(OR(M3="",N(M3)>=21),"{N}",ROUND((((E3-F3)*100)/N3)*(22.4/35.453)*((21-L3)/(21-M3)),2)&"("&L3&")"))')],
+    'SOx': [('계산과정', f'I{r}', f'=IF(D{r}="","",IF(OR(F{r}="",F{r}="-",F{r}="X"),D{r},IF(OR(G{r}="",N(G{r})>=21),"{{N}}",D{r}*((21-F{r})/(21-G{r})))))') for r in range(5, 14)],
+    '중금속': [('계산과정', f'{c}27', f'=IF(OR({c}$22="",{c}$22="-",{c}$22="X"),{c}25,IF(OR($C$23="",N($C$23)>=21),"{{N}}",{c}$25*((21-{c}$22)/(21-$C$23))))') for c in 'CDEFGHI'],
 }
 OTHER_FIX = {
     '아세트알데하이드': [('계산과정', f'D{r}', '=C8', '현장바탕 평균(C8)을 뺌 (원본은 0으로 박혀 있어 빼지 않음. 폼알데하이드와 같게, 사용자 결정)') for r in (3, 4, 5)],
@@ -195,6 +202,7 @@ def post_apply(b, path):
     log += blank_rows(b, path)
     log += audit_fixes(b, path)
     log += text_fixes(b, path)
+    log += consistency_fixes(b, path)
     log += neg_zero(b, path)
     log += qa_fixes(b, path)
     log += zero_and_text(b)
@@ -286,9 +294,10 @@ def blank_rows(b, path):
         dil = dilf      # 희석배수 칸: 비면 1, "2"·"2배"도 숫자로 (0을 곱해 평균을 끌어내리지 않게)
         note(_set(b, '계산과정', 'E3', f'=IF(COUNT(C3:C5)=0,"",(IF(ISNUMBER(C3),C3*{dil("D3")},0)+IF(ISNUMBER(C4),C4*{dil("D4")},0)+IF(ISNUMBER(C5),C5*{dil("D5")},0))/COUNT(C3:C5))'),
              '계산과정!E3', '시료 평균은 측정한 반복만, 희석배수가 비면 1')
-        for r0 in (8, 11):          # 반복이 모두 비면 빈칸 (#DIV/0!가 인쇄되지 않게, 결과는 F3이 0으로 처리)
+        for r0 in (8, 11):          # 반복이 모두 비면 빈칸 (#DIV/0!가 인쇄되지 않게)
             note(_set(b, '계산과정', f'C{r0}', f'=IF(COUNT(B{r0}:B{r0 + 2})=0,"",AVERAGE(B{r0}:B{r0 + 2}))'), f'계산과정!C{r0}', '반복이 모두 비면 빈칸')
-        note(_set(b, '계산과정', 'F3', '=IF(COUNT(B8:B10)=0,0,C8)'), '계산과정!F3', '현장바탕을 측정하지 않았으면 0')
+        # 현장바탕을 하나도 분석하지 않았으면(모두 빈칸) 결과 빈칸 (v2.3.3 독립 점검: 기록부마다 0·빈칸이 달랐음 → 모든 기록부 빈칸, 사용법 "모두 비면 결과 빈칸")
+        note(_set(b, '계산과정', 'F3', '=IF(COUNT(B8:B10)=0,"",C8)'), '계산과정!F3', '현장바탕을 분석하지 않았으면 빈칸(결과 빈칸)')
         first = next((ws.title for ws in b.wb.worksheets if '시험기록부' in str(ws['A1'].value or '').replace(' ', '')), None)
         if first:   # 브로민·플루오린도 염화수소처럼 (빈 반복 × 시료량은 엑셀에서 #VALUE!)
             note(_set(b, first, 'F21', f'=IF(COUNT(D21:D23)=0,"",(IF(ISNUMBER(D21),D21*{dil("E21")},0)+IF(ISNUMBER(D22),D22*{dil("E22")},0)+IF(ISNUMBER(D23),D23*{dil("E23")},0))/COUNT(D21:D23))'),
@@ -296,11 +305,13 @@ def blank_rows(b, path):
     if any(k in base for k in ('아세트알데하이드', '포름알데하이드', '폼알데하이드')) and W('계산과정'):
         for r0 in (8, 11, 14, 17):     # 반복 평균: 모두 비면 빈칸 (AVERAGE가 #DIV/0!)
             note(_set(b, '계산과정', f'C{r0}', f'=IF(COUNT(B{r0}:B{r0 + 2})=0,"",AVERAGE(B{r0}:B{r0 + 2}))'), '계산과정!C8·C11·C14·C17', '반복을 모두 분석하지 않았으면 빈칸')
+        # 현장바탕·시료가 있는지는 반복 평균 칸(C8·C11·C14·C17, 빈칸 아닌 반복으로 평균: 숫자 모양 글자·ND·"-"도 반복)으로 봄
+        #   (v2.3.3 독립 점검: COUNT()는 숫자만 세어 숫자 모양 글자·ND로 적은 시료를 통째로 빼고, 바탕을 0으로 봤음)
         for r, b0 in ((3, 11), (4, 14), (5, 17)):
-            note(_set(b, '계산과정', f'D{r}', '=IF(COUNT(B8:B10)=0,0,C8)'), f'계산과정!D{r}', '현장바탕 평균 (측정하지 않았으면 0)')
+            note(_set(b, '계산과정', f'D{r}', '=IF(C8&""="","",C8)'), f'계산과정!D{r}', '현장바탕 평균 (분석하지 않았으면 빈칸 → 결과 빈칸)')
             v = b.wb['계산과정'][f'N{r}'].value
             if isinstance(v, str) and v.startswith('=') and 'COUNT(' not in v:
-                note(_set(b, '계산과정', f'N{r}', f'=IF(COUNT(B{b0}:B{b0 + 2})=0,"",{v[1:]})'), f'계산과정!N{r}', '시료를 분석하지 않았으면 빈칸(평균에서 뺌)')
+                note(_set(b, '계산과정', f'N{r}', f'=IF(OR(C{b0}&""="",D{r}&""=""),"",{v[1:]})'), f'계산과정!N{r}', '시료나 현장바탕을 분석하지 않았으면 빈칸(평균에서 뺌)')
     if '비소' in base and W('계산과정(As)'):
         sh = '계산과정(As)'
         for r in (5, 6, 7, 9, 10, 11):
@@ -388,7 +399,7 @@ def audit_fixes(b, path):
             v = str(b.wb['계산과정'][f'E{r}'].value or '')
             if re.fullmatch(rf'=B{r}\*10', v):
                 note(_set(b, '계산과정', f'E{r}', f'=IF(B{r}="","",B{r}*10)'), '계산과정!E3:E8', '측정값 빈칸이면 평균에서 뺌')
-        bl = 'IF(COUNT($L$3:$L$5)=0,0,AVERAGE($L$3:$L$5))'    # 바탕을 하나도 측정하지 않았으면 0
+        bl = 'IF(COUNT($L$3:$L$5)=0,"",AVERAGE($L$3:$L$5))'    # 바탕을 하나도 분석하지 않았으면 빈칸 → 결과 빈칸 (모든 기록부 같게)
         for i, r in enumerate((6, 7, 8)):
             fc = f'{first}!F{21 + i}'
             fv = dilf(fc)
@@ -1413,10 +1424,17 @@ TEXT_FIXES = [
     ('CS2', '시험기록부-이황화탄소', 'U4', 'Conc.(ppb)', 'Conc.(ppm)', '표준 5.01 ppm 희석값 (검량선 표 F44 ppm)'),
     ('이황화메틸', '시험기록부-이황화메틸', 'U15', '평균농도(ppm)', '평균농도(ppb)', '평균하는 S열이 ppb'),
     ('알데하이드', '시험기록부', 'D10', '\n5) Detector', '\n7) Detector', '번호 5)가 두 번 → 7)'),
+    ('이황화메틸', '시험기록부-이황화메틸', 'J25', '정량범위(ppb)', '정량한계(ppb)', '값 하나 = 정량한계 (다른 기록부와 같게)'),
+    ('중금속', '시험기록부-금속화합물', 'D3', '크롬', '크로뮴', '공정시험기준 표기 (물질 시트 이름과 같게)'),
+    ('황화수소', '계산과정', 'D2', '(황화수소 농도 mg/L) *0.02L)', '(황화수소 농도 mg/L × 0.02 L)', '괄호 짝'),
+    ('폼알데하이드|포름알데하이드', '시험기록부', 'D10', ' Analytica\n', ' Analytical\n', '끝 글자 빠짐'),
+    ('알데하이드', '계산과정', 'G2', 'Vm (L)', '(가스미터, L)', '가스미터에서 읽은 부피 (공정시험기준 식의 Vm은 표준상태 부피 = K열, 기록부 Vm 칸도 K열)'),
+    ('알데하이드', '계산과정', 'K2', '최종 채취 시료량\nVs (L)', '표준상태 시료량\nVm (L)', '공정시험기준 식 3의 Vm (기록부 Vm 칸 = 이 값)'),
 ] + [('중금속', f'{m}화합물', 'H20', '가스량(L)', '가스량(m3)', '값은 계산과정 C18 = m³ (1.05 m³, L로 읽으면 1000배 차이)')
        for m in ('구리', '납', '아연', '크로뮴', '크롬', '니켈', '카드뮴', '베릴륨')]
 # 글자 오타 (기기 자료 시트 빼고 모든 시트)
-TYPOS = [('검정곡성', '검정곡선'), ('UV0Sis', 'UV-Vis')]
+TYPOS = [('검정곡성', '검정곡선'), ('UV0Sis', 'UV-Vis'), ('Injecttion', 'Injection'), ('bandwith', 'bandwidth'), ('Sample fluch', 'Sample flush'),
+         ('Concentaration', 'Concentration'), ('Concentraion', 'Concentration'), ('incresed', 'increased'), ('dtector temp', 'detector temp')]
 # 차트 글자·계열 (파일 이름에 든 말, 차트가 놓인 시트, 바꿀 글자, 새 글자, 이유)
 CHART_FIXES = [
     ('암모니아', '시험기록부(BA)', "'시험기록부 (H2O2)'!$", "'시험기록부(BA)'!$", 'BA 검정곡선 차트가 H2O2 시트 표준을 그림 (복사 흔적) → BA 표준'),
@@ -1428,6 +1446,7 @@ CHART_FIXES = [
     ('페놀', '시험기록부', 'R² = 0.995', 'R² = 0.994', '결정계수 0.99415'),
     ('이황화메틸', '시험기록부-이황화메틸', 'Concentration(ppm)', 'Concentration(ppb)', 'x축 = ppb 표준 (S열)'),
     ('플루오린|불소', '시험기록부', '<a:t>불소</a:t>', '<a:t>플루오린</a:t>', '차트 제목을 공정시험기준 표기로'),
+    ('총탄화수소', '*', 'hyrocarbon', 'hydrocarbon', '차트 제목 오타'),
 ]
 
 
@@ -1466,6 +1485,16 @@ def neg_zero(b, path):
             rs = [f'B{r0 + i}' for i in range(3)]
             n = '+'.join(f'IF({blank(x)},0,1)' for x in rs); sm = '+'.join(f'IF({blank(x)},0,{pos(x)})' for x in rs)
             fix(f'C{r0}', rf'=IF\(COUNT\(B{r0}:B{r0 + 2}\)=0,"",AVERAGE\(B{r0}:B{r0 + 2}\)\)', lambda m, n=n, sm=sm: f'=IF(({n})=0,"",({sm})/({n}))', WHY + ' (평균)')
+    if '먼지' in base:
+        # 여지 무게(채취 전·후, 현장바탕 전·후): 숫자 모양 글자도 숫자로 평균 (AVERAGE는 글자를 조용히 빼서 무게 차가 틀렸음).
+        # 무게는 "검출 안 됨"이 없으므로 빈칸·숫자 아닌 글자는 평균에서 뺌, 하나도 없으면 빈칸
+        for col in 'ABDE':
+            xs = [f'{col}{r}' for r in (11, 12, 13)]
+            v = lambda x: f'IF(ISNUMBER({x}),{x},IFERROR(VALUE({clean(x)}),""))'
+            n = '+'.join(f'ISNUMBER({v(x)})' for x in xs)
+            sm = '+'.join(f'N({v(x)})' for x in xs)
+            fix(f'{col}14', rf'=(?:IFERROR\()?AVERAGE\({col}11:{col}13\)(?:,""\))?', lambda m, n=n, sm=sm: f'=IF(({n})=0,"",({sm})/({n}))',
+                '여지 무게 평균: 숫자 모양 글자도 숫자로, 빈칸·글자는 평균에서 뺌')
     if 'SOx' in base:
         for r in range(5, 14):
             v = str(cs[f'I{r}'].value or '')
@@ -1474,6 +1503,10 @@ def neg_zero(b, path):
                 body = re.sub(rf'(?<![A-Z$])D{r}(?!\d)', pos(f'D{r}'), body)
                 if _set(b, '계산과정', f'I{r}', f'=IF({blank(f"D{r}")},"",' + body):
                     log.append(f'계산과정!I{r}: {WHY}')
+    if '수은' in base and '시험기록부' in b.sheets:
+        v = str(b.wb['시험기록부']['K26'].value or '')
+        if '<0,"0",' in v and _set(b, '시험기록부', 'K26', v.replace('<0,"0",', '<0,0,')):
+            log.append('시험기록부!K26: 음수일 때 글자 "0" 대신 숫자 0 (칸 서식 0.000000대로)')
     return log
 
 
@@ -1596,6 +1629,183 @@ def text_fixes(b, path):
     return log
 
 
+def _rich_pieces(b, sh, ref, parts):
+    """parts [(글자, None|'superscript'|'subscript')] → 그 칸을 서식 있는 글자로 (글꼴은 칸 서식 그대로)"""
+    import scripts_rule as SR
+    from xml.sax.saxutils import escape
+    text = ''.join(t for t, _ in parts)
+    b.setv(sh, ref, text); b.wb[sh][ref].value = text
+    fonts, font_of = SR._fonts(b)
+    x = b.sx(sh)
+    m = re.search(rf'<c r="{ref}"([^>]*)>\s*<is>(.*?)</is>\s*</c>', x, re.S)
+    if not m:
+        return False
+    st = re.search(r' s="(\d+)"', m.group(1))
+    fid = font_of[int(st.group(1))] if st and int(st.group(1)) < len(font_of) else 0
+    fx = fonts[fid] if fid < len(fonts) else fonts[0]
+    body = ''.join(f'<r>{SR.rpr_of(fx, va)}<t xml:space="preserve">{escape(t)}</t></r>' for t, va in parts if t)
+    b.setsx(sh, x[:m.start(2)] + body + x[m.end(2):])
+    return True
+
+
+def _split_scripts(text, toks):
+    """toks {글자 조각: [(글자, 첨자)]}: text 안 조각마다 그 첨자 나눔으로"""
+    parts = [(text, None)]
+    for tok, rep in toks.items():
+        out = []
+        for t, va in parts:
+            if va is not None or tok not in t:
+                out.append((t, va)); continue
+            segs = t.split(tok)
+            for i, sg in enumerate(segs):
+                if sg:
+                    out.append((sg, None))
+                if i < len(segs) - 1:
+                    out += rep
+        parts = out
+    return parts
+
+
+EQ_RE = re.compile(r'(?s)^(.*?상관식\s*:\s*y\s*=\s*)(-?\d+\.(\d+))\s*x\s*([+-])\s*(\d+\.(\d+))(\s*\n.*?결정계수\s*:\s*R(?:\^2|²)\s*=\s*)(\d+\.(\d+))(.*)$')
+
+
+def _trend_ranges(b, sh):
+    """시트 차트에서 추세선이 있는 계열의 (x 범위, y 범위)"""
+    for cp in _charts_of(b, sh):
+        for ser in re.findall(r'<c:ser>.*?</c:ser>', b.text(cp), re.S):
+            if '<c:trendline>' in ser:
+                xf = re.search(r'<c:xVal>.*?<c:f>(.*?)</c:f>', ser, re.S); yf = re.search(r'<c:yVal>.*?<c:f>(.*?)</c:f>', ser, re.S)
+                if xf and yf:
+                    return xf.group(1), yf.group(1)
+    return None
+
+
+def consistency_fixes(b, path):
+    """v2.3.3 독립 점검: 같은 파일 안 같은 값이 시트마다 따로 적혀 어긋나는 곳을 연결, 손으로 적은 상관식·추세선 글을 표에서 계산,
+    첨자·괄호·계산과정 식 기호를 기록부와 같게"""
+    base = os.path.basename(path); log = []
+    q = lambda t: "'" + t.replace("'", "''") + "'"
+    # ① VOCs 물질 시트의 시료 인수 시각(E6): 요약 시트 값으로 (물질 시트마다 17·18로 따로 적혀 시험기한이 요약과 달라질 수 있었음)
+    if 'VOCs' in base and '시험기록부-VOCs' in b.wb.sheetnames:
+        for t in b.wb.sheetnames:
+            ws = b.wb[t]
+            if t in ('시험기록부-VOCs', '기준') or not str(ws['D6'].value or '').startswith("='시험기록부-VOCs'"):
+                continue
+            e6 = ws['E6'].value
+            if isinstance(e6, (int, float)) and _set(b, t, 'E6', "='시험기록부-VOCs'!E6"):
+                log.append(f'{t}!E6: 시료 인수 시각 = 요약 시트 E6 (따로 적은 {e6})')
+            d9 = ws['D9'].value
+            if isinstance(d9, str) and d9.count('(') == d9.count(')') + 1 and d9.rstrip().endswith('5977B'):
+                b.setv(t, 'D9', d9.rstrip() + ')'); ws['D9'].value = d9.rstrip() + ')'
+                log.append(f'{t}!D9: 괄호 짝 ")"')
+    # ② 암모니아: BA·전체 시트의 인수 시각(F6)·시험검사기간(I7)을 H2O2 시트로, 전체 시트 방법바탕·정량한계·방법검출한계(H16·J16·K16)도 (같은 값을 따로 적음)
+    #    H2O2 시트의 표준산소·실측산소(D16·E16)는 H2O2 줄(계산과정 O10·P10) (BA 줄 O4·P4를 보여 계산에 쓴 값과 다를 수 있었음)
+    if '암모니아' in base:
+        h = '시험기록부 (H2O2)'
+        if h in b.wb.sheetnames:
+            H = b.wb[h]
+            for t, refs in (('시험기록부(BA)', ('F6', 'I7')), ('시험기록부 (전체)', ('F6', 'I7', 'H16', 'J16', 'K16'))):
+                if t not in b.wb.sheetnames:
+                    continue
+                for ref in refs:
+                    v, hv = b.wb[t][ref].value, H[ref].value
+                    if isinstance(v, (int, float)) and v == hv and _set(b, t, ref, f"={q(h)}!{ref}"):
+                        log.append(f'{t}!{ref}: = {h}!{ref} (같은 값 {v}을 따로 적음)')
+            for ref, old, new in (('D16', '=계산과정!O4', '=계산과정!O10'), ('E16', '=계산과정!P4', '=계산과정!P10')):
+                if H[ref].value == old and _set(b, h, ref, new):
+                    log.append(f'{h}!{ref}: {old[1:]} → {new[1:]} (H2O2 결과에 쓰는 산소 농도)')
+    # ③ 손으로 적은 상관식·결정계수(D11) → 검정곡선 표에서 계산 (SLOPE·INTERCEPT·RSQ, 원래 적힌 자릿수대로). 표를 바꾸면 따라감
+    for t in list(b.wb.sheetnames):
+        ws = b.wb[t]
+        if t == '기준':
+            continue
+        v = ws['D11'].value
+        m = EQ_RE.match(v) if isinstance(v, str) and not v.startswith('=') else None
+        rg = _trend_ranges(b, t) if m else None
+        if not (m and rg):
+            continue
+        X, Y = rg
+        fmt = lambda d: '"0.' + '0' * len(d) + '"'
+        lit = lambda txt: '&CHAR(10)&'.join('"' + seg.replace('"', '""') + '"' for seg in txt.split('\n'))
+        a = f'IFERROR(TEXT(SLOPE({Y},{X}),{fmt(m.group(3))}),"")'
+        sg = f'IFERROR(IF(INTERCEPT({Y},{X})<0," - "," + "),"")'
+        c = f'IFERROR(TEXT(ABS(INTERCEPT({Y},{X})),{fmt(m.group(6))}),"")'
+        r2 = f'IFERROR(TEXT(RSQ({Y},{X}),{fmt(m.group(9))}),"")'
+        f = f'={lit(m.group(1))}&{a}&"x"&{sg}&{c}&{lit(m.group(7))}&{r2}&{lit(m.group(10))}'
+        if _set(b, t, 'D11', f):
+            log.append(f'{t}!D11: 상관식·결정계수를 검정곡선 표({X}, {Y})에서 계산 (적혀 있던 "{m.group(2)}x {m.group(4)} {m.group(5)}, {m.group(8)}"와 같은 자릿수)')
+    # ④ 차트 추세선 글: 손으로 적은 글(c:tx) 대신 엑셀이 계산하는 글 (적힌 자릿수 그대로 표시 서식)
+    for t in b.sheets:
+        for cp in _charts_of(b, t):
+            x = b.text(cp); y = x
+            for lbl in re.findall(r'<c:trendlineLbl>.*?</c:trendlineLbl>', x, re.S):
+                tx = re.search(r'<c:tx>.*?</c:tx>', lbl, re.S)
+                if not tx:
+                    continue
+                nums = re.findall(r'\d+\.(\d+)', ''.join(re.findall(r'<a:t>(.*?)</a:t>', tx.group(0))))
+                d = max((len(n) for n in nums), default=4)
+                new = lbl.replace(tx.group(0), '')
+                new = re.sub(r'<c:numFmt [^>]*/>', '', new)
+                nf = f'<c:numFmt formatCode="0.{"0" * d}" sourceLinked="0"/>'
+                new = re.sub(r'(<c:trendlineLbl>(?:<c:layout>.*?</c:layout>|<c:layout/>)?)', lambda mm: mm.group(1) + nf, new, count=1, flags=re.S)
+                y = y.replace(lbl, new)
+            if y != x:
+                b.put(cp, y); log.append(f'{t} 차트 {posixpath.basename(cp)}: 추세선 글을 엑셀이 계산하게 (손으로 적은 식은 표를 바꿔도 그대로였음)')
+    # ⑤ 차트 축 제목 끝의 탭 글자
+    for cp in sorted({c for t in b.sheets for c in _charts_of(b, t)}):
+        x = b.text(cp); y = re.sub(r'\t+</a:t>', '</a:t>', x)
+        if y != x:
+            b.put(cp, y); log.append(f'차트 {posixpath.basename(cp)}: 글자 끝 탭 지움')
+    # ⑥ 첨자 (README 10: 화학식·이온)
+    SUP = 'superscript'; SUB = 'subscript'
+    sc = []
+    if '황화수소' in base:
+        sc += [('시험기록부', 'D20', {'S2-': [('S', None), ('2-', SUP)]}), ('시험기록부', 'A26', {'Na2S': [('Na', None), ('2', SUB), ('S', None)], 'H2O': [('H', None), ('2', SUB), ('O', None)]})]
+    if re.search('사이안화수소|시안화수소', base):
+        sc += [('계산과정', 'E2', {'CN-': [('CN', None), ('-', SUP)]}), ('계산과정', 'F2', {'CN-': [('CN', None), ('-', SUP)]})]
+    if '아세트알데하이드' in base:
+        sc += [('계산과정', 'L2', {'CH3CHO': [('CH', None), ('3', SUB), ('CHO', None)]})]
+    if '알데하이드' in base:
+        sc += [('시험기록부', 'D10', {'% H2O': [('% H', None), ('2', SUB), ('O', None)]})]
+    for sh, ref, toks in sc:
+        v = b.wb[sh][ref].value if sh in b.wb.sheetnames else None
+        if isinstance(v, str) and not v.startswith('=') and any(k in v for k in toks):
+            if _rich_pieces(b, sh, ref, _split_scripts(v, toks)):
+                log.append(f'{sh}!{ref}: 첨자 ' + ', '.join(k for k in toks if k in v))
+    # ⑦ 폼알데하이드: 차트 뒤에 숨은 숫자(A38 = 8524, 인쇄 영역 안·PDF 글자에 남음)
+    if re.search('폼알데하이드|포름알데하이드', base) and '시험기록부' in b.wb.sheetnames:
+        if b.wb['시험기록부']['A38'].value == 8524:
+            b.clear('시험기록부', ['A38']); b.wb['시험기록부']['A38'].value = None
+            log.append('시험기록부!A38: 차트 뒤에 숨은 숫자 8524 지움')
+    # ⑧ 알데하이드 계산과정 식(인쇄 영역 밖 수식 개체): 공정시험기준 식 3대로 분모를 Vm(표준상태 부피)만 (기록부 식 그림과 같게)
+    if '알데하이드' in base:
+        for dp in [p for p in b.parts if re.match(r'xl/drawings/drawing\d+\.xml$', p)]:
+            x = b.text(dp)
+            if '<m:oMath' not in x or '760' not in x:
+                continue
+            i = x.find('<m:den>', x.find('<m:oMath'))
+            depth, j = 0, i
+            for mm in re.finditer(r'<(/?)m:den>', x[i:]):
+                depth += -1 if mm.group(1) else 1
+                if depth == 0:
+                    j = i + mm.end(); break
+            den = x[i:j]
+            first = den[:den.find('</m:sSub>') + len('</m:sSub>')]
+            if '760' in den and '𝑉' in first and '𝑚' in first:
+                x = x[:i] + first + '</m:den>' + x[j:]
+                fb0 = x.find('<mc:Fallback'); fb1 = x.find('</mc:Fallback>')
+                fb = x[fb0:fb1]
+                runs = re.findall(r'<a:r>.*?</a:r>', fb, re.S)
+                if runs:
+                    r0 = re.sub(r'<a:t>.*?</a:t>', '<a:t>((𝐴_𝑎−𝐴_𝑏)×𝑉)/𝑉_𝑚 ×22.4/〖𝑀𝑊〗_𝑎 ×𝐵</a:t>', runs[0], flags=re.S)
+                    fb2 = fb.replace(runs[0], r0, 1)
+                    for r_ in runs[1:]:
+                        fb2 = fb2.replace(r_, '', 1)
+                    x = x[:fb0] + fb2 + x[fb1:]
+                b.put(dp, x); log.append(f'계산과정 식 개체({posixpath.basename(dp)}): 분모 Vm × Pa/760 × 273/(273+Ta) → Vm (표준상태 부피, 공정시험기준 식 3·기록부 식과 같게)')
+    return log
+
+
 def qa_fixes(b, path):
     """결과 경로 밖 수식 손질 (시험기한·정도관리 판정)"""
     import os
@@ -1645,7 +1855,7 @@ def zero_and_text(b):
                     continue
                 w = v.replace('<0,"0",', '<0,0,')
                 n1 += w != v
-                w2 = RAWREAD.sub(lambda m: f'IF({m["r"]}="","",IF(ISNUMBER({m["r"]}),MAX({m["r"]},0),IFERROR(MAX(VALUE({m["r"]}),0),0)))', w)
+                w2 = RAWREAD.sub(lambda m: f'IF({m["r"]}="","",IF(ISNUMBER({m["r"]}),MAX({m["r"]},0),IFERROR(MAX(VALUE({clean(m["r"])}),0),0)))', w)
                 n2 += w2 != w
                 w3 = raw_blank.sub(lambda m: f'IF({blank(m["r"])},""', w2) if raw_blank else w2
                 n3 += w3 != w2

@@ -129,7 +129,7 @@ def build(src, dst):
     def val(row, col):
         x = f'INDEX({RAW},{row},{col})'
         return (f'IF(TRIM(SUBSTITUTE(SUBSTITUTE({x}&"","{NBSP}"," "),"　"," "))="","",'
-                f'IF(ISNUMBER({x}),MAX({x},0),IFERROR(MAX(VALUE({x}),0),0)))')
+                f'IF(ISNUMBER({x}),MAX({x},0),IFERROR(MAX(VALUE(TRIM(SUBSTITUTE(SUBSTITUTE({x}&"","{NBSP}"," "),"　"," "))),0),0)))')
 
     plan = [  # (이름 칸 열, 값 칸 열, 첫 줄, 묶음 첫 도우미 줄, 열 찾기 줄, 질량 열, 부피 칸)
         ('D', 'E', 5, 9, 37, 'H', '$E$16'),

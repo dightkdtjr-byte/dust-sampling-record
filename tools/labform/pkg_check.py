@@ -1,5 +1,6 @@
 # 검증 방식 23: 파일 내부 연결 검사 — 모든 .rels 연결(외부 링크 제외)의 대상 파일이 실제로 있는지, 모든 부품의 형식 선언이
 # [Content_Types].xml에 있는지, 시트 XML의 r:id가 그 시트 .rels에 있는지. 끊어진 연결이 있으면 엑셀이 "복구" 경고를 띄울 수 있다.
+#   같은 확장자(대소문자만 달라도)를 두 번 선언했는지도 본다.
 #   python3 -I tools/labform/pkg_check.py <기록부 폴더>
 import sys, os, re, glob, zipfile, posixpath
 
@@ -7,7 +8,9 @@ bad = 0; n = 0
 for p in sorted(glob.glob(os.path.join(sys.argv[1], '*.xls[xm]'))):
     z = zipfile.ZipFile(p); names = set(z.namelist()); probs = []
     ct = z.read('[Content_Types].xml').decode()
-    defaults = {m.lower() for m in re.findall(r'<Default Extension="([^"]+)"', ct)}
+    dlist = [m.lower() for m in re.findall(r'<Default Extension="([^"]+)"', ct)]
+    defaults = set(dlist)
+    probs += [f'같은 확장자 형식 선언 두 번 ({e})' for e in sorted(defaults) if dlist.count(e) > 1]   # 대소문자만 다른 것도 OPC 위반
     overrides = set(re.findall(r'<Override PartName="/([^"]+)"', ct))
     for nm in names:
         if nm.endswith('/'):

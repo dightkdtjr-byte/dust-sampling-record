@@ -31,4 +31,5 @@ python3 -I pkg_check.py $W/golden > $W/pkg.log 2>&1; log "방식23 $(tail -1 $W/
 python3 -I audit_case_test.py $W/golden $W/acase > $W/acase.log 2>&1; log "방식24 $(tail -1 $W/acase.log)"
 python3 -I cond_check.py $W/golden > $W/cond.log 2>&1; log "방식25 $(tail -1 $W/cond.log)"
 python3 -I rawfind_test.py $W/golden $W/rft > $W/rft.log 2>&1; log "방식26 $(tail -1 $W/rft.log)"
+python3 -I indep_case_test.py $W/golden $W/icase > $W/icase.log 2>&1; log "방식27 $(tail -1 $W/icase.log)"
 log "최종 회차 끝"

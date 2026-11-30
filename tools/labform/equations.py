@@ -346,7 +346,7 @@ def apply(b, path, sheets, print_cols, wb):
             log.append(f'{sheet}: 기호 설명 {len(entries)}개 그림 ({CL(c1)}{r1}:{CL(c2)}{r2}, 배율 {k:.2f}, 안쪽 테두리 {nb}칸 지움)' + (' !! 많이 줄어듦' if k < 0.8 else ''))
         b.put(dp, dx)
     ct = b.text('[Content_Types].xml')
-    if 'Extension="png"' not in ct:
+    if 'extension="png"' not in ct.lower():      # 원본에 "PNG"로 있으면 또 넣지 않음 (같은 확장자 두 번은 OPC 위반)
         b.put('[Content_Types].xml', ct.replace('<Default ', '<Default Extension="png" ContentType="image/png"/><Default ', 1))
     return log
 

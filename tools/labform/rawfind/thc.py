@@ -12,7 +12,8 @@ OK = '찾음'
 TOP = 37
 R_TITLE, R_HEAD = TOP, TOP + 1
 R_C1, R_C2, R_C3 = TOP + 2, TOP + 3, TOP + 4
-R_TIME, R_THC, R_FIRST, R_END, R_N, R_LAST, R_CNT, R_STAT, R_NOTE = range(TOP + 5, TOP + 14)
+R_TIME, R_THC, R_FIRST, R_END, R_N, R_LAST, R_CNT, R_DUP, R_STAT, R_NOTE = range(TOP + 5, TOP + 15)
+RCOL = 'R'                # 계산과정 R2:R121 = 읽는 줄 (1번째~120번째 측정값이 있는 기기 자료 줄, 중간 빈 줄은 건너뜀; 차트 오른쪽, 인쇄 영역 밖)
 HDR = f'$I${R_TIME}'      # 머리글 줄
 TCOL = f'$J${R_TIME}'     # 시각 열
 VCOL = f'$J${R_THC}'      # THC(ppm) 열
@@ -76,34 +77,40 @@ def helpers():
     h[f'I{R_FIRST}'] = ('f', f'IF(J{R_THC}="","",IFERROR(AGGREGATE(15,6,ROW({TC})/((ROW({TC})>{HDR})*(ROW({TC})<={HDR}+10)*({timelike})),1),""))')
     h[f'J{R_FIRST}'] = ('f', f'IF(I{R_FIRST}="","",{TCOL})')
     h[f'K{R_FIRST}'] = ('f', f'IF(I{R_FIRST}="","",INDEX({RAW},I{R_FIRST},{TCOL}))')
-    h[f'H{R_END}'] = ('s', '자료 끝 (시각·값 모두 빈 첫 줄)')
-    h[f'I{R_END}'] = ('f', f'IF(I{R_FIRST}="","",IFERROR(AGGREGATE(15,6,ROW({TC})/((ROW({TC})>{FIRST})*({BLANK(TC)})*({BLANK(VC)})),1),ROWS({RAW})+1))')
+    h[f'H{R_END}'] = ('s', '측정값 줄 수 (첫 측정부터 시각 있는 줄, 빈 줄은 셈하지 않음)')
+    h[f'I{R_END}'] = ('f', f'IF(I{R_FIRST}="","",SUMPRODUCT((ROW({TC})>={FIRST})*({timelike})))')
     h[f'H{R_N}'] = ('s', '읽는 개수 (30분 = 120개까지)')
-    h[f'I{R_N}'] = ('f', f'IF({STAT}="{OK}",MIN(120,I{R_END}-I{R_FIRST}),0)')
+    h[f'I{R_N}'] = ('f', f'IF({STAT}="{OK}",MIN(120,I{R_END}),0)')
     h[f'K{R_N}'] = ('f', f'IF(AND({STAT}="{OK}",I{R_N}<120),"30분(120개) 미만 - 측정 시간 확인","")')
     h[f'H{R_LAST}'] = ('s', '마지막 읽는 줄')
-    h[f'I{R_LAST}'] = ('f', f'IF(I{R_N}>0,I{R_FIRST}+I{R_N}-1,"")')
-    h[f'K{R_LAST}'] = ('f', f'IF(I{R_LAST}="","",INDEX({RAW},I{R_LAST},{TCOL}))')
+    h[f'I{R_LAST}'] = ('f', f'IF(I{R_N}>0,INDEX(${RCOL}$2:${RCOL}$121,I{R_N}),"")')
+    h[f'K{R_LAST}'] = ('f', f'IF(I{R_LAST}="","",IF(I{R_LAST}-{FIRST}+1>I{R_N},"중간 빈 줄 "&(I{R_LAST}-{FIRST}+1-I{R_N})&"개 건너뜀",INDEX({RAW},I{R_LAST},{TCOL})))')
     h[f'H{R_CNT}'] = ('s', '평균에 넣은 값 수')
     h[f'I{R_CNT}'] = ('f', 'COUNT(C2:C121)')
+    h[f'H{R_DUP}'] = ('s', 'THC(ppm) 머리글 수 (같은 열; 2개 이상이면 기기 자료가 둘)')
+    h[f'I{R_DUP}'] = ('f', f'IF(J{R_THC}="","",SUMPRODUCT(--(({THC(VC)})>0)))')
+    h[f'K{R_DUP}'] = ('f', f'IF(N(I{R_DUP})>1,"기기 자료가 둘 이상 - 하나만 남기기","")')
     h[f'H{R_STAT}'] = ('s', '상태')
-    h[f'I{R_STAT}'] = ('f', f'IF(COUNTA({RAW})=0,"",IF(I{R_FIRST}="","{CHK}","{OK}"))')
-    h[f'H{R_NOTE}'] = ('s', '기기 출력물을 그대로 붙여 넣으면 Time·THC(ppm) 머리글을 찾아 첫 측정부터 120개(30분)를 읽음. '
-                       'THC(ppm(C)) 열은 쓰지 않음(K를 따로 곱함). 못 찾으면 결과 칸에 "기기 자료 확인".')
+    h[f'I{R_STAT}'] = ('f', f'IF(COUNTA({RAW})=0,"",IF(OR(I{R_FIRST}="",N(I{R_DUP})>1),"{CHK}","{OK}"))')
+    h[f'{RCOL}1'] = ('s', '읽는 줄(자동)')
+    for r in range(2, 122):
+        h[f'{RCOL}{r}'] = ('f', f'IF(OR($A{r}>{NWIN},{FIRST}=""),"",IFERROR(AGGREGATE(15,6,ROW({TC})/((ROW({TC})>={FIRST})*({timelike})),$A{r}),""))')
+    h[f'H{R_NOTE}'] = ('s', '기기 출력물을 그대로 붙여 넣으면 Time·THC(ppm) 머리글을 찾아 첫 측정부터 120개(30분)를 읽음(중간 빈 줄은 건너뜀). '
+                       'THC(ppm(C)) 열은 쓰지 않음(K를 따로 곱함). 못 찾거나 기기 자료가 둘 이상이면 결과 칸에 "기기 자료 확인".')
     return h
 
 
 def rewrite_calc_formula(f, r, col):
-    """계산과정 B/C{r}: 'Raw data'!{col}{r+12} → INDEX(RAW, 첫 줄+No.-1, 찾은 열), 창 밖이면 빈칸"""
+    """계산과정 B/C{r}: 'Raw data'!{col}{r+12} → INDEX(RAW, 읽는 줄 R{r}, 찾은 열), 창 밖이면 빈칸"""
     ref = f"'Raw data'!{col}{r + 12}"
     assert ref in f, (r, col)
     pat = re.compile(re.escape(ref) + r'(?!\d)')
-    idx = f'INDEX({RAW},{FIRST}+$A{r}-1,{TCOL if col == "B" else VCOL})'
+    idx = f'INDEX({RAW},${RCOL}{r},{TCOL if col == "B" else VCOL})'
     g = pat.sub(idx, f)
     assert "'Raw data'!" not in g.replace(RAW, '')
     # MAX(x,0) → MAX(0,x): 값은 같고, 리브레오피스가 찾은 열의 날짜 서식(Raw data D열 기본 서식)을 결과에 옮겨 붙이지 않게
     g = g.replace(f'MAX({idx},0)', f'MAX(0,{idx})')
-    return f'IF($A{r}>{NWIN},"",{g})'
+    return f'IF(OR($A{r}>{NWIN},${RCOL}{r}=""),"",{g})'
 
 
 def xml_f(f):
@@ -184,13 +191,13 @@ def build(src, dst, raw_sheet_xml=None):
     sx = set_formula(sx, 'E122', f'IF(C122&""="{CHK}",C122&"",{f})')
     cells = {}
     for ref, (kind, val) in helpers().items():
-        style = BOLD if ref == f'H{R_TITLE}' or ref.endswith(str(R_HEAD)) else 0
+        style = BOLD if ref in (f'H{R_TITLE}', f'{RCOL}1') or (ref[0] in 'HIJK' and ref[1:] == str(R_HEAD)) else 0
         cells[ref] = cell_xml(ref, kind, val, style)
     sx = put_cells(sx, cells)
-    sx = sx.replace('<dimension ref="A1:I153"/>', '<dimension ref="A1:K153"/>')
+    sx = sx.replace('<dimension ref="A1:I153"/>', '<dimension ref="A1:R153"/>')
     sx = sx.replace('<col min="6" max="6" width="14.8" customWidth="1"/></cols>',
                     '<col min="6" max="6" width="14.8" customWidth="1"/><col min="8" max="8" width="34" customWidth="1"/>'
-                    '<col min="11" max="11" width="24" customWidth="1"/></cols>')
+                    '<col min="11" max="11" width="24" customWidth="1"/><col min="18" max="18" width="13" customWidth="1"/></cols>')
     parts['xl/worksheets/sheet2.xml'] = sx.encode('utf-8')
 
     # 시험기록부 (sheet1): 글자 "기기 자료 확인"을 결과까지 그대로 보냄

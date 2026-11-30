@@ -57,6 +57,7 @@ main{position:relative;z-index:1;padding-block:22px calc(min(32.5vw,46vh) - 60px
 .view[hidden]{display:none}
 h1{font-size:26px;font-weight:800;margin:0 0 4px;text-wrap:balance;letter-spacing:-.03em;color:var(--ink-out)} h2{font-size:15px;margin:0 0 10px} h3{font-size:13px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .sub{color:var(--muted-out);margin:0 0 14px}
+.view h1,.view .sub,.hero-date,.hero-sub{text-shadow:var(--halo-out,none)}   /* 하늘 위 제목·설명: 해·달·구름이 뒤에 와도 읽히게 반대 톤의 옅은 번짐 (applySky) */
 .view > .row.between .sub, .view > .sub{color:var(--muted-out)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row.between{justify-content:space-between}
@@ -239,6 +240,7 @@ a.brand{color:inherit;text-decoration:none}
 html[data-sky] body::after{display:none!important}
 body{background:#0b1220}
 #spSky{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#spSky .skyline-sun,#spSky .skyline-moon{left:auto;right:9%}   /* 해·달은 오른쪽 하늘에 (왼쪽 위 쪽 제목·설명 뒤에 오지 않게, 시험기록부와 같게) */
 
 @media print{#spSky{display:none!important}}
 .storeinfo{display:flex;flex-direction:column;gap:6px;font-size:13px}
@@ -4720,17 +4722,41 @@ function mountSpSky(theme, mode, season){
   return window.__spSky;
 }
 /* 통합 화면(LABVAULT) 안에서는 배경·테마·계절을 처음 화면 › 설정에서 함께 정한다 (브라우저 저장 'suite-sky', 여기서는 읽기만) */
-const IN_SUITE = location.href==='about:srcdoc';
+const IN_SUITE = location.href.split('#')[0]==='about:srcdoc';   // 틀 안에서 #reports 같은 주소로 다시 불러와도 그대로
 function suiteSky(){ try{ const s=JSON.parse(localStorage.getItem('suite-sky')||'null'); return s&&typeof s==='object'?s:null; }catch(e){ return null; } }
+// 하늘 위에 바로 놓인 제목·설명 글자색 (시험기록부와 같은 규칙, 같은 코드)
+//  바탕 후보: 제목이 놓이는 하늘 위쪽(그라데이션 5·15·30% 높이, 종이 결로 조금 어두워진 색 포함)과 구름 두 색
+//  짙은 글자는 가장 어두운 후보에, 밝은 글자는 가장 밝은 후보에 대어 대비가 더 큰 쪽을 고른다
+//  글자 로고 색에서 출발해 대비(설명 5, 제목 4.5 이상이면서 설명보다 낮지 않게)가 모자라면 검정·흰색 쪽으로 조금씩 옮긴다
+//  해·달·구름이 글자 뒤에 와도 읽히게 반대 톤의 옅은 번짐(text-shadow)을 깐다
+function skyInk(info) {
+  const hex = h => { const m = String(h || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [m[1], m[2], m[3]].map(x => parseInt(x, 16)) : null; };
+  const lin = c => (c /= 255) <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const css = c => '#' + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+  const s0 = hex(info.sky && info.sky[0]) || [236, 238, 236], s1 = hex(info.sky && info.sky[1]) || s0, grain = 1 - 0.1 * (info.grain || 0);
+  const bgs = [];
+  [0.05, 0.15, 0.3].forEach(t => { const g = mix(s0, s1, t); bgs.push(g, g.map(v => Math.round(v * grain))); });
+  (info.cloud || []).forEach(c => { c = hex(c); if (c) bgs.push(c); });
+  const ls = bgs.map(lum), lo = Math.min(...ls), hi = Math.max(...ls);
+  const dark = ratio(0, lo) >= ratio(1, hi), to = dark ? [0, 0, 0] : [255, 255, 255], worst = dark ? lo : hi;
+  const fit = (base, fallback, need) => { let c = hex(base); if (!c || (lum(c) < 0.18) !== dark) c = hex(fallback);
+    for (let k = 0; k <= 20; k++) { const m = mix(c, to, k / 20); if (ratio(lum(m), worst) >= need) return css(m); } return css(to); };
+  const wm = info.wm || {}, h = mix(mix(s0, s1, 0.15), dark ? [255, 255, 255] : [0, 0, 0], 0.6).join(',');
+  const mid = fit(wm.mid, dark ? '#4b5a63' : '#dfe5ef', 5), ink = fit(wm.ink, dark ? '#2a3944' : '#f4f6fb', Math.max(4.5, ratio(lum(hex(mid)), worst)));   // 제목은 설명보다 흐리지 않게
+  return { dark, ink, mid,
+    halo: `0 0 1px rgba(${h},.9), 0 0 3px rgba(${h},.75), 0 0 10px rgba(${h},.55)` };
+}
 function applySky(){ const st=settings(); let g=IN_SUITE?suiteSky():null;
   if(IN_SUITE && !g && state.settings && ((st.sky||'auto')!=='auto' || (st.skyTheme||'basic')!=='basic' || (st.skySeason||'auto')!=='auto')){   // 예전에 성적서 설정에서 고른 풍경을 전체 설정으로 한 번 옮김
     g={ sky:st.sky||'auto', skyTheme:st.skyTheme||'basic', skySeason:st.skySeason||'auto' }; try{ localStorage.setItem('suite-sky', JSON.stringify(g)); }catch(e){} }
   const src=g||st; const mode=(src.sky||'auto'); const theme=(src.skyTheme||'basic');
   try{ const sc=mountSpSky(theme, mode, src.skySeason||'auto'); if(!sc) return; const t=sc.time(); const info=sc.info(); const root=document.documentElement;
     root.dataset.sky = info.stars ? 'night' : t; root.dataset.skyTheme = theme;
-    // 하늘 위에 바로 놓이는 글자(제목·설명)는 풍경의 글자 로고 색을 따라간다
-    const lum=(hex)=>{ const m=String(hex||'').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? (0.299*parseInt(m[1],16)+0.587*parseInt(m[2],16)+0.114*parseInt(m[3],16)) : 255; }; const darkSky=lum(info.sky[0])<110;   // 어두운 하늘이면 밝은 글자
-    root.style.setProperty('--ink-out', darkSky ? '#eef3ff' : info.wm.ink); root.style.setProperty('--muted-out', darkSky ? '#c3cde4' : info.wm.mid); root.style.setProperty('--sp-accent', info.wm.accent);
+    // 하늘 위에 바로 놓이는 글자(제목·설명)는 풍경의 글자 로고 색에서 출발해, 글자가 놓이는 하늘에서 대비가 모자라면 더 짙게·밝게
+    const k=skyInk(info); root.style.setProperty('--ink-out', k.ink); root.style.setProperty('--muted-out', k.mid); root.style.setProperty('--halo-out', k.halo); root.style.setProperty('--sp-accent', info.wm.accent);
   }catch(e){ console.warn(e); } }
 applySky(); setInterval(applySky, 60*1000);
 window.addEventListener('storage', e=>{ if(e.key==='suite-sky') applySky(); });

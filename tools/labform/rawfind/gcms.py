@@ -13,8 +13,10 @@ CHECK = '기기 자료 확인'
 
 
 class Helper:
-    def __init__(self, zone, base='AH', roles=(), slot_rule='last'):
+    def __init__(self, zone, base='AH', roles=(), slot_rule='last', guard=None, unit='PPB'):
         self.slot_rule = slot_rule
+        self.unit = unit                   # 수식이 전제로 하는 결과 농도 단위 (이황화탄소 ppm, 이황화메틸·VOCs ppb)
+        self.guard = guard or {}           # 붙이는 칸 넘침 확인: sent=[(칸, 원래 글)], blank=[비어 있어야 하는 범위]
         (self.zc1, self.zr1, self.zc2, self.zr2) = zone
         self.Z = f'${self.zc1}${self.zr1}:${self.zc2}${self.zr2}'
         self.ZOFF = f'-COLUMN(${self.zc1}${self.zr1})+1'
@@ -23,6 +25,7 @@ class Helper:
         self.n = self.zr2 - self.zr1 + 1
         self.col = {k: CL(self.b + i) for i, k in enumerate(
             ['p', 'name', 'stem', 'hdr', 'nres', 'nexp', 'nresp', 'typec', 'resc', 'expc', 'respc', 'type', 'cls', 'num', 'pre', 'num2', 'slot', 'body', 'key'])}
+        self.col['runit'] = CL(self.b + 19)      # 결과 농도 머리글 단위가 수식이 쓰는 단위가 아니면 1 (역할 표 앞의 빈 열)
         self.rt = self.b + 20
         self.rcol = {k: CL(self.rt + i) for i, k in enumerate(['label', 'key', 'row', 'name', 'vc', 'rc'])}
         self.gt = self.rt + 7
@@ -61,14 +64,15 @@ class Helper:
         NCref = None
         # global table rows
         gnames = ['nc', 'nstd', 'nfb', 'ns', 'nqc', 'fstd', 'ffb', 'fs', 'unused', 'sbody', 'sother', 'fbbody', 'fbother',
-                  'novc', 'nostdc', 'dupres', 'dupstd', 'status', 'stdstatus']
+                  'novc', 'nostdc', 'dupres', 'dupstd', 'status', 'stdstatus', 'badunit', 'overflow']
         glabels = {'nc': '이름 열 번호 (머리글 Data)', 'nstd': '표준(STD) 행 수', 'nfb': '현장바탕(FB) 행 수', 'ns': '시료 행 수',
                    'nqc': 'QC·CCV·바탕 등 쓰지 않는 행 수', 'fstd': '찾은 표준 역할 수', 'ffb': '찾은 현장바탕 역할 수', 'fs': '찾은 시료 역할 수',
                    'unused': '칸에 못 넣은 시료·바탕 행 수 (번호 중복·초과·번호 없음)', 'sbody': '시료 이름 (끝 번호 뺀 것)',
                    'sother': '다른 이름의 시료 행 수', 'fbbody': '현장바탕 이름 (끝 번호 뺀 것)', 'fbother': '다른 이름의 현장바탕 행 수',
                    'novc': '결과 농도 열을 못 찾은 역할 수', 'nostdc': '표준 농도·감응 열을 못 찾은 칸 수',
                    'dupres': '결과 농도 머리글이 둘 이상인 머리글 행 수', 'dupstd': '표준 농도·감응 머리글이 둘 이상인 머리글 행 수',
-                   'status': '자료 상태 (결과)', 'stdstatus': '자료 상태 (검량선 표)'}
+                   'status': '자료 상태 (결과)', 'stdstatus': '자료 상태 (검량선 표)', 'badunit': f'결과 농도 단위가 {self.unit.lower()}가 아닌 머리글 행 수',
+                   'overflow': '붙이는 칸 넘침 (칸 끝 줄에 자료·칸 밖 글자가 바뀜·칸 오른쪽에 자료)'}
         for i, k in enumerate(gnames):
             self.g[k] = f'${self.gv}${self.h0 + i}'
         G = self.g
@@ -78,7 +82,7 @@ class Helper:
         heads = {'p': '붙인 행', 'name': '이름(정리)', 'stem': '이름(확장자 뺌)', 'hdr': '머리글 행', 'nres': '결과 농도 머리글 수',
                  'nexp': '표준 농도 머리글 수', 'nresp': '감응 머리글 수', 'typec': 'Type 열', 'resc': '결과 농도 열',
                  'expc': '표준 농도 열', 'respc': '감응 열', 'type': 'Type', 'cls': '구분', 'num': '끝 번호', 'pre': '끝 번호 앞부분',
-                 'num2': '앞 번호', 'slot': '칸 번호', 'body': '이름 몸통', 'key': '역할 열쇠'}
+                 'num2': '앞 번호', 'slot': '칸 번호', 'body': '이름 몸통', 'key': '역할 열쇠', 'runit': '결과 단위 다름'}
         for k, t in heads.items():
             cells[f'{c[k]}3'] = ('s', t)
         first = self.hrow(self.zr1)
@@ -101,6 +105,10 @@ class Helper:
             cells[R('typec')] = ('f', f'=IF({R("hdr")}={p},{self.agg(p, TOK["typec"])},{prev("typec")})')
             for kc, kk in (('nres', 'resc'), ('nexp', 'expc'), ('nresp', 'respc')):   # 같은 머리글이 둘 이상이면 열을 비워 둔다 (아무 열이나 쓰지 않게)
                 cells[R(kk)] = ('f', f'=IF({R("hdr")}={p},IF({R(kc)}>1,"",{self.agg(p, TOK[kk])}),{prev(kk)})')
+            # 결과 농도 머리글의 괄호 안 단위: 없거나 수식이 쓰는 단위(ppb·ppbv 또는 ppm·ppmv)면 0, 다른 단위면 1
+            hu = f'UPPER(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(TRIM({self.zindex(p, R("resc"))}&"")," ",""),"[","("),"]",")"))'
+            un = f'SUBSTITUTE(IFERROR(MID({hu},FIND("(",{hu})+1,20),""),")","")'
+            cells[R('runit')] = ('f', f'=IF(OR({R("hdr")}<>{p},{R("resc")}=""),"",IF(OR({un}="",{un}="{self.unit}",{un}="{self.unit}V"),0,1))')
             cells[R('type')] = ('f', f'=IF(OR({R("typec")}="",{st}=""),"",UPPER(TRIM({self.zindex(p, R("typec"))}&"")))')
             ty, hd, tc = R('type'), R('hdr'), R('typec')
             fb = f'OR(ISNUMBER(SEARCH("-FB-","-"&{st}&"-")),LEFT({st},2)="FB",ISNUMBER(SEARCH("FIELD",{st})),ISNUMBER(SEARCH("현장바탕",{st})))'
@@ -174,12 +182,19 @@ class Helper:
         F['nostdc'] = f'=2*{G["fstd"]}-COUNT({col("vc", rows_by_kind["STD"])},{col("rc", rows_by_kind["STD"])})'
         F['dupres'] = f'=COUNTIF({self.rng("nres")},">1")'
         F['dupstd'] = f'=COUNTIF({self.rng("nexp")},">1")+COUNTIF({self.rng("nresp")},">1")'
-        F['status'] = (f'=IF({NC}="","{CHECK}: Data 머리글 없음",IF({G["dupres"]}>0,"{CHECK}: 결과 농도 머리글이 둘 이상",IF({G["fs"]}=0,"{CHECK}: 시료 행 없음",'
+        F['badunit'] = f'=SUM({self.rng("runit")})'
+        # 넘침: 붙이는 칸 마지막 줄까지 자료가 차 있거나(더 긴 자료가 잘렸을 수 있음), 칸 바로 밖 고정 글자가 바뀌었거나, 칸 오른쪽에 자료가 있음
+        ov = [f'(COUNTA(${self.zc1}${self.zr2}:${self.zc2}${self.zr2})>0)']
+        ov += [f'(TRIM({ref}&"")<>"{txt}")' for ref, txt in self.guard.get('sent', [])]
+        ov += [f'(COUNTA({rg})>0)' for rg in self.guard.get('blank', [])]
+        F['overflow'] = '=' + '+'.join(ov)
+        OVF = f'IF({G["overflow"]}>0,"{CHECK}: 기기 자료가 붙이는 칸({self.Z.replace("$", "")})보다 큼",'
+        F['status'] = (f'={OVF}IF({NC}="","{CHECK}: Data 머리글 없음",IF({G["dupres"]}>0,"{CHECK}: 결과 농도 머리글이 둘 이상",IF({G["badunit"]}>0,"{CHECK}: 결과 농도 단위가 {self.unit.lower()}가 아님",IF({G["fs"]}=0,"{CHECK}: 시료 행 없음",'
                        f'IF({G["ffb"]}=0,"{CHECK}: 현장바탕(FB) 행 없음",IF({G["novc"]}>0,"{CHECK}: 결과 농도 머리글 없음",'
                        f'IF({G["sother"]}>0,"{CHECK}: 시료 이름이 두 가지 이상",IF({G["fbother"]}>0,"{CHECK}: 현장바탕 이름이 두 가지 이상",'
-                       f'IF({G["unused"]}>0,"{CHECK}: 칸에 못 넣은 시료·바탕 행 있음","{OK}"))))))))')
-        F['stdstatus'] = (f'=IF({NC}="","{CHECK}: Data 머리글 없음",IF({G["dupstd"]}>0,"{CHECK}: 표준 농도·감응 머리글이 둘 이상",IF({G["fstd"]}=0,"{CHECK}: 표준 행 없음",'
-                          f'IF({G["nostdc"]}>0,"{CHECK}: 표준 농도·감응 머리글 없음",IF({G["nstd"]}>{G["fstd"]},"{CHECK}: 표준이 칸보다 많음","{OK}")))))')
+                       f'IF({G["unused"]}>0,"{CHECK}: 칸에 못 넣은 시료·바탕 행 있음","{OK}"))))))))))')
+        F['stdstatus'] = (f'={OVF}IF({NC}="","{CHECK}: Data 머리글 없음",IF({G["dupstd"]}>0,"{CHECK}: 표준 농도·감응 머리글이 둘 이상",IF({G["fstd"]}=0,"{CHECK}: 표준 행 없음",'
+                          f'IF({G["nostdc"]}>0,"{CHECK}: 표준 농도·감응 머리글 없음",IF({G["nstd"]}>{G["fstd"]},"{CHECK}: 표준이 칸보다 많음","{OK}"))))))')
         for k, f in F.items():
             cells[G[k].replace('$', '')] = ('f', f)
         self.cells = {k.replace('$', ''): v for k, v in cells.items()}
@@ -200,7 +215,8 @@ class Helper:
     def val_f(self, key, which='vc', ifblank=True):
         r, vc = self.r(key, 'row'), self.r(key, which)
         x = self.zindex(r, vc)
-        inner = f'IF({x}="","",{x})' if ifblank else x
+        num = f'IFERROR(VALUE(TRIM({x})),{x})'        # 숫자 모양 글자로 붙은 값도 숫자로 (표 서식대로 보이게)
+        inner = f'IF({x}="","",{num})' if ifblank else num
         return f'=IF(OR({r}="",{vc}=""),"",{inner})'
 
     def rule_f(self, key, orig, namecell, valcell):
@@ -232,7 +248,11 @@ def roles_cs():
 def build_cs(b, sheet, kind):
     """kind 'cs2' or 'dmds' (same template, different helper columns)"""
     zone = ('K', 1, 'S' if kind == 'cs2' else 'Q', 39)
-    hp = Helper(zone, 'AH', roles_cs())
+    nx = 'T' if kind == 'cs2' else 'R'           # 칸 바로 오른쪽 (검량선·시료 도움 표의 고정 글자)
+    guard = dict(sent=[(f'{nx}3', '<STD>'), (f'{nx}4', 'Data'), (f'{nx}14', '<SAMPLE>'), (f'{nx}15', 'Data'), ('K40', '<허가배출기준>')])
+    for ref, txt in guard['sent']:
+        assert str(b.wb[sheet][ref].value).strip() == txt, (sheet, ref, b.wb[sheet][ref].value)
+    hp = Helper(zone, 'AH', roles_cs(), guard=guard, unit='PPM' if kind == 'cs2' else 'PPB')
     cells = dict(hp.build())
     if kind == 'cs2':
         nameC, concC, respC, sname, sval, rule_col = 'T', 'U', 'V', 'T', 'U', 'D'
@@ -280,7 +300,10 @@ def roles_vocs():
 
 
 def build_vocs(b, sheet):
-    hp = Helper(('K', 1, 'S', 35), 'AH', roles_vocs(), slot_rule='vocs')
+    guard = dict(sent=[('K36', '<STD>'), ('K37', 'Data')], blank=['$T$1:$V$35'])
+    for ref, txt in guard['sent']:
+        assert str(b.wb[sheet][ref].value).strip() == txt, (sheet, ref, b.wb[sheet][ref].value)
+    hp = Helper(('K', 1, 'S', 35), 'AH', roles_vocs(), slot_rule='vocs', guard=guard)
     cells = dict(hp.build())
     G = hp.g
     for i in range(1, 11):
@@ -303,6 +326,13 @@ def build_vocs(b, sheet):
     d27 = formula(b, sheet, 'D27')
     assert D27_OLD in d27
     cells['D27'] = ('f', d27.replace(D27_OLD, D27_NEW))
+    # 바탕시료 농도 G32(=O51, 현장바탕 평균): 현장바탕 값이 하나도 없으면 0 대신 빈칸, 시료 계산은 N()으로 0
+    assert formula(b, sheet, 'G32') == '=O51', formula(b, sheet, 'G32')
+    cells['G32'] = ('f', '=IF(COUNT(L51:L52)=0,"",O51)')
+    for r in (32, 33, 34):
+        h = formula(b, sheet, f'H{r}')
+        assert h.count('-G$32') == 1, h
+        cells[f'H{r}'] = ('f', h.replace('-G$32', '-N(G$32)'))
     b.setsx(sheet, xcell.set_cells(b.sx(sheet), cells))
     return hp
 

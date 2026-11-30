@@ -115,7 +115,7 @@ CASES = [
      {'Benzene': {**{f'L{r}': None for r in range(53, 62)}, 'I27': '해당없음'}},
      [('Benzene', 'D27', eq(''))]),
     ('VOCs 요약에 염화바이닐', '시험기록부_VOCs.xlsm', {},
-     [('시험기록부-VOCs', 'A37', eq('VInyl chloride')), ('시험기록부-VOCs', 'I37', nonempty)]),
+     [('시험기록부-VOCs', 'A37', eq('Vinyl chloride')), ('시험기록부-VOCs', 'I37', nonempty)]),
     ('VOCs 앞선 반올림 없음 (0.0249 → 0.024 → 0.02 < 0.03 불검출)', '시험기록부_VOCs.xlsm',
      {'Benzene': {'H32': 24.9, 'H33': 24.9, 'H34': 24.9, 'I27': '해당없음'}},
      [('Benzene', 'D27', eq('불검출'))]),
