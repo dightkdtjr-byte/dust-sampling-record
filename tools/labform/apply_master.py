@@ -71,13 +71,14 @@ def sig_count(v):
 
 
 def sig_defaults(rows):
-    """시험 기초자료 유효숫자 기본값 = 원문 제시값(공정시험기준 방법검출한계·정량한계)의 유효숫자. 제시값이 없으면 빈칸(입력값 그대로 표시).
+    """시험 기초자료 유효숫자 기본값 = 2개(정도보증 「2개 이하」의 최대, 원문 제시값이 있는 물질). 제시값이 없으면 빈칸(입력값 그대로 표시).
     다른 시트 값을 가져오는 줄(암모니아 BA·전체)은 같은 파일의 원래 줄 값"""
     own = next((r for r in rows if not r.get('linked')), None)
     for r in rows:
         src = r if not r.get('linked') or own is None else own
-        r.setdefault('sig_mdl', sig_count(src.get('mdl')) or '')
-        r.setdefault('sig_loq', sig_count(src.get('loq')) or '')
+        # 정도보증 4.3.4.4 「유효숫자는 2개 이하」: 원문 제시값이 있으면 2개(최대)로 표시 (전에는 제시값의 개수: 0.05 → 1개라 0.157이 0.2로 보였음)
+        r.setdefault('sig_mdl', 2 if sig_count(src.get('mdl')) else '')
+        r.setdefault('sig_loq', 2 if sig_count(src.get('loq')) else '')
         r.setdefault('sig_val', SIG_VAL_DEFAULT)
 
 
@@ -525,6 +526,13 @@ def apply(path, items, dst):
             nm = NM2.fix_method(r['method'], TITLES)
             if nm != r['method']:
                 r['method'] = nm
+            # 시험방법 글 꼴을 모든 기록부 같게: "대기오염공정시험기준 ES 번호 원문 제목" (괄호로 감싼 꼴·ES만 쓴 꼴·'-' 띄어쓰기가 섞여 있었음)
+            #   ES 번호가 둘 이상인 칸(SOx·NOx·CO 한 칸에 세 줄)은 그대로
+            codes = re.findall(r'ES\s*(\d{5}\.\w+)', r['method'])
+            if len(set(codes)) == 1 and TITLES.get(codes[0]):
+                um = f'대기오염공정시험기준 ES {codes[0]} {TITLES[codes[0]]}'
+                if um != r['method']:
+                    r['method'] = um
     add_sheet(b, rows)
     log = []
     for r in rows:

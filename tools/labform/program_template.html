@@ -339,6 +339,7 @@ const GROUPS = [
 ];
 const group = f => { const g = GROUPS.find(x => x[0].test(f)); return { name: g[1], color: g[2] }; };
 const SHORT = f => f.replace(/^시험기록부_/, '').replace(/\.xls[xm]$/, '');
+const FORMULA_NAME = new Set(['CS2']);   // 파일 이름이 화학식뿐인 기록부: 카드 위 작은 글씨(파일 이름)를 빼 제목과 겹쳐 보이지 않게
 const DISPLAY = { 'CS2': '이황화탄소', 'PAHs': '벤조(a)피렌', 'SOx, CO, NOx': '황산화물·질소산화물·일산화탄소', 'VOCs': '휘발성유기화합물', '중금속': '금속화합물' };
 const title = f => DISPLAY[SHORT(f)] || SHORT(f);
 const ORDER = ['먼지', '자동측정', '무기가스', '금속', '수은', '유기화합물', '다환방향족탄화수소'];
@@ -406,14 +407,27 @@ function card(f) {
   const g = group(f), rs = BY_FILE[f] || [], lv = fileLevel(f), names = [...new Set(rs.map(r => cur(r).item))], codes = codesOf(f);
   const many = names.length > 1 || (names[0] && names[0] !== title(f));
   return `<article class="card" data-file="${esc(f)}" style="--c:${g.color}" tabindex="0">
-    <div class="name">${DISPLAY[SHORT(f)] ? `<div class="kicker">${chem(SHORT(f))}</div>` : ''}<h3>${chem(title(f))}</h3></div>
+    <div class="name">${DISPLAY[SHORT(f)] && !FORMULA_NAME.has(SHORT(f)) ? `<div class="kicker">${chem(SHORT(f))}</div>` : ''}<h3>${chem(title(f))}</h3></div>
     <div class="what">${many ? `<div class="chips">${names.slice(0, 12).map(x => `<span class="chip">${chem(x)}</span>`).join('')}${names.length > 12 ? `<span class="chip">외 ${names.length - 12}종</span>` : ''}</div>` : (methodName(f) ? `<div class="how">${esc(methodName(f))}</div>` : '')}
       <div class="meta">${esc(codes.slice(0, 4).join(' · '))}${codes.length > 4 ? ' 외' : ''}</div></div>
     <div class="state">${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}</div>
     <div class="foot"><button class="btn sm fill" data-open="${esc(f)}">기준 보기</button><button class="btn sm" data-dl="${esc(f)}">내려받기</button></div>
   </article>`;
 }
-function methodName(f) { const r = (BY_FILE[f] || [])[0]; if (!r) return ''; const m = String(cur(owner(r)).method || ''); const i = m.lastIndexOf(' - '); return i > 0 ? m.slice(i + 3).trim() : ''; }
+// 한 기록부에 이름이 같은 항목이 여럿이면(암모니아: H2O2·BA 시트와 둘을 합친 전체 시트) 시트 이름의 괄호 글을 붙여 구분
+function itemLabel(r, c) {
+  const same = (BY_FILE[r.file] || []).filter(x => cur(x).item === c.item).length > 1;
+  const m = same ? String(c.sheet || '').match(/\(([^()]+)\)\s*$/) : null;
+  return m ? `${c.item} (${m[1]})` : c.item;
+}
+function methodName(f) {   // 카드에 보이는 분석법: 시험방법 글의 마지막 ' - ' 뒤. 시험방법 글 전체를 감싼 괄호의 닫는 ')'와 줄바꿈은 뺌
+  const r = (BY_FILE[f] || [])[0]; if (!r) return ''; const m = String(cur(owner(r)).method || ''); const i = m.lastIndexOf(' - ');
+  const j = m.lastIndexOf('의 ');   // ' - '가 없는 제목(이황화탄소 "… 염화바이닐의 동시측정법")은 마지막 '의 ' 뒤
+  if (i <= 0 && j <= 0) return '';
+  let t = (i > 0 ? m.slice(i + 3) : m.slice(j + 2)).replace(/\s+/g, ' ').trim();
+  while (t.endsWith(')') && (t.match(/\)/g) || []).length > (t.match(/\(/g) || []).length) t = t.slice(0, -1).trim();
+  return t;
+}
 function renderFile(f) {
   const g = group(f), rs = BY_FILE[f] || [], lv = fileLevel(f);
   $('#app').innerHTML = `
@@ -433,7 +447,7 @@ function itemCard(r) {
   const t = (window.__try || {})[k] || {}; const ev = evaluate(c, t.raw, t.permit, t.std, t.meas);
   const evs = evidence(c);
   return `<section class="panel item" data-k="${esc(k)}">
-    <div class="item-h"><h2>${chem(c.item)}</h2><span class="where">${esc(c.sheet)} · ${esc(c.result)}</span><span class="grow"></span>
+    <div class="item-h"><h2>${chem(itemLabel(r, c))}</h2><span class="where">${esc(c.sheet)} · ${esc(c.result)}</span><span class="grow"></span>
       ${changed(r) ? '<span class="pill edit">수정</span>' : ''}<span class="pill ${lv}">${LEVEL[lv]}</span>
       ${evs.length ? `<button class="btn sm" data-ev="${esc(k)}">원문 근거 ${evs.length}</button>` : ''}</div>
     <div class="item-b">
@@ -509,7 +523,7 @@ document.addEventListener('click', e => {
   if (t.hasAttribute('data-home')) { location.hash = ''; return; }
   if (t.dataset.resetFile) { const f = t.dataset.resetFile; if (!confirm(`${title(f)} 기록부의 수정 내용을 지울까요?`)) return; (BY_FILE[f] || []).forEach(r => delete edits[key(r)]); save(); render(); toast('처음 값으로 되돌림'); return; }
   if (t.dataset.rule) { const x = EV.rules[t.dataset.rule]; showEvidence(esc(x.title), [x]); return; }
-  if (t.dataset.ev) { const r = DATA.find(x => key(x) === t.dataset.ev), c = cur(r); showEvidence(`${chem(c.item)} <span class="kicker">원문 근거</span>`, evidence(c, t.dataset.kind)); return; }
+  if (t.dataset.ev) { const r = DATA.find(x => key(x) === t.dataset.ev), c = cur(r); showEvidence(`${chem(itemLabel(r, c))} <span class="kicker">원문 근거</span>`, evidence(c, t.dataset.kind)); return; }
   if (t.id === 'btnAll') { downloadAll(t); return; }
   if (t.matches('article.card')) openFile(t.dataset.file);
 });
