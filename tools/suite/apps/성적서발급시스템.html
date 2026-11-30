@@ -442,7 +442,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 #v-master > p.help{margin-top:14px}
 /* 좁은 화면: 단위 칸·유량 표가 잘리거나 상자 밖으로 나가지 않게 */
 .cmpin[data-cf=unit]{min-width:72px}
-@media (max-width:480px){.fb-t th,.fb-t td{padding:2px 2px}.fb-t td:first-child{width:22px}.fb-t select.fb-kind{min-width:0;padding:0 4px}.fb-t input{padding:0 4px}.fb-grid>.fb-t:first-child{flex-basis:100%}.fb-t.fb-o2{flex:1 1 100%;width:100%}}
+@media (max-width:480px){.fb-grid>.fb-t:first-child{display:block;overflow-x:auto;flex-basis:100%;max-width:100%}.fb-grid>.fb-t:first-child th{white-space:nowrap}.fb-grid>.fb-t:first-child input{min-width:76px}}   /* 휴대폰: 유량 표는 상자 안에서 옆으로 밀어 봄 */
 button.primary{box-shadow:none}
 html[data-sky=night] .topbar{background:rgba(255,255,255,.92);color:var(--sp-ink);border-bottom-color:var(--sp-line)}
 html[data-sky=night] nav a.on{background:var(--sp-ink);color:#fff}
