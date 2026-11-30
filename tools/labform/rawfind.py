@@ -5,13 +5,16 @@
 import sys, os, re, glob, zipfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rawfind import metals, arsenic, thc
+from rawfind import metals, arsenic, thc, ic
 
 BUILDERS = [
     # (파일 이름에 든 말, 만드는 함수, 알림 칸(시트, 칸), 기기 자료 시트들)
     ('중금속', lambda s, d: metals.build(s, d), ('계산과정', 'L25'), ['Raw data', '검정곡선']),
     ('비소', lambda s, d: arsenic.build(s, d), ('계산과정(As)', 'Q43'), ['rawdata(As)']),
     ('총탄화수소', lambda s, d: thc.build(s, d), None, ['Raw data']),       # 빈 기기 자료면 원래부터 빈칸 (상태 칸이 빈칸)
+    ('염화수소', lambda s, d: ic.build(s, d), ('계산과정', 'B41'), ['rawdata']),
+    ('플루오린', lambda s, d: ic.build(s, d), ('계산과정', 'B41'), ['rawdata']),
+    ('브로민', lambda s, d: ic.build(s, d), ('계산과정', 'B41'), ['rawdata']),
 ]
 MSG = '기기 자료 확인'
 # 엑셀 2010에 새로 생긴 함수는 파일 안에서 _xlfn. 을 붙여야 엑셀이 알아봄 (LibreOffice는 둘 다 읽음)
