@@ -18,12 +18,18 @@ XLFN = re.compile(r'(?<![\w.])(AGGREGATE)\(')
 
 
 def xlfn(path):
+    """_xlfn. 붙이기 + 원본에 남은 깨진 숨은 이름(_xlpm.*, 값 #NAME?: LET/LAMBDA를 쓰다 만 흔적) 지우기"""
     z = zipfile.ZipFile(path); items = [(i, z.read(i.filename)) for i in z.infolist()]; z.close()
     n = 0
     out = []
     for i, data in items:
         if re.match(r'xl/worksheets/sheet\d+\.xml$', i.filename):
             t = data.decode('utf8'); t2, k = XLFN.subn(r'_xlfn.\1(', t); n += k; data = t2.encode('utf8')
+        if i.filename == 'xl/workbook.xml':
+            t = data.decode('utf8')
+            t = re.sub(r'<definedName name="_xlpm\.[^"]*"[^>]*>#NAME\?</definedName>', '', t)
+            t = re.sub(r'<definedNames>\s*</definedNames>', '', t)
+            data = t.encode('utf8')
         out.append((i, data))
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as w:
         for i, data in out:

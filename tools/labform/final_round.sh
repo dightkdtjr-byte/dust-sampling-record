@@ -1,7 +1,7 @@
 #!/bin/bash
 # 최종 회차: 최종 코드로 처음부터 + 방식 3(무작위)·5(정적 감사·다른 엔진)·6(인쇄)·7(프로그램↔엑셀)·9(극단값)·10(프로그램 계산)
 #  … 17(기기 자료 시트 원본 유지)·18(기기 값 "-"·글자·음수)·19(인쇄 쪽: 표 갈라짐·잘린 병합·실제 PDF 쪽수)·20(계산식 그림)
-#  … 21(로우데이터 붙여넣기)·22(측정값 유효숫자)·23(파일 내부 연결)·24(재검증 결함 회귀)
+#  … 21(로우데이터 붙여넣기)·22(측정값 유효숫자)·23(파일 내부 연결)·24(재검증 결함 회귀)·25(기기 조작조건 파장)·26(기기 자료 위치 어긋남)
 cd "$(dirname "$0")"
 W=work/rounds/final
 ./verify_round.sh final > /dev/null 2>&1
@@ -29,4 +29,6 @@ python3 -I raw_paste_test.py work/all_zip $W/golden $W/paste > $W/paste.log 2>&1
 python3 -I value_sig_test.py $W/golden $W/vsig > $W/vsig.log 2>&1; log "방식22 $(tail -1 $W/vsig.log)"
 python3 -I pkg_check.py $W/golden > $W/pkg.log 2>&1; log "방식23 $(tail -1 $W/pkg.log)"
 python3 -I audit_case_test.py $W/golden $W/acase > $W/acase.log 2>&1; log "방식24 $(tail -1 $W/acase.log)"
+python3 -I cond_check.py $W/golden > $W/cond.log 2>&1; log "방식25 $(tail -1 $W/cond.log)"
+python3 -I rawfind_test.py $W/golden $W/rft > $W/rft.log 2>&1; log "방식26 $(tail -1 $W/rft.log)"
 log "최종 회차 끝"
