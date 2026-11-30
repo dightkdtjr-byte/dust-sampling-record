@@ -68,7 +68,7 @@
   .facts b { color:var(--ink); }
   .stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .stat { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--paper-2); text-align:left; }
-  .stat:hover { border-color:var(--line-2); }
+  button.stat:hover { border-color:var(--line-2); }
   .stat .n { font-size:26px; font-weight:800; line-height:1.1; }
   .stat .t { font-size:12.5px; color:var(--soft); font-weight:600; }
   .stat.ok .n { color:var(--ok); } .stat.warn .n { color:var(--warn); } .stat.bad .n { color:var(--bad); }
@@ -131,7 +131,8 @@
   .field input, .field textarea { width:100%; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; min-width:0; }
   .field textarea { min-height:56px; resize:vertical; line-height:1.45; }
   .field input:disabled, .field textarea:disabled { background:var(--paper-2); color:var(--soft); }
-  .field .hint { font-size:11.5px; color:var(--faint); }
+  .field .hint { font-size:11.5px; color:var(--soft); }
+  .ta-print { display:none; }   /* 인쇄용 공정시험기준 글 (인쇄할 때만 textarea 대신 보임, 줄이 잘리지 않게) */
   .changed { background:var(--hl) !important; border-color:#d9b400 !important; }
   .invalid { background:var(--bad-bg) !important; border-color:var(--bad) !important; }
   .checks { list-style:none; margin:0; padding:0; }
@@ -167,7 +168,9 @@
   @media (max-width:960px) { .hero { grid-template-columns:1fr; padding:22px; } .item-b { grid-template-columns:1fr; } .item-b > div + div { border-left:0; border-top:1px solid var(--line); } }
   @media (max-width:560px) { .fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .hero h1 { font-size:28px; } main { padding:22px 20px 60px; } .fhead, .rules { padding:18px; } .item-h, .item-b > div { padding-left:16px; padding-right:16px; } }
   @media (prefers-reduced-motion:reduce) { .btn, .card { transition:none; } }
-  @media print { .top, .tools, .btn, .try { display:none !important; } body { background:#fff; } .panel { box-shadow:none; }
+  @media print { .top, .tools, .btn, .try, .try-h, .crumb, .search, .seg, .checks .linkbtn { display:none !important; } body { background:#fff; } .panel { box-shadow:none; }   /* 화면 조작용 버튼·검색·링크는 인쇄하지 않음 */
+    .field textarea { display:none !important; } .ta-print { display:block; white-space:pre-wrap; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; line-height:1.45; }
+    .rules .linkbtn { color:inherit; font-weight:600; text-decoration:none; } .rules .linkbtn::before { content:"("; } .rules .linkbtn::after { content:")"; } .ev-sfx { display:none; }   /* 판정 기준: 조항 번호만 */
     .pagehead h1, .pagehead .sub { text-shadow:none; } .pagehead h1 { color:var(--ink); } .pagehead .sub { color:var(--ink-2); } .skyhead::before { display:none; } }   /* 인쇄: 하늘이 없으니 하늘색 글자 대신 먹색 */
 </style>
 </head>
@@ -177,7 +180,7 @@
   <span class="ver">v__VERSION__ · __BUILT__</span>
   <span class="grow"></span>
   <div class="tools">
-    <button class="btn sm" id="btnCsv" title="모든 기록부의 기준을 표 하나로">기준표 CSV</button>
+    <button class="btn sm" id="btnCsv" title="모든 기록부의 기준을 표 하나로">기준표 내려받기 (CSV)</button>
     <button class="btn sm" id="btnExport" title="수정한 기준을 파일로 보관">백업 저장</button>
     <button class="btn sm" id="btnImport">백업 불러오기</button>
     <input type="file" id="fileImport" accept=".json" hidden>
@@ -201,7 +204,7 @@ const EV = "__EV__";
 const STORE = 'labform-master-v1';
 const UNITS = ['ppm','ppb','mg/sm3','μg/sm3','ug/sm3','ng/sm3'];
 const FIELDS = ['method','calc','final','mdl','loq','unit','sig_mdl','sig_loq','sig_val'];
-const FIELD_NAME = { method: '공정시험기준', calc: '계산 자릿수', final: '최종 자릿수', mdl: '방법검출한계', loq: '정량한계', unit: '단위', sig_mdl: '시험 기초자료 방법검출한계 유효숫자', sig_loq: '시험 기초자료 정량한계 유효숫자', sig_val: '측정값 유효숫자' };
+const FIELD_NAME = { method: '공정시험기준', calc: '계산 자릿수', final: '최종 자릿수', mdl: '방법검출한계', loq: '정량한계', unit: '단위', sig_mdl: '기초자료 방법검출한계 유효숫자', sig_loq: '기초자료 정량한계 유효숫자', sig_val: '측정값 유효숫자' };   // 화면 칸 이름·기준표 머리글과 같게
 const LEVEL = { ok: '적합', warn: '검토', bad: '부적합', info: '참고' };
 const key = r => r.file + '|' + r.row;
 let edits = {};
@@ -228,6 +231,12 @@ function chem(s) {
   t = t.replace(CHEM_RE, (m, a, f) => a + f.replace(/(\d+)/g, '<sub>$1</sub>'));
   return t.replace(/RRFavg/g, 'RRF<sub>avg</sub>');
 }
+// 단위 칸: 저장값은 그대로 두고 화면에서만 Sm3·m3을 Sm³·m³로 보임. 수정 여부는 양쪽을 같은 꼴(³ → 3)로 맞춰 비교
+const unitShow = s => String(s ?? '').replace(/(\/S?m)3(?!\d)/g, '$1³');
+const unitKey = s => String(s ?? '').replace(/³/g, '3');
+function differs(f, a, b) { return f === 'unit' ? unitKey(a) !== unitKey(b) : String(a) !== String(b ?? ''); }
+// 이름 뒤 조사 '과/와': 끝 글자(뒤 괄호 글은 빼고)의 받침으로 고름
+function wa(s) { const t = String(s).replace(/\s*\([^()]*\)\s*$/, ''), c = t.charCodeAt(t.length - 1) - 0xAC00; return s + (c >= 0 && c < 11172 ? (c % 28 ? '과' : '와') : '와(과)'); }
 function cur(r) { const e = edits[key(r)] || {}; const c = Object.assign({}, r); for (const f of FIELDS) if (f in e) c[f] = e[f]; return c; }
 function owner(r) { return DATA.find(x => x.file === r.file && x.row === r.method_row) || r; }
 function isFormula(v) { return typeof v === 'string' && v.startsWith('='); }
@@ -270,7 +279,7 @@ function evaluate(c, raw, permit, std, meas) { // 기록부 결과 수식과 같
     const s0 = num(std), so = s0 !== null ? s0 : parsePermit(permit).O2, mo = num(meas);
     if (so === null) pre.push(`표준산소 없음: 보정 안 함`);
     else if (mo === null) return { text: '실측산소 입력', nd: false, need: true, why: [`표준산소 ${so}%`, '실측산소 빈칸'] };
-    else if (mo >= 21) return { text: '실측산소 입력', nd: false, need: true, why: [`표준산소 ${so}%`, `실측산소 ${mo}%: 21 % 미만으로 입력`] };
+    else if (mo >= 21) return { text: '실측산소 입력', nd: false, need: true, why: [`표준산소 ${so}%`, `실측산소 ${mo}%: 21% 미만으로 입력`] };
     else { const y = x * ((21 - so) / (21 - mo)); pre.push(`${x} × (21 − ${so}) / (21 − ${mo})`); x = y; lab0 = '보정값'; }
   }
   if (!digitOk(c.calc) || !digitOk(c.final)) return { text: '자릿수 확인', nd: false, why: ['자릿수 0~8'] };
@@ -291,21 +300,22 @@ function loqValue(c) { if (c.linked) { const src = DATA.find(x => x.file === c.f
 // 원문 대조: [수준, 내용(HTML), 근거, 원문 그림 종류]
 function checks(c) {
   const out = []; const R = c.ref || {}; const code = R.code ? `ES ${R.code}` : '';
+  const src = R.via ? `ES ${R.via}` : code;   // 자릿수·방법검출한계·정량범위·단위를 공통 원문(금속: ES 01400.2d)에서 가져온 항목은 그 원문을 근거로
   const calc = Number(c.calc), final = Number(c.final);
   if (!digitOk(c.calc) || !digitOk(c.final)) out.push(['bad', '자릿수는 0~8 정수', '입력값']);
   else {
     out.push(calc === final + 1 ? ['ok', `계산 ${calc}자리, 최종 ${final}자리 (최종 + 1)`, RULES.calc, 'calc'] : ['bad', `계산 자릿수는 최종 + 1 (현재 계산 ${calc}, 최종 ${final})`, RULES.calc, 'calc']);
-    if (R.calc != null && R.final != null) out.push(calc === R.calc && final === R.final ? ['ok', `원문 결과 표시: 계산 ${R.calc}자리, 표기 ${R.final}자리`, `${code} 결과 표시`, 'digits'] : ['bad', `원문은 계산 ${R.calc}자리, 표기 ${R.final}자리`, `${code} 결과 표시`, 'digits']);
+    if (R.calc != null && R.final != null) out.push(calc === R.calc && final === R.final ? ['ok', `원문 결과 표시: 계산 ${R.calc}자리, 최종 ${R.final}자리`, `${src} 결과 표시`, 'digits'] : ['bad', `원문은 계산 ${R.calc}자리, 최종 ${R.final}자리`, `${src} 결과 표시`, 'digits']);
   }
   const mdl = num(mdlValue(c)), loq = num(loqValue(c));
   if (mdl === null && !c.linked) out.push(R.mdl == null ? ['info', '방법검출한계 원문 제시값 없음', RULES.nd, 'nd'] : ['warn', `방법검출한계가 숫자가 아님 (${esc(c.mdl)})`, RULES.nd, 'nd']);
   if (mdl !== null) {
     out.push(sig(mdl) <= 2 ? ['ok', `방법검출한계 유효숫자 ${sig(mdl)}개`, RULES.sig, 'sig'] : ['bad', `방법검출한계 유효숫자 ${sig(mdl)}개 (2개 이하)`, RULES.sig, 'sig']);
-    if (decimals(mdl) > final) { const up = Math.pow(10, -final) * Math.ceil(mdl / Math.pow(10, -final) - 1e-9); out.push(['warn', `방법검출한계 ${mdl}: 최종 ${final}자리보다 작음`, RULES.nd, 'nd']); }
+    if (decimals(mdl) > final) out.push(['warn', `방법검출한계 ${mdl}: 소수 ${decimals(mdl)}자리, 최종 ${final}자리보다 많음 (${ndBelow(mdl, final)} 미만 불검출)`, RULES.nd, 'nd']);
   }
   if (!c.linked) {
-    if (R.mdl != null) out.push(mdl !== null && Math.abs(mdl - R.mdl) < 1e-12 ? ['ok', `방법검출한계 ${mdl} (원문 ${R.mdl})`, code, 'mdl'] : ['bad', `방법검출한계 ${esc(c.mdl)}, 원문은 ${R.mdl}`, code, 'mdl']);
-    if (R.range_low != null) out.push(loq !== null && Math.abs(loq - R.range_low) < 1e-12 ? ['ok', `정량한계 ${loq} (원문 정량범위 ${R.range_low} 이상)`, code, 'range'] : ['bad', `정량한계 ${esc(c.loq)}, 원문 정량범위 하한은 ${R.range_low}`, code, 'range']);
+    if (R.mdl != null) out.push(mdl !== null && Math.abs(mdl - R.mdl) < 1e-12 ? ['ok', `방법검출한계 ${mdl} (원문 ${R.mdl})`, src, 'mdl'] : ['bad', `방법검출한계 ${esc(c.mdl)}, 원문은 ${R.mdl}`, src, 'mdl']);
+    if (R.range_low != null) out.push(loq !== null && Math.abs(loq - R.range_low) < 1e-12 ? ['ok', `정량한계 ${loq} (원문 정량범위 ${R.range_low} 이상)`, src, 'range'] : ['bad', `정량한계 ${esc(c.loq)}, 원문 정량범위 하한은 ${R.range_low}`, src, 'range']);
   }
   if (loq !== null) {
     out.push(sig(loq) <= 2 ? ['ok', `정량한계 유효숫자 ${sig(loq)}개`, RULES.sig, 'sig'] : ['bad', `정량한계 유효숫자 ${sig(loq)}개 (2개 이하)`, RULES.sig, 'sig']);
@@ -316,7 +326,7 @@ function checks(c) {
   else {
     out.push(UNITS.includes(u) ? ['ok', `단위 ${chem(c.unit)}`, RULES.unit, 'unit'] : ['bad', `단위 ${chem(c.unit)}: 총칙 단위 아님`, RULES.unit, 'unit']);
     const ru = String(R.unit || '').toLowerCase().replace(/³/g, '3');
-    if (ru && u !== ru) out.push(['bad', `원문 단위는 ${chem(R.unit)}`, code, 'digits']);
+    if (ru && u !== ru) out.push(['bad', `원문 단위는 ${chem(R.unit)}`, src, 'digits']);
   }
   const m = String(cur(owner(c)).method || '');   // 공정시험기준 칸을 같이 쓰는 줄은 주인 줄 값으로
   if (R.code && R.title) { // 시험방법 제목 = 원문 제목 (띄어쓰기·줄바꿈 무시), 한 번만
@@ -328,7 +338,7 @@ function checks(c) {
   return out;
 }
 const level = cs => cs.some(x => x[0] === 'bad') ? 'bad' : cs.some(x => x[0] === 'warn') ? 'warn' : 'ok';
-function changed(r) { const e = edits[key(r)]; if (!e) return false; return FIELDS.some(f => f in e && String(e[f]) !== String(r[f] ?? '')); }
+function changed(r) { const e = edits[key(r)]; if (!e) return false; return FIELDS.some(f => f in e && differs(f, e[f], r[f])); }
 
 // 기록부 묶음
 const BY_FILE = {}; DATA.forEach(r => (BY_FILE[r.file] = BY_FILE[r.file] || []).push(r));
@@ -339,13 +349,13 @@ const GROUPS = [
 ];
 const group = f => { const g = GROUPS.find(x => x[0].test(f)); return { name: g[1], color: g[2] }; };
 const SHORT = f => f.replace(/^시험기록부_/, '').replace(/\.xls[xm]$/, '');
-const FORMULA_NAME = new Set(['CS2']);   // 파일 이름이 화학식뿐인 기록부: 카드 위 작은 글씨(파일 이름)를 빼 제목과 겹쳐 보이지 않게
 const DISPLAY = { 'CS2': '이황화탄소', 'PAHs': '벤조(a)피렌', 'SOx, CO, NOx': '황산화물·질소산화물·일산화탄소', 'VOCs': '휘발성유기화합물', '중금속': '금속화합물' };
 const title = f => DISPLAY[SHORT(f)] || SHORT(f);
 const ORDER = ['먼지', '자동측정', '무기가스', '금속', '수은', '유기화합물', '다환방향족탄화수소'];
 function fileLevel(f) { const rs = BY_FILE[f] || []; return rs.length ? level(rs.flatMap(r => checks(cur(r)))) : 'ok'; }
 function fileChanged(f) { return (BY_FILE[f] || []).some(changed); }
-function codesOf(f) { return [...new Set((BY_FILE[f] || []).map(r => r.ref && r.ref.code).filter(Boolean))].map(c => 'ES ' + c); }
+function codesOf(f) { return [...new Set((BY_FILE[f] || []).map(r => r.ref && r.ref.code).filter(Boolean))].map(c => 'ES ' + c); }   // 'ES'와 번호 사이는 줄을 바꾸지 않는 빈칸
+const CODE_SEP = ' · ';   // ES 번호 목록: 줄은 '· ' 뒤에서만 바뀜 (줄 첫머리에 '·'가 오지 않게)
 
 // 화면
 const view = { q: '', flt: 'all' };
@@ -370,13 +380,13 @@ function renderHome() {
   <section class="panel hero" id="home">
     <div>
       <div class="facts"><span>기록부 <b>${FILE_LIST.length}</b>종</span><span>시험항목 <b>${items}</b>종</span><span>기준 <b>${DATA.length}</b>항목</span></div>
-      <button class="btn fill lg" id="btnAll">전체 기록부 내려받기 (zip)</button>
+      <button class="btn fill lg" id="btnAll">전체 기록부 내려받기 (ZIP)</button>
     </div>
     <div class="stats" id="summary">
-      <button class="stat ok" data-flt="all"><div class="n">${n.ok}</div><div class="t">적합</div></button>
-      <button class="stat warn" data-flt="issue"><div class="n">${n.warn}</div><div class="t">검토</div></button>
-      <button class="stat bad" data-flt="issue"><div class="n">${n.bad}</div><div class="t">부적합</div></button>
-      <button class="stat" data-flt="changed"><div class="n">${nCh}</div><div class="t">수정</div></button>
+      <div class="stat ok"><div class="n">${n.ok}</div><div class="t">적합 항목</div></div>
+      <button class="stat warn" data-flt="issue" title="검토·부적합 기록부만 보기"><div class="n">${n.warn}</div><div class="t">검토 항목</div></button>
+      <button class="stat bad" data-flt="issue" title="검토·부적합 기록부만 보기"><div class="n">${n.bad}</div><div class="t">부적합 항목</div></button>
+      <button class="stat" data-flt="changed" title="수정한 기록부만 보기"><div class="n">${nCh}</div><div class="t">수정 항목</div></button>
     </div>
   </section>
   <div class="bar">
@@ -394,22 +404,22 @@ function renderHome() {
     <ol>
       <li><b>계산</b>: 계산 자릿수까지 버림 → 최종 자릿수로 4사5입 ${evBtn('calc', '총칙 2.14.2')}</li>
       <li><b>불검출</b>: 방법검출한계 미만 ${evBtn('nd', '총칙 2.14.3')} ${evBtn('lt', '총칙 2.13.6')}</li>
-      <li><b>초과</b>: 허가배출기준 초과 시 (초과)</li>
+      <li><b>초과</b>: 허가배출기준보다 크면 결과 뒤에 「(초과)」 표시, 같으면 초과 아님</li>
       <li><b>산소 보정</b>: 계산값 × (21 − 표준산소) / (21 − 실측산소)</li>
-      <li><b>방법검출한계·정량한계</b>: 유효숫자 2개 이하 ${evBtn('sig', '정도보증 4.3.4.4')} ${evBtn('ratio', '정도보증 4.3.2')}</li>
+      <li><b>방법검출한계·정량한계</b>: 유효숫자 2개 이하 ${evBtn('sig', '정도보증 4.3.4.4')}, 정량한계 / 방법검출한계 ≈ 3.18 ${evBtn('ratio', '정도보증 4.3.2')}</li>
       <li><b>단위</b>: ppm·ppb, mg/Sm<sup>3</sup>·μg/Sm<sup>3</sup>·ng/Sm<sup>3</sup> ${evBtn('unit', '총칙 2.14.1')}</li>
     </ol>
   </section>`;
   if (typing) { const el = $('#q'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
 }
-function evBtn(k, label) { return EV.rules && EV.rules[k] ? `<button class="linkbtn" data-rule="${k}">${esc(label)} 원문</button>` : `<span class="kicker">${esc(label)}</span>`; }
+function evBtn(k, label) { return EV.rules && EV.rules[k] ? `<button class="linkbtn" data-rule="${k}">${esc(label)}<span class="ev-sfx"> 원문</span></button>` : `<span class="kicker">${esc(label)}</span>`; }   // 인쇄할 때는 ' 원문'을 빼고 조항 번호만
 function card(f) {
   const g = group(f), rs = BY_FILE[f] || [], lv = fileLevel(f), names = [...new Set(rs.map(r => cur(r).item))], codes = codesOf(f);
-  const many = names.length > 1 || (names[0] && names[0] !== title(f));
+  const many = names.some(x => !title(f).includes(x));   // 항목 이름이 모두 제목에 있으면(황산화물·질소산화물·일산화탄소) 같은 이름을 칩으로 되풀이하지 않고 분석법을 보임
   return `<article class="card" data-file="${esc(f)}" style="--c:${g.color}" tabindex="0">
-    <div class="name">${DISPLAY[SHORT(f)] && !FORMULA_NAME.has(SHORT(f)) ? `<div class="kicker">${chem(SHORT(f))}</div>` : ''}<h3>${chem(title(f))}</h3></div>
+    <div class="name"><h3>${chem(title(f))}</h3></div>
     <div class="what">${many ? `<div class="chips">${names.slice(0, 12).map(x => `<span class="chip">${chem(x)}</span>`).join('')}${names.length > 12 ? `<span class="chip">외 ${names.length - 12}종</span>` : ''}</div>` : (methodName(f) ? `<div class="how">${esc(methodName(f))}</div>` : '')}
-      <div class="meta">${esc(codes.slice(0, 4).join(' · '))}${codes.length > 4 ? ' 외' : ''}</div></div>
+      <div class="meta">${esc(codes.slice(0, 4).join(CODE_SEP))}${codes.length > 4 ? ` 외 ${codes.length - 4}개` : ''}</div></div>
     <div class="state">${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}</div>
     <div class="foot"><button class="btn sm fill" data-open="${esc(f)}">기준 보기</button><button class="btn sm" data-dl="${esc(f)}">내려받기</button></div>
   </article>`;
@@ -424,9 +434,15 @@ function itemLabel(r, c) {
 }
 function methodName(f) {   // 카드에 보이는 분석법: 시험방법 글의 마지막 ' - ' 뒤. 시험방법 글 전체를 감싼 괄호의 닫는 ')'와 줄바꿈은 뺌
   const r = (BY_FILE[f] || [])[0]; if (!r) return ''; const m = String(cur(owner(r)).method || ''); const i = m.lastIndexOf(' - ');
-  const j = m.lastIndexOf('의 ');   // ' - '가 없는 제목(이황화탄소 "… 염화바이닐의 동시측정법")은 마지막 '의 ' 뒤
+  // 한 칸에 시험방법이 여럿(황산화물·질소산화물·일산화탄소)이면: 각 제목의 첫 ' - ' 뒤 분석법이 모두 같을 때 그 분석법 (자동측정법)
+  const segs = m.split(/(?=ES\s*\d{5}\.)/).slice(1).map(s => (s.split(' - ')[1] || '').split(/\s-\s|[()\n]/)[0].trim());
+  if (segs.length > 1 && segs[0] && segs.every(s => s === segs[0])) return segs[0];
+  const j = m.lastIndexOf('의 ');   // ' - '가 없는 제목(이황화탄소 "… 벤젠, 이황화탄소, …, 염화바이닐의 동시측정법")은 마지막 '의 ' 뒤, 물질이 여럿이면 "벤젠 등 5종 동시측정법"
   if (i <= 0 && j <= 0) return '';
-  let t = (i > 0 ? m.slice(i + 3) : m.slice(j + 2)).replace(/\s+/g, ' ').trim();
+  let t = m.slice(i + 3);
+  if (i <= 0) { const ns = (m.slice(0, j).match(/배출가스\s*중\s+(.+)$/) || [])[1], list = ns ? ns.split(/\s*,\s*/) : [];
+    t = (list.length > 1 ? `${list[0]} 등 ${list.length}종 ` : '') + m.slice(j + 2); }
+  t = t.replace(/\s+/g, ' ').trim();
   while (t.endsWith(')') && (t.match(/\)/g) || []).length > (t.match(/\(/g) || []).length) t = t.slice(0, -1).trim();
   return t;
 }
@@ -435,40 +451,49 @@ function renderFile(f) {
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>${chem(title(f))}</span></nav>
   <section class="panel fhead" style="--c:${g.color}">
-    <div><div class="kicker">${esc(g.name)} · ${esc(codesOf(f).join(' · ') || '원문 대조 없음')}</div><h1>${chem(title(f))}</h1><span class="stroke"></span>
-      <div class="tags">${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}<span class="kicker">${esc(f)}</span></div></div>
+    <div><div class="kicker">${esc(g.name)}${CODE_SEP}${esc(codesOf(f).join(CODE_SEP) || '원문 대조 없음')}</div><h1>${chem(title(f))}</h1><span class="stroke"></span>
+      <div class="tags">${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}<span class="kicker">파일: ${esc(f)}</span></div></div>
     <div class="acts"><button class="btn" data-reset-file="${esc(f)}">이 기록부 처음 값으로</button><button class="btn fill" data-dl="${esc(f)}">이 기록부 내려받기</button></div>
   </section>
   ${rs.map(itemCard).join('') || '<div class="empty" style="margin-top:16px">결과 칸 없음</div>'}`;
+  fitAreas();
 }
+// 공정시험기준 칸 높이를 글에 맞춤 (줄이 잘려 보이지 않게). 값은 건드리지 않고 높이만
+function fitArea(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; }
+function fitAreas() { const y = window.scrollY; document.querySelectorAll('.field textarea').forEach(fitArea); if (window.scrollY !== y) window.scrollTo(0, y); }
+window.addEventListener('resize', () => { cancelAnimationFrame(window.__fa); window.__fa = requestAnimationFrame(fitAreas); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAreas);
 function itemCard(r) {
   const c = cur(r), cs = checks(c), k = key(r), ow = owner(r), follower = ow.row !== r.row, lv = level(cs);
-  const ch = f => (edits[k] && f in edits[k] && String(edits[k][f]) !== String(r[f] ?? '')) ? 'changed' : '';
+  const ch = f => (edits[k] && f in edits[k] && differs(f, edits[k][f], r[f])) ? 'changed' : '';
   const bad = f => ((f === 'calc' || f === 'final') && !(Number.isInteger(Number(c[f])) && Number(c[f]) >= 0 && Number(c[f]) <= 8 && String(c[f]).trim() !== ''))
     || ((f === 'sig_mdl' || f === 'sig_loq' || f === 'sig_val') && !sigOk(c[f])) ? 'invalid' : '';
   const t = (window.__try || {})[k] || {}; const ev = evaluate(c, t.raw, t.permit, t.std, t.meas);
   const evs = evidence(c);
+  const sh = sheetLabel(c.sheet), where = (sh && sh !== c.item ? `시트 「${chem(sh)}」 · ` : '') + `결과 칸 ${esc(c.result)}`;   // 시트 이름이 항목 이름과 같으면(금속) 칸만
+  const method = follower ? cur(ow).method : c.method, owName = chem(itemLabel(ow, cur(ow)));
+  const src = c.linked ? DATA.find(x => x.file === c.file && !x.linked) : null, srcHint = src ? `<span class="hint">${chem(itemLabel(src, cur(src)))} 값을 따름</span>` : '';   // 잠긴 칸은 어디 값을 쓰는지 밝힘
   return `<section class="panel item" data-k="${esc(k)}">
-    <div class="item-h"><h2>${chem(itemLabel(r, c))}</h2><span class="where">${esc(sheetLabel(c.sheet))} · ${esc(c.result)}</span><span class="grow"></span>
+    <div class="item-h"><h2>${chem(itemLabel(r, c))}</h2><span class="where">${where}</span><span class="grow"></span>
       ${changed(r) ? '<span class="pill edit">수정</span>' : ''}<span class="pill ${lv}">${LEVEL[lv]}</span>
       ${evs.length ? `<button class="btn sm" data-ev="${esc(k)}">원문 근거 ${evs.length}</button>` : ''}</div>
     <div class="item-b">
       <div>
         <div class="sec">기준</div>
         <div class="fields">
-          <div class="field wide"><label>공정시험기준</label>${follower ? `<textarea disabled>${esc(cur(ow).method)}</textarea>` : `<textarea data-f="method" class="${ch('method')}">${esc(c.method)}</textarea>`}</div>
+          <div class="field wide"><label>공정시험기준</label>${follower ? `<textarea disabled>${esc(method)}</textarea>` : `<textarea data-f="method" class="${ch('method')}">${esc(method)}</textarea>`}<div class="ta-print">${esc(method)}</div>${follower ? `<span class="hint">${wa(owName)} 같은 칸 (${owName}에서 수정)</span>` : ''}</div>
           <div class="field"><label>계산 자릿수</label><input inputmode="numeric" data-f="calc" class="${ch('calc')} ${bad('calc')}" value="${esc(c.calc)}"></div>
           <div class="field"><label>최종 자릿수</label><input inputmode="numeric" data-f="final" class="${ch('final')} ${bad('final')}" value="${esc(c.final)}"></div>
-          <div class="field"><label>단위</label><input data-f="unit" class="${ch('unit')}" value="${esc(c.unit)}"></div>
-          <div class="field"><label>방법검출한계</label>${c.linked ? `<input disabled value="${esc(mdlValue(c))}">` : `<input inputmode="decimal" data-f="mdl" class="${ch('mdl')}" value="${esc(c.mdl)}">`}</div>
-          <div class="field"><label>정량한계</label>${c.linked ? `<input disabled value="${esc(loqValue(c))}">` : `<input inputmode="decimal" data-f="loq" class="${ch('loq')}" value="${esc(c.loq)}">`}</div>
+          <div class="field"><label>단위</label><input data-f="unit" class="${ch('unit')}" value="${esc(unitShow(c.unit))}"></div>
+          <div class="field"><label>방법검출한계</label>${c.linked ? `<input disabled value="${esc(mdlValue(c))}">${srcHint}` : `<input inputmode="decimal" data-f="mdl" class="${ch('mdl')}" value="${esc(c.mdl)}">`}</div>
+          <div class="field"><label>정량한계</label>${c.linked ? `<input disabled value="${esc(loqValue(c))}">${srcHint}` : `<input inputmode="decimal" data-f="loq" class="${ch('loq')}" value="${esc(c.loq)}">`}</div>
           <div class="field"><label>판정값</label><input disabled value="최종 ${esc(judgeDigits(c))}자리 반올림값"></div>
-          <div class="field"><label>기초자료 검출한계 유효숫자</label><input inputmode="numeric" data-f="sig_mdl" class="${ch('sig_mdl')} ${bad('sig_mdl')}" value="${esc(c.sig_mdl ?? '')}"></div>
+          <div class="field"><label>기초자료 방법검출한계 유효숫자</label><input inputmode="numeric" data-f="sig_mdl" class="${ch('sig_mdl')} ${bad('sig_mdl')}" value="${esc(c.sig_mdl ?? '')}"></div>
           <div class="field"><label>기초자료 정량한계 유효숫자</label><input inputmode="numeric" data-f="sig_loq" class="${ch('sig_loq')} ${bad('sig_loq')}" value="${esc(c.sig_loq ?? '')}"></div>
           <div class="field"><label>측정값 유효숫자</label><input inputmode="numeric" data-f="sig_val" class="${ch('sig_val')} ${bad('sig_val')}" value="${esc(c.sig_val ?? '')}"></div>
         </div>
-        <div class="sec">결과 계산</div>
-        <div class="try"><div class="row"><label class="tf"><span>계산값</span><input data-try="raw" inputmode="decimal" value="${esc(t.raw ?? '')}"></label><label class="tf"><span>허가배출기준</span><input data-try="permit" value="${esc(t.permit ?? '')}"></label></div>
+        <div class="sec try-h">결과 계산</div>
+        <div class="try"><div class="row"><label class="tf"><span>계산값</span><input data-try="raw" inputmode="decimal" value="${esc(t.raw ?? '')}"></label><label class="tf"><span>허가배출기준</span><input data-try="permit" placeholder="${c.o2 ? '예: 20(12)' : '예: 20'}" value="${esc(t.permit ?? '')}"></label></div>
           ${c.o2 ? `<div class="row"><label class="tf"><span>표준산소농도 (%)</span><input data-try="std" inputmode="decimal" placeholder="${esc(parsePermit(t.permit).O2 ?? '')}" value="${esc(t.std ?? '')}"></label><label class="tf"><span>실측산소농도 (%)</span><input data-try="meas" inputmode="decimal" value="${esc(t.meas ?? '')}"></label></div>` : ''}
           ${ev ? `<div class="res ${ev.over ? 'over' : ev.nd ? 'nd' : ev.need ? 'need' : ''}">${esc(ev.text)}</div><ol class="why">${ev.why.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}</div>
       </div>
@@ -489,7 +514,8 @@ function evidence(c, kind) {
 }
 function showEvidence(heading, list) {
   $('#modalTitle').innerHTML = heading;
-  $('#modalBody').innerHTML = list.map(x => `<figure><figcaption><b>${esc(x.title)}</b><span>ES ${esc(x.code || '')} · ${x.page}쪽</span></figcaption><img alt="${esc(x.title)} 원문" src="data:image/jpeg;base64,${EV.img[x.img]}"></figure>`).join('') || '<div class="empty">원문 그림 없음</div>';
+  const cap = x => String(x.title || '').replace(` (ES ${x.code})`, '');   // 바로 옆에 'ES 번호 · 쪽'이 있으니 제목 끝의 같은 번호는 뺌
+  $('#modalBody').innerHTML = list.map(x => `<figure><figcaption><b>${esc(cap(x))}</b><span>ES ${esc(x.code || '')} · ${x.page}쪽</span></figcaption><img alt="${esc(cap(x))} 원문" src="data:image/jpeg;base64,${EV.img[x.img]}"></figure>`).join('') || '<div class="empty">원문 그림 없음</div>';
   $('#modal').classList.add('open'); $('#modalClose').focus();
 }
 function closeModal() { $('#modal').classList.remove('open'); }
@@ -506,7 +532,10 @@ document.addEventListener('input', e => {
   if (e.target.dataset.f) {
     const f = e.target.dataset.f; let v = e.target.value;
     if (f === 'calc' || f === 'final') v = v.trim() === '' ? '' : (Number.isFinite(Number(v)) ? Number(v) : v);
-    edits[k] = edits[k] || {}; edits[k][f] = v; save();
+    edits[k] = edits[k] || {}; edits[k][f] = v;
+    if (f === 'unit') { const r0 = DATA.find(x => key(x) === k); if (r0 && !differs(f, v, r0[f])) { delete edits[k][f]; if (!Object.keys(edits[k]).length) delete edits[k]; } }   // 화면에 보인 꼴(Sm³)만 다르고 원래 단위와 같으면 원래 값 그대로
+    if (f === 'method') { fitArea(e.target); const pr = e.target.parentNode.querySelector('.ta-print'); if (pr) pr.textContent = e.target.value; }
+    save();
     clearTimeout(window.__t); window.__t = setTimeout(() => { render(); refocus(`[data-f="${f}"]`); }, 350);
   }
   if (e.target.dataset.try) {
@@ -600,9 +629,9 @@ async function buildFile(name) {
 }
 function digitsOk(list) {
   const bad = list.filter(r => { const c = cur(r); return !digitOk(c.calc) || !digitOk(c.final); });
-  if (bad.length) { toast('자릿수는 0~8 정수: ' + bad.map(r => r.item).join(', ')); return false; }
+  if (bad.length) { toast('자릿수는 0~8 정수: ' + bad.map(r => itemLabel(r, cur(r))).join(', ')); return false; }
   const bs = list.filter(r => { const c = cur(r); return !sigOk(c.sig_mdl) || !sigOk(c.sig_loq) || !sigOk(c.sig_val); });
-  if (bs.length) { toast('유효숫자는 빈칸 또는 1~8: ' + bs.map(r => r.item).join(', ')); return false; }
+  if (bs.length) { toast('유효숫자는 빈칸 또는 1~8: ' + bs.map(r => itemLabel(r, cur(r))).join(', ')); return false; }
   return true;
 }
 async function busy(btn, label, job) {
@@ -631,18 +660,27 @@ function downloadAll(btn) {
 }
 function plain(s) { return String(s ?? '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); }
 function csvText() {
-  const head = ['파일', '물질', '시트', '결과 칸', '공정시험기준', '계산 자릿수', '최종 자릿수', '방법검출한계', '정량한계', '단위', '기초자료 검출한계 유효숫자', '기초자료 정량한계 유효숫자', '측정값 유효숫자', '원문', '판정', '검토 내용', '비고'];
+  const head = ['파일', '물질', '시트', '결과 칸', '공정시험기준', '계산 자릿수', '최종 자릿수', '방법검출한계', '정량한계', '단위', FIELD_NAME.sig_mdl, FIELD_NAME.sig_loq, FIELD_NAME.sig_val, '원문', '판정', '검토 내용', '비고'];
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [head.map(q).join(',')];
   for (const r of DATA) {
     const c = cur(r), cs = checks(c), l = level(cs);
-    lines.push([r.file, c.item, c.sheet, c.result, cur(owner(r)).method, c.calc, c.final, mdlValue(c), loqValue(c), c.unit, c.sig_mdl ?? '', c.sig_loq ?? '', c.sig_val ?? '', c.ref && c.ref.code ? 'ES ' + c.ref.code : '', LEVEL[l], cs.filter(x => x[0] === 'warn' || x[0] === 'bad').map(x => plain(x[1])).join(' / '), c.note].map(q).join(','));
+    lines.push([r.file, c.item, sheetLabel(c.sheet), c.result, cur(owner(r)).method, c.calc, c.final, mdlValue(c), loqValue(c), c.unit, c.sig_mdl ?? '', c.sig_loq ?? '', c.sig_val ?? '', c.ref && c.ref.code ? 'ES ' + c.ref.code : '', LEVEL[l], cs.filter(x => x[0] === 'warn' || x[0] === 'bad').map(x => plain(x[1])).join(' / '), noteText(r, c)].map(q).join(','));
   }
   return '﻿' + lines.join('\r\n');
 }
+function noteText(r, c) {   // 기준표 비고: 기준 시트 안의 줄 번호·시트 이름 대신 화면에 보이는 항목 이름으로
+  let t = String(c.note ?? ''); const ow = owner(r);
+  if (ow.row !== r.row) t = t.replace(`시험방법 칸을 ${ow.row}행과 같이 씀`, `공정시험기준 칸은 ${cur(ow).item} 줄과 같이 씀`);
+  const src = c.linked ? DATA.find(x => x.file === c.file && !x.linked) : null;
+  if (src) t = t.replace(`「${src.sheet}」와 같음`, `${wa(itemLabel(src, cur(src)))} 같음`);
+  return t.replace('원문에 방법검출한계 제시값 없음, 불검출 판정 안 함', '원문에 방법검출한계 제시값이 없어 불검출 판정 안 함');
+}
 function changeLog() {
-  const out = [`시험기록부 v__VERSION__ 기준 수정 내역 (${new Date().toLocaleString('ko-KR')})`, ''];
-  for (const r of DATA) { const e = edits[key(r)]; if (!e) continue; for (const f of FIELDS) if (f in e && String(e[f]) !== String(r[f] ?? '')) out.push(`${title(r.file)} · ${r.item} · ${FIELD_NAME[f]}: ${r[f]} → ${e[f]}`); }
+  const d = new Date(), p = n => String(n).padStart(2, '0'), when = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const out = [`시험기록부 v__VERSION__ 기준 수정 내역 (${when})`, ''];
+  for (const r of DATA) { const e = edits[key(r)]; if (!e) continue; const nm = itemLabel(r, cur(r)), who = nm === title(r.file) ? nm : `${title(r.file)} · ${nm}`;   // 항목 이름이 기록부 이름과 같으면 한 번만
+    for (const f of FIELDS) if (f in e && differs(f, e[f], r[f])) out.push(`${who} · ${FIELD_NAME[f]}: ${r[f]} → ${e[f]}`); }
   if (out.length === 2) out.push('수정 없음');
   return out.join('\r\n');
 }

@@ -27,7 +27,6 @@
   #tabs { display:flex; gap:6px; flex:none; }
   .tab { flex:none; }
   .grow { flex:1; }
-  .ver { font-size:11.5px; color:rgba(255,255,255,.55); white-space:nowrap; }
   .tab:focus-visible, .mark:focus-visible, .card:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
   #spSky { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
   #home { position:absolute; top:0; left:0; right:0; bottom:0; overflow-y:auto; z-index:1; }
@@ -50,9 +49,9 @@
   .frame.on { display:block; }
   .loading { position:absolute; top:44px; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; color:var(--soft); }
   .loading.on { display:flex; }
-  @media (max-width:560px) { .bar { padding:0 8px; gap:2px; overflow-x:auto; } .bar .mark { display:none; } .ver { display:none; } .hero { padding:20px; } .hero h1 { font-size:26px; } }
+  @media (max-width:560px) { .bar { padding:0 8px; gap:2px; overflow-x:auto; } .bar .mark { display:none; } .hero { padding:20px; } .hero h1 { font-size:26px; } }
   @media (prefers-reduced-motion:reduce) { .card { transition:none; } }
-  /* 전체 설정 (배경·테마·계절: 성적서·시험기록부·처음 화면이 같이 따름) */
+  /* 배경 설정 (시간대·테마·계절: 성적서·시험기록부·처음 화면이 같이 따름) */
   .setbtn { border:0; background:rgba(255,255,255,.12); color:#fff; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; flex:none; }
   .setbtn:hover { background:rgba(255,255,255,.2); }
   .homeset { position:fixed; top:14px; right:16px; z-index:5; border:1px solid var(--line); background:rgba(255,255,255,.9); color:var(--ink); padding:7px 14px; border-radius:999px;
@@ -83,13 +82,12 @@
   <button class="tab" data-go="" aria-current="true">처음 화면</button>
   <span id="tabs"></span>
   <span class="grow"></span>
-  <button class="setbtn" type="button" data-settings aria-haspopup="dialog">설정</button>
-  <span class="ver">__BUILT__</span>
+  <button class="setbtn" type="button" data-settings aria-haspopup="dialog">배경 설정</button>
 </nav>
-<button class="homeset" type="button" data-settings aria-haspopup="dialog">설정</button>
+<button class="homeset" type="button" data-settings aria-haspopup="dialog">배경 설정</button>
 <div class="modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="sheet">
-  <div class="sheet-h"><div><h2 id="setTitle">설정</h2><p>처음 화면·성적서·시험기록부에 같이 적용</p></div><button class="sheet-x" type="button" id="setClose">닫기</button></div>
-  <div class="sgroup"><h3>배경</h3><div class="opts" role="group" aria-label="배경" data-k="sky"></div></div>
+  <div class="sheet-h"><div><h2 id="setTitle">배경 설정</h2><p>처음 화면·성적서·시험기록부에 같이 적용</p></div><button class="sheet-x" type="button" id="setClose">닫기</button></div>
+  <div class="sgroup"><h3>시간대</h3><div class="opts" role="group" aria-label="시간대" data-k="sky"></div></div>
   <div class="sgroup"><h3>테마</h3><div class="opts" role="group" aria-label="테마" data-k="skyTheme"></div></div>
   <div class="sgroup"><h3>계절 <span style="font-weight:500;color:var(--soft)">(철마다 동물이 달라짐)</span></h3><div class="opts" role="group" aria-label="계절" data-k="skySeason"></div></div>
   <p class="snote">이 브라우저에 저장됩니다.</p>
@@ -99,7 +97,7 @@
   <h1 class="brand" id="brand" aria-label="__TITLE__"></h1>
   <div class="grid" id="cards"></div>
 </main></div>
-<div class="loading" id="loading">불러오는 중</div>
+<div class="loading" id="loading">불러오는 중…</div>
 __APPS__
 <script>/*__SCENE__*/</script>
 <script>/*__WORDMARK__*/</script>
@@ -122,7 +120,7 @@ function frameOf(id) {
   $('#loading').classList.add('on');
   const bin = atob(src.textContent.trim()); const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const f = document.createElement('iframe'); f.className = 'frame'; f.title = id;
+  const f = document.createElement('iframe'); f.className = 'frame'; f.title = (APPS.find(a => a.id === id) || {}).title || id;   // 화면 읽기 프로그램이 읽는 이름: 프로그램 이름
   f.addEventListener('load', () => { $('#loading').classList.remove('on'); try { f.contentWindow.addEventListener('keydown', setKeys); } catch (e) {} });   // 초점이 틀 안에 있어도 설정 창의 Esc·Tab이 듣게
   f.srcdoc = new TextDecoder('utf-8').decode(bytes);
   document.body.appendChild(f); frames[id] = f; if (setOpen()) f.inert = true;
@@ -150,7 +148,7 @@ try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: 
 // 위 막대 왼쪽 제목도 같은 글자 로고로 (막대가 어두워 밝은 글자 + 같은 붉은 그림자)
 //   처음 화면 로고는 글자 위에 여백이 있어(viewBox y -24~88, 글자 18~93) 막대 안에서 아래로 쏠림 → 글자 높이만큼으로 잘라 가운데
 try { if (window.SPWordmark) $('.bar .mark').innerHTML = SPWordmark.svg(TITLE, { ink: '#f3ede4', accent: '#c4523a' }, 'spwmbar').replace(/viewBox="0 -24 ([\d.]+) 112"/, 'viewBox="0 13 $1 84"'); } catch (e) {}
-// ── 전체 설정: 배경(시간대)·테마·계절. 브라우저 저장 'suite-sky'에 두고, 각 프로그램은 읽기만 한다
+// ── 배경 설정: 시간대·테마·계절. 브라우저 저장 'suite-sky'에 두고, 각 프로그램은 읽기만 한다
 //    (같은 출처의 틀 안 프로그램에는 저장하는 순간 storage 이벤트가 가서 바로 바뀐다)
 const SKY_KEY = 'suite-sky', SKY_DEF = { sky: 'auto', skyTheme: 'basic', skySeason: 'auto' };
 const SKY_OPTS = {
