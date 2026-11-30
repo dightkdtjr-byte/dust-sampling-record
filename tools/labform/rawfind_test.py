@@ -85,6 +85,15 @@ def print_cells(wb, skip):
     return out
 
 
+# 끼워 넣은 관리 시료 줄이 보이는 것이 맞는 칸: PAHs 계산과정 25~36행 = 역할에 안 쓰인 주입을 기기 자료 순서대로 보여 주는 칸 (계산에는 안 씀)
+EXTRA = {'PAHs': [('계산과정', 25, 36)]}
+
+
+def shown_extra(p, k):
+    sh, ref = k; r = int(re.search(r'\d+', ref).group(0))
+    return any(key in os.path.basename(p) and sh == s2 and a <= r <= z for key, rows in EXTRA.items() for s2, a, z in rows)
+
+
 targets = [p for p in files if has_rawfind(p)]
 jobs = []
 for p in targets:
@@ -119,7 +128,8 @@ for p, kind, d in jobs:
         else:
             bad += 1; print(f'✖ {os.path.basename(p)} 현장바탕 줄 없음: "{MSG}"가 하나도 안 나옴')
         continue
-    diff = [(k, base.get(k), v) for k, v in cells.items() if not (v == base.get(k) or (isinstance(v, (int, float)) and isinstance(base.get(k), (int, float)) and abs(v - base[k]) <= 1e-9 * max(1, abs(base[k]))))]
+    diff = [(k, base.get(k), v) for k, v in cells.items() if not (v == base.get(k) or (isinstance(v, (int, float)) and isinstance(base.get(k), (int, float)) and abs(v - base[k]) <= 1e-9 * max(1, abs(base[k]))))
+            and not shown_extra(p, k)]
     if diff:
         bad += 1; print(f'✖ {os.path.basename(p)} {kind}: 인쇄 칸 {len(diff)}곳 다름 {diff[:4]}')
     else:
