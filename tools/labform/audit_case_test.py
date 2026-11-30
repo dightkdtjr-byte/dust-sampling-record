@@ -30,8 +30,11 @@ case('as_miss', '비소화합물', [('시험기록부(As)', 'J18', '5(12)'), ('�
 case('as_ok', '비소화합물', [('시험기록부(As)', 'J18', '5(12)'), ('시험기록부(As)', 'K18', 12), ('계산과정(As)', 'E22', 9.5)])
 case('vocs_fb1', 'VOCs', [('Benzene', 'O17', 30), ('Benzene', 'K18', None), ('Benzene', 'O18', None), ('Benzene', 'M18', None), ('Benzene', 'N18', None),
                           ('Benzene', 'O19', 50), ('Benzene', 'O22', 50), ('Benzene', 'O25', 50)])
-case('vocs_nd', 'VOCs', [('Benzene', 'O17', 0), ('Benzene', 'O18', 0), ('Benzene', 'O19', 'ND'), ('Benzene', 'K20', 'x2.D'), ('Benzene', 'O20', 10),
-                         ('Benzene', 'K21', 'x3.D'), ('Benzene', 'O21', 20), ('Benzene', 'O22', 30), ('Benzene', 'O25', 30), ('Benzene', 'E32', 100)])
+# VOCs 반복 주입 줄: 기기가 내보내는 대로 이름(…-1_2.D)·Type(Sample)을 함께 (v2.3.3부터 기기 표를 이름으로 찾음: 이름·Type 없는 줄은 쓰지 않음)
+_v19 = str(openpyxl.load_workbook(glob.glob(os.path.join(G, '시험기록부_VOCs.xls*'))[0])['Benzene']['K19'].value or 'S-1.D')
+_vb = _v19[:-2] if _v19.upper().endswith('.D') else _v19
+case('vocs_nd', 'VOCs', [('Benzene', 'O17', 0), ('Benzene', 'O18', 0), ('Benzene', 'O19', 'ND'), ('Benzene', 'K20', _vb + '_2.D'), ('Benzene', 'L20', 'Sample'), ('Benzene', 'O20', 10),
+                         ('Benzene', 'K21', _vb + '_3.D'), ('Benzene', 'L21', 'Sample'), ('Benzene', 'O21', 20), ('Benzene', 'O22', 30), ('Benzene', 'O25', 30), ('Benzene', 'E32', 100)])
 case('vocs_ex', 'VOCs', [])
 case('cs2_ex', 'CS2', [])
 case('cs2_one', 'CS2', [(None, 'O19', 0.5)])

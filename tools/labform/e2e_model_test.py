@@ -123,6 +123,11 @@ def case():
         bl = [round(U(0, 2), 3) for _ in range(2)]; kv = {'O17': bl[0], 'O18': bl[1]}; cs = []
         for i in range(3):
             v = [round(U(5, 400), 3) for _ in range(3)]; inj = random.choice([200, 100, 50, 20]); kv.update({f'O{19 + 3 * i + j}': v[j] for j in range(3)}); kv[f'M{53 + 3 * i}'] = inj
+            # 반복 주입 줄 이름·Type (기기가 내보내는 대로 …-1_2.D, Sample): v2.3.3부터 기기 표를 이름으로 찾음
+            nm = str(WB[f][sh][f'K{19 + 3 * i}'].value or f'S-{i + 1}.D'); base = nm[:-2] if nm.upper().endswith('.D') else nm
+            m2 = re.match(r'(.*\d[-_])(\d+)$', base)      # 시료-반복 번호 둘(…_VOC_1-1)이면 반복 번호를 2·3으로, 하나(…-VOCs-1)면 _2·_3을 붙임
+            reps = [m2.group(1) + str(k) for k in (2, 3)] if m2 else [base + f'_{k}' for k in (2, 3)]
+            kv.update({f'K{20 + 3 * i}': reps[0] + '.D', f'K{21 + 3 * i}': reps[1] + '.D', f'L{20 + 3 * i}': 'Sample', f'L{21 + 3 * i}': 'Sample'})
             cs.append(mean(v) * 200 / inj - mean(bl))
         put(f, sh, kv); E.append((f, sh, mean(cs) / 1000))
     # 이황화탄소 (ppm)·이황화메틸 (ppb): 시료 평균 − 현장바탕 평균
