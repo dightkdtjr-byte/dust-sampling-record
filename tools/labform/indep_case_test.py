@@ -176,6 +176,73 @@ case('hcn_num', '사이안화수소', [('계산과정', f'B{r}', 0.5) for r in (
 case('hcn_u3000', '사이안화수소', [('계산과정', 'B6', 0.5), ('계산과정', 'B7', 0.5), ('계산과정', 'B8', '　0.5')])
 case('hg_neg', '수은화합물', [('계산과정', f'C{r}', 0.01) for r in range(3, 9)] + [('계산과정', f'C{r}', 0.2) for r in range(9, 15)])
 
+# ── v2.3.3 재점검 (고친 것을 다시 독립 점검해 나온 것)
+def thc_short_over(wb):
+    """100개짜리 새 자료를 1행부터 덮어 붙임 (END.은 113행), 114~133행에는 원래 예시 자료가 남음"""
+    ws = wb['Raw data']
+    for i in range(100):
+        r = 14 + i
+        ws.cell(r, 1).value = i + 1; ws.cell(r, 2).value = f' 2027/03/31 10:{(i * 15) // 60:02d}:{(i * 15) % 60:02d}'
+        ws.cell(r, 3).value = 10.0; ws.cell(r, 4).value = 30.0; ws.cell(r, 5).value = 'END.' if i == 99 else None
+
+
+def thc_short_clean(wb):
+    ws = wb['Raw data']
+    for r in range(114, 134):
+        for c in range(1, 8):
+            ws.cell(r, c).value = None
+    thc_short_over(wb)
+
+
+def thc_side(wb):
+    ws = wb['Raw data']
+    for r in range(1, 134):
+        for c in range(1, 6):
+            v = ws.cell(r, c).value
+            ws.cell(r, c + 6).value = (10.0 if c == 3 else 30.0 if c == 4 else v) if (r >= 14 and c in (3, 4) and isinstance(v, (int, float))) else v
+
+
+case('thc_over', '총탄화수소', fn=thc_short_over)
+case('thc_clean', '총탄화수소', fn=thc_short_clean)
+case('thc_side', '총탄화수소', fn=thc_side)
+
+
+def metal_fbname(names):
+    def f(wb):
+        ws = wb['Raw data']
+        for r, n in zip((16, 17, 18), names):
+            ws[f'B{r}'].value = n
+    return f
+
+
+case('metal_fbnp', '중금속', mt, fn=metal_fbname(['FB_1-1', 'FB_1-2', 'FB_1-3']))
+case('metal_fbnr', '중금속', mt, fn=metal_fbname(['1105_DOD_#A14_M_FB_1', '1105_DOD_#A14_M_FB_2', '1105_DOD_#A14_M_FB_3']))
+case('pah_isrec', 'PAHs', pa + [('d12-Benzo(e)pyrene', 'D32', 'n.a.')])
+case('hcl_cjk', '염화수소', [('rawdata', 'H4', '㎍/mL')] + h)
+case('hcl_brk', '염화수소', [('rawdata', 'H4', '[ug/mL] ')] + h)
+case('dmds_vv', '이황화메틸', dm + [(None, 'O15', 'Amount(ppb v/v)')])
+case('nh3_nofb', '암모니아', [('계산과정', f'B{r}', None) for r in (4, 5, 6, 10, 11, 12)])
+case('nh3_p10', '암모니아', [('계산과정', 'P10', 15)])
+case('as_o21', '비소화합물', [('시험기록부(As)', 'J18', '0.25(12)'), ('계산과정(As)', 'E22', 21)])
+case('as_o22t', '비소화합물', [('시험기록부(As)', 'J18', '0.25(12)'), ('계산과정(As)', 'E22', '22')])
+
+
+def as_textnums(wb):
+    ws = wb['rawdata(As)']
+    for row in ws.iter_rows(min_row=5, max_row=80, min_col=8, max_col=30):
+        for c in row:
+            if isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
+                c.value = repr(float(c.value))
+
+
+case('as_txt', '비소화합물', fn=as_textnums)
+case('sox_o2t', 'SOx, CO, NOx', sox + [('계산과정', f'G{r}', '22') for r in (5, 6, 7)])
+case('sox_o15', 'SOx, CO, NOx', sox + [('계산과정', f'G{r}', 15) for r in (5, 6, 7)])
+case('sox_o15u', 'SOx, CO, NOx', sox + [('계산과정', f'G{r}', '　15') for r in (5, 6, 7)])
+case('hcn_dil2', '사이안화수소', [('계산과정', f'B{r}', 0.5) for r in (6, 7, 8)] + [('계산과정', 'C8', 2)])
+case('hcn_dilu', '사이안화수소', [('계산과정', f'B{r}', 0.5) for r in (6, 7, 8)] + [('계산과정', 'C8', '　2')])
+case('hcn_d11', '사이안화수소', [(None, f'{c}{r}', None) for c in 'GI' for r in range(28, 34)])
+
 subprocess.run(['bash', os.path.join(here, 'lo.sh'), W], capture_output=True)
 _cache = {}
 
@@ -246,4 +313,27 @@ chk('황화수소 실측산소 21 % → 실측산소 입력, 표시 칸 오류 �
 chk('먼지 실측산소 22 % → 실측산소 입력', nv('dust_o22', None, 'D14'), '실측산소 입력')
 chk('사이안화수소 전각 띄어쓰기 붙은 숫자 = 숫자', nv('hcn_u3000', None, 'D17'), nv('hcn_num', None, 'D17'))
 chk('수은 음수 → 숫자 0 (글자 "0" 아님)', nv('hg_neg', None, 'K26'), 0)
+chk('총탄화수소 짧은 새 자료를 예시 위에 덮어 붙임 → END.까지만 (예시를 지운 것과 같음)', nv('thc_over', None, 'D15'), nv('thc_clean', None, 'D15'))
+chk('총탄화수소 기기 자료 둘을 옆에 붙임 → 기기 자료 확인', nv('thc_side', None, 'D15'), CHK)
+chk('중금속 현장바탕 이름에 굴뚝 번호 없음(FB_1-1) → 오탐 없이 같은 결과', nv('metal_fbnp', '구리화합물', 'J22'), nv('metal_base', '구리화합물', 'J22'))
+chk('중금속 현장바탕 반복 번호 하나(…_FB_1) → 오탐 없이 같은 결과', nv('metal_fbnr', '구리화합물', 'J22'), nv('metal_base', '구리화합물', 'J22'))
+chk('PAHs 시료 주입 내부표준 n.a. → 회수율도 기기 자료 확인', nv('pah_isrec', None, 'D53'), CHK)
+chk('염화수소 단위 ㎍/mL = ug/mL', nv('hcl_cjk', None, 'D17'), nv('hcl_base', None, 'D17'))
+chk('염화수소 단위 [ug/mL]+줄바꿈 없는 띄어쓰기 = ug/mL', nv('hcl_brk', None, 'D17'), nv('hcl_base', None, 'D17'))
+chk('이황화메틸 단위 Amount(ppb v/v) = ppb', nv('dmds_vv', None, 'D27'), nv('dmds_base', None, 'D27'))
+chk('암모니아 현장바탕 두 흡수액 모두 빈칸 → (전체) 결과 빈칸', blank(nv('nh3_nofb', '시험기록부 (전체)', 'D17')), True)
+chk('암모니아 (전체) 실측산소: 두 흡수액이 다르면 둘 다', ' / ' in str(nv('nh3_p10', '시험기록부 (전체)', 'E16')), True)
+chk('비소 실측산소 21 % → 실측산소 입력', nv('as_o21', '시험기록부(As)', 'D18'), '실측산소 입력')
+chk('비소 실측산소 글자 "22" → 실측산소 입력', nv('as_o22t', '시험기록부(As)', 'D18'), '실측산소 입력')
+chk('비소 기기 값이 숫자 모양 글자 → 검량선 표도 숫자', isinstance(nv('as_txt', '시험기록부(As)', 'H34'), (int, float)), True)
+chk('SOx 실측산소 글자 "22" → 실측산소 입력', nv('sox_o2t', None, 'I23'), '실측산소 입력')
+chk('SOx 실측산소 전각 띄어쓰기 붙은 "15" = 15', nv('sox_o15u', None, 'I23'), nv('sox_o15', None, 'I23'))
+chk('사이안화수소 희석배수 전각 띄어쓰기 붙은 "2" = 2', nv('hcn_dilu', None, 'D17'), nv('hcn_dil2', None, 'D17'))
+chk('사이안화수소 검정곡선 표가 비면 상관식 자리 빈칸 ("y = x" 아님)', 'y = x' in str(nv('hcn_d11', None, 'D11')), False)
+_p = openpyxl.load_workbook(src('PAHs'))['계산과정']['B87'].value
+chk('PAHs 계산과정 B87 RE_STD 평균 = 79:80 (C87:F87과 같게)', 'B79:B80' in str(_p) and 'B78:B81' not in str(_p), True)
+import zipfile, re as _re
+_x = zipfile.ZipFile(src('암모니아')).read('xl/charts/chart2.xml').decode()
+_l = (_re.search(r'<c:trendlineLbl>.*?</c:trendlineLbl>', _x, _re.S) or [''])[0]
+chk('암모니아 BA 차트 추세선 글: 손으로 적은 글 없음, 글꼴(txPr) 있음', ('<c:tx>' not in _l, '<c:txPr>' in _l and 'sz=' in _l), (True, True))
 print(f'독립 점검 결함 회귀 시험: {ok + bad}건 중 맞음 {ok}, 틀림 {bad}')

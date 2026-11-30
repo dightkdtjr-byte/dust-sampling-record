@@ -189,7 +189,12 @@ def build(src, dst):
     ucell = lambda k: f'TRIM(INDEX({RNG},$C$19+{k},$D$21)&"")'
     isu = lambda x: f'OR(ISNUMBER(FIND("/",{x})),LEFT(UPPER({x}),2)="PP")'
     F('J21', 'IF(COUNT($C$19,$D$21)<2,"",' + ''.join(f'IF({isu(ucell(k))},{ucell(k)},' for k in (1, 2, 3)) + '""))))')
-    UN = 'UPPER(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE($J$21,"\u00b5","u"),"\u03bc","u"),"\u039c","u")," ",""))'
+    # µ·μ·Μ·㎍(U+338D)→u, ㎎→mg, ㎖→ml, 괄호·띄어쓰기(줄바꿈 없는 것 포함) 지움
+    un = '$J$21'
+    for a, b_ in (('\u00b5', 'u'), ('\u03bc', 'u'), ('\u039c', 'u'), ('\u338d', 'ug'), ('\u338e', 'mg'), ('\u3396', 'ml'),
+                  ('[', ''), (']', ''), ('(', ''), (')', ''), ('\u00a0', ''), (' ', '')):
+        un = f'SUBSTITUTE({un},"{a}","{b_}")'
+    UN = f'UPPER({un})'
     F('K21', f'IF(OR($J$21="",ISNUMBER(MATCH({UN},{{"UG/ML","MG/L","PPM"}},0))),"정상","{CHECK}: 농도 단위 확인 (ug/mL·mg/L·ppm만)")')
     # 23..: 역할
     lab = {'현장바탕': '현장바탕', '시료': '시료', '표준': '표준'}

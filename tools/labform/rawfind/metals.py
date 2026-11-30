@@ -132,10 +132,12 @@ def build(src, dst, curve_fix=True):
     # 자동(첫 시료 모양 이름)으로 정했을 때, 다른 앞부분의 시료 모양 이름이 또 있으면 어느 시료인지 모름 → 직접 지정해야
     S('T4', '다른 시료 모양 이름 줄')
     F('T14', f'IF(OR($M$14<>"",ISNUMBER($R$14),{SM_STEM}=""),"",IFERROR({AGG}(15,6,ROW({RA})/({BLK}*{SAMPLELIKE}*(LEFT({NN},LEN({SM_STEM}))<>{SM_STEM})),1),""))')
-    # 현장바탕 이름에 굴뚝 앞부분이 있는데(FB 뺀 앞부분이 '-'보다 김) 그 앞부분의 시료가 없으면 다른 굴뚝 시료일 수 있음 → 직접 지정해야
-    MISMATCH = f'AND($M$14="",LEN($Q$14)>2,NOT(ISNUMBER($R$14)),ISNUMBER($L$14))'
+    # 현장바탕과 시료의 굴뚝 번호(이름 속 '#' 토막, 예: #A14)가 서로 다르면 다른 굴뚝 시료 → 직접 지정해야
+    #   (둘 중 하나라도 '#' 토막이 없으면 비교하지 않음: FB_1-1처럼 굴뚝 번호 없는 현장바탕 이름은 그대로 씀)
+    tok = lambda x: f'IFERROR(MID({x},FIND("#",{x}),FIND("-",{x}&"-",FIND("#",{x}))-FIND("#",{x})),"")'
+    MISMATCH = f'AND($M$14="",{tok("$S$9")}<>"",{tok("$S$14")}<>"",{tok("$S$9")}<>{tok("$S$14")})'
     F('N14', f'IF(OR(COUNT($N$11:$N$13)=0,SUMPRODUCT(($N$11:$N$13<>"")*ISTEXT($N$11:$N$13))>0,ISNUMBER($T$14),{MISMATCH}),"{CHK}","정상")')
-    F('U14', f'IF({MISMATCH},"현장바탕 이름과 앞부분이 같은 시료 이름 없음: M14 에 직접 지정","")')
+    F('U14', f'IF({MISMATCH},"현장바탕과 시료의 굴뚝 번호가 다름: M14 에 직접 지정","")')
     F('Q14', f'IF({FB_STEM}="","",IF(SUBSTITUTE({FB_STEM},"-"&UPPER(TRIM({SET_FB}))&"-","-")={FB_STEM},"",SUBSTITUTE({FB_STEM},"-"&UPPER(TRIM({SET_FB}))&"-","-")))')
     F('R14', f'IF($Q$14="","",IFERROR({AGG}(15,6,ROW({RA})/({BLK}*(({NN}=$Q$14&"1-")+({NN}=$Q$14&"2-")+({NN}=$Q$14&"3-"))),1),""))')
     F('S14', f'IF($M$14<>"",{NORM("$M$14")},IF(ISNUMBER($L$14),{NORM(f"INDEX({R},$L$14,{NAMEC})")},""))')

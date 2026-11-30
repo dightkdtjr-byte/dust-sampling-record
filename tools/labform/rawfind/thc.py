@@ -12,7 +12,7 @@ OK = '찾음'
 TOP = 37
 R_TITLE, R_HEAD = TOP, TOP + 1
 R_C1, R_C2, R_C3 = TOP + 2, TOP + 3, TOP + 4
-R_TIME, R_THC, R_FIRST, R_END, R_N, R_LAST, R_CNT, R_DUP, R_STAT, R_NOTE = range(TOP + 5, TOP + 15)
+R_TIME, R_THC, R_FIRST, R_EOD, R_END, R_N, R_LAST, R_CNT, R_DUP, R_STAT, R_NOTE = range(TOP + 5, TOP + 16)
 RCOL = 'R'                # 계산과정 R2:R121 = 읽는 줄 (1번째~120번째 측정값이 있는 기기 자료 줄, 중간 빈 줄은 건너뜀; 차트 오른쪽, 인쇄 영역 밖)
 HDR = f'$I${R_TIME}'      # 머리글 줄
 TCOL = f'$J${R_TIME}'     # 시각 열
@@ -73,12 +73,18 @@ def helpers():
     h[f'J{R_THC}'] = ('f', f'IF(I{R_TIME}="","",IFERROR(AGGREGATE(15,6,COLUMN({hrow})/(({THC(hrow)})>0),1),""))')
     h[f'K{R_THC}'] = ('f', f'IF(J{R_THC}="","",INDEX({RAW},I{R_THC},J{R_THC}))')
     h[f'H{R_FIRST}'] = ('s', '첫 측정 줄 (머리글 아래 시각 있는 첫 줄)')
-    timelike = f'(ISNUMBER({TC})+ISNUMBER(-MID({TC},SEARCH(":",{TC})-1,1)))>0'
+    # 시각 모양: 글자에 hh:mm, 또는 숫자면 시각(1 미만)·날짜+시각(1000 이상)만 (요약 줄 'THC 3.6 ppm'의 3.6 같은 숫자는 아님)
+    timelike = f'(ISNUMBER(-MID({TC},SEARCH(":",{TC})-1,1))+ISNUMBER({TC})*(({TC}<1)+({TC}>=1000)))>0'
     h[f'I{R_FIRST}'] = ('f', f'IF(J{R_THC}="","",IFERROR(AGGREGATE(15,6,ROW({TC})/((ROW({TC})>{HDR})*(ROW({TC})<={HDR}+10)*({timelike})),1),""))')
     h[f'J{R_FIRST}'] = ('f', f'IF(I{R_FIRST}="","",{TCOL})')
     h[f'K{R_FIRST}'] = ('f', f'IF(I{R_FIRST}="","",INDEX({RAW},I{R_FIRST},{TCOL}))')
-    h[f'H{R_END}'] = ('s', '측정값 줄 수 (첫 측정부터 시각 있는 줄, 빈 줄은 셈하지 않음)')
-    h[f'I{R_END}'] = ('f', f'IF(I{R_FIRST}="","",SUMPRODUCT((ROW({TC})>={FIRST})*({timelike})))')
+    # 자료 끝: 기기가 마지막 측정 줄에 쓰는 END. 표시 (그 아래에 앞 측정 자료가 남아 있어도 읽지 않음), 없으면 시트 끝까지
+    EOD = f'$I${R_EOD}'
+    h[f'H{R_EOD}'] = ('s', '자료 끝 줄 (END. 표시, 없으면 시트 끝)')
+    h[f'I{R_EOD}'] = ('f', f'IF(I{R_FIRST}="","",IFERROR(AGGREGATE(15,6,ROW({RAW})/((ROW({RAW})>={FIRST})*(LEFT(UPPER(TRIM({RAW}&"")),3)="END")),1),ROWS({RAW})))')
+    h[f'K{R_EOD}'] = ('f', f'IF(I{R_EOD}="","",IFERROR("END. 아래 "&AGGREGATE(15,6,ROW({TC})/((ROW({TC})>{EOD})*({timelike})),1)&"행부터 남은 자료는 읽지 않음",""))')
+    h[f'H{R_END}'] = ('s', '측정값 수 (첫 측정부터 자료 끝까지 시각 있는 줄, 빈 줄은 셈하지 않음, 120개까지)')
+    h[f'I{R_END}'] = ('f', f'IF(I{R_FIRST}="","",COUNT(${RCOL}$2:${RCOL}$121))')
     h[f'H{R_N}'] = ('s', '읽는 개수 (30분 = 120개까지)')
     h[f'I{R_N}'] = ('f', f'IF({STAT}="{OK}",MIN(120,I{R_END}),0)')
     h[f'K{R_N}'] = ('f', f'IF(AND({STAT}="{OK}",I{R_N}<120),"30분(120개) 미만 - 측정 시간 확인","")')
@@ -87,15 +93,15 @@ def helpers():
     h[f'K{R_LAST}'] = ('f', f'IF(I{R_LAST}="","",IF(I{R_LAST}-{FIRST}+1>I{R_N},"중간 빈 줄 "&(I{R_LAST}-{FIRST}+1-I{R_N})&"개 건너뜀",INDEX({RAW},I{R_LAST},{TCOL})))')
     h[f'H{R_CNT}'] = ('s', '평균에 넣은 값 수')
     h[f'I{R_CNT}'] = ('f', 'COUNT(C2:C121)')
-    h[f'H{R_DUP}'] = ('s', 'THC(ppm) 머리글 수 (같은 열; 2개 이상이면 기기 자료가 둘)')
-    h[f'I{R_DUP}'] = ('f', f'IF(J{R_THC}="","",SUMPRODUCT(--(({THC(VC)})>0)))')
+    h[f'H{R_DUP}'] = ('s', 'THC(ppm) 머리글 수 (같은 열 + 같은 머리글 줄; 2개 이상이면 기기 자료가 둘: 아래·옆에 붙임)')
+    h[f'I{R_DUP}'] = ('f', f'IF(J{R_THC}="","",SUMPRODUCT(--(({THC(VC)})>0))+SUMPRODUCT(--(({THC(hrow)})>0))-1)')
     h[f'K{R_DUP}'] = ('f', f'IF(N(I{R_DUP})>1,"기기 자료가 둘 이상 - 하나만 남기기","")')
     h[f'H{R_STAT}'] = ('s', '상태')
     h[f'I{R_STAT}'] = ('f', f'IF(COUNTA({RAW})=0,"",IF(OR(I{R_FIRST}="",N(I{R_DUP})>1),"{CHK}","{OK}"))')
     h[f'{RCOL}1'] = ('s', '읽는 줄(자동)')
     for r in range(2, 122):
-        h[f'{RCOL}{r}'] = ('f', f'IF(OR($A{r}>{NWIN},{FIRST}=""),"",IFERROR(AGGREGATE(15,6,ROW({TC})/((ROW({TC})>={FIRST})*({timelike})),$A{r}),""))')
-    h[f'H{R_NOTE}'] = ('s', '기기 출력물을 그대로 붙여 넣으면 Time·THC(ppm) 머리글을 찾아 첫 측정부터 120개(30분)를 읽음(중간 빈 줄은 건너뜀). '
+        h[f'{RCOL}{r}'] = ('f', f'IF({FIRST}="","",IFERROR(AGGREGATE(15,6,ROW({TC})/((ROW({TC})>={FIRST})*(ROW({TC})<={EOD})*({timelike})),$A{r}),""))')
+    h[f'H{R_NOTE}'] = ('s', '기기 출력물을 그대로 붙여 넣으면 Time·THC(ppm) 머리글을 찾아 첫 측정부터 120개(30분)를 읽음(중간 빈 줄은 건너뜀, END. 표시 아래는 읽지 않음). '
                        'THC(ppm(C)) 열은 쓰지 않음(K를 따로 곱함). 못 찾거나 기기 자료가 둘 이상이면 결과 칸에 "기기 자료 확인".')
     return h
 

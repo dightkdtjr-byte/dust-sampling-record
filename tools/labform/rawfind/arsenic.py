@@ -144,6 +144,8 @@ def build(src, dst):
             sf(f'{vc}{cr}', f'IF($U${hr0}<>"",$U${hr0},IF($S${hr}="","",{val(f"$S${hr}", f"$R${kr}")}))')
             sf(f'{mc}{cr}', f'IF({vc}{cr}="","",IF(ISNUMBER({vc}{cr}),{vc}{cr}*{vol},{vc}{cr}))')
     T = lambda c: f'{c}&""="{MSG}"'
+    # 실측산소: 숫자(숫자 모양 글자 포함)로 읽어 비었거나·숫자가 아니거나·21 % 이상이면 "실측산소 입력" (다른 기록부 O2_FIX와 같은 규칙)
+    O2V = f'IFERROR(VALUE(TRIM(SUBSTITUTE(SUBSTITUTE($E$22&"","{NBSP}"," "),"　"," "))),-1)'
     sf('H8', f'IF(COUNTIF(H5:H7,"{MSG}")>0,"{MSG}",IFERROR(IF(AVERAGE(H5:H7)<0,0,AVERAGE(H5:H7)),""))')
     sf('H12', f'IF(COUNTIF(H9:H11,"{MSG}")>0,"{MSG}",IFERROR(IF(AVERAGE(H9:H11)<0,0,AVERAGE(H9:H11)),""))')
     sf('N8', f'IF(COUNTIF(N5:N7,"{MSG}")>0,"{MSG}",IFERROR(AVERAGE(N5:N7),""))')
@@ -151,7 +153,7 @@ def build(src, dst):
     sf('H13', f'IF(OR({T("H8")},{T("H12")}),"{MSG}",IFERROR(IF((H8-H12)<0,0,(H8-H12)),""))')
     sf('N13', f'IF(OR({T("N8")},{T("N12")}),"{MSG}",IFERROR(IF((N8-N12)<0,0,(N8-N12)),""))')
     sf('E25', f'IF(OR({T("H13")},{T("N13")}),"{MSG}",IFERROR(((H13+N13)/$E$23),""))')
-    sf('F25', f'IF(OR(E21="",E21="-",E21="X"),"",IF(OR({T("H13")},{T("N13")}),"{MSG}",IF(E22="","실측산소 입력",((H13+N13)/$E$23)*((21-$E$21)/(21-$E$22)))))')
+    sf('F25', f'IF(OR(E21="",E21="-",E21="X"),"",IF(OR({T("H13")},{T("N13")}),"{MSG}",IF(OR(E22="",{O2V}<0,{O2V}>=21),"실측산소 입력",((H13+N13)/$E$23)*((21-$E$21)/(21-{O2V})))))')
     sf('E27', f"IF({T('E25')},E25,IFERROR(IF(ISNUMBER(E25*22.41/74.92),TRUNC(ROUND(E25*22.41/74.92,'기준'!$E$2+5),'기준'!$E$2),E25*22.41/74.92),\"\"))")
 
     # ── 시험기록부 ──
@@ -161,7 +163,8 @@ def build(src, dst):
             hr, rr = r0 + k, frow + k
             for col, vcol in (('D', f'{C}$Q$4'), ('H', f'{C}$R${kr}')):
                 x = f'INDEX({RAW},{C}$S${hr},{vcol})'
-                rf(f'{col}{rr}', f'IF({C}$U${hr}<>"",{C}$U${hr},IF({C}$S${hr}="","",IF({x}="","",{x})))')
+                xv = f'IFERROR(VALUE(TRIM({x})),{x})' if col == 'H' else x     # 값 칸: 숫자 모양 글자도 숫자로 (표 서식·차트)
+                rf(f'{col}{rr}', f'IF({C}$U${hr}<>"",{C}$U${hr},IF({C}$S${hr}="","",IF({x}="","",{xv})))')
         fr, lr = frow, frow + 4
         cnt = f'COUNTIF(H{fr}:I{lr},"{MSG}")>0'
         ar = frow + 20  # 54 / 92

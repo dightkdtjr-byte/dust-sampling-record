@@ -339,7 +339,9 @@ def build(src, dst):
             if G(f'{c}{r}'):
                 F(f'{c}{r}', f'IF($A{r}="","",IF(OR({row_chk(s)},COUNTIF($B$51:$F$51,"{CHK}")>0),"{CHK}",{G(f"{c}{r}")}))')
     for c in 'BCEF':
-        wrap(f'{c}86', f'OR($S${ST_FB}<>"{OK}",$S${ST_SM}<>"{OK}",COUNTIF({c}73:{c}78,"{CHK}")>0)')
+        # 서로게이트 회수율(C·E·F): 이름 있는 주입인데 회수율이 안 나오면(내부표준·서로게이트 면적 n.a.·0) 평균에서 조용히 빼지 않고 기기 자료 확인
+        miss = f',SUMPRODUCT(($A$73:$A$78<>"")*({c}73:{c}78=""))>0' if c in 'CEF' else ''
+        wrap(f'{c}86', f'OR($S${ST_FB}<>"{OK}",$S${ST_SM}<>"{OK}",COUNTIF({c}73:{c}78,"{CHK}")>0{miss})')
         rng = re.search(r'AVERAGE\(([A-Z]+\d+:[A-Z]+\d+)\)', G(f'{c}87')).group(1)
         wrap(f'{c}87', f'OR($S${ST_RE}<>"{OK}",COUNTIF({rng},"{CHK}")>0)')
     for r in range(94, 102):

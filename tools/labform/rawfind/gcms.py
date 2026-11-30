@@ -108,7 +108,8 @@ class Helper:
             # 결과 농도 머리글의 괄호 안 단위: 없거나 수식이 쓰는 단위(ppb·ppbv 또는 ppm·ppmv)면 0, 다른 단위면 1
             hu = f'UPPER(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(TRIM({self.zindex(p, R("resc"))}&"")," ",""),"[","("),"]",")"))'
             un = f'SUBSTITUTE(IFERROR(MID({hu},FIND("(",{hu})+1,20),""),")","")'
-            cells[R('runit')] = ('f', f'=IF(OR({R("hdr")}<>{p},{R("resc")}=""),"",IF(OR({un}="",{un}="{self.unit}",{un}="{self.unit}V"),0,1))')
+            # 괄호 안 앞 세 글자가 PPB/PPM이면 같은 단위 (ppbv·ppb v/v·ppm(v)도), 단위가 없으면 그대로
+            cells[R('runit')] = ('f', f'=IF(OR({R("hdr")}<>{p},{R("resc")}=""),"",IF(OR({un}="",LEFT({un},3)="{self.unit}"),0,1))')
             cells[R('type')] = ('f', f'=IF(OR({R("typec")}="",{st}=""),"",UPPER(TRIM({self.zindex(p, R("typec"))}&"")))')
             ty, hd, tc = R('type'), R('hdr'), R('typec')
             fb = f'OR(ISNUMBER(SEARCH("-FB-","-"&{st}&"-")),LEFT({st},2)="FB",ISNUMBER(SEARCH("FIELD",{st})),ISNUMBER(SEARCH("현장바탕",{st})))'
