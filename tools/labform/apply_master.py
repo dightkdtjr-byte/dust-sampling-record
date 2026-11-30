@@ -387,6 +387,8 @@ def link_o2(b, permits, log):
 
 # 물질별로 사용자가 정한 시험방법 (ES 번호 바꾸기): 트라이클로로에틸렌은 ES 01511.1d로 통일 (0.03/0.1과 같은 원문)
 METHOD_CHOICE = {'트라이클로로에틸렌': ('01514.1d', '01511.1d')}
+# 사용자 결정 (v2.3.3): 사염화탄소·클로로폼·염화바이닐은 이 세 물질 전용 시험방법 ES 01509.1d (검출한계·자릿수는 01510.1d·01511.1d와 같음, 성적서와 같게)
+METHOD_SET = {'클로로폼': '01509.1d', '사염화탄소': '01509.1d', '염화바이닐': '01509.1d'}
 # 원문에 방법검출한계 제시값이 없어 빼는 물질 (불검출 판정 안 함, 사용자 결정)
 NO_MDL = {'황산화물', '질소산화물', '일산화탄소', '총탄화수소'}
 TITLES = {}
@@ -484,6 +486,13 @@ def apply(path, items, dst):
         if ch and ch[0] in r['method']:
             r['method'] = re.sub(r'ES\s*' + re.escape(ch[0]) + r'[^)\n]*', f'ES {ch[1]}', r['method'])
             r['note'] = ' · '.join(filter(None, [r['note'], f'시험방법 ES {ch[1]}로 통일 (공정시험기준 칸 값과 같은 원문)']))
+    for r in rows:
+        code = METHOD_SET.get(r['item'])
+        if code and code not in r['method']:
+            old_m = r['method']
+            r['method'] = re.sub(r'ES\s*\d{5}\.\w+', f'ES {code}', r['method'], count=1)
+            if r['method'] != old_m:
+                r['note'] = ' · '.join(filter(None, [r['note'], f'시험방법 ES {code} (사염화탄소·클로로폼·염화바이닐 전용 방법, 사용자 결정)']))
     # ES 번호 띄어쓰기 오타: "ES 01409. 2" → "ES 01409.2"
     for r in rows:
         fixed_m = re.sub(r'(ES\s*\d{5}\.)\s+(\w)', r'\1\2', r['method'])
