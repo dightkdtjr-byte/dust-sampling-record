@@ -134,6 +134,10 @@ def case():
     def name_of(cell):
         v = c[cell].value
         while isinstance(v, str) and re.fullmatch(r'=\$?[A-Z]+\$?\d+', v): v = c[v[1:].replace('$', '')].value
+        if isinstance(v, str) and v.startswith('='):     # v2.3.3: 이름 칸이 기기 자료 이름을 찾아 보여 주는 수식 → 다시 계산한 원래 파일의 값
+            if f not in LOV:
+                LOV[f] = openpyxl.load_workbook(os.path.join(G, 'lo', os.path.splitext(f)[0] + '.xlsx'), data_only=True)
+            v = LOV[f]['계산과정'][cell].value
         return v
     row_of = {t_sh[f'B{r}'].value: r for r in range(16, 46) if t_sh[f'B{r}'].value}
     V, t, Pa, dH = round(U(2.5, 4), 4), round(U(10, 30), 1), random.randint(745, 772), round(U(10, 40), 1); put(f, '계산과정', {'A112': V, 'B112': t, 'C112': Pa, 'D112': dH})
