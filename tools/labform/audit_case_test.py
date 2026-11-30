@@ -76,6 +76,14 @@ case('thc_pm', '총탄화수소', [('Raw data', 'B14', ' 2026/11/05 오후 1:08:
 case('as_dash12', '비소화합물', [('시험기록부(As)', 'J18', '0.25(12)'), ('시험기록부(As)', 'K18', '-'), ('계산과정(As)', 'E22', 15)])
 case('metal_nb', '중금속', [('Raw data', 'I16', '\u00a0')])
 case('hf_ex', '플루오린화합물', [])
+# v2.3.3 사용자 결정: 모든 기록부에서 기기 값 음수·"-"는 0, 빈칸만 평균에서 뺌
+case('hcl_neg', '염화수소', h[:3] + [('rawdata', 'H14', -0.05), ('rawdata', 'H15', -0.05), ('rawdata', 'H16', -0.05)])
+case('hcl_zero', '염화수소', h[:3] + [('rawdata', 'H14', 0), ('rawdata', 'H15', 0), ('rawdata', 'H16', 0)])
+case('h2s_neg', '황화수소', [('계산과정', 'B6', -0.1), ('계산과정', 'B7', '-'), ('계산과정', 'B8', 0.2)])
+case('ald_neg', '아세트알데하이드', [('계산과정', 'B11', -0.5), ('계산과정', 'B12', 1.0), ('계산과정', 'B13', None)])
+case('sox_neg', 'SOx, CO, NOx', [('계산과정', 'D5', -1), ('계산과정', 'D6', '-')])
+case('hcn_dash', '사이안화수소', [('계산과정', 'B6', '-'), ('계산과정', 'B7', -0.02)])
+case('cs2_neg', 'CS2', [(None, 'O19', -0.5)])
 subprocess.run(['bash', os.path.join(here, 'lo.sh'), W], capture_output=True)
 
 V = {}
@@ -196,4 +204,10 @@ t = val('thc_pm', '계산과정', 'B2'); t2 = val('thc_pm', '계산과정', 'B3'
 chk('총탄화수소 시각 오후', tm(t), (13, 8, 5)); chk('총탄화수소 시각 PM', tm(t2), (13, 8, 20))
 chk('비소 표준산소 칸 "-"면 보정값 칸 빈칸', nv('as_dash12', None, 'L23') in (None, ''), True)
 chk('중금속 기기 값 줄바꿈 없는 띄어쓰기 = 빈칸', nv('metal_nb', '계산과정', 'C9'), nv('metal_bl', '계산과정', 'C9'))
+chk('염화수소 바탕 음수 → 0 (바탕 0과 같은 결과)', (nv('hcl_neg', '계산과정', 'C8'), nv('hcl_neg', None, 'D17')), (0, nv('hcl_zero', None, 'D17')))
+chk('황화수소 음수·"-" → 0 (질량 a)', (nv('h2s_neg', '계산과정', 'D6'), nv('h2s_neg', '계산과정', 'D7')), (0, 0))
+chk('알데하이드 음수 → 0, 빈칸은 평균에서 뺌', nv('ald_neg', '계산과정', 'C11'), 0.5)
+chk('SOx 측정값 음수·"-" → 0', (nv('sox_neg', '계산과정', 'I5'), nv('sox_neg', '계산과정', 'I6')), (0, 0))
+chk('사이안화수소 "-"·음수 → 0', (nv('hcn_dash', '계산과정', 'E6'), nv('hcn_dash', '계산과정', 'E7')), (0, 0))
+chk('이황화탄소 기기 농도 음수 → 0', nv('cs2_neg', None, 'D35') if nv('cs2_neg', None, 'D35') is not None else nv('cs2_neg', None, 'E35'), 0)
 print(f'재검증 결함 회귀 시험: {ok + bad}건 중 맞음 {ok}, 틀림 {bad}')

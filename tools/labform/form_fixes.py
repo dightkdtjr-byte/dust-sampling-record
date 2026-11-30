@@ -34,7 +34,8 @@ FIXES = {
 
 def blank(x):
     """x가 비었거나 띄어쓰기뿐(보통 띄어쓰기·줄바꿈 없는 띄어쓰기 U+00A0·전각 U+3000)이면 참"""
-    return f'TRIM(SUBSTITUTE(SUBSTITUTE({x}&"",CHAR(160)," "),"　"," "))=""'
+    # U+00A0은 글자 그대로 넣음: CHAR(160)은 코드 페이지를 따라 한국어 윈도우 엑셀(cp949)·UTF-8 LibreOffice에서는 U+00A0이 아님
+    return f'TRIM(SUBSTITUTE(SUBSTITUTE({x}&"","\u00a0"," "),"　"," "))=""'
 
 
 def dilf(x):
@@ -50,10 +51,20 @@ def num0(x):
     return f'IF({blank(x)},"",IF(ISNUMBER({x}),{x},IFERROR(VALUE(TRIM({x})),0)))'
 
 
+def pos(x):
+    """기기 값 x (빈칸은 밖에서 거름): 숫자는 음수면 0, 숫자 모양 글자는 숫자로(음수면 0), 그 밖의 글자("-"·n.a.·ND·"<0.001")는 0"""
+    return f'IF(ISNUMBER({x}),MAX({x},0),IFERROR(MAX(VALUE(TRIM({x})),0),0))'
+
+
+def num0p(x):
+    """num0과 같고 음수는 0 (사용자 결정: 모든 기록부에서 기기 값 음수·"-"는 0, 빈칸만 평균에서 뺌)"""
+    return f'IF({blank(x)},"",{pos(x)})'
+
+
 def gcms(k, o):
     """GC/MS 표 한 줄(데이터 이름 k, 농도 o): 이름·농도가 모두 비면 분석 안 함(빈칸, 평균에서 뺌).
     이름이 있으면 분석한 것: 농도가 비거나(피크 없음) ND·n.a. 같은 글자면 0(불검출), 숫자 모양 글자는 숫자로"""
-    return f'IF(AND({blank(k)},{blank(o)}),"",IF(ISNUMBER({o}),{o},IFERROR(VALUE(TRIM({o})),0)))'
+    return f'IF(AND({blank(k)},{blank(o)}),"",{pos(o)})'          # 음수는 0 (사용자 결정)
 
 
 GCMS_WHY = '기기 표 한 줄: 데이터 이름·농도가 모두 비면 분석 안 함(평균에서 뺌), 이름이 있는데 농도가 비거나 ND면 0(불검출) (원본은 빈 바탕을 0으로 넣어 바탕 평균이 절반이 되거나, ND를 평균에서 뺌)'
@@ -184,6 +195,7 @@ def post_apply(b, path):
     log += blank_rows(b, path)
     log += audit_fixes(b, path)
     log += text_fixes(b, path)
+    log += neg_zero(b, path)
     log += qa_fixes(b, path)
     log += zero_and_text(b)
     # 글자가 될 수 있는 칸(빈칸 "" 또는 "실측산소 입력")을 ROUND로 감싼 표시 칸: 숫자일 때만 맺고 아니면 그대로 (엑셀은 ROUND("")가 #VALUE!)
@@ -270,7 +282,7 @@ def blank_rows(b, path):
     if any(k in base for k in ('브롬', '브로민', '불소', '플루오린', '염화수소')) and W('계산과정'):
         for r in range(8, 14):
             raw = f'rawdata!H{r + 6}'
-            note(_set(b, '계산과정', f'B{r}', '=' + num0(raw)), f'계산과정!B{r}', '기기값 빈칸이면 빈칸(평균에서 뺌), n.a. 같은 글자는 0, 숫자 모양 글자는 숫자로')
+            note(_set(b, '계산과정', f'B{r}', '=' + num0p(raw)), f'계산과정!B{r}', '기기값 빈칸이면 빈칸(평균에서 뺌), 음수·n.a. 같은 글자는 0, 숫자 모양 글자는 숫자로')
         dil = dilf      # 희석배수 칸: 비면 1, "2"·"2배"도 숫자로 (0을 곱해 평균을 끌어내리지 않게)
         note(_set(b, '계산과정', 'E3', f'=IF(COUNT(C3:C5)=0,"",(IF(ISNUMBER(C3),C3*{dil("D3")},0)+IF(ISNUMBER(C4),C4*{dil("D4")},0)+IF(ISNUMBER(C5),C5*{dil("D5")},0))/COUNT(C3:C5))'),
              '계산과정!E3', '시료 평균은 측정한 반복만, 희석배수가 비면 1')
@@ -1417,6 +1429,52 @@ CHART_FIXES = [
     ('이황화메틸', '시험기록부-이황화메틸', 'Concentration(ppm)', 'Concentration(ppb)', 'x축 = ppb 표준 (S열)'),
     ('플루오린|불소', '시험기록부', '<a:t>불소</a:t>', '<a:t>플루오린</a:t>', '차트 제목을 공정시험기준 표기로'),
 ]
+
+
+def neg_zero(b, path):
+    """사용자 결정 (v2.3.3): 모든 기록부에서 기기 값이 음수이거나 "-"·n.a. 같은 글자면 0, 빈칸(띄어쓰기뿐 포함)만 분석 안 함(평균에서 뺌).
+    중금속·비소·총탄화수소·IC 3종·GC/MS는 기기 자료를 읽는 수식에서, 연구소가 계산과정에 직접 적는 기록부는 그 값을 쓰는 첫 수식에서"""
+    base = os.path.basename(path); log = []
+    if '계산과정' not in b.sheets:
+        return log
+    cs = b.wb['계산과정']
+    def fix(ref, pat, rep, why):
+        v = str(cs[ref].value or '')
+        m = re.fullmatch(pat, v, re.S)
+        if m:
+            w = rep(m)
+            if w != v and _set(b, '계산과정', ref, w):
+                log.append(f'계산과정!{ref}: {why}')
+    WHY = '기기 값 음수·"-" 같은 글자는 0, 빈칸만 평균에서 뺌'
+    if re.search('사이안화수소|시안화수소', base):
+        for r in range(3, 9):
+            fix(f'E{r}', rf'=IF\(B{r}="","",B{r}\*(.*)\)', lambda m, r=r: f'=IF({blank(f"B{r}")},"",{pos(f"B{r}")}*{m.group(1)})', WHY)
+    if '암모니아' in base:
+        for r in range(3, 16):
+            fix(f'E{r}', rf'=IF\(B{r}="","",B{r}\*(.*)\)', lambda m, r=r: f'=IF({blank(f"B{r}")},"",{pos(f"B{r}")}*{m.group(1)})', WHY)
+    if '황화수소' in base:
+        for r in range(3, 9):
+            fix(f'D{r}', rf'=IF\(B{r}="","",B{r}\*0\.02\*(.*)\)', lambda m, r=r: f'=IF({blank(f"B{r}")},"",{pos(f"B{r}")}*0.02*{m.group(1)})', WHY)
+    if '수은' in base:
+        for r in range(3, 15):
+            fix(f'F{r}', rf'=IF\(C{r}="","",IFERROR\(C{r}/(.*)\)', lambda m, r=r: f'=IF({blank(f"C{r}")},"",IFERROR({pos(f"C{r}")}/{m.group(1)})', WHY)
+    if '페놀' in base:
+        for r in range(3, 9):
+            fix(f'E{r}', rf'=IF\(B{r}="","",B{r}\*10\)', lambda m, r=r: f'=IF({blank(f"B{r}")},"",{pos(f"B{r}")}*10)', WHY)
+    if '알데하이드' in base:
+        for r0 in (8, 11, 14, 17):
+            rs = [f'B{r0 + i}' for i in range(3)]
+            n = '+'.join(f'IF({blank(x)},0,1)' for x in rs); sm = '+'.join(f'IF({blank(x)},0,{pos(x)})' for x in rs)
+            fix(f'C{r0}', rf'=IF\(COUNT\(B{r0}:B{r0 + 2}\)=0,"",AVERAGE\(B{r0}:B{r0 + 2}\)\)', lambda m, n=n, sm=sm: f'=IF(({n})=0,"",({sm})/({n}))', WHY + ' (평균)')
+    if 'SOx' in base:
+        for r in range(5, 14):
+            v = str(cs[f'I{r}'].value or '')
+            if v.startswith(f'=IF(D{r}="","",') and pos(f'D{r}') not in v:
+                body = v[len(f'=IF(D{r}="","",'):]
+                body = re.sub(rf'(?<![A-Z$])D{r}(?!\d)', pos(f'D{r}'), body)
+                if _set(b, '계산과정', f'I{r}', f'=IF({blank(f"D{r}")},"",' + body):
+                    log.append(f'계산과정!I{r}: {WHY}')
+    return log
 
 
 def _charts_of(b, sheet):
