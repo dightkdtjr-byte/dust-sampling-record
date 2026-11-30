@@ -1777,6 +1777,13 @@ def consistency_fixes(b, path):
         if b.wb['시험기록부']['A38'].value == 8524:
             b.clear('시험기록부', ['A38']); b.wb['시험기록부']['A38'].value = None
             log.append('시험기록부!A38: 차트 뒤에 숨은 숫자 8524 지움')
+            # 빈 차트 칸이 된 A38:J46에 차트를 그림 규칙대로 다시 놓음 (아세트알데하이드와 같은 자리·크기: 9가지 기준 ⑧)
+            import layout_rules as LR
+            ws = b.wb['시험기록부']; pa = ws.print_area
+            rng = (pa if isinstance(pa, str) else pa[0]).split('!')[-1].replace('$', '') if pa else None
+            if rng:
+                LR.place(b, '시험기록부', rng, ws=ws)
+                log.append('시험기록부: 검량선 차트를 빈 차트 칸 A38:J46에 그림 규칙대로 다시 놓음')
     # ⑧ 알데하이드 계산과정 식(인쇄 영역 밖 수식 개체): 공정시험기준 식 3대로 분모를 Vm(표준상태 부피)만 (기록부 식 그림과 같게)
     if '알데하이드' in base:
         for dp in [p for p in b.parts if re.match(r'xl/drawings/drawing\d+\.xml$', p)]:
