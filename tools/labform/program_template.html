@@ -310,7 +310,8 @@ function checks(c) {
   const mdl = num(mdlValue(c)), loq = num(loqValue(c));
   if (mdl === null && !c.linked) out.push(R.mdl == null ? ['info', '방법검출한계 원문 제시값 없음', RULES.nd, 'nd'] : ['warn', `방법검출한계가 숫자가 아님 (${esc(c.mdl)})`, RULES.nd, 'nd']);
   if (mdl !== null) {
-    out.push(sig(mdl) <= 2 ? ['ok', `방법검출한계 유효숫자 ${sig(mdl)}개`, RULES.sig, 'sig'] : ['bad', `방법검출한계 유효숫자 ${sig(mdl)}개 (2개 이하)`, RULES.sig, 'sig']);
+    // 기준(공정시험기준) 방법검출한계 값 자체의 유효숫자 검사 (실험실 값 표시 개수 「기초자료 … 유효숫자」와는 다른 것)
+    out.push(sig(mdl) <= 2 ? ['ok', `방법검출한계 ${esc(String(mdl))}: 유효숫자 2개 이하`, RULES.sig, 'sig'] : ['bad', `방법검출한계 ${esc(String(mdl))}: 유효숫자 ${sig(mdl)}개 (2개 이하여야 함)`, RULES.sig, 'sig']);
     if (decimals(mdl) > final) out.push(['warn', `방법검출한계 ${mdl}: 소수 ${decimals(mdl)}자리, 최종 ${final}자리보다 많음 (${ndBelow(mdl, final)} 미만 불검출)`, RULES.nd, 'nd']);
   }
   if (!c.linked) {
@@ -318,7 +319,7 @@ function checks(c) {
     if (R.range_low != null) out.push(loq !== null && Math.abs(loq - R.range_low) < 1e-12 ? ['ok', `정량한계 ${loq} (원문 정량범위 ${R.range_low} 이상)`, src, 'range'] : ['bad', `정량한계 ${esc(c.loq)}, 원문 정량범위 하한은 ${R.range_low}`, src, 'range']);
   }
   if (loq !== null) {
-    out.push(sig(loq) <= 2 ? ['ok', `정량한계 유효숫자 ${sig(loq)}개`, RULES.sig, 'sig'] : ['bad', `정량한계 유효숫자 ${sig(loq)}개 (2개 이하)`, RULES.sig, 'sig']);
+    out.push(sig(loq) <= 2 ? ['ok', `정량한계 ${esc(String(loq))}: 유효숫자 2개 이하`, RULES.sig, 'sig'] : ['bad', `정량한계 ${esc(String(loq))}: 유효숫자 ${sig(loq)}개 (2개 이하여야 함)`, RULES.sig, 'sig']);
     if (mdl) { const k = loq / mdl; out.push(k >= 2.5 && k <= 4 ? ['ok', `정량한계 / 방법검출한계 = ${k.toFixed(2)}`, RULES.ratio, 'ratio'] : ['warn', `정량한계 / 방법검출한계 = ${k.toFixed(2)} (이론 3.18)`, RULES.ratio, 'ratio']); }
   }
   const u = String(c.unit || '').toLowerCase().replace(/³/g, '3').replace(/\s/g, '');
