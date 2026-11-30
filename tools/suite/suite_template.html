@@ -17,7 +17,9 @@
   button { font:inherit; color:inherit; cursor:pointer; }
   .bar { position:fixed; top:0; left:0; right:0; height:44px; z-index:10; display:flex; align-items:center; gap:6px; padding:0 14px;
          background:#22313c; color:#fff; }
-  .bar .mark { font-weight:800; letter-spacing:.06em; font-size:14px; margin-right:10px; white-space:nowrap; cursor:pointer; background:none; border:0; color:#fff; padding:0; }
+  .bar .mark { font-weight:800; letter-spacing:.06em; font-size:14px; margin-right:10px; white-space:nowrap; cursor:pointer; background:none; border:0; color:#fff; padding:0; display:flex; align-items:center; }
+  .bar .mark .sp-wordmark { height:30px; width:auto; display:block; }   /* 처음 화면 제목과 같은 글자 로고 (어두운 막대라 밝은 색) */
+  .bar .mark:focus-visible { outline:3px solid #c4523a; outline-offset:2px; border-radius:4px; }
   .tab { border:0; background:transparent; color:rgba(255,255,255,.72); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; }
   .tab:hover { color:#fff; background:rgba(255,255,255,.08); }
   .tab[aria-current="true"] { background:#fff; color:#22313c; }
@@ -77,7 +79,7 @@
 </head>
 <body>
 <nav class="bar" aria-label="프로그램">
-  <button class="mark" data-go="">__TITLE__</button>
+  <button class="mark" data-go="" aria-label="__TITLE__ 처음 화면">__TITLE__</button>
   <button class="tab" data-go="" aria-current="true">처음 화면</button>
   <span id="tabs"></span>
   <span class="grow"></span>
@@ -145,6 +147,8 @@ let SCENE = null;
 try { if (window.StackpilotScene) SCENE = StackpilotScene.mount(document.getElementById('spSky'), { theme: 'basic', mode: 'auto', season: 'auto', scope: 'menu' }); } catch (e) {}
 let WM = null;
 try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }   // 시간대·계절에 따라 바뀌는 풍경
+// 위 막대 왼쪽 제목도 같은 글자 로고로 (막대가 어두워 밝은 글자 + 같은 붉은 그림자)
+try { if (window.SPWordmark) $('.bar .mark').innerHTML = SPWordmark.svg(TITLE, { ink: '#f3ede4', accent: '#c4523a' }, 'spwmbar'); } catch (e) {}
 // ── 전체 설정: 배경(시간대)·테마·계절. 브라우저 저장 'suite-sky'에 두고, 각 프로그램은 읽기만 한다
 //    (같은 출처의 틀 안 프로그램에는 저장하는 순간 storage 이벤트가 가서 바로 바뀐다)
 const SKY_KEY = 'suite-sky', SKY_DEF = { sky: 'auto', skyTheme: 'basic', skySeason: 'auto' };
