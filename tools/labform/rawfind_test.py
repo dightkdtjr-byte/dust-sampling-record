@@ -1,7 +1,7 @@
 # 검증 방식 26: 기기 자료 위치가 어긋나도 결과가 같은지 (기기 자료를 이름·머리글로 찾는 기록부)
 #   같은 기기 자료를 (가) 위에 3줄 끼워 넣기 (나) 시료가 든 기기 자료 왼쪽에 1열 끼워 넣기 (다) 현장바탕 묶음 앞에 관리 시료 줄(CCV) 끼워 넣기
 #   (라) 가·나 함께 로 바꿔 붙인 사본을 LibreOffice로 다시 계산해, 기록부·계산과정의 인쇄 영역 칸이 원래와 모두 같은지 본다.
-#   (마) 현장바탕 줄을 모두 지운 사본은 결과 칸에 "기기 자료 확인"이 나와야 한다 (다른 줄을 조용히 읽지 않음).
+#   (마) 현장바탕 줄을 모두 지운 사본(총탄화수소는 THC(ppm) 머리글을 없앤 사본)은 결과 칸에 "기기 자료 확인"이 나와야 한다 (다른 줄·열을 조용히 읽지 않음).
 #   python3 -I tools/labform/rawfind_test.py <기록부 폴더> <작업 폴더>
 import sys, os, re, glob, shutil, warnings
 warnings.filterwarnings('ignore')
@@ -42,7 +42,8 @@ def perturb(p, kind, dst):
     """기기 자료 시트 사본 바꾸기. 시료가 든 시트(현장바탕 줄이 있는 기기 자료)만 열·관리 시료 줄을 바꾸고, 줄 끼우기는 모든 기기 자료 시트"""
     wb = openpyxl.load_workbook(p, keep_vba=p.endswith('xlsm'))
     for ws in raws(wb):
-        data = bool(fb_rows(ws))
+        thc = any(isinstance(c.value, str) and re.search(r'THC.*ppm', c.value, re.I) for row in ws.iter_rows(max_row=40) for c in row)
+        data = bool(fb_rows(ws)) or thc
         if kind in ('rows', 'both'):
             ws.insert_rows(1, 3); ws['A1'] = '붙여넣기 시험: 제목 줄'
         if kind in ('col', 'both') and data:
@@ -58,6 +59,11 @@ def perturb(p, kind, dst):
         if kind == 'nofb':
             for r in sorted(fb_rows(ws), reverse=True):
                 ws.delete_rows(r, 1)
+            if thc:         # 총탄화수소: 현장바탕이 없으니 THC(ppm) 머리글을 없애 봄 → "기기 자료 확인"이어야 함
+                for row in ws.iter_rows(max_row=40):
+                    for c in row:
+                        if isinstance(c.value, str) and re.search(r'THC.*ppm', c.value, re.I) and not re.search(r'ppm\s*\(?\s*C', c.value, re.I):
+                            c.value = '측정값'
     wb.save(dst)
 
 

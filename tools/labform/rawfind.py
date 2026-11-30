@@ -5,12 +5,13 @@
 import sys, os, re, glob, zipfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rawfind import metals, arsenic
+from rawfind import metals, arsenic, thc
 
 BUILDERS = [
     # (파일 이름에 든 말, 만드는 함수, 알림 칸(시트, 칸), 기기 자료 시트들)
     ('중금속', lambda s, d: metals.build(s, d), ('계산과정', 'L25'), ['Raw data', '검정곡선']),
     ('비소', lambda s, d: arsenic.build(s, d), ('계산과정(As)', 'Q43'), ['rawdata(As)']),
+    ('총탄화수소', lambda s, d: thc.build(s, d), None, ['Raw data']),       # 빈 기기 자료면 원래부터 빈칸 (상태 칸이 빈칸)
 ]
 MSG = '기기 자료 확인'
 # 엑셀 2010에 새로 생긴 함수는 파일 안에서 _xlfn. 을 붙여야 엑셀이 알아봄 (LibreOffice는 둘 다 읽음)
@@ -69,11 +70,12 @@ def msg_cell(path, sheet, ref, raws):
 
 for p in sorted(glob.glob(os.path.join(sys.argv[1], '*.xls[xm]'))):
     base = os.path.basename(p)
-    for key, fn, (msh, mref), raws in BUILDERS:
+    for key, fn, mc, raws in BUILDERS:
+        msh, mref = mc or (None, None)
         if key in base:
             tmp = p + '.rawfind' + os.path.splitext(p)[1]
             fn(p, tmp)
-            m = msg_cell(tmp, msh, mref, raws)
+            m = msg_cell(tmp, msh, mref, raws) if msh else 0
             n = xlfn(tmp)
             os.replace(tmp, p)
-            print(f'{base}: 기기 자료를 이름·머리글로 찾게 바꿈 (알림 글 {m}곳 → {msh}!{mref}' + (f', _xlfn 붙임 {n}곳)' if n else ')'))
+            print(f'{base}: 기기 자료를 이름·머리글로 찾게 바꿈' + (f' (알림 글 {m}곳 → {msh}!{mref})' if msh else '') + (f' (_xlfn 붙임 {n}곳)' if n else ''))
