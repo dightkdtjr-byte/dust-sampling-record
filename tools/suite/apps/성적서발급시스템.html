@@ -656,7 +656,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="field"><label for="s-formCode">양식 코드(성적서 우하단)</label><input id="s-formCode" data-sk="formCode" placeholder="■ MAMO-QP-20-01"></div>
         <div class="field"><label for="s-issuePrefix">발급번호 접두어</label><input id="s-issuePrefix" data-sk="issuePrefix" placeholder="MAMO-2026-"></div>
         <div class="field"><label for="s-defaultClient">기본 의뢰기관</label><input id="s-defaultClient" data-sk="defaultClient"></div>
-        <div class="field"><label for="s-stdO2">기본 표준산소농도(%)</label><input id="s-stdO2" data-sk="stdO2" type="number" step="any"></div>
+        
         <div class="field"><label for="s-sky">시간대</label><select id="s-sky" data-sk="sky"><option value="auto">시간대에 따라 자동</option><option value="morning">아침</option><option value="day">낮</option><option value="dusk">노을</option><option value="night">밤</option></select></div>
         <div class="field"><label for="s-skyTheme">테마</label><select id="s-skyTheme" data-sk="skyTheme"><option value="basic">기본</option><option value="fog">안개</option><option value="sepia">세피아</option><option value="blueprint">청사진</option></select></div>
         <div class="field"><label for="s-skySeason">계절 (철마다 동물이 달라짐)</label><select id="s-skySeason" data-sk="skySeason"><option value="auto">날짜에 따라 자동</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option></select></div>
@@ -3936,6 +3936,27 @@ function applyStack(replace){
   const st = (permit.stacks||[]).find(s=>s.code===r.stackCode); if(!st) return;
   applyStackTo(r, permit, st);
 }
+// 성적서 단위: 허가증(검토 결과서) 허가배출기준의 단위를 따르고, 허가증에 단위가 없으면 물질목록(공정시험기준) 단위.
+//   단위가 다르면 검출한계·자릿수도 그 단위로 (같은 종류끼리만: ng·µg·mg/Sm³, ppb·ppm). 바꿀 수 없는 단위면 물질목록 단위 + 확인 표시
+const UNIT_ALT = { bap: { 'ng/sm³': { dl: '3.2', digits: 1 }, 'mg/sm³': { dl: '0.000 003 2', digits: 3 } } };   // ES 01525.1a: ng/Sm³ 첫째 자리, 1 000 ng/Sm³ 이상 mg/Sm³ 셋째 자리
+const UNIT_FACTOR = { 'ng/sm³': [1e-6, 'm'], 'µg/sm³': [1e-3, 'm'], 'mg/sm³': [1, 'm'], 'ppb': [1e-3, 'v'], 'ppm': [1, 'v'] };
+function unitKey(u){ return String(u||'').replace(/\s/g,'').replace(/㎥/g,'m³').replace(/m3$/i,'m³').replace(/^(ug|μg|㎍)/i,'µg').replace(/^㎎/,'mg').replace(/^㎚g/,'ng').toLowerCase().replace(/\/m³$/,'/sm³'); }
+function fmtDlNum(x){
+  let t = Math.abs(x) < 1e-6 || /e/.test(String(x)) ? x.toFixed(12).replace(/0+$/,'').replace(/\.$/,'') : String(Number(x.toPrecision(8)));
+  const [i, f] = t.split('.'); return f ? `${i}.${f.match(/.{1,3}/g).join(' ')}` : i;
+}
+function unitFor(m, pi){
+  const mu = (m && m.unit) || '', pu = (pi && pi.unit) || '';
+  const base = { unit: mu || pu, dl: m ? m.dl : '', digits: m ? m.digits : 1, check: '' };
+  if (!m || !pu || unitKey(pu) === unitKey(mu)) return base;
+  const a = UNIT_FACTOR[unitKey(mu)], b = UNIT_FACTOR[unitKey(pu)];
+  if (!a || !b || a[1] !== b[1]) return { ...base, check: `허가배출기준 단위(${pu})와 물질목록 단위(${mu})가 달라 물질목록 단위로 씀` };
+  const alt = (UNIT_ALT[m.id] || {})[unitKey(pu)];
+  const n = Number(String(m.dl||'').replace(/\s/g,''));
+  const dl = alt ? alt.dl : (String(m.dl||'').trim() === '' || isNaN(n) ? m.dl : fmtDlNum(n * a[0] / b[0]));
+  const digits = alt ? alt.digits : Math.max(0, (Number(m.digits) || 0) + Math.round(Math.log10(b[0] / a[0])));
+  return { unit: pu, dl, digits, check: '' };
+}
 function applyStackTo(r, permit, st){
   const prev = r.items||[];
   r.stackName = `${permit.site||''} ${st.code}`.trim();
@@ -3943,8 +3964,9 @@ function applyStackTo(r, permit, st){
   r.items = (st.items||[]).filter(pi=>!pi.tms).map(pi=>{
     let m = master().find(x=>x.id===pi.masterId); if(!m){ m = SGS.matchMaster(pi.name, master()); if(m) pi.masterId=m.id; }
     const old = prev.find(o=>(pi.masterId && o.masterId===pi.masterId) || SGS.normName(o.name)===SGS.normName(pi.name));
-    return { id:SGS.uid('it'), masterId:(m&&m.id)||pi.masterId||null, name:SGS.cleanDisplayName(pi.name), unit:(m&&m.unit)||pi.unit||'', dl:m?m.dl:'', method:m?m.method:'', instrument:m?m.instrument:'', digits:m?m.digits:1,
-      limits:pi.limits||[], limit:'', limitAuto:true, note:pi.note||'', freq:pi.freq||'', tms: !!pi.tms, tmsGuess: !!pi.tmsGuess, pageId: old?old.pageId:firstPage, result: old?old.result:'', testDays: m?'':SGS.inferTestDays(pi.name)[0], needsCheck: !!pi.needsCheck, checkReason: pi.checkReason||'', rawName: pi.rawName||'' };
+    const u = unitFor(m, pi);
+    return { id:SGS.uid('it'), masterId:(m&&m.id)||pi.masterId||null, name:SGS.cleanDisplayName(pi.name), unit:u.unit, dl:u.dl, method:m?m.method:'', instrument:m?m.instrument:'', digits:u.digits,
+      limits:pi.limits||[], limit:'', limitAuto:true, note:pi.note||'', freq:pi.freq||'', tms: !!pi.tms, tmsGuess: !!pi.tmsGuess, pageId: old?old.pageId:firstPage, result: old?old.result:'', testDays: m?'':SGS.inferTestDays(pi.name)[0], needsCheck: !!pi.needsCheck || !!u.check, checkReason: [pi.checkReason, u.check].filter(Boolean).join(' · '), rawName: pi.rawName||'' };
   });
   refreshLimitsFor(r, permit); assignSortKeys(r);
 }
