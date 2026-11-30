@@ -433,6 +433,7 @@ table.list tr.click:hover td{background:rgba(42,57,68,.05)}
 @media (prefers-reduced-motion:reduce){button{transition:none}#spSky *{animation:none!important}}
 /* 글자 줄바꿈: 낱말 가운데서 끊지 않음 (LABVAULT·시험기록부와 같게) */
 body{word-break:keep-all;overflow-wrap:anywhere}
+.xlsheet,.sheet{word-break:normal;overflow-wrap:normal}   /* 성적서 미리보기는 엑셀 양식 그대로 (줄바꿈도 예전대로) */
 .nowrap{white-space:nowrap}
 /* 하늘 위에 바로 놓인 글자(미리보기 제목·쪽 번호, 물질목록 도움말): 제목·설명과 같은 하늘 글자색·번짐·판 (applySky → skyInk) */
 .previewcol > .row h3{color:var(--ink-out)}
@@ -442,7 +443,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 #v-master > p.help{margin-top:14px}
 /* 좁은 화면: 단위 칸·유량 표가 잘리거나 상자 밖으로 나가지 않게 */
 .cmpin[data-cf=unit]{min-width:72px}
-@media (max-width:480px){.fb-grid>.fb-t:first-child{display:block;overflow-x:auto;flex-basis:100%;max-width:100%}.fb-grid>.fb-t:first-child th{white-space:nowrap}.fb-grid>.fb-t:first-child input{min-width:76px}}   /* 휴대폰: 유량 표는 상자 안에서 옆으로 밀어 봄 */
+.fb-t th{white-space:nowrap}
+@media (max-width:480px){.fb-grid>.fb-t:first-child{display:block;overflow-x:auto;flex-basis:100%;max-width:100%}.fb-grid>.fb-t:first-child input{min-width:76px}}   /* 휴대폰: 유량 표는 상자 안에서 옆으로 밀어 봄 */
 button.primary{box-shadow:none}
 html[data-sky=night] .topbar{background:rgba(255,255,255,.92);color:var(--sp-ink);border-bottom-color:var(--sp-line)}
 html[data-sky=night] nav a.on{background:var(--sp-ink);color:#fff}
