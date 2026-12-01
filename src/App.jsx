@@ -1419,6 +1419,9 @@ const SKYLINE_FLYER_CSS = `
 .sp-volume-note strong { font-weight: 800; white-space: nowrap; }
 .sp-volume-note[data-state="ok"] { background-color: #ecfdf5 !important; border-color: #6ee7b7; color: #065f46; }
 .sp-volume-note[data-state="short"] { background-color: #fef2f2 !important; border-color: #fca5a5; color: #991b1b; }
+/* 통합시료채취기록부: 채취 기구(흡착관·음압상자·흡수액) 고르는 칸 — 누르는 칸인 줄 알아보게 테두리 있는 단추 모양으로 */
+html body .ds-page .sp-log-table select[title="채취 기구"] { width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important; padding: 3px 6px !important; border: 1.5px solid #475569 !important; border-radius: 6px !important; background-color: #ffffff !important; color: #0f172a; font-size: 11px !important; font-weight: 800 !important; line-height: 1.2 !important; box-shadow: 0 1px 0 rgba(15, 23, 42, 0.12) !important; cursor: pointer; }
+html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border-color: #cbd5e1 !important; color: #94a3b8; box-shadow: none !important; cursor: not-allowed; }
 /* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
 .sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
 .sp-skip-chip { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background-color: #d4d4d4; border: 1px solid #a3a3a3; vertical-align: -1px; }
