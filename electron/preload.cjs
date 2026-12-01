@@ -5,6 +5,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 // native alert()/confirm() dialog closes (Electron focus bug).
 contextBridge.exposeInMainWorld('stackpilotDesktop', {
   refocus: () => ipcRenderer.send('desktop:refocus'),
+  // 같은 기록부 창이 이미 떠 있으면 앞으로 가져오고 true (새 창을 열지 않는다). url에 load=가 있을 때만 그 창에 불러오기를 전한다
+  focusSheetWindow: (name, url) => ipcRenderer.sendSync('desktop:focus-sheet-window', String(name || ''), String(url || '')),
   // 화면의 창 닫기 버튼도 X 버튼과 같은 닫기 경로(저장 확인 포함)를 쓰게 한다
   closeWindow: () => ipcRenderer.send('desktop:close-window'),
   // blob 다운로드는 Electron이 파일 이름을 못 받는 경우가 있어 화면에서 지정한 이름을 전달
