@@ -559,7 +559,8 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 38, code: 'PN', name: '페놀', kind: 'gas', suctionRate: '1', targetVolume: '20', testPeriod: '4' },
   { row: 39, code: 'Br', name: '브롬', kind: 'gas', suctionRate: '1', targetVolume: '40', testPeriod: '4' },
   { row: 40, code: 'THC', name: '총탄화수소', kind: 'thc', duration: '30', testPeriod: '현장측정' },
-  { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'plain', testPeriod: '9' },
+  // 벤조(a)피렌: ES 01525.1a 5.2.5 — 4 시간 이상 또는 3 Sm3 이상
+  { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'plain', targetVolume: '3000', testPeriod: '9' },
   { row: 42, code: 'VOCs', name: '염화비닐', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 43, code: 'VOCs', name: '벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', duration: '15', testPeriod: '9' },
   { row: 44, code: 'VOCs', name: '디클로로메탄', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
@@ -2472,6 +2473,17 @@ const isSamplingLogWindowOpen = async () => {
   }
 };
 
+// 기록부 종류별 기본 목표 채취량(SL).
+// PAHs(벤조(a)피렌): 대기오염공정시험기준 ES 01525.1a 5.2.5 "최종배출구에서 시료채취는 4 시간 이상 또는 3 Sm3 이상" → 3 000 SL
+const DEFAULT_TARGET_VOLUME = 1000;
+const TARGET_VOLUME_BY_SHEET = { pahs: 3000 };
+const getDefaultTargetVolume = (sheetId) => TARGET_VOLUME_BY_SHEET[sheetId] || DEFAULT_TARGET_VOLUME;
+// 주소(#sheet=...)에 적힌 기록부 종류: 새 기록지를 열 때 그 기록부의 기본값으로 시작하기 위해 읽는다
+const getHashSheetId = () => {
+  if (typeof window === 'undefined') return '';
+  try { return new URLSearchParams(window.location.hash.replace(/^#/, '')).get('sheet') || ''; } catch { return ''; }
+};
+
 // 통합 시료채취기록부를 별도 창(window.open)으로 띄웠을 때 true (#sheet=samplinglog&popup=1)
 const IS_POPUP_WINDOW = typeof window !== 'undefined'
   && new URLSearchParams(window.location.hash.replace(/^#/, '')).get('popup') === '1';
@@ -3548,7 +3560,7 @@ export default function App() {
       { id: 3, tp: '', sp: '', dp: '', ts: '' }, { id: 4, tp: '', sp: '', dp: '', ts: '' },
       { id: 5, tp: '', sp: '', dp: '', ts: '' },
     ],
-    samplerId: '', targetVolume: '1000', planSamplingTime: '65', samplingStartTime: '', samplingEndTime: '',
+    samplerId: '', targetVolume: String(getDefaultTargetVolume(getHashSheetId())), planSamplingTime: '65', samplingStartTime: '', samplingEndTime: '',
     leakTest: createEmptyLeakTest(),
     gasMeterFactor: IS_DESKTOP_BUILD ? '' : '0.991', deltaHAt: IS_DESKTOP_BUILD ? '' : '47.6079',
     recommendedNozzleNum: '', recommendedNozzleDia: '', usedNozzleNum: '',
@@ -6636,7 +6648,7 @@ export default function App() {
 
   const generateRecommendation = (mode) => {
     const Vs = getRawGasVelocity(), dpAvg = getRawAvgDp();
-    const targetVol = parseFloat(formData.targetVolume) || 1000;
+    const targetVol = parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet);
     const configuredNozzles = getConfiguredNozzles();
     if (configuredNozzles.length === 0) return null;
 
@@ -8380,7 +8392,7 @@ export default function App() {
       }
       if (exportSheetId !== 'flow') {
         // 사용 노즐의 분당 유량(SL/min)과 순위 표의 예상시간도 같은 식으로 (예상시간의 목표량은 프로그램의 목표 채취량)
-        const targetVolume = toNumber(sourceData.targetVolume) > 0 ? toNumber(sourceData.targetVolume) : 1000;
+        const targetVolume = toNumber(sourceData.targetVolume) > 0 ? toNumber(sourceData.targetVolume) : getDefaultTargetVolume(exportSheetId);
         addUpdate('노즐산정', 'O46', { formula: nozzleStdFlow('M46') });
         for (let row = 51; row <= 58; row++) addUpdate('노즐산정', `Q${row}`, { formula: `IFERROR(CEILING(${targetVolume}/(${nozzleStdFlow(`O${row}`)}),1),"")` });
       }
@@ -9991,7 +10003,7 @@ export default function App() {
             const qbase = vsPre * an * 60000 * (1 - gas.Xw / 100) * (273 / (tsPre + 273)) * (preAbs / 760);
             const qm = qbase * ((tmPre + 273) / 273) * (760 / (Pa + (k * dpPre) / 13.6));
             const qsl = qbase * yd;
-            return { num: num(n.num), d: num(d), k: num(k), dH: num(k * dpPre), qm: num(qm), qsl: num(qsl), time: num(Math.ceil((parseFloat(formData.targetVolume) || 1000) / qsl)) };
+            return { num: num(n.num), d: num(d), k: num(k), dH: num(k * dpPre), qm: num(qm), qsl: num(qsl), time: num(Math.ceil((parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet)) / qsl)) };
           });
           const sampling = formData.gasMeters.map((row, idx) => ({ row, idx })).filter(({ row, idx }) => isActiveMeterRow(row, idx) && idx > 0);
           const post = getRawPostMoistureFactors();
@@ -10157,7 +10169,7 @@ export default function App() {
     const gasComp = getGasComposition();
     const Xw = gasComp.Xw;
     const Yd = parseFloat(formData.gasMeterFactor) || 1.0;
-    const targetVol = parseFloat(formData.targetVolume) || 1000;
+    const targetVol = parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet);
 
     if (!isNaN(d) && !isNaN(Vs) && Vs > 0 && !isNaN(Ts) && !isNaN(Tm) && !isNaN(Ps) && Pm > 0 && !isNaN(Xw)) {
         const An = Math.PI * Math.pow(d / 2000, 2);
@@ -12443,6 +12455,9 @@ export default function App() {
                  <div>
                     <label className="block text-xs font-bold text-emerald-800 mb-1">목표 채취량 (SL)</label>
                     <input type="number" step="1" name="targetVolume" value={formData.targetVolume} onChange={handleChange} className="w-full p-2 border border-emerald-300 rounded text-sm bg-white font-bold outline-none focus:ring-2 focus:ring-emerald-500" />
+                    {selectedSheet === 'pahs' && (
+                      <p className="mt-1 text-[10px] text-slate-500 leading-snug">공정시험기준 ES 01525.1a: 4시간 이상 또는 3 Sm³(3 000 SL) 이상</p>
+                    )}
                     {IS_DESKTOP_BUILD && selectedSheet === 'dust' && (
                       <div className="mt-1 flex items-center gap-1" role="group" aria-label="목표 채취량 고르기">
                         {['400', '1000'].map((volume) => (
