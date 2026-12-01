@@ -6851,7 +6851,7 @@ export default function App() {
     setRecommendations({ fast, standard, stable });
   };
 
-  // manual: 예측표에서 직접 고른 노즐 — 추천 표시는 그대로 두고 사용 노즐만 바꾼다
+  // manual: 예측표에서 직접 고른 노즐 — 사용 노즐만 바꾼다 (화면에는 사용 노즐만 표시한다)
   const applyRecommendation = (opt, manual = false) => {
     const appliedK = parseFloat(opt.calculatedK);
     setFormData(prev => {
@@ -12669,7 +12669,7 @@ export default function App() {
                     K-Factor와 예상 채취시간 계산
                   </button>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-bold text-slate-600">
-                    <span>추천 기준 오리피스압 ΔH (mmH₂O)</span>
+                    <span>노즐 선정 기준 오리피스압 ΔH (mmH₂O)</span>
                     {[['max', '빠른 채취 상한'], ['standard', '표준 채취 목표'], ['stable', '안정/장시간 목표']].map(([key, label]) => (
                       <label key={key} className="inline-flex items-center gap-1">
                         {label}
@@ -12684,7 +12684,7 @@ export default function App() {
                     <div className="bg-white border-2 border-emerald-300 p-4 rounded-lg shadow-sm hover:border-emerald-500 transition-colors">
                        <h4 className="font-bold text-emerald-800 mb-3 flex items-center gap-1 border-b border-emerald-100 pb-2">빠른 채취 <span className="text-[10px] font-bold text-emerald-600 ml-auto">(최대치, {getDhTargets().max} 이하)</span></h4>
                        <ul className="text-sm text-slate-700 space-y-2 mb-4">
-                          <li className="flex justify-between font-bold"><span>추천 노즐:</span> <span className="font-black text-lg text-slate-900">No.{recommendations.fast.bestNozzleNum} <span className="text-sm font-medium">({recommendations.fast.finalDn}mm)</span></span></li>
+                          <li className="flex justify-between font-bold"><span>사용 노즐:</span> <span className="font-black text-lg text-slate-900">No.{recommendations.fast.bestNozzleNum} <span className="text-sm font-medium">({recommendations.fast.finalDn}mm)</span></span></li>
                           <li className="flex justify-between font-bold"><span>예상 시간:</span> <span className="font-black text-emerald-700">{recommendations.fast.fastestTime} 분</span></li>
                           <li className="flex justify-between font-bold"><span>K-Factor:</span> <span className="font-black">{formatKFactorDisplay(recommendations.fast.calculatedK)}</span></li>
                           <li className="flex justify-between items-center bg-emerald-50 p-1 rounded border border-emerald-100 font-bold"><span>예상 ΔH:</span> <span className="font-black text-emerald-700 text-lg">{recommendations.fast.expectedDH}</span></li>
@@ -12694,7 +12694,7 @@ export default function App() {
                     <div className="bg-teal-50 border-2 border-teal-400 p-4 rounded-lg shadow-sm hover:border-teal-500 transition-colors">
                        <h4 className="font-bold text-teal-900 mb-3 flex items-center gap-1 border-b border-teal-200 pb-2">표준 채취 <span className="text-[10px] font-bold text-teal-600 ml-auto">(ΔH {getDhTargets().standard} 내외)</span></h4>
                        <ul className="text-sm text-slate-700 space-y-2 mb-4">
-                          <li className="flex justify-between font-bold"><span>추천 노즐:</span> <span className="font-black text-lg text-slate-900">No.{recommendations.standard.bestNozzleNum} <span className="text-sm font-medium">({recommendations.standard.finalDn}mm)</span></span></li>
+                          <li className="flex justify-between font-bold"><span>사용 노즐:</span> <span className="font-black text-lg text-slate-900">No.{recommendations.standard.bestNozzleNum} <span className="text-sm font-medium">({recommendations.standard.finalDn}mm)</span></span></li>
                           <li className="flex justify-between font-bold"><span>예상 시간:</span> <span className="font-black text-teal-700">{recommendations.standard.fastestTime} 분</span></li>
                           <li className="flex justify-between font-bold"><span>K-Factor:</span> <span className="font-black">{formatKFactorDisplay(recommendations.standard.calculatedK)}</span></li>
                           <li className="flex justify-between items-center bg-white p-1 rounded border border-teal-200 font-bold"><span>예상 ΔH:</span> <span className="font-black text-teal-700 text-lg">{recommendations.standard.expectedDH}</span></li>
@@ -12704,7 +12704,7 @@ export default function App() {
                     <div className="bg-cyan-50 border-2 border-cyan-300 p-4 rounded-lg shadow-sm hover:border-cyan-500 transition-colors">
                        <h4 className="font-bold text-cyan-900 mb-3 flex items-center gap-1 border-b border-cyan-200 pb-2">안정/장시간 <span className="text-[10px] font-bold text-cyan-600 ml-auto">(ΔH {getDhTargets().stable} 내외)</span></h4>
                        <ul className="text-sm text-slate-700 space-y-2 mb-4">
-                          <li className="flex justify-between font-bold"><span>추천 노즐:</span> <span className="font-black text-lg text-slate-900">No.{recommendations.stable.bestNozzleNum} <span className="text-sm font-medium">({recommendations.stable.finalDn}mm)</span></span></li>
+                          <li className="flex justify-between font-bold"><span>사용 노즐:</span> <span className="font-black text-lg text-slate-900">No.{recommendations.stable.bestNozzleNum} <span className="text-sm font-medium">({recommendations.stable.finalDn}mm)</span></span></li>
                           <li className="flex justify-between font-bold"><span>예상 시간:</span> <span className="font-black text-cyan-700">{recommendations.stable.fastestTime} 분</span></li>
                           <li className="flex justify-between font-bold"><span>K-Factor:</span> <span className="font-black">{formatKFactorDisplay(recommendations.stable.calculatedK)}</span></li>
                           <li className="flex justify-between items-center bg-white p-1 rounded border border-cyan-200 font-bold"><span>예상 ΔH:</span> <span className="font-black text-cyan-700 text-lg">{recommendations.stable.expectedDH}</span></li>
@@ -12797,8 +12797,8 @@ export default function App() {
                                        placeholder="번호"
                                      />
                                    </div>
-                                   {!isNaN(nozzleNum) && formData.recommendedNozzleNum === String(nozzleNum) && (
-                                     <span className="ml-1 text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded-full shadow-sm">추천</span>
+                                   {isSelected && (
+                                     <span className="ml-1 text-[10px] bg-teal-600 text-white px-1.5 py-0.5 rounded-full shadow-sm">사용</span>
                                    )}
                                  </td>
                                  <td className="border border-emerald-200 p-1 font-bold">
@@ -12844,12 +12844,16 @@ export default function App() {
 
                {/* 산정 결과 요약창 */}
                <div className="bg-white p-4 border border-emerald-200 rounded-lg shadow-inner">
-                  {formData.recommendedNozzleNum && (
+                  {(formData.usedNozzleNum || formData.recommendedNozzleNum) && (
                     <div className="mb-4 p-3 bg-teal-50 border border-teal-200 rounded-lg flex items-center justify-between shadow-sm">
                       <div className="flex items-center gap-2">
-                        <span className="font-black text-teal-900">추천 노즐:</span>
+                        <span className="font-black text-teal-900">사용 노즐:</span>
                         <span className="text-lg font-black text-emerald-900 bg-emerald-200 px-3 py-1 border border-emerald-300 rounded-lg">
-                          No.{formData.recommendedNozzleNum}{formData.recommendedNozzleDia ? ` (${formData.recommendedNozzleDia} mm)` : ''}
+                          {/* 직접 고른 노즐이 있으면 그 노즐과 그 지름을, 없으면 적용한 노즐을 보여 준다 */}
+                          No.{formData.usedNozzleNum || formData.recommendedNozzleNum}{(() => {
+                            const dia = formData.usedNozzleNum ? formData.nozzleDiameter : formData.recommendedNozzleDia;
+                            return dia ? ` (${dia} mm)` : '';
+                          })()}
                         </span>
                       </div>
                     </div>
