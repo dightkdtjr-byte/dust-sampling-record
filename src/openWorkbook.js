@@ -311,7 +311,8 @@ export const buildRecordSheets = (report, meta) => {
 
   section('1. 일반 사항 및 배출구 제원');
   pairs([['측정 일자', report.date || ''], ['사업장명', report.company || ''], ['배출구명', report.location || ''], ['측정자', report.sampler || '']]);
-  pairs([['날씨', report.weather || ''], ['대기 온도 (℃)', numOrText(report.atmTemp)], ['대기압 (mmHg)', numOrText(report.atmPressure)], ['표준산소농도 Os (%)', numOrText(report.standardO2) === '' ? '해당 없음' : numOrText(report.standardO2)]]);
+  // 날씨 칸은 기록부 화면에서 뺐다 → 예전 저장본에 값이 남아 있을 때만 적는다
+  pairs([...(String(report.weather || '').trim() ? [['날씨', report.weather]] : []), ['대기 온도 (측정공 주변, ℃)', numOrText(report.atmTemp)], ['대기압 (측정공 주변, mmHg)', numOrText(report.atmPressure)], ['표준산소농도 Os (%)', numOrText(report.standardO2) === '' ? '해당 없음' : numOrText(report.standardO2)]]);
   const diameter = toNum(report.stackDiameter);
   pairs([['굴뚝 내경 D (m)', numOrText(report.stackDiameter)], ['단면적 A (㎡)', diameter === null ? '' : round(Math.PI * diameter * diameter / 4, 4), 'num4'], ['총 측정 깊이 (m)', numOrText(report.totalStackDepth)], ['플랜지 길이 (m)', numOrText(report.flangeLength)]]);
 

@@ -780,6 +780,15 @@ const buildSamplingLogCountFormula = (log) => {
   });
   return formula;
 };
+// 일차(채취일)를 같이 쓰는 묶음: 한 줄의 일차를 바꾸면 묶음에서 의뢰 표시한 줄이 모두 같이 바뀐다.
+// 중금속(구리~베릴륨), 암모니아(흡수액 2종), 알데하이드(1~3회차), VOCs(염화비닐~사염화탄소)
+const SAMPLING_LOG_DAY_GROUPS = [
+  [25, 26, 27, 28, 29, 30, 31],
+  [17, 18],
+  [35, 36, 37],
+  [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
+];
+const getSamplingLogDayGroup = (rowKey) => SAMPLING_LOG_DAY_GROUPS.find((group) => group.includes(Number(rowKey))) || null;
 const getSamplingLogRowsOfSpecies = (sub) => SAMPLING_LOG_SUBSTANCES.filter((item) => getSubstanceSpeciesKey(item) === getSubstanceSpeciesKey(sub));
 
 // 다른 줄과 한 번에 채취하는 줄(비소 가스상 → 비소 입자상): 일차·시각·가스미터 값·온도·압력이 늘 같다
@@ -1248,14 +1257,14 @@ const normalizeGasMeterRows = (rows, fallbackPointCount = 5) => {
 const SKYLINE_FLYER_CSS = `
 /* 긴 표의 가로 스크롤 막대: 표 아래쪽이 화면 밖일 때 화면 아래에 붙어 따라다닌다 */
 .sp-sticky-scroll-x { position: sticky; bottom: 0; z-index: 20; min-height: 18px; overflow-x: scroll; overflow-y: hidden; background: rgba(255, 255, 255, 0.96); border-top: 1px solid #cbd5e1; border-radius: 0 0 8px 8px; }
-/* 가로로 긴 표: 왼쪽 두 칸(의뢰·물질명)은 옆으로 밀어도 제자리에 남는다. 칸 테두리는 같이 밀려 나가므로 안쪽 그림자로 다시 긋는다 */
-.sp-log-table .sp-pin-0, .sp-log-table .sp-pin-1 { position: sticky; z-index: 5; }
+/* 가로로 긴 표: 왼쪽 두 칸은 옆으로 밀어도 제자리에 남는다. 칸 테두리는 같이 밀려 나가므로 안쪽 그림자로 다시 긋는다 */
+.sp-pin-table .sp-pin-0, .sp-pin-table .sp-pin-1 { position: sticky; z-index: 5; }
 /* 고정한 칸은 속이 비치면 안 된다: 화면 양식이 연한 바탕색들을 투명하게 바꾸므로 종이색으로 못 박는다 */
-.sp-log-table tbody .sp-pin-0, .sp-log-table tbody .sp-pin-1 { background-color: var(--ds-paper, #ffffff) !important; }
-.sp-log-table .sp-pin-0 { left: 0; width: 40px; min-width: 40px; max-width: 40px; box-shadow: inset -1px 0 0 #e2e8f0, inset 0 -1px 0 #e2e8f0; }
-.sp-log-table .sp-pin-1 { left: 40px; box-shadow: inset -1px 0 0 #94a3b8, inset 0 -1px 0 #e2e8f0, 4px 0 6px -4px rgba(15, 23, 42, 0.45); }
-.sp-log-table thead .sp-pin-0, .sp-log-table thead .sp-pin-1 { z-index: 6; }
-.sp-log-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
+.sp-pin-table .sp-pin-0, .sp-pin-table .sp-pin-1 { background-color: var(--ds-paper, #ffffff) !important; }
+.sp-pin-table .sp-pin-0 { left: 0; width: var(--sp-pin-w, 40px); min-width: var(--sp-pin-w, 40px); max-width: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #e2e8f0, inset 0 -1px 0 #e2e8f0; }
+.sp-pin-table .sp-pin-1 { left: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #94a3b8, inset 0 -1px 0 #e2e8f0, 4px 0 6px -4px rgba(15, 23, 42, 0.45); }
+.sp-pin-table thead .sp-pin-0, .sp-pin-table thead .sp-pin-1 { z-index: 6; }
+.sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
 /* 막대가 어느 컴퓨터에서나 또렷이 보이게 직접 그린다 (스크롤 막대를 숨기는 환경에서도 보인다) */
 .sp-sticky-scroll-x::-webkit-scrollbar { height: 16px; }
 .sp-sticky-scroll-x::-webkit-scrollbar-track { background: #e2e8f0; }
@@ -3359,23 +3368,6 @@ export default function App() {
     obs.local ? `기상청 ${obs.name} · ${obs.shownTime}` : (weatherPlace ? `기상청 ${weatherPlace.label} 부근 · ${obs.shownTime} 관측` : `기상청 ${obs.name} 지점 · ${obs.shownTime} 관측`),
     `날씨 ${obs.weatherText || '(관측값 없음)'} · 습도 ${obs.humidity ?? '-'} % · 풍향 ${obs.windDir || '-'} · 풍속 ${obs.windSpeed ?? '-'} m/s`,
   ].join('\n');
-  // 기록부: 날씨만 채운다
-  const applyKmaWeatherToSheet = async () => {
-    const obs = await fetchKmaObservation(formData.date, formData.samplingStartTime);
-    if (!obs) return;
-    if (!obs.weatherText) {
-      alert(`${describeKmaObservation(obs)}\n\n이 지점·시각에는 날씨 관측값이 없어 날씨 칸을 그대로 두었습니다. 가까운 다른 지점을 골라 보세요.`);
-      return;
-    }
-    setFormData((prev) => ({
-      ...prev, weather: obs.weatherText,
-      weatherHumidity: obs.humidity === null || obs.humidity === undefined ? prev.weatherHumidity : String(obs.humidity),
-      weatherWindDir: obs.windDir || prev.weatherWindDir,
-      weatherWindSpeed: obs.windSpeed === null || obs.windSpeed === undefined ? prev.weatherWindSpeed : String(obs.windSpeed),
-    }));
-    unsavedRef.current = true;
-    alert(`${describeKmaObservation(obs)}\n\n날씨 칸을 채웠습니다. 습도·풍향·풍속은 저장하면 통합시료채취기록부의 그 일차 현장기상으로 넘어갑니다.\n대기 온도와 대기압은 현장에서 잰 값을 적어 주세요.`);
-  };
   // 통합시료채취기록부: 그 일차의 기상·습도·풍향·풍속을 채운다 (시각은 그날 가장 이른 채취 시작 시각, 없으면 12시)
   const applyKmaWeatherToLogDay = async (dayIdx) => {
     const day = samplingLogData.days[dayIdx];
@@ -9400,12 +9392,23 @@ export default function App() {
       const keys = sub ? getSamplingLogRowsOfSpecies(sub).map((item) => String(item.row)) : [String(rowKey)];
       const rows = { ...prev.rows };
       keys.forEach((k) => { rows[k] = { ...rows[k], [key]: value }; });
+      // 새로 의뢰 표시한 줄은, 일차를 같이 쓰는 묶음에 이미 의뢰한 줄이 있으면 그 일차를 따른다
+      if (key === 'requested' && value) {
+        const dayGroup = getSamplingLogDayGroup(rowKey);
+        const mate = dayGroup ? dayGroup.map(String).find((k) => !keys.includes(k) && prev.rows[k]?.requested) : null;
+        if (mate) keys.forEach((k) => { rows[k] = { ...rows[k], dayIndex: prev.rows[mate].dayIndex }; });
+      }
       return { ...prev, rows };
     }
     if (SAMPLING_LOG_LINKED_FIELDS.includes(key)) {
       // 한 번에 채취하는 줄(비소 입자상·가스상)은 일차·시각·가스미터 값·온도·압력을 함께 바꾼다
       const rows = { ...prev.rows };
       getSamplingLogLinkedRowKeys(rowKey).forEach((k) => { rows[k] = { ...rows[k], [key]: value }; });
+      // 일차를 같이 쓰는 묶음(중금속, 암모니아, 알데하이드, VOCs): 의뢰 표시한 줄은 모두 같은 일차로
+      if (key === 'dayIndex') {
+        const dayGroup = getSamplingLogDayGroup(rowKey);
+        if (dayGroup) dayGroup.map(String).forEach((k) => { if (rows[k]?.requested) rows[k] = { ...rows[k], dayIndex: value }; });
+      }
       return { ...prev, rows };
     }
     return { ...prev, rows: { ...prev.rows, [rowKey]: { ...prev.rows[rowKey], [key]: value } } };
@@ -11178,7 +11181,7 @@ export default function App() {
               ))}
             </div>
             <StickyScrollX className="overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200">
-              <table className="sp-log-table w-full text-[11px] text-center border-collapse min-w-[1400px]">
+              <table className="sp-pin-table sp-log-table w-full text-[11px] text-center border-collapse min-w-[1400px]">
                 <thead className="sticky z-10" style={{ top: 'var(--sp-pin-top, 0px)' }}>
                   <tr className="bg-slate-800 text-white">
                     <th className="sp-pin-0 bg-slate-800 p-2 border border-slate-700 w-10">의뢰</th>
@@ -11497,20 +11500,10 @@ export default function App() {
                 <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-emerald-50/30 p-4 rounded-lg border border-emerald-100">
-              <div><label className="block text-xs font-bold text-slate-600 mb-1">날씨</label>
-                <input type="text" name="weather" value={formData.weather} onChange={handleChange} className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" /></div>
-              <div><label className="block text-xs font-bold text-slate-600 mb-1">대기 온도 (℃)</label>
+              <div className="md:col-span-2"><label className="block text-xs font-bold text-slate-600 mb-1">대기 온도 (측정공 주변, ℃)</label>
                 <input type="number" step="0.1" name="atmTemp" value={formData.atmTemp} onChange={handleChange} className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" /></div>
               <div className="md:col-span-2"><label className="block text-xs font-bold text-slate-600 mb-1">대기압 (측정공 주변, mmHg)</label>
                 <input type="number" step="1" name="atmPressure" value={formData.atmPressure} onChange={handleChange} className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" /></div>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span className="font-bold">날씨 위치</span>
-              {weatherStationSelect}
-              <button type="button" onClick={applyKmaWeatherToSheet} disabled={weatherBusy} className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold disabled:opacity-50">
-                {weatherBusy ? '가져오는 중…' : '기상청 자료 가져오기'}
-              </button>
-              <span className="text-slate-500">측정 일자와 채취 시작 시각의 관측값으로 날씨 칸을 채웁니다 (기온·기압은 현장 측정값)</span>
             </div>
 
             {/* 굴뚝 제원 (직경 산출) */}
@@ -12737,12 +12730,12 @@ export default function App() {
                   </div>
               </div>
               
-              <div className="overflow-x-auto border border-slate-300 rounded-xl shadow-sm">
-                <table className={`fill-drag-table w-full text-xs text-center ${isFlowSheet ? 'min-w-[560px]' : 'min-w-[900px]'}`}>
-                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-300">
+              <StickyScrollX className="overflow-x-auto border border-slate-300 rounded-xl shadow-sm">
+                <table className={`sp-pin-table fill-drag-table w-full text-xs text-center ${isFlowSheet ? 'min-w-[560px]' : 'min-w-[900px]'}`} style={{ '--sp-pin-w': '44px' }}>
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-300 sticky z-10" style={{ top: 'var(--sp-pin-top, 0px)' }}>
                     <tr>
-                      <th className="p-1 font-bold whitespace-nowrap">순번</th>
-                      <th className="p-1 font-bold whitespace-nowrap">채취점</th>
+                      <th className="sp-pin-0 p-1 font-bold whitespace-nowrap">순번</th>
+                      <th className="sp-pin-1 p-1 font-bold whitespace-nowrap">채취점</th>
                       <th className="p-1 font-bold whitespace-nowrap">누적 시간<br/>(분)</th>
                       <th className="p-1 font-bold whitespace-nowrap">배출가스<br/>온도(T<sub>s</sub>, ℃)</th>
                       <th className="p-1 font-bold text-emerald-700 whitespace-nowrap">동압<br/>(Δp)</th>
@@ -12770,8 +12763,8 @@ export default function App() {
                       
                       return (
                         <tr key={`meter-row-${idx}`} className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors`}>
-                          <td className="p-1 font-bold text-slate-500 w-8">{isStartRow ? '초기' : idx}</td>
-                          <td className="p-1 w-12">
+                          <td className="sp-pin-0 p-1 font-bold text-slate-500 w-8">{isStartRow ? '초기' : idx}</td>
+                          <td className="sp-pin-1 p-1 w-12">
                             {isStartRow ? (
                               <span className="font-bold text-slate-400">시작</span>
                             ) : (
@@ -12859,8 +12852,8 @@ export default function App() {
                       );
                     })}
                     <tr className="bg-slate-100 border-t-2 border-slate-300 font-bold text-slate-800">
-                      <td className="p-1">평균</td>
-                      <td className="p-1">-</td>
+                      <td className="sp-pin-0 p-1">평균</td>
+                      <td className="sp-pin-1 p-1">-</td>
                       <td className="p-1">{meterTableAverages.time}</td>
                       <td className="p-1">{meterTableAverages.stackTemp}</td>
                       <td className="p-1">{meterTableAverages.dp}</td>
@@ -12878,7 +12871,7 @@ export default function App() {
                     </tr>
                   </tbody>
                 </table>
-              </div>
+              </StickyScrollX>
               <p className="mt-2 text-[11px] text-slate-500">표 채우기: 칸에서 <b>Ctrl+D</b> 윗칸 값 복사 · <b>Ctrl+Shift+D</b> 지금 값을 아래 끝까지 채우기 · 칸 오른쪽 아래 <b>작은 네모</b>를 끌면 지나간 칸에 같은 값</p>
               <button type="button" onClick={addGasMeter} className="w-full mt-2 py-2 text-emerald-700 bg-emerald-100 hover:bg-emerald-200 rounded-lg text-sm font-bold border border-emerald-300 transition-colors shadow-sm">
                 측정 기록 칸 추가
