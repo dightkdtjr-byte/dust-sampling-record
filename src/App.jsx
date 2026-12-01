@@ -11528,12 +11528,12 @@ export default function App() {
     const sheetId = selectedSheet || 'dust';
     const log = sanitizeSamplingLog(samplingLogData);
     const { patch, rowKey, dayIndex } = buildReportValuesFromSamplingLog(log, sheetId, formData.date);
-    // 샘플러는 프리셋에 있는 것만 (보정계수·오리피스 계수도 함께 바뀐다). 유량 기록부는 샘플러를 쓰지 않는다
-    const sampler = patch.samplerId && sheetId !== 'flow' ? samplers.find((item) => String(item.id) === String(patch.samplerId)) : null;
+    // 샘플러(장비 프리셋)는 프리셋에 있는 것만 (보정계수·오리피스 계수도 함께 바뀐다). 유량 기록부에도 장비 프리셋 칸이 있다
+    const sampler = patch.samplerId ? samplers.find((item) => String(item.id) === String(patch.samplerId)) : null;
     if (!sampler) delete patch.samplerId;
     const labels = {
       company: '사업장명', location: '배출구명', date: '측정 일자', samplingStartTime: '채취 시작', samplingEndTime: '채취 종료',
-      atmTemp: '대기 온도', atmPressure: '대기압', samplerId: '입자 샘플러',
+      atmTemp: '대기 온도', atmPressure: '대기압', samplerId: '장비 프리셋(샘플러)',
     };
     const changed = Object.keys(patch).filter((field) => String(formData[field] ?? '') !== patch[field]);
     if (Object.keys(patch).length === 0) {
