@@ -1067,35 +1067,60 @@ const PITOT_BASE_CP = 0.84; // 피토계수 자동 선정 시 유속 가계산�
 const TABLE_PLAN_MAX_POINTS = 5; // 반경당 측정점 최대 개수
 // 지점 수별 권장 지점당 행 수: 지점이 적으면 촘촘히(1점 6행), 많으면 지점당 3행
 const RECOMMENDED_ROWS_PER_POINT = { 1: 6, 2: 4, 3: 4, 4: 3, 5: 3 };
-// 벤조(a)피렌(PAHs 기록부)만은 지점당 행 수가 아니라 시간으로 줄을 만든다 (채취 시간이 4시간 안팎으로 길다).
-// 측정점을 옮긴 직후에는 5분마다 촘촘히(ES 01525.1a 5.2.3 "5 분 단위로 흡입유량을 조사하여 등속흡입이 되도록"),
-// 그 지점에서 흐름이 잡힌 뒤로는 띄엄띄엄 → 한 시간에 다섯 줄쯤. 모든 시각은 5분 단위이고 줄 사이는 20분을 넘기지 않는다
+// 기록표의 줄 시각: 측정점을 옮긴 직후에는 촘촘히, 그 지점에서 흐름이 잡힌 뒤로는 띄엄띄엄. 지점마다 같은 시간을 쓴다.
+//  - 벤조(a)피렌(PAHs 기록부): 채취 시간이 4시간 안팎으로 길다 → 5분 단위. 옮긴 뒤 10~15분은 5분마다
+//    (ES 01525.1a 5.2.3 "5 분 단위로 흡입유량을 조사하여 등속흡입이 되도록"), 그 뒤는 한 시간에 다섯 줄쯤, 줄 사이 20분 이하
+//  - 그 밖의 기록부(먼지·금속·수은·유량): 1분 단위. 지점 수별 권장 줄 수(RECOMMENDED_ROWS_PER_POINT)는 그대로 두고,
+//    앞쪽 절반은 짧은 간격으로, 뒤쪽 절반은 그 두 배쯤 되는 간격으로 둔다
 const TIMED_ROWS_BY_SHEET = { pahs: { step: 5, rowsPerHour: 5, maxGapMinutes: 20 } };
-const buildTimedRowSchedule = (pointCount, totalMinutes, rule) => {
-  const { step, rowsPerHour, maxGapMinutes } = rule;
-  const points = Math.max(1, Math.floor(Number(pointCount) || 1));
-  // 지점마다 같은 시간(5분 단위)이 되도록 올림
-  const perPoint = Math.max(step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
-  // 한 지점 안에서의 시각(지점을 옮긴 때부터의 분): 처음에는 5분마다, 그 뒤는 남은 시간을 고르게
-  const denseMinutes = Math.min(perPoint, perPoint >= 60 ? 3 * step : 2 * step);
+const TIMED_ROWS_DEFAULT = { step: 1, rowsPerPoint: RECOMMENDED_ROWS_PER_POINT };
+// rest 분을 count 줄로 나눈다 (step 단위, 남는 시간은 뒤쪽 줄에 붙여 뒤로 갈수록 간격이 같거나 길다)
+const splitRestIntoOffsets = (start, rest, count, step) => {
   const offsets = [];
-  for (let t = step; t <= denseMinutes; t += step) offsets.push(t);
-  const rest = perPoint - denseMinutes;
-  if (rest > 0) {
-    const target = Math.round((perPoint * rowsPerHour) / 60) - offsets.length;
-    const count = Math.min(rest / step, Math.max(1, target, Math.ceil(rest / maxGapMinutes - 1e-9)));
-    const base = Math.floor(rest / count / step) * step;
-    const extra = Math.round((rest - base * count) / step);
-    let t = denseMinutes;
-    // 5분 단위로 맞추고 남는 시간은 뒤쪽 줄에 붙인다 (뒤로 갈수록 간격이 같거나 길다)
-    for (let i = 0; i < count; i += 1) {
-      t += base + (count - i <= extra ? step : 0);
-      offsets.push(t);
+  const base = Math.floor(rest / count / step) * step;
+  const extra = Math.round((rest - base * count) / step);
+  let t = start;
+  for (let i = 0; i < count; i += 1) {
+    t += base + (count - i <= extra ? step : 0);
+    offsets.push(t);
+  }
+  return offsets;
+};
+const buildTimedRowSchedule = (pointCount, totalMinutes, rule) => {
+  const { step } = rule;
+  const points = Math.max(1, Math.floor(Number(pointCount) || 1));
+  const offsets = [];
+  let perPoint;
+  let denseInterval;
+  let denseCount;
+  if (rule.rowsPerPoint) {
+    // 지점당 줄 수가 정해진 기록부
+    const rowsPerPoint = rule.rowsPerPoint[points] || 3;
+    perPoint = Math.max(rowsPerPoint * step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
+    denseCount = Math.ceil(rowsPerPoint / 2);
+    const lateCount = rowsPerPoint - denseCount;
+    // 뒤쪽 간격이 앞쪽의 두 배쯤 되도록 앞쪽 간격을 정한다
+    denseInterval = Math.max(step, Math.floor(perPoint / (denseCount + 2 * lateCount) / step) * step);
+    if (lateCount === 0) denseInterval = perPoint / denseCount;
+    for (let i = 1; i <= denseCount; i += 1) offsets.push(i * denseInterval);
+    if (lateCount > 0) offsets.push(...splitRestIntoOffsets(denseCount * denseInterval, perPoint - denseCount * denseInterval, lateCount, step));
+  } else {
+    // 시간으로 줄 수를 정하는 기록부(벤조(a)피렌)
+    const { rowsPerHour, maxGapMinutes } = rule;
+    perPoint = Math.max(step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
+    denseInterval = step;
+    denseCount = Math.min(perPoint / step, perPoint >= 60 ? 3 : 2);
+    for (let i = 1; i <= denseCount; i += 1) offsets.push(i * step);
+    const rest = perPoint - denseCount * step;
+    if (rest > 0) {
+      const target = Math.round((perPoint * rowsPerHour) / 60) - offsets.length;
+      const count = Math.min(rest / step, Math.max(1, target, Math.ceil(rest / maxGapMinutes - 1e-9)));
+      offsets.push(...splitRestIntoOffsets(denseCount * step, rest, count, step));
     }
   }
   const rows = [];
-  for (let k = 0; k < points; k += 1) offsets.forEach((offset) => rows.push({ time: k * perPoint + offset, point: k + 1 }));
-  return { total: perPoint * points, perPoint, rows, denseMinutes };
+  for (let k = 0; k < points; k += 1) offsets.forEach((offset) => rows.push({ time: Math.round((k * perPoint + offset) * 100) / 100, point: k + 1 }));
+  return { total: perPoint * points, perPoint, rows, denseInterval, denseCount, rowsPerPoint: offsets.length };
 };
 
 // ── 사전 수분량 측정 방법 ──
@@ -6131,9 +6156,7 @@ export default function App() {
   const getSamplingPoints = () => computeSamplingPoints(formData);
 
   // 굴뚝 단면 측정점 그림 (논문 삽화식 흑백 선화): 등면적 원환, 지름선, 정방향 ●, 역방향 ○
-  // 표 생성 계획: 지점 수에 맞는 권장 행 수(지점당)를 정하고, 총 시간을 그 행 수로 나눠 0.5분 단위 간격을 정한다
-  // 총 시간 = 지점 수 × 지점당 행 수 × 행 간격 (모든 지점·행이 같은 시간)
-  // 벤조(a)피렌(PAHs 기록부)은 시간으로: 측정점을 옮긴 직후에는 5분마다, 그 뒤는 띄엄띄엄 (buildTimedRowSchedule)
+  // 표 생성 계획: 지점마다 같은 시간을 쓰고, 측정점을 옮긴 직후에는 촘촘히·그 뒤는 띄엄띄엄 줄을 둔다 (buildTimedRowSchedule)
   const getTableGenerationPlan = () => {
     const spData = getSamplingPoints();
     if (!spData) return null;
@@ -6143,37 +6166,20 @@ export default function App() {
     const requestedTotal = Number.isFinite(requestedRaw) && requestedRaw > 0
       ? requestedRaw
       : (Number.isFinite(planTotal) && planTotal > 0 ? planTotal : DEFAULT_MEASURE_TOTAL_MINUTES);
-    // 시간으로 줄을 만드는 기록부(벤조(a)피렌): 처음에는 촘촘히, 뒤로는 띄엄띄엄
-    const timedRule = TIMED_ROWS_BY_SHEET[selectedSheet];
-    if (timedRule) {
-      const schedule = buildTimedRowSchedule(pointCount, requestedTotal, timedRule);
-      const hours = schedule.total / 60;
-      return {
-        pointCount,
-        requestedTotal,
-        measureRows: schedule.rows.length,
-        adjustedTotal: schedule.total,
-        perPointMinutes: schedule.perPoint,
-        schedule: schedule.rows,
-        denseMinutes: schedule.denseMinutes,
-        rowsPerHour: Math.round((schedule.rows.length / hours) * 10) / 10,
-        byTime: true,
-      };
-    }
-    const rowsPerPoint = RECOMMENDED_ROWS_PER_POINT[pointCount] || 3;
-    const measureRows = pointCount * rowsPerPoint;
-    // 0.5분 단위로 올림: 총 채취시간이 목표보다 짧아지지 않게
-    const intervalMinutes = Math.max(0.5, Math.ceil((requestedTotal / measureRows) * 2 - 1e-9) / 2);
-    const adjustedTotal = Math.round(measureRows * intervalMinutes * 100) / 100;
+    // 측정점을 옮긴 직후에는 촘촘히, 그 뒤는 띄엄띄엄 (기록부 종류에 따라 규칙이 다르다)
+    const schedule = buildTimedRowSchedule(pointCount, requestedTotal, TIMED_ROWS_BY_SHEET[selectedSheet] || TIMED_ROWS_DEFAULT);
     return {
       pointCount,
       requestedTotal,
-      intervalMinutes,
-      rowsPerPoint,
-      measureRows,
-      adjustedTotal,
-      perPointMinutes: Math.round(rowsPerPoint * intervalMinutes * 100) / 100,
-      byTime: false,
+      measureRows: schedule.rows.length,
+      adjustedTotal: schedule.total,
+      perPointMinutes: schedule.perPoint,
+      rowsPerPoint: schedule.rowsPerPoint,
+      schedule: schedule.rows,
+      denseInterval: schedule.denseInterval,
+      denseCount: schedule.denseCount,
+      // 화면에 보여 줄 한 줄 설명
+      summary: `지점을 옮긴 뒤 ${schedule.denseCount}줄은 ${schedule.denseInterval}분마다, 그 뒤는 띄엄띄엄 · ${pointCount}지점 × 지점당 ${schedule.rowsPerPoint}줄(${schedule.perPoint}분) = 총 ${schedule.total}분`,
     };
   };
 
@@ -6185,22 +6191,14 @@ export default function App() {
     }
     const plan = getTableGenerationPlan();
     if (!plan) return;
-    const { pointCount, requestedTotal, intervalMinutes, rowsPerPoint, measureRows, adjustedTotal, byTime, schedule, perPointMinutes, rowsPerHour, denseMinutes } = plan;
+    const { pointCount, requestedTotal, measureRows, adjustedTotal, schedule, perPointMinutes, summary } = plan;
     setFormData(prev => {
       const newPoints = Array.from({ length: pointCount }, (_, i) => prev.points[i] || { id: i + 1, tp: '', sp: '', dp: '', ts: '' });
-      const newMeters = byTime ? createGasMeterRowsBySchedule(schedule) : createGasMeterRowsByPoints(pointCount, measureRows, intervalMinutes, adjustedTotal);
-      return { ...prev, points: newPoints, gasMeters: newMeters };
+      return { ...prev, points: newPoints, gasMeters: createGasMeterRowsBySchedule(schedule) };
     });
     if (silent) return;
-    if (byTime) {
-      const adjusted = adjustedTotal !== requestedTotal ? `\n${requestedTotal}분을 지점마다 같은 시간(${perPointMinutes}분)이 되게 ${adjustedTotal}분으로 조정했습니다.` : '';
-      alert(`측정점을 옮긴 뒤 ${denseMinutes}분은 5분마다, 그 뒤는 띄엄띄엄 ${measureRows}줄을 만들었습니다 (한 시간에 약 ${rowsPerHour}줄).\n측정점 ${pointCount}개 × 지점당 ${perPointMinutes}분 = 총 ${adjustedTotal}분${adjusted}`);
-      return;
-    }
-    const adjustedNote = adjustedTotal !== requestedTotal
-      ? `\n${requestedTotal}분은 ${intervalMinutes}분 간격으로 나누어떨어지지 않아 ${adjustedTotal}분으로 조정했습니다.`
-      : '';
-    alert(`측정점 ${pointCount}개 × 지점당 ${rowsPerPoint}행 × ${intervalMinutes}분 = 총 ${adjustedTotal}분 (시작행 포함 ${measureRows + 1}행)${adjustedNote}`);
+    const adjusted = adjustedTotal !== requestedTotal ? `\n${requestedTotal}분을 지점마다 같은 시간(${perPointMinutes}분)이 되게 ${adjustedTotal}분으로 조정했습니다.` : '';
+    alert(`${summary}\n시작행 포함 ${measureRows + 1}행을 만들었습니다.${adjusted}`);
   };
 
   const getGasComposition = () => {
@@ -12942,12 +12940,8 @@ export default function App() {
                       const changed = plan.adjustedTotal !== plan.requestedTotal;
                       return (
                         <span className={`w-full text-right text-[11px] font-bold ${changed ? 'text-amber-700' : 'text-emerald-700'}`}>
-                          {plan.byTime
-                            ? `지점을 옮긴 뒤 ${plan.denseMinutes}분은 5분마다, 그 뒤는 띄엄띄엄 · ${plan.measureRows}줄 (한 시간에 약 ${plan.rowsPerHour}줄) · ${plan.pointCount}지점 × 지점당 ${plan.perPointMinutes}분 = 총 ${plan.adjustedTotal}분`
-                            : `${plan.pointCount}지점 × 지점당 ${plan.rowsPerPoint}행 × ${plan.intervalMinutes}분 = 총 ${plan.adjustedTotal}분 (지점당 ${plan.perPointMinutes}분)`}
-                          {changed ? (plan.byTime
-                            ? ` · ${plan.requestedTotal}분을 지점마다 같은 시간이 되게 ${plan.adjustedTotal}분으로 조정`
-                            : ` · ${plan.requestedTotal}분은 ${plan.intervalMinutes}분 간격으로 나누어떨어지지 않아 ${plan.adjustedTotal}분으로 조정`) : ''}
+                          {plan.summary}
+                          {changed ? ` · ${plan.requestedTotal}분을 지점마다 같은 시간이 되게 ${plan.adjustedTotal}분으로 조정` : ''}
                         </span>
                       );
                     })()}
