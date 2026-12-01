@@ -2646,8 +2646,13 @@ const OPENED_SAMPLING_LOG_FRESH = IS_POPUP_WINDOW && (() => {
   return params.get('sheet') === 'samplinglog' && !params.get('load');
 })();
 
+// 저장본을 불러와 연 통합시료채취기록부 창
+const OPENED_SAMPLING_LOG_LOADED = IS_POPUP_WINDOW && (() => {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return params.get('sheet') === 'samplinglog' && Boolean(params.get('load'));
+})();
 // 이 창이 켜지는 순간에 다른 통합시료채취기록부 창이 이미 떠 있었는지 (이 창이 잠금을 잡기 전에 물어 둔다)
-const SAMPLING_LOG_OTHER_WINDOW_AT_START = OPENED_SAMPLING_LOG_FRESH ? isSamplingLogWindowOpen().catch(() => false) : Promise.resolve(false);
+const SAMPLING_LOG_OTHER_WINDOW_AT_START = (OPENED_SAMPLING_LOG_FRESH || OPENED_SAMPLING_LOG_LOADED) ? isSamplingLogWindowOpen().catch(() => false) : Promise.resolve(false);
 
 const getSamplingLogDraftStorageKey = (userId) => (
   `${STORAGE_KEYS.samplingLogDraftPrefix}${encodeURIComponent(String(userId || '').trim().toLowerCase())}`
@@ -3729,6 +3734,8 @@ export default function App() {
   const [samplingLogData, setSamplingLogData] = useState(createEmptySamplingLog);
   // 기록부별 별도 창 핸들 (이미 열려 있으면 다시 띄우지 않고 앞으로 가져옴)
   const sheetWindowsRef = useRef({});
+  // 저장본을 불러와 연 창들 (기록부 종류 → 창 목록)
+  const sheetLoadWindowsRef = useRef({});
   // 통합 기록부 임시 저장본이 어느 사용자 키로 로드됐는지 (로드 전에 빈 내용으로 덮어쓰지 않도록)
   const [samplingLogDraftReadyKey, setSamplingLogDraftReadyKey] = useState('');
   const [samplingLogRequestedOnly, setSamplingLogRequestedOnly] = useState(false);
@@ -4190,7 +4197,16 @@ export default function App() {
 
   // ── 통합 시료채취기록부: 창 사이 공유 ──
   // 입력 중인 내용을 사용자별 임시 저장본으로 보관하고, 다른 창(별도 창/메인 창)의 변경을 storage 이벤트로 받아 동기화
-  const samplingLogDraftKey = activeUser && isUserUnlocked ? getSamplingLogDraftStorageKey(activeUser) : '';
+  // 따로 연 창(solo): 다른 통합시료채취기록부 창이 떠 있는데 저장본을 불러와 새로 연 창.
+  // 통합시료채취기록부 창들은 적던 내용(임시본)을 서로 주고받으므로, 그대로 두면 불러온 저장본이 먼저 떠 있던 창의 내용을 덮어쓴다
+  // → 이 창은 임시본을 읽지도 쓰지도 않고, '열려 있는 통합시료채취기록부'로도 치지 않는다 (기록부 저장 시 자동 반영은 먼저 떠 있던 창으로 간다)
+  const [samplingLogSolo, setSamplingLogSolo] = useState(false);
+  const [samplingLogModeReady, setSamplingLogModeReady] = useState(!OPENED_SAMPLING_LOG_LOADED);
+  useEffect(() => {
+    if (!OPENED_SAMPLING_LOG_LOADED) return;
+    SAMPLING_LOG_OTHER_WINDOW_AT_START.then((otherOpen) => { setSamplingLogSolo(Boolean(otherOpen)); setSamplingLogModeReady(true); });
+  }, []);
+  const samplingLogDraftKey = activeUser && isUserUnlocked && samplingLogModeReady && !samplingLogSolo ? getSamplingLogDraftStorageKey(activeUser) : '';
   // 다른 창에서 받아 온 임시본(문자열). 받은 그대로라면 다시 써 보내지 않는다 —
   // 늦게 도착한 옛 이벤트를 받아 놓고 되쓰면 더 새 값을 덮어쓰기 때문
   const samplingLogReceivedRef = useRef('');
@@ -4322,42 +4338,40 @@ export default function App() {
     document.title = title ? `StackPilot - ${title}` : 'StackPilot';
   }, [selectedSheet]);
 
-  // 기록부를 별도 창으로 연다. report가 있으면 그 창이 열리자마자 불러오도록 임시 저장소로 넘긴다.
+  // 기록부를 별도 창으로 연다.
+  //  - report 없음(메뉴를 누름): 그 기록부의 창이 이미 떠 있으면 새로 열지 않고 그 창을 앞으로 가져온다. 창의 내용은 건드리지 않는다
+  //  - report 있음(저장본 불러오기): 언제나 새 창을 열어 거기서 불러온다 (떠 있는 창에 적던 내용을 덮어쓰지 않는다)
   const openSheetWindow = (sheetId, report = null) => {
-    const existing = sheetWindowsRef.current[sheetId];
-    let loadToken = '';
+    const windowName = `stackpilot-${sheetId}`;
+    const baseUrl = `${window.location.pathname}${window.location.search}#sheet=${sheetId}&popup=1`;
+    const blocked = () => alert('새 창을 열 수 없습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도해주세요.');
     if (report) {
-      loadToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const loadToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       try {
         localStorage.setItem(STORAGE_KEYS.pendingReport, JSON.stringify({ token: loadToken, sheetId, report }));
       } catch (error) {
         console.error('리포트 전달 실패:', error);
       }
-    }
-    const windowName = `stackpilot-${sheetId}`;
-    // 데스크톱 앱: 창을 앞으로 가져오는 일은 메인 프로세스에 맡긴다 (화면에서 focus()만 해서는 뒤에 있는 창이 앞으로 안 나온다)
-    const desktopFocus = (url) => {
-      try { return Boolean(window.stackpilotDesktop?.focusSheetWindow && window.stackpilotDesktop.focusSheetWindow(windowName, url)); } catch (error) { console.error(error); return false; }
-    };
-    if (existing && !existing.closed) {
-      try {
-        // 이미 떠 있는 창: 저장본을 불러올 때만 주소를 바꾼다. 메뉴를 또 누른 것이면 창의 내용을 건드리지 않고 앞으로만 가져온다
-        if (loadToken) existing.location.hash = `sheet=${sheetId}&popup=1&load=${loadToken}`;
-        existing.focus();
-        desktopFocus('');
-      } catch (error) {
-        console.error(error);
-      }
+      const popup = window.open(`${baseUrl}&load=${loadToken}`, `${windowName}~${loadToken}`, 'popup=yes,width=1280,height=900');
+      if (!popup) { blocked(); return; }
+      sheetLoadWindowsRef.current[sheetId] = [...(sheetLoadWindowsRef.current[sheetId] || []).filter((win) => win && !win.closed), popup];
+      try { popup.focus(); } catch (error) { console.error(error); }
       return;
     }
-    const url = `${window.location.pathname}${window.location.search}#sheet=${sheetId}&popup=1${loadToken ? `&load=${loadToken}` : ''}`;
-    // 이 창이 모르는 사이에 열린 같은 기록부 창(메뉴 창을 다시 켰거나 다른 창에서 연 것)이 있으면 새로 열지 않고 그 창을 쓴다
-    if (desktopFocus(url)) return;
-    const popup = window.open(url, windowName, 'popup=yes,width=1280,height=900');
-    if (!popup) {
-      alert('새 창을 열 수 없습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도해주세요.');
+    // 데스크톱 앱: 창을 찾아 앞으로 가져오는 일은 메인 프로세스가 한다 (메뉴 창을 다시 켠 뒤에도, 불러와 연 창도 찾는다)
+    try {
+      if (window.stackpilotDesktop?.focusSheetWindow && window.stackpilotDesktop.focusSheetWindow(windowName)) return;
+    } catch (error) { console.error(error); }
+    const loaded = (sheetLoadWindowsRef.current[sheetId] || []).filter((win) => win && !win.closed);
+    sheetLoadWindowsRef.current[sheetId] = loaded;
+    const menuWindow = sheetWindowsRef.current[sheetId];
+    const existing = menuWindow && !menuWindow.closed ? menuWindow : loaded[loaded.length - 1];
+    if (existing) {
+      try { existing.focus(); } catch (error) { console.error(error); }
       return;
     }
+    const popup = window.open(baseUrl, windowName, 'popup=yes,width=1280,height=900');
+    if (!popup) { blocked(); return; }
     sheetWindowsRef.current[sheetId] = popup;
     // 다른 창이 먼저 열어 둔 같은 이름의 창이면 그 창을 다시 쓰므로 앞으로 가져온다
     try { popup.focus(); } catch (error) { console.error(error); }
@@ -4372,7 +4386,7 @@ export default function App() {
   }, []);
   // 별도 창: 주소의 load 토큰과 맞는 리포트가 전달돼 있으면 열리자마자 불러오기
   useEffect(() => {
-    if (!IS_POPUP_WINDOW || !activeUser || !isUserUnlocked) return;
+    if (!IS_POPUP_WINDOW || !activeUser || !isUserUnlocked || !samplingLogModeReady) return;
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const token = params.get('load');
     if (!token) return;
@@ -4383,7 +4397,7 @@ export default function App() {
         localStorage.removeItem(STORAGE_KEYS.pendingReport);
         // 이미 열려 있던 창에 적던 내용이 있으면 덮어쓰기 전에 묻는다 (다른 창에서 이 창으로 불러오기를 보낸 경우)
         if (!unsavedRef.current || window.confirm('이 창에 저장하지 않은 내용이 있습니다.\n불러온 기록부로 바꿀까요?')) {
-          handleLoadSavedReport(parsed.report, true);
+          loadReportIntoThisWindow(parsed.report, true);
         }
       }
     } catch (error) {
@@ -4392,7 +4406,7 @@ export default function App() {
     params.delete('load');
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${params.toString()}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeUser, isUserUnlocked, selectedSheet, hashLoadTick]);
+  }, [activeUser, isUserUnlocked, selectedSheet, hashLoadTick, samplingLogModeReady]);
 
   const buildReportKey = (id, savedAt) => String(id || savedAt || '');
   const getReportKey = (report) => buildReportKey(report?.id, report?.savedAt);
@@ -6019,7 +6033,17 @@ export default function App() {
     }
   };
 
-  const handleLoadSavedReport = (report, silent = false) => {
+  // '불러오기' 단추: 언제나 새 창에서 연다 (지금 떠 있는 창에 적던 내용은 그대로 둔다)
+  const handleLoadSavedReport = (report) => {
+    if (!report || typeof report !== 'object') return;
+    if (!activeUser || !isUserUnlocked) {
+      alert('로그인 후 불러올 수 있습니다.');
+      return;
+    }
+    openSheetWindow(resolveReportSheetId(report), report);
+  };
+  // 저장본을 이 창에 불러온다 (새로 열린 창이 넘겨받은 저장본을 열 때, '이 기록부로 복사'한 것을 열 때)
+  const loadReportIntoThisWindow = (report, silent = false) => {
     if (!report || typeof report !== 'object') return;
     if (!activeUser || !isUserUnlocked) {
       alert('로그인 후 불러올 수 있습니다.');
@@ -7264,7 +7288,7 @@ export default function App() {
   const openCopiedReport = (copiedReport, doneText) => {
     const asked = Boolean(unsavedRef.current);
     if (asked && !window.confirm(`${doneText}\n\n복사한 기록부를 지금 이 창에 열까요?\n(지금 적던 내용 중 저장하지 않은 것은 사라집니다. '취소'를 누르면 저장 목록에만 남습니다.)`)) return;
-    handleLoadSavedReport(copiedReport, true);
+    loadReportIntoThisWindow(copiedReport, true);
     if (!asked) alert(`${doneText}\n복사한 기록부를 열었습니다.`);
   };
   const handleCopySavedReportToCurrentSheet = async (sourceReport) => {
@@ -9439,7 +9463,8 @@ export default function App() {
   const isSamplingLogWindow = selectedSheet === 'samplinglog';
   // 통합시료채취기록부 창이 열려 있다는 표시를 몇 초마다 남긴다: 다른 창에서 기록부를 저장하면 열린 이 창에만 바로 반영한다
   useEffect(() => {
-    if (!isSamplingLogWindow) return undefined;
+    // 따로 연 창(solo)은 '열려 있는 통합시료채취기록부'로 치지 않는다. 창의 방식이 정해지기 전에도 표시하지 않는다
+    if (!isSamplingLogWindow || samplingLogSolo || !samplingLogModeReady) return undefined;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const beat = () => {
       try { localStorage.setItem(STORAGE_KEYS.samplingLogOpen, JSON.stringify({ id, at: Date.now() })); } catch (error) { console.error(error); }
@@ -9467,7 +9492,7 @@ export default function App() {
       if (releaseLock) releaseLock();
       window.clearInterval(timer); window.removeEventListener('pagehide', stop); stop();
     };
-  }, [isSamplingLogWindow]);
+  }, [isSamplingLogWindow, samplingLogSolo, samplingLogModeReady]);
   useEffect(() => {
     if (!isSamplingLogWindow) return;
     setSamplingLogData((log) => {
@@ -11223,6 +11248,12 @@ export default function App() {
     const cellInput = 'w-full p-1 border border-slate-200 rounded text-xs text-center outline-none focus:ring-2 focus:ring-orange-400 bg-white disabled:bg-slate-50 disabled:text-slate-400';
     return (
       <>
+          {samplingLogSolo && (
+            <div role="status" className="sp-volume-note" data-state="short" style={{ marginBottom: 8 }}>
+              <strong>따로 연 창</strong>
+              <span>다른 통합시료채취기록부 창이 떠 있어서, 불러온 저장본을 이 창에 따로 열었습니다. 이 창에 적는 내용은 다른 창과 섞이지 않습니다. (기록부를 저장할 때의 자동 반영은 먼저 떠 있던 창으로 갑니다)</span>
+            </div>
+          )}
 
           <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
