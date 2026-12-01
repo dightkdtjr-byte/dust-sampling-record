@@ -3550,6 +3550,8 @@ export default function App() {
   // 통합 기록부 임시 저장본이 어느 사용자 키로 로드됐는지 (로드 전에 빈 내용으로 덮어쓰지 않도록)
   const [samplingLogDraftReadyKey, setSamplingLogDraftReadyKey] = useState('');
   const [samplingLogRequestedOnly, setSamplingLogRequestedOnly] = useState(false);
+  // 물질별 채취 기록에서 한 일차만 보기: null이면 끔, 0~3이면 그 일차에 의뢰한 줄만
+  const [samplingLogDayOnly, setSamplingLogDayOnly] = useState(null);
   // 측정점 표 자동 생성 옵션: 총 채취시간(분, 비우면 1단계 예상 채취시간 또는 60분), 행 간격(분)
   const [tableTotalMinutes, setTableTotalMinutes] = useState('');
   const [activeUser, setActiveUser] = useState('');
@@ -11167,8 +11169,22 @@ export default function App() {
               <span className="ds-sec-num">4</span>
               물질별 채취 기록 <span className="text-xs font-normal text-slate-500">(의뢰 표시한 물질만 추출)</span>
               <span className="ml-auto flex items-center gap-1">
-                <button type="button" onClick={() => setSamplingLogRequestedOnly(false)} className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${!samplingLogRequestedOnly ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>전체</button>
-                <button type="button" onClick={() => setSamplingLogRequestedOnly(true)} className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${samplingLogRequestedOnly ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>의뢰만 보기 ({logStats.requestedCount})</button>
+                {(() => {
+                  const pill = (active) => `px-2.5 py-1 rounded-full text-[11px] font-bold border ${active ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`;
+                  // 그 일차에 의뢰한 물질 수 (비소 가스상처럼 다른 줄과 한 번에 채취하는 줄은 따로 세지 않는다)
+                  const requestedOfDay = (dayIdx) => SAMPLING_LOG_SUBSTANCES.filter((sub) => !sub.sameAs && log.rows[String(sub.row)]?.requested && Number(log.rows[String(sub.row)].dayIndex) === dayIdx);
+                  // 1·2일차는 늘 보이고, 3·4일차는 날짜를 적었거나 그 일차에 의뢰한 줄이 있을 때만
+                  const dayButtons = log.days.map((day, dayIdx) => dayIdx).filter((dayIdx) => dayIdx < 2 || log.days[dayIdx]?.date || requestedOfDay(dayIdx).length > 0 || samplingLogDayOnly === dayIdx);
+                  return (
+                    <>
+                      <button type="button" onClick={() => { setSamplingLogRequestedOnly(false); setSamplingLogDayOnly(null); }} className={pill(!samplingLogRequestedOnly && samplingLogDayOnly === null)}>전체</button>
+                      <button type="button" onClick={() => { setSamplingLogRequestedOnly(true); setSamplingLogDayOnly(null); }} className={pill(samplingLogRequestedOnly && samplingLogDayOnly === null)}>의뢰만 보기 ({logStats.requestedCount})</button>
+                      {dayButtons.map((dayIdx) => (
+                        <button key={`day-only-${dayIdx}`} type="button" onClick={() => setSamplingLogDayOnly(dayIdx)} className={pill(samplingLogDayOnly === dayIdx)} title={`${dayIdx + 1}일차에 의뢰한 물질만 봅니다`}>{dayIdx + 1}일차만 보기 ({countSpecies(requestedOfDay(dayIdx), log)})</button>
+                      ))}
+                    </>
+                  );
+                })()}
               </span>
             </h2>
             <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
@@ -11204,11 +11220,13 @@ export default function App() {
                 <tbody>
                   {SAMPLING_LOG_GROUPS.map((group) => {
                     const members = SAMPLING_LOG_SUBSTANCES.filter((sub) => group.kinds.includes(sub.kind));
-                    const visible = samplingLogRequestedOnly ? members.filter((sub) => log.rows[String(sub.row)]?.requested) : members;
+                    const visible = samplingLogDayOnly !== null
+                      ? members.filter((sub) => log.rows[String(sub.row)]?.requested && Number(log.rows[String(sub.row)].dayIndex) === samplingLogDayOnly)
+                      : samplingLogRequestedOnly ? members.filter((sub) => log.rows[String(sub.row)]?.requested) : members;
                     // 줄 수가 아니라 물질 수로 센다 (비소 입자상·가스상은 한 물질)
                     const requestedInGroup = countSpecies(members.filter((sub) => log.rows[String(sub.row)]?.requested), log);
                     const speciesInGroup = countSpecies(members);
-                    if (samplingLogRequestedOnly && visible.length === 0) return null;
+                    if ((samplingLogRequestedOnly || samplingLogDayOnly !== null) && visible.length === 0) return null;
                     return (
                       <React.Fragment key={`log-group-${group.id}`}>
                         <tr className={`${SAMPLING_LOG_GROUP_HEADER[group.color]} border-y`}>
@@ -11313,6 +11331,9 @@ export default function App() {
                       </React.Fragment>
                     );
                   })}
+                  {(samplingLogRequestedOnly || samplingLogDayOnly !== null) && !SAMPLING_LOG_SUBSTANCES.some((sub) => log.rows[String(sub.row)]?.requested && (samplingLogDayOnly === null || Number(log.rows[String(sub.row)].dayIndex) === samplingLogDayOnly)) && (
+                    <tr><td colSpan={15} className="p-6 text-center text-xs text-slate-500">{samplingLogDayOnly !== null ? `${samplingLogDayOnly + 1}일차에 의뢰한 물질이 없습니다.` : '의뢰 표시한 물질이 없습니다.'}</td></tr>
+                  )}
                 </tbody>
               </table>
             </StickyScrollX>
