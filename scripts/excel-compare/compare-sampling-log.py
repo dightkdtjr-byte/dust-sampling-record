@@ -43,6 +43,11 @@ for row, kind in kinds.items():
     k = round((float(rd['meterEnd']) - float(rd['meterStart'])) * yd * 100 + 1e-9) / 100
     cmp(f'{r}행 채취유량', ws[f'K{r}'].value, k, 1e-9)
     same(f'{r}행 채취유량이 수식인지', str(wsf[f'K{r}'].value).startswith('='), True)
+    # 가스 샘플러를 쓰지 않는 줄(먼지·금속·수은·VOCs 등)의 온도·압력 칸은 양식에서 회색 → 적지 않으므로 표준 채취량도 빈칸
+    if not kind.startswith('gas'):
+        for col, label in (('L', '온도'), ('M', '압력'), ('N', '게이지압'), ('V', '표준 채취량')):
+            same(f'{r}행 {label}(회색 칸 → 빈칸)', ws[f'{col}{r}'].value, '')
+        continue
     if r >= 14:
         gauge = float(rd['pressureH2O']) / 13.6 if rd['pressureH2O'] else 0
         pa = float(log['days'][rd['dayIndex']]['pressure'])  # 그 줄을 채취한 날의 대기압
