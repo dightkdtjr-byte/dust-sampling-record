@@ -790,6 +790,10 @@ const SAMPLING_LOG_DAY_GROUPS = [
   [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53],
 ];
 const getSamplingLogDayGroup = (rowKey) => SAMPLING_LOG_DAY_GROUPS.find((group) => group.includes(Number(rowKey))) || null;
+// 묶음 안에서 한 줄만 다른 일차로 둘 수 있는 줄: 중금속과 VOCs만.
+// 암모니아(흡수액 2종)와 알데하이드(1~3회차)는 한 물질을 나눠 적은 줄이라 언제나 같은 일차다
+const SAMPLING_LOG_DAY_ALONE_ROWS = new Set([25, 26, 27, 28, 29, 30, 31, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53]);
+const canSamplingLogDayAlone = (rowKey) => SAMPLING_LOG_DAY_ALONE_ROWS.has(Number(rowKey));
 const getSamplingLogRowsOfSpecies = (sub) => SAMPLING_LOG_SUBSTANCES.filter((item) => getSubstanceSpeciesKey(item) === getSubstanceSpeciesKey(sub));
 
 // 다른 줄과 한 번에 채취하는 줄(비소 가스상 → 비소 입자상): 일차·시각·가스미터 값·온도·압력이 늘 같다
@@ -901,7 +905,7 @@ const sanitizeSamplingLog = (value) => {
         if (field === 'requested' || field === 'dayIndex' || field === 'dayAlone' || field === 'speciesSel' || field === 'collector') return;
         if (src[field] !== undefined) row[field] = text(src[field]);
       });
-      row.dayAlone = src.dayAlone === true;
+      row.dayAlone = src.dayAlone === true && canSamplingLogDayAlone(item.row);
       // 비소(가스상)의 흡입속도에는 예전에 기본값 1이 들어 있었다 → 뺐으므로 예전 저장본의 1도 비운다
       if (item.row === 33 && row.suctionRate === '1') row.suctionRate = '';
       if (Array.isArray(item.collectors) && item.collectors.includes(src.collector)) row.collector = src.collector;
@@ -916,6 +920,7 @@ const sanitizeSamplingLog = (value) => {
   // '따로' 표시가 생기기 전의 저장본: 묶음 안에서 일차가 다른 줄이 있으면, 다수와 다른 줄을 '따로'로 본다 (적어 둔 일차를 그대로 지킨다)
   SAMPLING_LOG_DAY_GROUPS.forEach((group) => {
     const keys = group.map(String);
+    if (!canSamplingLogDayAlone(group[0])) return;
     if (keys.some((k) => srcRows[k] && srcRows[k].dayAlone !== undefined)) return;
     const requested = keys.filter((k) => next.rows[k]?.requested);
     if (requested.length < 2) return;
@@ -9430,6 +9435,7 @@ export default function App() {
       return { ...prev, rows };
     }
     if (key === 'dayAlone') {
+      if (!canSamplingLogDayAlone(rowKey)) return prev;
       // 이 줄만 다른 일차로 두기 / 다시 묶음을 따르기 (다시 따를 때는 묶음의 일차로 돌아간다)
       const rows = { ...prev.rows, [rowKey]: { ...prev.rows[rowKey], dayAlone: Boolean(value) } };
       if (!value) {
@@ -11342,8 +11348,8 @@ export default function App() {
                                   <select value={row.dayIndex} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'dayIndex', parseInt(e.target.value, 10))} className={`${cellInput} min-w-0`}>
                                     {log.days.map((day, idx) => <option key={idx} value={idx}>{idx + 1}일차{day.date ? ` (${day.date.slice(5)})` : ''}</option>)}
                                   </select>
-                                  {/* 일차를 같이 쓰는 묶음의 줄: 이 줄만 다른 일차로 둘 수 있다 */}
-                                  {on && getSamplingLogDayGroup(sub.row) && (
+                                  {/* 중금속·VOCs 묶음의 줄: 이 줄만 다른 일차로 둘 수 있다 (암모니아·알데하이드는 언제나 같은 일차라 단추가 없다) */}
+                                  {on && canSamplingLogDayAlone(sub.row) && (
                                     <button type="button" onClick={() => updateSamplingLogRow(String(sub.row), 'dayAlone', !row.dayAlone)} aria-pressed={Boolean(row.dayAlone)}
                                       title={row.dayAlone ? '이 줄만 다른 일차로 두는 중입니다. 다시 누르면 묶음의 일차를 따릅니다.' : '누르면 이 줄만 다른 일차로 둘 수 있습니다. (누르지 않으면 묶음의 의뢰한 줄이 모두 같이 바뀝니다)'}
                                       className={`shrink-0 px-1.5 py-1 rounded border text-[10px] font-bold whitespace-nowrap ${row.dayAlone ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-500 border-slate-300 hover:bg-slate-50'}`}>따로</button>
