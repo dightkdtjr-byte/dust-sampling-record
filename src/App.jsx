@@ -836,6 +836,8 @@ const SAMPLING_LOG_KIND_LABEL = {
 const createEmptySamplingLogRow = (substance) => ({
   requested: false,
   dayIndex: 0,
+  // 일차를 같이 쓰는 묶음(중금속·암모니아·알데하이드·VOCs) 안에서 이 줄만 다른 일차로 둘지
+  dayAlone: false,
   start: '', end: '', meterStart: '', meterEnd: '', temp: '', pressureH2O: '',
   suctionRate: substance.suctionRate || '',
   targetVolume: substance.targetVolume || '',
@@ -895,9 +897,10 @@ const sanitizeSamplingLog = (value) => {
       const di = parseInt(src.dayIndex, 10);
       row.dayIndex = Number.isFinite(di) && di >= 0 && di < 4 ? di : 0;
       Object.keys(row).forEach((field) => {
-        if (field === 'requested' || field === 'dayIndex' || field === 'speciesSel' || field === 'collector') return;
+        if (field === 'requested' || field === 'dayIndex' || field === 'dayAlone' || field === 'speciesSel' || field === 'collector') return;
         if (src[field] !== undefined) row[field] = text(src[field]);
       });
+      row.dayAlone = src.dayAlone === true;
       // 비소(가스상)의 흡입속도에는 예전에 기본값 1이 들어 있었다 → 뺐으므로 예전 저장본의 1도 비운다
       if (item.row === 33 && row.suctionRate === '1') row.suctionRate = '';
       if (Array.isArray(item.collectors) && item.collectors.includes(src.collector)) row.collector = src.collector;
@@ -909,6 +912,18 @@ const sanitizeSamplingLog = (value) => {
     return [key, row];
   }));
   next.rows = syncSamplingLogLinkedRows(next.rows);
+  // '따로' 표시가 생기기 전의 저장본: 묶음 안에서 일차가 다른 줄이 있으면, 다수와 다른 줄을 '따로'로 본다 (적어 둔 일차를 그대로 지킨다)
+  SAMPLING_LOG_DAY_GROUPS.forEach((group) => {
+    const keys = group.map(String);
+    if (keys.some((k) => srcRows[k] && srcRows[k].dayAlone !== undefined)) return;
+    const requested = keys.filter((k) => next.rows[k]?.requested);
+    if (requested.length < 2) return;
+    const counts = new Map();
+    requested.forEach((k) => counts.set(next.rows[k].dayIndex, (counts.get(next.rows[k].dayIndex) || 0) + 1));
+    if (counts.size < 2) return;
+    const main = [...counts.entries()].sort((x, y) => y[1] - x[1])[0][0];
+    requested.forEach((k) => { if (next.rows[k].dayIndex !== main) next.rows[k] = { ...next.rows[k], dayAlone: true }; });
+  });
   return next;
 };
 
@@ -9394,11 +9409,21 @@ export default function App() {
       const keys = sub ? getSamplingLogRowsOfSpecies(sub).map((item) => String(item.row)) : [String(rowKey)];
       const rows = { ...prev.rows };
       keys.forEach((k) => { rows[k] = { ...rows[k], [key]: value }; });
-      // 새로 의뢰 표시한 줄은, 일차를 같이 쓰는 묶음에 이미 의뢰한 줄이 있으면 그 일차를 따른다
+      // 새로 의뢰 표시한 줄은, 일차를 같이 쓰는 묶음에 이미 의뢰한 줄이 있으면 그 일차를 따른다 ('따로' 둔 줄은 기준으로 삼지 않는다)
       if (key === 'requested' && value) {
         const dayGroup = getSamplingLogDayGroup(rowKey);
-        const mate = dayGroup ? dayGroup.map(String).find((k) => !keys.includes(k) && prev.rows[k]?.requested) : null;
-        if (mate) keys.forEach((k) => { rows[k] = { ...rows[k], dayIndex: prev.rows[mate].dayIndex }; });
+        const mate = dayGroup ? dayGroup.map(String).find((k) => !keys.includes(k) && prev.rows[k]?.requested && !prev.rows[k]?.dayAlone) : null;
+        keys.forEach((k) => { rows[k] = { ...rows[k], dayAlone: false, ...(mate ? { dayIndex: prev.rows[mate].dayIndex } : {}) }; });
+      }
+      return { ...prev, rows };
+    }
+    if (key === 'dayAlone') {
+      // 이 줄만 다른 일차로 두기 / 다시 묶음을 따르기 (다시 따를 때는 묶음의 일차로 돌아간다)
+      const rows = { ...prev.rows, [rowKey]: { ...prev.rows[rowKey], dayAlone: Boolean(value) } };
+      if (!value) {
+        const dayGroup = getSamplingLogDayGroup(rowKey);
+        const mate = dayGroup ? dayGroup.map(String).find((k) => k !== String(rowKey) && prev.rows[k]?.requested && !prev.rows[k]?.dayAlone) : null;
+        if (mate) rows[rowKey] = { ...rows[rowKey], dayIndex: prev.rows[mate].dayIndex };
       }
       return { ...prev, rows };
     }
@@ -9406,10 +9431,11 @@ export default function App() {
       // 한 번에 채취하는 줄(비소 입자상·가스상)은 일차·시각·가스미터 값·온도·압력을 함께 바꾼다
       const rows = { ...prev.rows };
       getSamplingLogLinkedRowKeys(rowKey).forEach((k) => { rows[k] = { ...rows[k], [key]: value }; });
-      // 일차를 같이 쓰는 묶음(중금속, 암모니아, 알데하이드, VOCs): 의뢰 표시한 줄은 모두 같은 일차로
-      if (key === 'dayIndex') {
+      // 일차를 같이 쓰는 묶음(중금속, 암모니아, 알데하이드, VOCs): 의뢰 표시한 줄은 모두 같은 일차로.
+      // '따로' 둔 줄은 제 일차만 바뀌고, 묶음이 바뀔 때도 따라가지 않는다
+      if (key === 'dayIndex' && !prev.rows[rowKey]?.dayAlone) {
         const dayGroup = getSamplingLogDayGroup(rowKey);
-        if (dayGroup) dayGroup.map(String).forEach((k) => { if (rows[k]?.requested) rows[k] = { ...rows[k], dayIndex: value }; });
+        if (dayGroup) dayGroup.map(String).forEach((k) => { if (rows[k]?.requested && !rows[k]?.dayAlone) rows[k] = { ...rows[k], dayIndex: value }; });
       }
       return { ...prev, rows };
     }
@@ -11173,8 +11199,9 @@ export default function App() {
                   const pill = (active) => `px-2.5 py-1 rounded-full text-[11px] font-bold border ${active ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`;
                   // 그 일차에 의뢰한 물질 수 (비소 가스상처럼 다른 줄과 한 번에 채취하는 줄은 따로 세지 않는다)
                   const requestedOfDay = (dayIdx) => SAMPLING_LOG_SUBSTANCES.filter((sub) => !sub.sameAs && log.rows[String(sub.row)]?.requested && Number(log.rows[String(sub.row)].dayIndex) === dayIdx);
-                  // 1·2일차는 늘 보이고, 3·4일차는 날짜를 적었거나 그 일차에 의뢰한 줄이 있을 때만
-                  const dayButtons = log.days.map((day, dayIdx) => dayIdx).filter((dayIdx) => dayIdx < 2 || log.days[dayIdx]?.date || requestedOfDay(dayIdx).length > 0 || samplingLogDayOnly === dayIdx);
+                  // 쓰는 일차(날짜를 적었거나 그 일차에 의뢰한 줄이 있는 일차)가 둘 이상일 때만 일차별 단추를 보여 준다
+                  const usedDays = log.days.map((day, dayIdx) => dayIdx).filter((dayIdx) => log.days[dayIdx]?.date || requestedOfDay(dayIdx).length > 0);
+                  const dayButtons = log.days.map((day, dayIdx) => dayIdx).filter((dayIdx) => (usedDays.length >= 2 && usedDays.includes(dayIdx)) || samplingLogDayOnly === dayIdx);
                   return (
                     <>
                       <button type="button" onClick={() => { setSamplingLogRequestedOnly(false); setSamplingLogDayOnly(null); }} className={pill(!samplingLogRequestedOnly && samplingLogDayOnly === null)}>전체</button>
@@ -11202,7 +11229,7 @@ export default function App() {
                   <tr className="bg-slate-800 text-white">
                     <th className="sp-pin-0 bg-slate-800 p-2 border border-slate-700 w-10">의뢰</th>
                     <th className="sp-pin-1 bg-slate-800 p-2 border border-slate-700 text-left min-w-[190px]">물질명</th>
-                    <th className="p-2 border border-slate-700 min-w-[96px]">일차</th>
+                    <th className="p-2 border border-slate-700 min-w-[168px]">일차</th>
                     <th className="p-2 border border-slate-700">시작</th>
                     <th className="p-2 border border-slate-700">종료</th>
                     <th className="p-2 border border-slate-700 min-w-[104px]">시작값</th>
@@ -11299,9 +11326,17 @@ export default function App() {
                                 </div>
                               </td>
                               <td className="p-1 border border-slate-200">
-                                <select value={row.dayIndex} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'dayIndex', parseInt(e.target.value, 10))} className={cellInput}>
-                                  {log.days.map((day, idx) => <option key={idx} value={idx}>{idx + 1}일차{day.date ? ` (${day.date.slice(5)})` : ''}</option>)}
-                                </select>
+                                <div className="flex items-center gap-1">
+                                  <select value={row.dayIndex} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'dayIndex', parseInt(e.target.value, 10))} className={`${cellInput} min-w-0`}>
+                                    {log.days.map((day, idx) => <option key={idx} value={idx}>{idx + 1}일차{day.date ? ` (${day.date.slice(5)})` : ''}</option>)}
+                                  </select>
+                                  {/* 일차를 같이 쓰는 묶음의 줄: 이 줄만 다른 일차로 둘 수 있다 */}
+                                  {on && getSamplingLogDayGroup(sub.row) && (
+                                    <button type="button" onClick={() => updateSamplingLogRow(String(sub.row), 'dayAlone', !row.dayAlone)} aria-pressed={Boolean(row.dayAlone)}
+                                      title={row.dayAlone ? '이 줄만 다른 일차로 두는 중입니다. 다시 누르면 묶음의 일차를 따릅니다.' : '누르면 이 줄만 다른 일차로 둘 수 있습니다. (누르지 않으면 묶음의 의뢰한 줄이 모두 같이 바뀝니다)'}
+                                      className={`shrink-0 px-1.5 py-1 rounded border text-[10px] font-bold whitespace-nowrap ${row.dayAlone ? 'bg-orange-600 text-white border-orange-700' : 'bg-white text-slate-500 border-slate-300 hover:bg-slate-50'}`}>따로</button>
+                                  )}
+                                </div>
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
