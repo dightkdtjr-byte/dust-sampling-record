@@ -1126,3 +1126,7 @@ html:has(.ds-actionbar) { scroll-padding-bottom: 84px; }
 .ds-page.ds-page .ds-ledger-status.is-ok strong, .ds-page.ds-page .ds-ledger-status.is-ok .ds-ledger-status-note { color: var(--ds-ok); border-color: var(--ds-ok); }
 .ds-page.ds-page .ds-iso-band { background: var(--ds-ok); }
 @media (prefers-reduced-motion: reduce) { .ds-page.ds-page button { transition: none; } }
+
+/* 숫자 칸의 위·아래 화살표(값을 0.1씩 바꾸는 단추)를 없앤다: 잘못 눌려 생기는 오타를 막는다 (방향키·휠은 main.jsx에서 막는다) */
+input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none !important; appearance: none !important; margin: 0 !important; display: none !important; }
+input[type="number"] { -moz-appearance: textfield !important; appearance: textfield !important; }
