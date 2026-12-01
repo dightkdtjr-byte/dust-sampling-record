@@ -716,6 +716,8 @@ const samplingLogSpeciesName = (sub, row) => {
   return `${picked[0]}${suffix}`;
 };
 
+// 종 고르기 칸에 쓰는 짧은 이름 (물질명 칸이 길어지지 않게)
+const SAMPLING_LOG_SPECIES_SHORT = { 포름알데하이드: '포름', 아세트알데하이드: '아세트' };
 // 물질 표 그룹 (표시용): 입자상 / 가스상 / 현장측정 / VOCs·기타
 const SAMPLING_LOG_GROUPS = [
   { id: 'particle', title: '입자상 물질', note: '여과지 포집 · 입자 샘플러', kinds: ['particle'], color: 'emerald' },
@@ -1328,6 +1330,8 @@ const SKYLINE_FLYER_CSS = `
 .sp-pin-table .sp-pin-1 { left: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #94a3b8, inset 0 -1px 0 #e2e8f0, 4px 0 6px -4px rgba(15, 23, 42, 0.45); }
 .sp-pin-table thead .sp-pin-0, .sp-pin-table thead .sp-pin-1 { z-index: 6; }
 .sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
+.ds-page .sp-log-table thead th { white-space: normal; line-height: 1.25; }
+.sp-log-table thead .sp-th-unit { display: block; font-size: 9.5px; font-weight: 500; opacity: 0.75; }
 /* 막대가 어느 컴퓨터에서나 또렷이 보이게 직접 그린다 (스크롤 막대를 숨기는 환경에서도 보인다) */
 .sp-sticky-scroll-x::-webkit-scrollbar { height: 16px; }
 .sp-sticky-scroll-x::-webkit-scrollbar-track { background: #e2e8f0; }
@@ -11307,24 +11311,25 @@ export default function App() {
               ))}
             </div>
             <StickyScrollX className="overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200">
-              <table className="sp-pin-table sp-log-table w-full text-[11px] text-center border-collapse min-w-[1400px]">
+              {/* 칸 너비는 기본 창 크기(1280)에서 의뢰~목표까지 한 화면에 들어오게 맞췄다 (소요·검사기간·시료번호는 옆으로 밀어서 본다) */}
+              <table className="sp-pin-table sp-log-table w-full text-[11px] text-center border-collapse min-w-[1100px]">
                 <thead className="sticky z-10" style={{ top: 'var(--sp-pin-top, 0px)' }}>
                   <tr className="bg-slate-800 text-white">
                     <th className="sp-pin-0 bg-slate-800 p-2 border border-slate-700 w-10">의뢰</th>
-                    <th className="sp-pin-1 bg-slate-800 p-2 border border-slate-700 text-left min-w-[190px]">물질명</th>
-                    <th className="p-2 border border-slate-700 min-w-[168px]">일차</th>
-                    <th className="p-2 border border-slate-700">시작</th>
-                    <th className="p-2 border border-slate-700">종료</th>
-                    <th className="p-2 border border-slate-700 min-w-[104px]">시작값</th>
-                    <th className="p-2 border border-slate-700 min-w-[104px]">종료값</th>
-                    <th className="p-2 border border-slate-700 bg-orange-700 min-w-[80px]">채취유량(L)</th>
-                    <th className="p-2 border border-slate-700 min-w-[64px]">온도(℃)</th>
-                    <th className="p-2 border border-slate-700 min-w-[72px]">압력(mmH2O)</th>
-                    <th className="p-2 border border-slate-700 min-w-[70px]">흡입속도</th>
-                    <th className="p-2 border border-slate-700 min-w-[70px]">목표(L)</th>
-                    <th className="p-2 border border-slate-700 min-w-[70px]">소요(min)</th>
-                    <th className="p-2 border border-slate-700 min-w-[80px]">검사기간</th>
-                    <th className="p-2 border border-slate-700">시료번호</th>
+                    <th className="sp-pin-1 bg-slate-800 p-2 border border-slate-700 text-left min-w-[150px]">물질명</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[166px]">일차</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[132px]">시작</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[132px]">종료</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[78px]">시작값</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[78px]">종료값</th>
+                    <th className="px-1 py-2 border border-slate-700 bg-orange-700 min-w-[64px]">채취유량<span className="sp-th-unit">(L)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[54px]">온도<span className="sp-th-unit">(℃)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[60px]">압력<span className="sp-th-unit">(mmH2O)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[60px]">흡입속도</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[60px]">목표<span className="sp-th-unit">(L)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[60px]">소요<span className="sp-th-unit">(min)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[70px]">검사기간</th>
+                    <th className="px-1 py-2 border border-slate-700">시료번호</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -11367,12 +11372,31 @@ export default function App() {
                                 <div className="flex items-center gap-1.5">
                                   <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : (sub.species || sub.name)}</span>
                                   {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
-                                  {Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row && (
-                                    <span className="inline-flex items-center gap-2 ml-1">
+                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`}>{sub.code}</span>
+                                  {on && (
+                                    <span className={`w-2 h-2 rounded-full ${timeDone ? 'bg-emerald-500' : 'bg-amber-400'}`} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} />
+                                  )}
+                                </div>
+                                {/* 채취 기구를 고르는 물질(VOCs 등)도 이름 아랫줄에서 고른다 */}
+                                  {Array.isArray(sub.collectors) && (
+                                    <select
+                                      value={row.collector || sub.collectorDefault || sub.collectors[0]}
+                                      disabled={!on}
+                                      onChange={(e) => updateSamplingLogRow(String(sub.row), 'collector', e.target.value)}
+                                      title="채취 기구"
+                                      aria-label={`${sub.name} 채취 기구`}
+                                      className="mt-0.5 block px-1 py-0.5 border border-slate-300 rounded text-[10px] font-semibold bg-white disabled:bg-slate-50 disabled:text-slate-400"
+                                    >
+                                      {sub.collectors.map((name) => <option key={name} value={name}>{SAMPLING_LOG_COLLECTOR_LABEL[name] || name}</option>)}
+                                    </select>
+                                  )}
+                                {/* 두 종이 묶인 물질(알데하이드): 어느 종을 의뢰하는지는 이름 아랫줄에서 고른다 (이름 칸이 길어지지 않게 짧은 이름으로) */}
+                                {Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row && (
+                                    <span className="mt-0.5 flex items-center gap-2">
                                       {sub.options.map((opt) => {
                                         const picked = Array.isArray(row.speciesSel) ? row.speciesSel.includes(opt) : true;
                                         return (
-                                          <label key={opt} className={`inline-flex items-center gap-1 text-[10px] font-semibold ${on ? 'text-slate-700' : 'text-slate-400'}`}>
+                                          <label key={opt} title={opt} className={`inline-flex items-center gap-1 text-[10px] font-semibold ${on ? 'text-slate-700' : 'text-slate-400'}`}>
                                             <input
                                               type="checkbox"
                                               checked={on && picked}
@@ -11384,29 +11408,12 @@ export default function App() {
                                               }}
                                               className="w-3.5 h-3.5"
                                             />
-                                            {opt}
+                                            {SAMPLING_LOG_SPECIES_SHORT[opt] || opt}
                                           </label>
                                         );
                                       })}
                                     </span>
-                                  )}
-                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`}>{sub.code}</span>
-                                  {Array.isArray(sub.collectors) && (
-                                    <select
-                                      value={row.collector || sub.collectorDefault || sub.collectors[0]}
-                                      disabled={!on}
-                                      onChange={(e) => updateSamplingLogRow(String(sub.row), 'collector', e.target.value)}
-                                      title="채취 기구"
-                                      aria-label={`${sub.name} 채취 기구`}
-                                      className="ml-1 px-1 py-0.5 border border-slate-300 rounded text-[10px] font-semibold bg-white disabled:bg-slate-50 disabled:text-slate-400"
-                                    >
-                                      {sub.collectors.map((name) => <option key={name} value={name}>{SAMPLING_LOG_COLLECTOR_LABEL[name] || name}</option>)}
-                                    </select>
-                                  )}
-                                  {on && (
-                                    <span className={`w-2 h-2 rounded-full ${timeDone ? 'bg-emerald-500' : 'bg-amber-400'}`} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} />
-                                  )}
-                                </div>
+                                )}
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
@@ -11423,13 +11430,13 @@ export default function App() {
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <input type="time" value={row.start} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'start', e.target.value)} className={`${cellInput} min-w-0`} />
+                                  <input type="time" value={row.start} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'start', e.target.value)} className={`${cellInput} min-w-0`} style={{ width: '84px' }} />
                                   <button type="button" disabled={!on} className={NOW_BUTTON_CLASS} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'start', nowClock()); }}>지금</button>
                                 </div>
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <input type="time" value={row.end} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'end', e.target.value)} className={`${cellInput} min-w-0`} />
+                                  <input type="time" value={row.end} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'end', e.target.value)} className={`${cellInput} min-w-0`} style={{ width: '84px' }} />
                                   <button type="button" disabled={!on} className={NOW_BUTTON_CLASS} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'end', nowClock()); }}>지금</button>
                                 </div>
                               </td>
