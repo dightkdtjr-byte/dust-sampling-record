@@ -43,6 +43,7 @@ const isAppUrl = (url) => (
   url.startsWith(`${APP_SCHEME}://`) || (DEV_SERVER_URL && url.startsWith(DEV_SERVER_URL))
 );
 
+let mainWindow = null;
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -55,6 +56,8 @@ function createWindow() {
     webPreferences: WEB_PREFERENCES,
   });
   attachWindowBehaviors(win);
+  mainWindow = win;
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
 
   if (DEV_SERVER_URL) {
     win.loadURL(DEV_SERVER_URL);
@@ -236,7 +239,21 @@ ipcMain.on('desktop:refocus', (event) => {
   event.sender.focus();
 });
 
+// 프로그램이 켜져 있을 때 또 실행하면 새로 켜지 않고, 이미 떠 있는 창을 앞으로 가져온다
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) app.quit();
+app.on('second-instance', () => {
+  const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed());
+  // 첫 창(메뉴 창)을 먼저, 없으면 떠 있는 아무 창
+  const win = windows.find((item) => item === mainWindow) || windows[0];
+  if (!win) { if (app.isReady()) createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
+
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   Menu.setApplicationMenu(null);
   registerAppProtocol();
 

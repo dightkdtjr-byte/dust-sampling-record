@@ -1002,6 +1002,27 @@ const buildSamplingLogSampleNo = (log, substance) => {
   return [mmdd, log.siteAbbr, log.stackName, substance.code, substance.suffix || '1'].map((v) => String(v || '').trim()).join('-');
 };
 
+// 표준 채취량(SL): 엑셀 V열과 같은 식 — 채취유량(소수 둘째) × 273/(273+온도) × (채취한 날의 대기압 + 게이지압)/760.
+// 온도를 적지 않은 줄, 대기압이 없는 날은 계산하지 않는다 (NaN)
+const calcSamplingLogStdVolume = (log, substance) => {
+  const row = log?.rows?.[String(substance.row)];
+  if (!row) return NaN;
+  const volume = calcSamplingLogVolume(log, substance);
+  const temp = parseFloat(row.temp);
+  if (!Number.isFinite(volume) || !Number.isFinite(temp)) return NaN;
+  const dayPa = parseFloat(log.days?.[row.dayIndex]?.pressure);
+  const pa = Number.isFinite(dayPa) ? dayPa : parseFloat(log.days?.[0]?.pressure);
+  if (!Number.isFinite(pa)) return NaN;
+  const h2o = parseFloat(row.pressureH2O);
+  const gauge = Number.isFinite(h2o) ? h2o / 13.6 : 0;
+  return (Math.round(volume * 100) / 100) * (273 / (273 + temp)) * ((pa + gauge) / 760);
+};
+// 목표 채취량 칸의 글자에서 채워야 할 양(L)을 뽑는다: '20' → 20, '1~10' → 1(범위의 아래쪽), 글자만 있으면 NaN
+const parseSamplingLogTarget = (value) => {
+  const m = /-?\d+(?:\.\d+)?/.exec(String(value ?? '').replace(/,/g, ''));
+  return m ? parseFloat(m[0]) : NaN;
+};
+
 // 채취유량(L): 입자/가스 샘플러는 (종료값-시작값)×Yd, 음압상자 등은 종료값-시작값
 const calcSamplingLogVolume = (log, substance) => {
   const row = log.rows[String(substance.row)];
@@ -1405,6 +1426,14 @@ const SKYLINE_FLYER_CSS = `
 .sp-pin-table .sp-pin-0 { left: 0; width: var(--sp-pin-w, 40px); min-width: var(--sp-pin-w, 40px); max-width: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #e2e8f0, inset 0 -1px 0 #e2e8f0; }
 .sp-pin-table .sp-pin-1 { left: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #94a3b8, inset 0 -1px 0 #e2e8f0, 4px 0 6px -4px rgba(15, 23, 42, 0.45); }
 .sp-pin-table thead .sp-pin-0, .sp-pin-table thead .sp-pin-1 { z-index: 6; }
+/* 표준 채취량이 목표에 닿았는지 알리는 줄 */
+.sp-volume-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid; font-size: 12px; line-height: 1.4; }
+.sp-volume-note strong { font-weight: 800; white-space: nowrap; }
+.sp-volume-note[data-state="ok"] { background-color: #ecfdf5 !important; border-color: #6ee7b7; color: #065f46; }
+.sp-volume-note[data-state="short"] { background-color: #fef2f2 !important; border-color: #fca5a5; color: #991b1b; }
+.sp-log-std { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.sp-log-std[data-state="ok"] { color: #047857; }
+.sp-log-std[data-state="short"] { color: #b91c1c; }
 /* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
 .sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
 html body .ds-page .sp-log-table tbody td.sp-skip > input:not([type="checkbox"]), html body .ds-page .sp-log-table tbody td.sp-skip > input:disabled:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { background-color: transparent !important; background-image: none !important; border-color: transparent !important; box-shadow: none !important; color: #404040; }
@@ -4395,6 +4424,8 @@ export default function App() {
       const sheetId = resolveReportSheetId(data);
       if (sheetId === 'samplinglog') return '통합시료채취기록부';
       if (sheetId === 'flow') return `유속 ${data.avgVelocity || '-'} m/s · 건조유량 ${data.dryFlowRate || '-'} Sm³/hr`;
+      // 실측·보정 농도는 먼지 기록부에만 있는 값이다 (금속·수은·벤조(a)피렌은 등속흡인율만)
+      if (sheetId !== 'dust') return `등속 ${data.isokineticRate || '-'}%`;
       return `등속 ${data.isokineticRate || '-'}% · 실측 ${data.actualConcentration || '-'} · 보정 ${data.correctedConcentration || '-'}`;
     };
     const exportOne = async (data) => {
@@ -6665,6 +6696,17 @@ export default function App() {
     const v = getRawVmStd();
     return v > 0 ? v.toFixed(2) : '-';
   };
+  // 표준 채취량(SL, 표준상태로 환산한 건조가스량)이 목표 채취량에 닿았는지. 계산할 값이 아직 없으면 null
+  const getTargetVolumeStatus = () => {
+    if (isFlowSheet) return null;
+    const target = parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet);
+    const std = getRawVmStd();
+    if (!(target > 0) || !(std > 0)) return null;
+    const short = Math.max(0, target - std);
+    return { target, std, reached: std >= target, short, text: std >= target
+      ? `표준 채취량 ${std.toFixed(1)} SL — 목표 ${target} SL을 채웠습니다`
+      : `표준 채취량 ${std.toFixed(1)} SL — 목표 ${target} SL까지 ${short.toFixed(1)} SL 부족합니다` };
+  };
   const calcVmStdSm3 = () => {
     const v = getRawVmStd();
     return v > 0 ? (v / 1000).toFixed(3) : '-';
@@ -7166,7 +7208,11 @@ export default function App() {
       setActiveUserReports(nextReports);
       const synced = await syncSamplingLogFromSavedReport(result).catch((error) => { console.error('통합시료채취기록부 반영 실패:', error); return false; });
       unsavedRef.current = false;
-      if (!silent) alert(`[${displayUserNameWithFallback}] 기록부를 저장했습니다.${synced ? '\n통합시료채취기록부에도 반영했습니다.' : ''}`);
+      if (!silent) {
+        const volumeStatus = getTargetVolumeStatus();
+        const volumeNote = volumeStatus && !volumeStatus.reached ? `\n\n※ ${volumeStatus.text}. (표준상태 환산 기준)` : '';
+        alert(`[${displayUserNameWithFallback}] 기록부를 저장했습니다.${synced ? '\n통합시료채취기록부에도 반영했습니다.' : ''}${volumeNote}`);
+      }
       return true;
     } catch (error) {
       console.error(error);
@@ -7194,6 +7240,13 @@ export default function App() {
     };
   };
 
+  // 복사해 저장한 기록부를 이 창에 바로 연다. 적던 내용이 저장되지 않았으면 먼저 묻는다
+  const openCopiedReport = (copiedReport, doneText) => {
+    const asked = Boolean(unsavedRef.current);
+    if (asked && !window.confirm(`${doneText}\n\n복사한 기록부를 지금 이 창에 열까요?\n(지금 적던 내용 중 저장하지 않은 것은 사라집니다. '취소'를 누르면 저장 목록에만 남습니다.)`)) return;
+    handleLoadSavedReport(copiedReport, true);
+    if (!asked) alert(`${doneText}\n복사한 기록부를 열었습니다.`);
+  };
   const handleCopySavedReportToCurrentSheet = async (sourceReport) => {
     if (!activeUser) {
       alert('먼저 아이디/비밀번호로 로그인해주세요.');
@@ -7218,7 +7271,7 @@ export default function App() {
     try {
       await persistReportsEncrypted(activeUser, nextReports);
       setActiveUserReports(nextReports);
-      alert(`${sourceTitle} 리포트를 ${targetTitle}로 복사 저장했습니다.`);
+      openCopiedReport(copiedReport, `${sourceTitle} 리포트를 ${targetTitle}로 복사 저장했습니다.`);
     } catch (error) {
       console.error(error);
       alert('리포트 복사 저장 중 오류가 발생했습니다.');
@@ -7262,7 +7315,9 @@ export default function App() {
       setActiveUserReports(nextReports);
       setSheetCheckedReportKeys([]);
       setMenuCheckedReportKeys((prev) => prev.filter((key) => !selectedSet.has(key)));
-      alert(`선택 리포트 ${copiedReports.length}건을 ${targetTitle}로 복사 저장했습니다.`);
+      // 한 건이면 복사한 기록부를 바로 연다. 여러 건이면 목록에서 골라 열도록 알리기만 한다
+      if (copiedReports.length === 1) openCopiedReport(copiedReports[0], `선택 리포트 1건을 ${targetTitle}로 복사 저장했습니다.`);
+      else alert(`선택 리포트 ${copiedReports.length}건을 ${targetTitle}로 복사 저장했습니다.\n아래 저장 목록에서 '불러오기'로 열 수 있습니다.`);
     } catch (error) {
       console.error(error);
       alert('선택 리포트 복사 저장 중 오류가 발생했습니다.');
@@ -8240,6 +8295,8 @@ export default function App() {
 
       const recordSheet = '기록지(수분량자동측정기)';
       const filterNumber = String(sourceData.filterId || '').trim() || `${layout.filterPrefix}-1`;
+      // 여과지 번호 칸(J13)에는 통합시료채취기록부의 시료번호를 적는다 (여과지 번호를 직접 적었으면 그 값). 측정번호 칸(C9)은 그대로
+      const filterPaperNumber = String(sourceData.filterId || '').trim() || getSamplingLogSampleNoForReport(exportSheetId, sourceData) || filterNumber;
       const pitotSerial = String(sourceData.pitotInfo || '').trim();
 
       // 표지
@@ -8693,7 +8750,7 @@ export default function App() {
       // 유량 기록부: 유속은 측정점(예비조사 표)의 평균 동압으로 계산한다 (프로그램 화면과 같게; 양식은 기록표의 동압을 보았다)
       if (exportSheetId === 'flow') addUpdate('계산식', 'E35', { formula: '노즐산정!J15' });
       addUpdate(recordSheet, 'C9', filterNumber);
-      addUpdate(recordSheet, 'J13', filterNumber);
+      addUpdate(recordSheet, 'J13', filterPaperNumber);
       addUpdate(recordSheet, 'B14', sourceData.standardO2 ? toNumber(sourceData.standardO2) : null);
       // 사각 굴뚝: 단면적은 깊이 × 폭 (양식은 원형 π/4·D²)
       if (leakPositionCells) addUpdate(recordSheet, 'G12', { formula: `'${positionSheetNameOf(layout)}'!${leakPositionCells.area}` });
@@ -11433,6 +11490,8 @@ export default function App() {
                           const row = log.rows[String(sub.row)];
                           const on = row.requested;
                           const volume = calcSamplingLogVolume(logForCalc, sub);
+                          const stdVolume = calcSamplingLogStdVolume(logForCalc, sub);
+                          const targetNeed = parseSamplingLogTarget(row.targetVolume);
                           const isMeter = sub.kind === 'particle' || sub.kind === 'gas' || sub.kind === 'box' || sub.kind === 'plain';
                           // 엑셀 양식에서 회색으로 칠해 둔 칸 = 적지 않아도 되는 칸 → 화면에서도 회색으로 보인다 (값을 적을 수는 있다)
                           //  - 가스미터 온도·압력: 가스 샘플러(흡수액)로 채취하는 줄만 적는다. 먼지·금속·수은·VOCs·분석기 줄은 회색
@@ -11518,7 +11577,16 @@ export default function App() {
                               </td>
                               <td className={skipTd(!isMeter)}><input type="number" step="0.01" value={row.meterStart} disabled={!on || !isMeter} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterStart', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
                               <td className={skipTd(!isMeter)}><input type="number" step="0.01" value={row.meterEnd} disabled={!on || !isMeter} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterEnd', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
-                              <td className={`${skipTd(!isMeter)} font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? volume.toFixed(2) : '-'}</td>
+                              <td className={`${skipTd(!isMeter)} font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>
+                                {on && Number.isFinite(volume) ? volume.toFixed(2) : '-'}
+                                {/* 표준상태로 환산한 채취량이 목표 채취량에 닿았는지 (엑셀 V열과 같은 값) */}
+                                {on && Number.isFinite(stdVolume) && (
+                                  <span className="sp-log-std" data-state={Number.isFinite(targetNeed) && stdVolume < targetNeed ? 'short' : 'ok'}
+                                    title={`표준 채취량(표준상태 환산) ${stdVolume.toFixed(2)} SL${Number.isFinite(targetNeed) ? ` · 목표 ${targetNeed} L` : ''}`}>
+                                    {Number.isFinite(targetNeed) && stdVolume < targetNeed ? `표준 ${stdVolume.toFixed(1)} · ${(targetNeed - stdVolume).toFixed(1)} 부족` : `표준 ${stdVolume.toFixed(1)}`}
+                                  </span>
+                                )}
+                              </td>
                               <td className={skipTd(!usesGasMeter)}><input type="number" step="0.1" value={row.temp} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'temp', e.target.value)} className={cellInput} {...skipProps(!usesGasMeter)} /></td>
                               <td className={skipTd(!usesGasMeter)}><input type="number" step="0.1" value={row.pressureH2O} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'pressureH2O', e.target.value)} className={cellInput} {...skipProps(!usesGasMeter)} /></td>
                               <td className={skipTd(!isMeter)}><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
@@ -11576,6 +11644,26 @@ export default function App() {
   };
 
   // 통합시료채취기록부(다른 창에서 적고 있는 것 포함)에 적어 둔 값을 지금 기록부로 옮긴다
+  // 이 기록부와 짝이 되는 통합시료채취기록부(사업장·배출구가 같은 것)의 시료번호. 없으면 빈 글자.
+  // 지금 적고 있는 통합기록부를 먼저 보고, 없으면 저장해 둔 통합기록부를 최근 것부터 본다. 채취일이 같은 것을 먼저 고른다
+  const getSamplingLogSampleNoForReport = (sheetId, data) => {
+    const rowKeys = SHEET_TO_LOG_ROWS[sheetId];
+    if (!rowKeys || !data) return '';
+    const company = normalizeSiteName(data.company); const stack = normalizeSiteName(data.location);
+    if (!company) return '';
+    const saved = (activeUserReports || [])
+      .filter((report) => report && report.samplingLog && resolveReportSheetId(report) === 'samplinglog')
+      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))
+      .map((report) => report.samplingLog);
+    const matches = [samplingLogData, ...saved].map((raw) => { try { return sanitizeSamplingLog(raw); } catch { return null; } })
+      .filter((log) => log && normalizeSiteName(log.company) === company && normalizeSiteName(log.stackName) === stack)
+      .map((log) => {
+        const sub = rowKeys.map((r) => SAMPLING_LOG_SUBSTANCES.find((item) => item.row === r)).find((item) => item && log.rows[String(item.row)]?.requested);
+        return sub ? { no: buildSamplingLogSampleNo(log, sub), date: log.days[log.rows[String(sub.row)].dayIndex]?.date || '' } : null;
+      }).filter((item) => item && item.no);
+    const date = String(data.date || '').trim();
+    return (matches.find((item) => date && item.date === date) || matches[0] || { no: '' }).no;
+  };
   const importSamplingLogToSheet = () => {
     const sheetId = selectedSheet || 'dust';
     const log = sanitizeSamplingLog(samplingLogData);
@@ -13006,6 +13094,16 @@ export default function App() {
                   </div>
               </div>
               
+              {(() => {
+                const st = getTargetVolumeStatus();
+                if (!st) return null;
+                return (
+                  <div role="status" className="sp-volume-note mb-2" data-state={st.reached ? 'ok' : 'short'}>
+                    <strong>{st.reached ? '목표 채취량 채움' : '목표 채취량 부족'}</strong>
+                    <span>{st.text} (표준상태 환산 기준)</span>
+                  </div>
+                );
+              })()}
               <StickyScrollX className="overflow-x-auto border border-slate-300 rounded-xl shadow-sm">
                 <table className={`sp-pin-table fill-drag-table w-full text-xs text-center ${isFlowSheet ? 'min-w-[560px]' : 'min-w-[900px]'}`} style={{ '--sp-pin-w': '44px' }}>
                   <thead className="bg-slate-100 text-slate-700 border-b border-slate-300 sticky z-10" style={{ top: 'var(--sp-pin-top, 0px)' }}>
@@ -13243,7 +13341,8 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
                 <div className="lg:col-span-2 grid grid-cols-3 gap-4 border border-slate-200 p-4 rounded-xl bg-slate-50 h-fit">
                   <div><label className="block text-xs font-bold text-slate-700 mb-1">여과지 번호</label>
-                    <input type="text" name="filterId" value={formData.filterId} onChange={handleChange} className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none" /></div>
+                    <input type="text" name="filterId" value={formData.filterId} onChange={handleChange} placeholder={getSamplingLogSampleNoForReport(selectedSheet || 'dust', formData)} className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none" />
+                    <p className="mt-1 text-[10px] text-slate-500 leading-snug">비워 두면 엑셀의 여과지 번호 칸에 통합시료채취기록부의 시료번호가 들어갑니다.</p></div>
                   <div><label className="block text-xs font-bold text-slate-700 mb-1">채취 전 무게 (mg)</label>
                     <input type="number" step="0.0001" name="filterInitial" value={formData.filterInitial} onChange={handleChange} placeholder="0.0000" className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none" /></div>
                   <div><label className="block text-xs font-bold text-slate-700 mb-1">채취 후 무게 (mg)</label>
@@ -13261,13 +13360,15 @@ export default function App() {
               const finalRate = calcIsokineticRate(true);
               const finalRateNum = parseFloat(finalRate);
               const rateState = !Number.isFinite(finalRateNum) ? 'none' : (finalRateNum >= 90 && finalRateNum <= 110 ? 'ok' : 'out');
+              const volumeStatus = getTargetVolumeStatus();
               const items = [
                 { label: '표준 습가스 유량', sym: 'Qsw', value: gasFlowRates.wet, unit: 'Sm³/hr' },
                 { label: '표준 건조가스 유량', sym: 'Qs', value: gasFlowRates.dry, unit: 'Sm³/hr' },
                 { label: '배출가스 유속', sym: 'Vs', value: calcFinalGasVelocity(), unit: 'm/s' },
                 ...(isDustSheet ? [
                   { label: '실측 먼지 농도', sym: 'C', value: calcDustConcentrations().actualC, unit: 'mg/Sm³' },
-                  { label: formData.standardO2 ? 'O₂ 보정 농도' : 'O₂ 보정 농도 (보정 제외)', sym: 'Cc', value: calcDustConcentrations().correctedC, unit: 'mg/Sm³', strong: true },
+                  // 표준산소농도를 적지 않았으면 보정하지 않으므로 보정 농도 칸을 두지 않는다 (예전에는 '보정 제외'라고 적고 실측과 같은 값을 보였다)
+                  ...(String(formData.standardO2 ?? '').trim() ? [{ label: 'O₂ 보정 농도', sym: 'Cc', value: calcDustConcentrations().correctedC, unit: 'mg/Sm³', strong: true }] : []),
                 ] : []),
               ];
               return (
@@ -13278,6 +13379,12 @@ export default function App() {
                       <span className={`ds-ledger-status is-${rateState}`}>
                         등속흡인율 <strong>{Number.isFinite(finalRateNum) ? `${finalRate}%` : '-'}</strong>
                         <span className="ds-ledger-status-note">{rateState === 'ok' ? '90~110% 적합' : rateState === 'out' ? '90~110% 밖' : '기록표 입력 전'}</span>
+                      </span>
+                    )}
+                    {volumeStatus && (
+                      <span className={`ds-ledger-status is-${volumeStatus.reached ? 'ok' : 'out'}`}>
+                        표준 채취량 <strong>{volumeStatus.std.toFixed(1)} SL</strong>
+                        <span className="ds-ledger-status-note">{volumeStatus.reached ? `목표 ${volumeStatus.target} SL 채움` : `목표 ${volumeStatus.target} SL까지 ${volumeStatus.short.toFixed(1)} SL 부족`}</span>
                       </span>
                     )}
                   </div>
@@ -13341,7 +13448,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 ${isFlowSheet ? 'md:grid-cols-1' : 'md:grid-cols-4'} gap-3 mb-4`}>
+          <div className={`grid grid-cols-1 ${isFlowSheet ? 'md:grid-cols-1' : isDustSheet ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-3 mb-4`}>
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
               <p className="text-[11px] text-slate-500 font-bold">저장 건수</p>
               <p className="text-2xl font-black text-slate-900">{savedData.length}</p>
@@ -13355,10 +13462,12 @@ export default function App() {
               <p className="text-[11px] text-red-600 font-bold">등속 부적합</p>
               <p className="text-2xl font-black text-red-600">{savedFailCount}</p>
             </div>
+            {isDustSheet && (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
               <p className="text-[11px] text-slate-500 font-bold">평균 실측농도</p>
               <p className="text-2xl font-black text-slate-900">{savedAvgActualC}</p>
             </div>
+            )}
             </>)}
           </div>
 
