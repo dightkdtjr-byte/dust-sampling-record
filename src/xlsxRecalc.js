@@ -104,6 +104,10 @@ const shiftFormula = (formula, dRow, dCol) => {
 
 const isErr = (v) => v instanceof FormulaError || (v && typeof v === 'object' && typeof v.error === 'string' && v.error.startsWith('#'));
 const errText = (v) => (v instanceof FormulaError ? v.error : (v && v.error) || '#VALUE!');
+// 엑셀이 아는 에러값. 계산 도구가 내는 '#ERROR!'(모르는 함수·내부 오류) 같은 것은 엑셀에 없는 값이라,
+// 파일에 에러 칸(t="e")으로 적으면 엑셀이 "내용에 문제가 있습니다 … 복구된 레코드: 셀 정보"를 띄운다
+const EXCEL_ERRORS = new Set(['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A']);
+const isExcelErr = (v) => isErr(v) && EXCEL_ERRORS.has(errText(v));
 
 // AGGREGATE(15=SMALL / 14=LARGE / 4=MAX / 5=MIN / 9=SUM / 1=AVERAGE, 옵션 6=에러 무시, 배열, k)
 const flatten = (value) => {
@@ -346,13 +350,16 @@ export async function recalcWorkbookCaches(zip, { today = new Date() } = {}) {
     const position = { sheet: sheetName, row, col };
     let deps = [];
     try { deps = depParser.parse(cell.expr, position, true) || []; } catch { deps = []; }
+    // 참조하는 칸 가운데 계산하지 못한 칸이 있는지 (있으면 이 칸의 에러도 믿을 수 없다)
+    let depFailed = false;
+    const noteDep = (r) => { if (r && typeof r === 'object' && r.failed) depFailed = true; };
     for (const dep of deps) {
       const depSheet = dep.sheet || sheetName;
       if (!books.has(depSheet)) continue;
       if (dep.from) {
         const lastRow = Math.min(dep.to.row, maxRow.get(depSheet) || 0);
-        for (let r = dep.from.row; r <= lastRow; r++) for (let c = dep.from.col; c <= dep.to.col; c++) evalCell(depSheet, r, c);
-      } else evalCell(depSheet, dep.row, dep.col);
+        for (let r = dep.from.row; r <= lastRow; r++) for (let c = dep.from.col; c <= dep.to.col; c++) noteDep(evalCell(depSheet, r, c));
+      } else noteDep(evalCell(depSheet, dep.row, dep.col));
     }
     let expr = cell.expr;
     // AGGREGATE(함수, 옵션, 배열식, k): 배열식을 행마다 계산해 결과 값으로 바꿔 넣는다 (계산 도구가 배열식을 못 푼다)
@@ -376,8 +383,10 @@ export async function recalcWorkbookCaches(zip, { today = new Date() } = {}) {
       // 엑셀: 빈 칸을 가리키는 수식의 결과는 빈칸이 아니라 0 (그래서 =A1 결과는 ""와 같지 않다)
       if (result === null || result === undefined) result = 0;
     } catch (error) {
-      result = isErr(error) ? error : { error: '#VALUE!', failed: true };
+      result = isExcelErr(error) ? error : { error: '#VALUE!', failed: true };
     }
+    // 엑셀에 없는 에러값, 또는 계산하지 못한 칸에서 번진 에러 → 계산값을 적지 않는다 (엑셀이 열 때 계산한다)
+    if (isErr(result) && !result.failed && (!isExcelErr(result) || depFailed)) result = { error: '#VALUE!', failed: true };
     state.set(key, { result });
     return result;
   };
@@ -433,6 +442,21 @@ export async function recalcWorkbookCaches(zip, { today = new Date() } = {}) {
       MAX: (...params) => { const n = numbersFrom(params); return n.length ? Math.max(...n) : 0; },
       MIN: (...params) => { const n = numbersFrom(params); return n.length ? Math.min(...n) : 0; },
       COUNTA: (...params) => params.reduce((sum, param) => sum + argValues(param).values.filter((v) => v !== null && v !== undefined).length, 0),
+      // SUBSTITUTE(글, 찾을 글, 바꿀 글, [몇 번째]): 계산 도구에 없는 함수.
+      // 통합시료채취기록부의 채취유량 수식이 고른 샘플러 이름("입자샘플러1")에서 번호를 뽑을 때 쓴다
+      SUBSTITUTE: (text, oldText, newText, instance) => {
+        const vals = [text, oldText, newText].map(scalar);
+        const bad = vals.find(isErr); if (bad) return bad;
+        const [src, from, to] = vals.map((v) => (v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)));
+        if (from === '') return src;
+        if (instance === undefined || instance === null || instance.omitted) return src.split(from).join(to);
+        const n0 = scalar(instance); if (isErr(n0)) return n0;
+        const n = Math.trunc(Number(n0));
+        if (!Number.isFinite(n) || n < 1) return FormulaError.VALUE;
+        let at = -1;
+        for (let i = 0; i < n; i += 1) { at = src.indexOf(from, at + 1); if (at < 0) return src; }
+        return src.slice(0, at) + to + src.slice(at + from.length);
+      },
       MATCH: (lookup, array, type) => {
         const want = scalar(lookup);
         if (isErr(want)) return want;
@@ -505,7 +529,10 @@ export async function recalcWorkbookCaches(zip, { today = new Date() } = {}) {
       if (result && result.failed) { failed += 1; return `<c${cleanAttrs}>${fPart[0]}</c>`; }
       computed += 1;
       if (result === null || result === undefined) return `<c${cleanAttrs}>${fPart[0]}<v>0</v></c>`;
-      if (isErr(result)) return `<c${cleanAttrs} t="e">${fPart[0]}<v>${encodeXml(errText(result))}</v></c>`;
+      if (isErr(result)) {
+        if (!isExcelErr(result)) { computed -= 1; failed += 1; return `<c${cleanAttrs}>${fPart[0]}</c>`; }
+        return `<c${cleanAttrs} t="e">${fPart[0]}<v>${encodeXml(errText(result))}</v></c>`;
+      }
       if (typeof result === 'boolean') return `<c${cleanAttrs} t="b">${fPart[0]}<v>${result ? 1 : 0}</v></c>`;
       if (typeof result === 'number') {
         if (!Number.isFinite(result)) return `<c${cleanAttrs} t="e">${fPart[0]}<v>#NUM!</v></c>`;

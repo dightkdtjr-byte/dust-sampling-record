@@ -9,7 +9,11 @@ const r = (lo, hi, dec) => (lo + rnd() * (hi - lo)).toFixed(dec);
 const ROWS = { 13: 'particle', 17: 'gas', 18: 'gas', 19: 'gas', 20: 'gas', 21: 'gas', 23: 'gas', 24: 'gas-liquid', 25: 'particle', 31: 'particle', 32: 'particle', 33: 'particle', 34: 'particle', 35: 'gas', 36: 'gas', 37: 'gas', 38: 'gas', 40: 'thc', 41: 'plain', 42: 'box', 43: 'box', 53: 'box', 57: 'box', 58: 'box' };
 const log = {
   company: '견본산업(주)', industry: '폐기물 소각', facility: '소각로 1호기', stackName: 'S1', siteAbbr: 'GB',
-  particleSamplerId: '', particleSamplerYd: '0.991', particleSamplerYdManual: true, gasSamplerId: '', gasSamplerYd: '1.0127', gasSamplerYdManual: true,
+  // PICK=1: 등록된 샘플러를 골라 추출한다 (채취유량 수식이 표에서 Yd를 찾는 경우: INDEX·MATCH·SUBSTITUTE).
+  // 그 밖에는 Yd를 직접 적은 경우 (수식에 Yd 숫자가 들어간다)
+  ...(process.env.PICK === '1'
+    ? { particleSamplerId: 3, particleSamplerYd: '1.0078', gasSamplerId: 2, gasSamplerYd: '1.0036' }
+    : { particleSamplerId: '', particleSamplerYd: '0.991', particleSamplerYdManual: true, gasSamplerId: '', gasSamplerYd: '1.0127', gasSamplerYdManual: true }),
   days: [{ date: '2026-11-20', weather: '맑음', temp: '14.5', humidity: '48', pressure: '758.3', windDir: '북서', windSpeed: '2.4' },
     { date: '2026-11-21', weather: '흐림', temp: '11.2', humidity: '61', pressure: '761.9', windDir: '서', windSpeed: '3.1' }],
   rows: {},

@@ -75,5 +75,34 @@ for sheet in wv.worksheets[1:]:
 errs = [f'{s.title}!{c.coordinate}={c.value}' for s in wv.worksheets for rw in s.iter_rows() for c in rw if isinstance(c.value, str) and c.value[:1] == '#' and c.value[1:4] in ('VAL', 'DIV', 'REF', 'NAM', 'N/A', 'NUM', 'NUL')]
 n += 1
 if errs: bad += 1; print('  오류 칸:', errs[:10])
+# 프로그램이 파일에 미리 적어 둔 계산값(엑셀이 다시 계산하기 전에 보이는 값)이 다시 계산한 값과 같아야 한다.
+# 계산하지 못해 비워 둔 칸이 없어야 하고, 엑셀에 없는 에러값(#ERROR! 등)이 적혀 있으면 엑셀이 파일을 "복구"한다
+import re, zipfile
+wc = openpyxl.load_workbook(f'{d}/samplinglog.xlsx', data_only=True)
+norm = lambda x: None if blank(x) else x
+pre = miss = 0
+for sf, sc, sl in zip(wf.worksheets, wc.worksheets, wv.worksheets):
+    for rw in sf.iter_rows():
+        for c in rw:
+            if not (isinstance(c.value, str) and c.value.startswith('=')): continue
+            a, b = norm(sc[c.coordinate].value), norm(sl[c.coordinate].value)
+            pre += 1; n += 1
+            if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool): ok = abs(a - b) <= 1e-9 * max(1, abs(b))
+            else: ok = a == b
+            if not ok:
+                bad += 1; miss += 1
+                if miss <= 12: print(f'  미리 적은 값 불일치 {sf.title}!{c.coordinate}: 프로그램 {a!r} / 다시 계산 {b!r}')
+z = zipfile.ZipFile(f'{d}/samplinglog.xlsx')
+okerr = {'#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A'}
+for name in sorted(x for x in z.namelist() if re.match(r'xl/worksheets/sheet\d+\.xml$', x)):
+    x = z.read(name).decode('utf8')
+    for m in re.finditer(r'<c\b([^>]*?)(?:/>|>(.*?)</c>)', x, re.S):
+        at, body = m.group(1), m.group(2) or ''
+        ref = re.search(r'\br="([A-Z]+\d+)"', at).group(1)
+        v = re.search(r'<v>(.*?)</v>', body, re.S)
+        n += 1
+        if re.search(r'\bt="e"', at) and (not v or v.group(1) not in okerr): bad += 1; print(f'  엑셀에 없는 에러값 {name}!{ref}: {v.group(1) if v else None!r}')
+        elif '<f' in body and not v: bad += 1; print(f'  계산값이 비어 있는 수식 칸 {name}!{ref}')
+print(f'  (미리 적은 계산값 {pre}칸 대조)')
 print(f'통합시료채취기록부: {n}항목 중 불일치 {bad}')
 sys.exit(1 if bad else 0)

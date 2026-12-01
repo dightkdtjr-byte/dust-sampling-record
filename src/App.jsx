@@ -1405,6 +1405,10 @@ const SKYLINE_FLYER_CSS = `
 .sp-pin-table .sp-pin-0 { left: 0; width: var(--sp-pin-w, 40px); min-width: var(--sp-pin-w, 40px); max-width: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #e2e8f0, inset 0 -1px 0 #e2e8f0; }
 .sp-pin-table .sp-pin-1 { left: var(--sp-pin-w, 40px); box-shadow: inset -1px 0 0 #94a3b8, inset 0 -1px 0 #e2e8f0, 4px 0 6px -4px rgba(15, 23, 42, 0.45); }
 .sp-pin-table thead .sp-pin-0, .sp-pin-table thead .sp-pin-1 { z-index: 6; }
+/* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
+.sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
+html body .ds-page .sp-log-table tbody td.sp-skip > input:not([type="checkbox"]), html body .ds-page .sp-log-table tbody td.sp-skip > input:disabled:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { background-color: transparent !important; background-image: none !important; border-color: transparent !important; box-shadow: none !important; color: #404040; }
+.sp-skip-chip { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background-color: #d4d4d4; border: 1px solid #a3a3a3; vertical-align: -1px; }
 .sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
 /* 막대가 어느 컴퓨터에서나 또렷이 보이게 직접 그린다 (스크롤 막대를 숨기는 환경에서도 보인다) */
 .sp-sticky-scroll-x::-webkit-scrollbar { height: 16px; }
@@ -10052,8 +10056,12 @@ export default function App() {
         await tidyWorkbook(zip, {
           onePageSheets: 'all',
           // 숫자 열은 자릿수를 하나로: 가스미터·채취유량 소수 둘째, 온도·게이지압(mmH2O) 소수 첫째, 압력(mmHg) 소수 둘째
+          // 테두리는 양식에 그어 둔 그대로 둔다 (borders: false). 표 테두리 정리는 맞닿은 표를 한 덩어리로 보아서,
+          // 본표와 오른쪽 표(시설약자·사용 샘플러·공정시험기준)가 붙어 있는 이 양식에서는 굵은 선
+          // (사용 샘플러 칸 아래, 본표 오른쪽 가장자리, 가스·중금속 묶음 사이, 머리줄 위)을 가는 선으로 바꿔 버렸다
           rules: (name) => (name === inputSheet
             ? {
+                borders: false,
                 rowHeights: { ...rowsAt(13, 58, 17.25), ...Object.fromEntries([...longNameRows].map(([r, lines]) => [r, lines * 14 + 6])) },
                 wrap: [...longNameRows.keys()].map((r) => `B${r}`),
                 // 시료번호는 길어서 칸에 다 보이게 글자를 줄인다
@@ -10065,6 +10073,7 @@ export default function App() {
                 center: ['E6:M9'],
               }
             : {
+                borders: false,
                 numberFormats: [{ range: 'F12:H57', code: '0.00' }, { range: 'I12:J57', code: '0.0' }, { range: 'K12:K57', code: '0.00' }],
               }),
         });
@@ -11369,6 +11378,10 @@ export default function App() {
                   {item.text}
                 </span>
               ))}
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <span className="sp-skip-chip" aria-hidden="true" />
+                회색 칸 = 엑셀 양식에서도 회색인 칸 (적지 않아도 됨)
+              </span>
             </div>
             <StickyScrollX className="overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200">
               <table className="sp-pin-table sp-log-table w-full text-[11px] text-center border-collapse min-w-[1400px]">
@@ -11421,6 +11434,12 @@ export default function App() {
                           const on = row.requested;
                           const volume = calcSamplingLogVolume(logForCalc, sub);
                           const isMeter = sub.kind === 'particle' || sub.kind === 'gas' || sub.kind === 'box' || sub.kind === 'plain';
+                          // 엑셀 양식에서 회색으로 칠해 둔 칸 = 적지 않아도 되는 칸 → 화면에서도 회색으로 보인다 (값을 적을 수는 있다)
+                          //  - 가스미터 온도·압력: 가스 샘플러(흡수액)로 채취하는 줄만 적는다. 먼지·금속·수은·VOCs·분석기 줄은 회색
+                          //  - 분석기로 현장측정하는 줄(황산화물·질소산화물·일산화탄소·총탄화수소): 가스미터 값·채취유량·흡입속도·목표도 회색
+                          const usesGasMeter = sub.kind === 'gas' || (Array.isArray(sub.collectors) && (row.collector || sub.collectorDefault || sub.collectors[0]) === '흡수액');
+                          const skipTd = (skip) => `p-1 border border-slate-200${skip ? ' sp-skip' : ''}`;
+                          const skipProps = (skip) => (skip ? { tabIndex: -1, title: '엑셀 양식에서 회색인 칸입니다. 적지 않아도 됩니다.' } : {});
                           const timeDone = on && row.start && row.end;
                           return (
                             <tr key={`log-row-${sub.row}`} className={on ? 'bg-orange-50/60' : 'text-slate-500'}>
@@ -11497,13 +11516,13 @@ export default function App() {
                                   <button type="button" disabled={!on} className={NOW_BUTTON_CLASS} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'end', nowClock()); }}>지금</button>
                                 </div>
                               </td>
-                              <td className="p-1 border border-slate-200"><input type="number" step="0.01" value={row.meterStart} disabled={!on || !isMeter} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterStart', e.target.value)} className={cellInput} /></td>
-                              <td className="p-1 border border-slate-200"><input type="number" step="0.01" value={row.meterEnd} disabled={!on || !isMeter} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterEnd', e.target.value)} className={cellInput} /></td>
-                              <td className={`p-1 border border-slate-200 font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? volume.toFixed(2) : '-'}</td>
-                              <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.temp} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'temp', e.target.value)} className={cellInput} /></td>
-                              <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.pressureH2O} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'pressureH2O', e.target.value)} className={cellInput} /></td>
-                              <td className="p-1 border border-slate-200"><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={cellInput} /></td>
-                              <td className="p-1 border border-slate-200"><input type="text" value={row.targetVolume} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'targetVolume', e.target.value)} className={cellInput} /></td>
+                              <td className={skipTd(!isMeter)}><input type="number" step="0.01" value={row.meterStart} disabled={!on || !isMeter} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterStart', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
+                              <td className={skipTd(!isMeter)}><input type="number" step="0.01" value={row.meterEnd} disabled={!on || !isMeter} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterEnd', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
+                              <td className={`${skipTd(!isMeter)} font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? volume.toFixed(2) : '-'}</td>
+                              <td className={skipTd(!usesGasMeter)}><input type="number" step="0.1" value={row.temp} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'temp', e.target.value)} className={cellInput} {...skipProps(!usesGasMeter)} /></td>
+                              <td className={skipTd(!usesGasMeter)}><input type="number" step="0.1" value={row.pressureH2O} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'pressureH2O', e.target.value)} className={cellInput} {...skipProps(!usesGasMeter)} /></td>
+                              <td className={skipTd(!isMeter)}><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
+                              <td className={skipTd(!isMeter)}><input type="text" value={row.targetVolume} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'targetVolume', e.target.value)} className={cellInput} {...skipProps(!isMeter)} /></td>
                               <td className="p-1 border border-slate-200"><input type="text" value={row.duration} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'duration', e.target.value)} className={cellInput} /></td>
                               <td className="p-1 border border-slate-200"><input type="text" value={row.testPeriod} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'testPeriod', e.target.value)} className={cellInput} /></td>
                               <td className="p-1 border border-slate-200 text-[10px] font-mono text-slate-600 whitespace-nowrap">{on ? buildSamplingLogSampleNo(log, sub) : ''}</td>
