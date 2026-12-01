@@ -538,7 +538,7 @@ const getSamplingLogCollectorPlan = (substance, collector) => {
   if (!name || (Array.isArray(substance?.noPlanFor) && substance.noPlanFor.includes(name))) return { suctionRate: '', targetVolume: '' };
   return SAMPLING_LOG_COLLECTOR_PLAN[name] || { suctionRate: '', targetVolume: '' };
 };
-// 약어 색의 뜻 (물질 표 위 범례)
+// 약어 색의 뜻 (약어에 마우스를 올리면 보이는 설명)
 const SAMPLING_LOG_BADGE_LEGEND = [
   { kind: 'particle', code: 'P', text: '입자 샘플러 (여과지)' },
   { kind: 'gas', code: 'HCl', text: '가스 샘플러 (흡수액)' },
@@ -1422,7 +1422,6 @@ html body .ds-page .sp-log-table select[title="채취 기구"] { width: auto !im
 html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border-color: #cbd5e1 !important; color: #94a3b8; box-shadow: none !important; cursor: not-allowed; }
 /* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
 .sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
-.sp-skip-chip { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background-color: #d4d4d4; border: 1px solid #a3a3a3; vertical-align: -1px; }
 .sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
 /* 막대가 어느 컴퓨터에서나 또렷이 보이게 직접 그린다 (스크롤 막대를 숨기는 환경에서도 보인다) */
 .sp-sticky-scroll-x::-webkit-scrollbar { height: 16px; }
@@ -11473,19 +11472,7 @@ export default function App() {
                 })()}
               </span>
             </h2>
-            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-              <span className="font-bold text-slate-700">약어 색 = 채취 방법</span>
-              {SAMPLING_LOG_BADGE_LEGEND.map((item) => (
-                <span key={item.kind} className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[item.kind]}`}>{item.code}</span>
-                  {item.text}
-                </span>
-              ))}
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <span className="sp-skip-chip" aria-hidden="true" />
-                회색 칸 = 엑셀 양식에서도 회색인 칸 (적지 않음)
-              </span>
-            </div>
+            {/* 약어 색(채취 방법)·회색 칸의 뜻은 표 위에 따로 적지 않고, 약어나 회색 칸에 마우스를 올리면 보인다 */}
             <StickyScrollX className="overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200">
               <table className="sp-pin-table sp-log-table w-full text-[11px] text-center border-collapse min-w-[1400px]">
                 <thead className="sticky z-10" style={{ top: 'var(--sp-pin-top, 0px)' }}>
@@ -11575,7 +11562,7 @@ export default function App() {
                                       })}
                                     </span>
                                   )}
-                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`}>{sub.code}</span>
+                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`} title={SAMPLING_LOG_BADGE_LEGEND.find((item) => item.kind === (sub.kind === 'thc' ? 'analyzer' : sub.kind))?.text || ''}>{sub.code}</span>
                                   {Array.isArray(sub.collectors) && (
                                     <select
                                       value={row.collector || sub.collectorDefault || sub.collectors[0]}
