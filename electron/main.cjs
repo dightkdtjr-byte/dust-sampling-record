@@ -44,14 +44,25 @@ const isAppUrl = (url) => (
 );
 
 let mainWindow = null;
-// 기록부 창 장부: 창 이름(stackpilot-<기록부 종류>) → 떠 있는 창.
-// 같은 기록부 창이 이미 떠 있으면 새로 열지 않고 그 창을 앞으로 가져온다 (새로 열면 적던 내용이 빈 기록지로 바뀔 수 있다)
+// 기록부 창 장부: 기록부 종류 → 떠 있는 창들 (마지막에 쓰던 창이 맨 뒤).
+// 창 이름은 'stackpilot-<기록부 종류>'(메뉴로 연 창) 또는 'stackpilot-<기록부 종류>~<번호>'(저장본을 불러온 창).
+//  - 메뉴를 또 누르면: 그 기록부의 창이 떠 있으면 새로 열지 않고 마지막에 쓰던 창을 앞으로 가져온다 (내용은 건드리지 않는다)
+//  - 저장본 불러오기: 언제나 새 창 (떠 있는 창에 적던 내용을 덮어쓰지 않는다)
 const sheetWindows = new Map();
+const sheetIdOfName = (name) => String(name || '').replace(/^stackpilot-/, '').split('~')[0];
+const isLoadWindowName = (name) => String(name || '').includes('~');
 const liveSheetWindow = (name) => {
-  const win = sheetWindows.get(name);
-  if (win && !win.isDestroyed()) return win;
-  sheetWindows.delete(name);
-  return null;
+  const id = sheetIdOfName(name);
+  const list = (sheetWindows.get(id) || []).filter((win) => win && !win.isDestroyed());
+  sheetWindows.set(id, list);
+  return list.length > 0 ? list[list.length - 1] : null;
+};
+const rememberSheetWindow = (name, win) => {
+  const id = sheetIdOfName(name);
+  const touch = () => { sheetWindows.set(id, [...(sheetWindows.get(id) || []).filter((item) => item !== win && !item.isDestroyed()), win]); };
+  touch();
+  win.on('focus', touch);
+  win.on('closed', () => { sheetWindows.set(id, (sheetWindows.get(id) || []).filter((item) => item !== win)); });
 };
 const showWindow = (win) => {
   if (!win || win.isDestroyed()) return;
@@ -59,16 +70,11 @@ const showWindow = (win) => {
   win.show();
   win.focus();
 };
-// 떠 있는 기록부 창을 앞으로 가져온다. 주소에 load=(저장본 불러오기)가 있을 때만 그 창에 불러오기를 전한다 — 그 밖에는 창의 내용을 건드리지 않는다
-const focusSheetWindow = (name, url) => {
+// 떠 있는 기록부 창을 앞으로 가져온다 (창의 내용은 건드리지 않는다). 불러오기 창 이름이면 언제나 새 창이므로 false
+const focusSheetWindow = (name) => {
+  if (isLoadWindowName(name)) return false;
   const win = liveSheetWindow(name);
   if (!win) return false;
-  try {
-    const hash = String(url || '').split('#')[1] || '';
-    if (/(^|&)load=/.test(hash)) win.webContents.executeJavaScript(`window.location.hash = ${JSON.stringify(hash)};`, true).catch(() => {});
-  } catch (error) {
-    console.error('sheet window load failed', error);
-  }
   showWindow(win);
   return true;
 };
@@ -135,7 +141,7 @@ function attachWindowBehaviors(win) {
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
     if (isAppUrl(url)) {
       // 같은 기록부 창이 이미 떠 있으면 새 창을 만들지 않는다
-      if (frameName && focusSheetWindow(frameName, url)) return { action: 'deny' };
+      if (frameName && focusSheetWindow(frameName)) return { action: 'deny' };
       return {
         action: 'allow',
         // 기록부 창 안에서 연 다른 기록부 창이, 연 창을 닫을 때 같이 (저장 확인도 없이) 닫히지 않게 한다
@@ -158,10 +164,7 @@ function attachWindowBehaviors(win) {
   win.webContents.on('did-create-window', (childWindow, details) => {
     attachWindowBehaviors(childWindow);
     const name = details && details.frameName;
-    if (name) {
-      sheetWindows.set(name, childWindow);
-      childWindow.on('closed', () => { if (sheetWindows.get(name) === childWindow) sheetWindows.delete(name); });
-    }
+    if (name) rememberSheetWindow(name, childWindow);
   });
 
   // Wrap native dialogs so the window regains keyboard focus after they close.
@@ -267,8 +270,8 @@ ipcMain.on('desktop:close-window', (event) => {
 });
 
 // 화면에서 기록부 창을 열기 전에 묻는다: 같은 기록부 창이 떠 있으면 앞으로 가져오고 true
-ipcMain.on('desktop:focus-sheet-window', (event, name, url) => {
-  try { event.returnValue = focusSheetWindow(String(name || ''), String(url || '')); } catch (error) { console.error(error); event.returnValue = false; }
+ipcMain.on('desktop:focus-sheet-window', (event, name) => {
+  try { event.returnValue = focusSheetWindow(String(name || '')); } catch (error) { console.error(error); event.returnValue = false; }
 });
 
 ipcMain.on('desktop:refocus', (event) => {
