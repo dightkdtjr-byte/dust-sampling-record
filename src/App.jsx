@@ -538,7 +538,7 @@ const getSamplingLogCollectorPlan = (substance, collector) => {
   if (!name || (Array.isArray(substance?.noPlanFor) && substance.noPlanFor.includes(name))) return { suctionRate: '', targetVolume: '' };
   return SAMPLING_LOG_COLLECTOR_PLAN[name] || { suctionRate: '', targetVolume: '' };
 };
-// 약어 색의 뜻 (물질 표 위 범례)
+// 약어 색의 뜻 (약어에 마우스를 올리면 보이는 설명)
 const SAMPLING_LOG_BADGE_LEGEND = [
   { kind: 'particle', code: 'P', text: '입자 샘플러 (여과지)' },
   { kind: 'gas', code: 'HCl', text: '가스 샘플러 (흡수액)' },
@@ -1424,7 +1424,6 @@ html body .ds-page .sp-log-table select[title="채취 기구"] { width: auto !im
 html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border-color: #cbd5e1 !important; color: #94a3b8; box-shadow: none !important; cursor: not-allowed; }
 /* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
 .sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
-.sp-skip-chip { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background-color: #d4d4d4; border: 1px solid #a3a3a3; vertical-align: -1px; }
 .sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
 .ds-page .sp-log-table thead th { white-space: normal; line-height: 1.25; }
 /* 칸 안쪽 여백과 '지금'·'따로' 단추를 작게: 기본 창 크기에서 표가 한 화면에 들어오게 */
@@ -11483,19 +11482,7 @@ export default function App() {
                 })()}
               </span>
             </h2>
-            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-              <span className="font-bold text-slate-700">약어 색 = 채취 방법</span>
-              {SAMPLING_LOG_BADGE_LEGEND.map((item) => (
-                <span key={item.kind} className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[item.kind]}`}>{item.code}</span>
-                  {item.text}
-                </span>
-              ))}
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <span className="sp-skip-chip" aria-hidden="true" />
-                회색 칸 = 엑셀 양식에서도 회색인 칸 (적지 않음)
-              </span>
-            </div>
+            {/* 약어 색(채취 방법)·회색 칸의 뜻은 표 위에 따로 적지 않고, 약어나 회색 칸에 마우스를 올리면 보인다 */}
             <StickyScrollX className="overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200">
               {/* 칸 너비는 기본 창 크기(1280)에서 옆으로 밀지 않고도 다 보이게 맞췄다 */}
               <table className="sp-pin-table sp-log-table w-full text-[11px] text-center border-collapse min-w-[1000px]">
@@ -11563,7 +11550,7 @@ export default function App() {
                                 <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5" style={{ maxWidth: '128px' }}>
                                   <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : (sub.species || sub.name)}</span>
                                   {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
-                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`}>{sub.code}</span>
+                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`} title={SAMPLING_LOG_BADGE_LEGEND.find((item) => item.kind === (sub.kind === 'thc' ? 'analyzer' : sub.kind))?.text || ''}>{sub.code}</span>
                                   {on && (
                                     <span className={`w-2 h-2 rounded-full ${timeDone ? 'bg-emerald-500' : 'bg-amber-400'}`} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} />
                                   )}
