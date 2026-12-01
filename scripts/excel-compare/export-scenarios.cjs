@@ -17,6 +17,8 @@ const S = [
   { n: 'mercury-impinger-c5', sheet: 'mercury', method: 'impinger', shape: 'big', sp: 'same', o2: false, rowsPer: 1 },
   { n: 'pahs-auto-rect', sheet: 'pahs', method: 'auto', shape: 'rect', sp: 'diff', o2: true, rowsPer: 1 },
   { n: 'pahs-imp2-c2', sheet: 'pahs', method: 'imp2', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2 },
+  // 벤조(a)피렌은 5분마다 한 줄이라 줄이 많다: 5지점 × 10줄 = 50줄
+  { n: 'pahs-auto-long', sheet: 'pahs', method: 'auto', shape: 'big', sp: 'diff', o2: true, rowsPer: 10 },
   { n: 'flow-auto-c2', sheet: 'flow', method: 'auto', shape: 'circle', sp: 'same', o2: true, rowsPer: 1 },
   { n: 'flow-imp2-c5', sheet: 'flow', method: 'imp2', shape: 'big', sp: 'same', o2: false, rowsPer: 1 },
   { n: 'flow-impinger-rect', sheet: 'flow', method: 'impinger', shape: 'rect', sp: 'same', o2: true, rowsPer: 1 },

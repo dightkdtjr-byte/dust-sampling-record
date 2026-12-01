@@ -1033,6 +1033,9 @@ const PITOT_BASE_CP = 0.84; // 피토계수 자동 선정 시 유속 가계산�
 const TABLE_PLAN_MAX_POINTS = 5; // 반경당 측정점 최대 개수
 // 지점 수별 권장 지점당 행 수: 지점이 적으면 촘촘히(1점 6행), 많으면 지점당 3행
 const RECOMMENDED_ROWS_PER_POINT = { 1: 6, 2: 4, 3: 4, 4: 3, 5: 3 };
+// 벤조(a)피렌(PAHs 기록부)만은 지점당 행 수가 아니라 시간 간격으로 줄을 만든다: 5분마다 한 줄.
+// 대기오염공정시험기준 ES 01525.1a 5.2.3 "5 분 단위로 흡입유량을 조사하여 등속흡입이 되도록" (채취 시간이 4시간 안팎으로 길어 지점당 3~6줄로는 간격이 너무 벌어진다)
+const ROW_INTERVAL_MINUTES_BY_SHEET = { pahs: 5 };
 
 // ── 사전 수분량 측정 방법 ──
 // 사전 수분량 측정방법. 엑셀 수분량!C5 선택번호는 이 목록의 순서(1·2·3)를 그대로 쓴다
@@ -6061,6 +6064,7 @@ export default function App() {
   // 굴뚝 단면 측정점 그림 (논문 삽화식 흑백 선화): 등면적 원환, 지름선, 정방향 ●, 역방향 ○
   // 표 생성 계획: 지점 수에 맞는 권장 행 수(지점당)를 정하고, 총 시간을 그 행 수로 나눠 0.5분 단위 간격을 정한다
   // 총 시간 = 지점 수 × 지점당 행 수 × 행 간격 (모든 지점·행이 같은 시간)
+  // 벤조(a)피렌(PAHs 기록부)은 반대로: 행 간격(5분)이 먼저 정해지고, 총 시간을 그 간격으로 나눠 행 수를 정한다
   const getTableGenerationPlan = () => {
     const spData = getSamplingPoints();
     if (!spData) return null;
@@ -6070,10 +6074,14 @@ export default function App() {
     const requestedTotal = Number.isFinite(requestedRaw) && requestedRaw > 0
       ? requestedRaw
       : (Number.isFinite(planTotal) && planTotal > 0 ? planTotal : DEFAULT_MEASURE_TOTAL_MINUTES);
-    const rowsPerPoint = RECOMMENDED_ROWS_PER_POINT[pointCount] || 3;
+    // 시간 간격으로 줄을 만드는 기록부(벤조(a)피렌): 간격이 정해져 있고, 지점마다 같은 시간이 되도록 지점당 줄 수를 올림한다
+    const fixedInterval = ROW_INTERVAL_MINUTES_BY_SHEET[selectedSheet] || 0;
+    const rowsPerPoint = fixedInterval > 0
+      ? Math.max(1, Math.ceil(requestedTotal / (pointCount * fixedInterval) - 1e-9))
+      : (RECOMMENDED_ROWS_PER_POINT[pointCount] || 3);
     const measureRows = pointCount * rowsPerPoint;
     // 0.5분 단위로 올림: 총 채취시간이 목표보다 짧아지지 않게
-    const intervalMinutes = Math.max(0.5, Math.ceil((requestedTotal / measureRows) * 2 - 1e-9) / 2);
+    const intervalMinutes = fixedInterval > 0 ? fixedInterval : Math.max(0.5, Math.ceil((requestedTotal / measureRows) * 2 - 1e-9) / 2);
     const adjustedTotal = Math.round(measureRows * intervalMinutes * 100) / 100;
     return {
       pointCount,
@@ -6083,6 +6091,7 @@ export default function App() {
       measureRows,
       adjustedTotal,
       perPointMinutes: Math.round(rowsPerPoint * intervalMinutes * 100) / 100,
+      byTime: fixedInterval > 0,
     };
   };
 
@@ -6094,7 +6103,7 @@ export default function App() {
     }
     const plan = getTableGenerationPlan();
     if (!plan) return;
-    const { pointCount, requestedTotal, intervalMinutes, rowsPerPoint, measureRows, adjustedTotal } = plan;
+    const { pointCount, requestedTotal, intervalMinutes, rowsPerPoint, measureRows, adjustedTotal, byTime } = plan;
     setFormData(prev => {
       const newPoints = Array.from({ length: pointCount }, (_, i) => prev.points[i] || { id: i + 1, tp: '', sp: '', dp: '', ts: '' });
       const newMeters = createGasMeterRowsByPoints(pointCount, measureRows, intervalMinutes, adjustedTotal);
@@ -6102,9 +6111,13 @@ export default function App() {
     });
     if (silent) return;
     const adjustedNote = adjustedTotal !== requestedTotal
-      ? `\n${requestedTotal}분은 ${intervalMinutes}분 간격으로 나누어떨어지지 않아 ${adjustedTotal}분으로 조정했습니다.`
+      ? (byTime
+        ? `\n${requestedTotal}분을 ${intervalMinutes}분 간격으로, 지점마다 같은 시간이 되게 나누어 ${adjustedTotal}분으로 조정했습니다.`
+        : `\n${requestedTotal}분은 ${intervalMinutes}분 간격으로 나누어떨어지지 않아 ${adjustedTotal}분으로 조정했습니다.`)
       : '';
-    alert(`측정점 ${pointCount}개 × 지점당 ${rowsPerPoint}행 × ${intervalMinutes}분 = 총 ${adjustedTotal}분 (시작행 포함 ${measureRows + 1}행)${adjustedNote}`);
+    alert(byTime
+      ? `${intervalMinutes}분마다 한 줄: 측정점 ${pointCount}개 × 지점당 ${rowsPerPoint}행 = 총 ${adjustedTotal}분 (시작행 포함 ${measureRows + 1}행)${adjustedNote}`
+      : `측정점 ${pointCount}개 × 지점당 ${rowsPerPoint}행 × ${intervalMinutes}분 = 총 ${adjustedTotal}분 (시작행 포함 ${measureRows + 1}행)${adjustedNote}`);
   };
 
   const getGasComposition = () => {
@@ -12799,8 +12812,12 @@ export default function App() {
                       const changed = plan.adjustedTotal !== plan.requestedTotal;
                       return (
                         <span className={`w-full text-right text-[11px] font-bold ${changed ? 'text-amber-700' : 'text-emerald-700'}`}>
-                          {plan.pointCount}지점 × 지점당 {plan.rowsPerPoint}행 × {plan.intervalMinutes}분 = 총 {plan.adjustedTotal}분 (지점당 {plan.perPointMinutes}분)
-                          {changed ? ` · ${plan.requestedTotal}분은 ${plan.intervalMinutes}분 간격으로 나누어떨어지지 않아 ${plan.adjustedTotal}분으로 조정` : ''}
+                          {plan.byTime
+                            ? `${plan.intervalMinutes}분마다 한 줄 (ES 01525.1a) · ${plan.pointCount}지점 × 지점당 ${plan.rowsPerPoint}행 = 총 ${plan.adjustedTotal}분 (지점당 ${plan.perPointMinutes}분)`
+                            : `${plan.pointCount}지점 × 지점당 ${plan.rowsPerPoint}행 × ${plan.intervalMinutes}분 = 총 ${plan.adjustedTotal}분 (지점당 ${plan.perPointMinutes}분)`}
+                          {changed ? (plan.byTime
+                            ? ` · ${plan.requestedTotal}분을 지점마다 같은 시간이 되게 ${plan.adjustedTotal}분으로 조정`
+                            : ` · ${plan.requestedTotal}분은 ${plan.intervalMinutes}분 간격으로 나누어떨어지지 않아 ${plan.adjustedTotal}분으로 조정`) : ''}
                         </span>
                       );
                     })()}
