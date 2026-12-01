@@ -621,6 +621,40 @@ const buildSamplingLogValuesFromReport = (report) => {
   };
 };
 
+// 통합시료채취기록부에 적어 둔 값 가운데 기록부(먼지·금속·수은·PAHs·유량) 한 건에 옮길 것을 고른다.
+// (buildSamplingLogValuesFromReport의 반대 방향. 빈 값은 빼서 기록부에 적어 둔 값을 지우지 않는다)
+//  - 사업장명·배출구명, 입자 샘플러
+//  - 그 기록부의 물질 줄(먼지 13행, 금속 25~32행 중 의뢰한 첫 줄, 수은 34행, 벤조(a)피렌 41행)의 일차·채취 시작·종료 시각
+//  - 그 일차의 날짜와 현장기상(대기 온도·대기압, 날씨·습도·풍향·풍속)
+// 물질 줄을 의뢰하지 않았으면(유량 기록부 포함) 기록부의 측정 일자와 같은 날짜의 일차, 없으면 날짜를 적은 첫 일차를 쓴다
+const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '') => {
+  const text = (v) => String(v ?? '').trim();
+  const rowKeys = (SHEET_TO_LOG_ROWS[sheetId] || []).map(String);
+  const rowKey = rowKeys.find((key) => log?.rows?.[key]?.requested) || '';
+  const row = rowKey ? log.rows[rowKey] : null;
+  const days = Array.isArray(log?.days) ? log.days : [];
+  let dayIndex = row ? Number(row.dayIndex) || 0 : -1;
+  if (dayIndex < 0 && text(currentDate)) dayIndex = days.findIndex((day) => text(day?.date) === text(currentDate));
+  if (dayIndex < 0) dayIndex = days.findIndex((day) => text(day?.date));
+  const day = dayIndex >= 0 ? days[dayIndex] : null;
+  const patch = {};
+  const put = (field, value) => { if (text(value)) patch[field] = text(value); };
+  put('company', log?.company);
+  put('location', log?.stackName);
+  put('samplerId', log?.particleSamplerId);
+  if (row) { put('samplingStartTime', row.start); put('samplingEndTime', row.end); }
+  if (day) {
+    put('date', day.date);
+    put('atmTemp', day.temp);
+    put('atmPressure', day.pressure);
+    put('weather', day.weather);
+    put('weatherHumidity', day.humidity);
+    put('weatherWindDir', day.windDir);
+    put('weatherWindSpeed', day.windSpeed);
+  }
+  return { patch, rowKey, dayIndex };
+};
+
 // 같은 사업장·배출구(스택)의 기록부를 한 묶음으로 묶되, 날짜가 이어지는 것(1·2·3일차처럼 사이가 3일 이내)만 같은 측정 건으로 본다.
 // 날짜가 그보다 떨어져 있으면 같은 스택이라도 별도 묶음. (기록부 종류별로는 최신 저장본 하나를 대표로 사용)
 const CAMPAIGN_MAX_GAP_DAYS = 3;
@@ -11489,6 +11523,48 @@ export default function App() {
     );
   };
 
+  // 통합시료채취기록부(다른 창에서 적고 있는 것 포함)에 적어 둔 값을 지금 기록부로 옮긴다
+  const importSamplingLogToSheet = () => {
+    const sheetId = selectedSheet || 'dust';
+    const log = sanitizeSamplingLog(samplingLogData);
+    const { patch, rowKey, dayIndex } = buildReportValuesFromSamplingLog(log, sheetId, formData.date);
+    // 샘플러는 프리셋에 있는 것만 (보정계수·오리피스 계수도 함께 바뀐다). 유량 기록부는 샘플러를 쓰지 않는다
+    const sampler = patch.samplerId && sheetId !== 'flow' ? samplers.find((item) => String(item.id) === String(patch.samplerId)) : null;
+    if (!sampler) delete patch.samplerId;
+    const labels = {
+      company: '사업장명', location: '배출구명', date: '측정 일자', samplingStartTime: '채취 시작', samplingEndTime: '채취 종료',
+      atmTemp: '대기 온도', atmPressure: '대기압', samplerId: '입자 샘플러',
+    };
+    const changed = Object.keys(patch).filter((field) => String(formData[field] ?? '') !== patch[field]);
+    if (Object.keys(patch).length === 0) {
+      alert('통합시료채취기록부에 옮길 값이 없습니다.\n통합시료채취기록부에서 사업장명·채취일·현장기상·시각을 먼저 적어 주세요.');
+      return;
+    }
+    if (changed.length === 0) {
+      alert('통합시료채취기록부의 값과 이미 같습니다. 바뀐 것이 없습니다.');
+      return;
+    }
+    // 이미 적어 둔 값이 바뀌는 칸은 먼저 알려 주고 묻는다
+    const overwritten = changed.filter((field) => labels[field] && String(formData[field] ?? '').trim() !== '');
+    if (overwritten.length > 0) {
+      const lines = overwritten.map((field) => `· ${labels[field]}: ${field === 'samplerId' ? '(지금 고른 것)' : formData[field]} → ${field === 'samplerId' ? sampler.name : patch[field]}`);
+      if (!window.confirm(`이미 적어 둔 값이 통합시료채취기록부의 값으로 바뀝니다.\n${lines.join('\n')}\n\n바꿀까요?`)) return;
+    }
+    setFormData(prev => ({
+      ...prev,
+      ...patch,
+      ...(sampler ? { gasMeterFactor: sampler.yd, deltaHAt: sampler.dHAt } : {}),
+    }));
+    unsavedRef.current = true;
+    const shown = changed.filter((field) => labels[field]).map((field) => `· ${labels[field]}: ${field === 'samplerId' ? sampler.name : patch[field]}`);
+    const substance = rowKey ? SAMPLING_LOG_SUBSTANCES.find((item) => String(item.row) === rowKey) : null;
+    const source = [
+      substance ? `물질 줄: ${substance.species || substance.name}` : '물질 줄: 의뢰한 줄이 없어 시각은 옮기지 않았습니다',
+      dayIndex >= 0 ? `${dayIndex + 1}일차의 날짜·현장기상` : '날짜를 적은 일차가 없어 날짜·현장기상은 옮기지 않았습니다',
+    ];
+    alert(`통합시료채취기록부의 값을 옮겼습니다.\n${shown.join('\n')}\n\n(${source.join(' / ')})`);
+  };
+
   const importSheetInfoToSamplingLog = () => {
     let source = { company: formData.company || '', location: formData.location || '', date: formData.date || '' };
     if (IS_POPUP_WINDOW || selectedSheet === 'samplinglog') {
@@ -11588,13 +11664,18 @@ export default function App() {
               <span className="ds-sheet-title-sub">대기오염공정시험기준</span>
             </p>
           </div>
-          <button
-            type="button"
-            onClick={navigateToMenu}
-            className="mt-3 md:mt-0 md:absolute md:right-4 md:top-4 px-3 py-2 text-xs font-bold rounded-lg border border-slate-300 bg-white hover:bg-slate-50"
-          >
-            {IS_POPUP_WINDOW ? '창 닫기' : '기록부 선택'}
-          </button>
+          <div className="mt-3 md:mt-0 md:absolute md:right-4 md:top-4 flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={importSamplingLogToSheet} className="px-3 py-2 text-xs font-bold rounded-lg border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100" title="통합시료채취기록부에 적어 둔 사업장명·배출구명·채취일·시작/종료 시각·대기 온도·대기압·입자 샘플러를 이 기록부로 옮깁니다">
+              통합기록부 값 가져오기
+            </button>
+            <button
+              type="button"
+              onClick={navigateToMenu}
+              className="px-3 py-2 text-xs font-bold rounded-lg border border-slate-300 bg-white hover:bg-slate-50"
+            >
+              {IS_POPUP_WINDOW ? '창 닫기' : '기록부 선택'}
+            </button>
+          </div>
         </div>
 
         <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
