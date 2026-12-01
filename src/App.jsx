@@ -453,6 +453,16 @@ const SheetBadge = ({ sheetId, title }) => (
 );
 
 const SHEET_MENU = [
+  // 통합시료채취기록부를 맨 앞에: 여기에 사업장·채취일·현장기상·시각을 먼저 적어 두면
+  // 나머지 기록부에서 '통합기록부 값 가져오기'로 그 값을 가져올 수 있다
+  {
+    id: 'samplinglog',
+    title: '통합시료채취기록부',
+    desc: '먼저 작성 · 사업장별 물질 채취 현황 (가스·입자·VOCs)',
+    toneClass: 'from-orange-200/70 to-amber-200/20',
+    swatchClass: 'bg-orange-500',
+    hoverTextClass: 'group-hover:text-orange-700',
+  },
   {
     id: 'dust',
     title: '먼지시료채취기록부',
@@ -492,14 +502,6 @@ const SHEET_MENU = [
     toneClass: 'from-cyan-200/70 to-sky-200/20',
     swatchClass: 'bg-cyan-500',
     hoverTextClass: 'group-hover:text-cyan-700',
-  },
-  {
-    id: 'samplinglog',
-    title: '통합시료채취기록부',
-    desc: '사업장별 물질 채취 현황 (가스·입자·VOCs)',
-    toneClass: 'from-orange-200/70 to-amber-200/20',
-    swatchClass: 'bg-orange-500',
-    hoverTextClass: 'group-hover:text-orange-700',
   },
 ];
 
