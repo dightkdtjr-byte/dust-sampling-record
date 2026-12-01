@@ -7206,12 +7206,14 @@ export default function App() {
     try {
       await persistReportsEncrypted(activeUser, nextReports);
       setActiveUserReports(nextReports);
-      const synced = await syncSamplingLogFromSavedReport(result).catch((error) => { console.error('통합시료채취기록부 반영 실패:', error); return false; });
+      const synced = await syncSamplingLogFromSavedReport(result, nextReports).catch((error) => { console.error('통합시료채취기록부 반영 실패:', error); return false; });
       unsavedRef.current = false;
       if (!silent) {
         const volumeStatus = getTargetVolumeStatus();
         const volumeNote = volumeStatus && !volumeStatus.reached ? `\n\n※ ${volumeStatus.text}. (표준상태 환산 기준)` : '';
-        alert(`[${displayUserNameWithFallback}] 기록부를 저장했습니다.${synced ? '\n통합시료채취기록부에도 반영했습니다.' : ''}${volumeNote}`);
+        const syncNote = synced === 'window' ? '\n통합시료채취기록부에도 반영했습니다.'
+          : synced === 'saved' ? '\n통합시료채취기록부 창이 닫혀 있어, 저장된 통합시료채취기록부에 반영해 두었습니다.\n(저장 목록의 \'종합\' 줄에서 불러오기를 누르면 보입니다)' : '';
+        alert(`[${displayUserNameWithFallback}] 기록부를 저장했습니다.${syncNote}${volumeNote}`);
       }
       return true;
     } catch (error) {
@@ -9495,6 +9497,60 @@ export default function App() {
   };
 
   // 기록부 묶음(같은 사업장·배출구·날짜)을 통합시료채취기록부에 옮겨 적기: 사업장 정보, 입자 샘플러, 물질별 시각·가스미터 값
+  // 기록부 묶음(group)의 값을 통합시료채취기록부(prev)에 옮겨 적은 새 통합기록부를 돌려준다 (prev는 바꾸지 않는다)
+  const mergeSheetGroupIntoSamplingLog = (prev, group) => {
+    const reports = Object.entries(group.bySheet);
+    const next = { ...prev, rows: { ...prev.rows }, days: prev.days.map((d) => ({ ...d })) };
+    if (group.company) next.company = group.company;
+    if (group.location) next.stackName = group.location;
+    // 측정일자별 일차 배정: 이미 같은 날짜의 일차가 있으면 그 칸, 없으면 빈 일차에 날짜를 채움 (최대 4일)
+    const dayIndexFor = (date) => {
+      if (!date) return 0;
+      const found = next.days.findIndex((d) => d.date === date);
+      if (found >= 0) return found;
+      const empty = next.days.findIndex((d) => !d.date);
+      if (empty >= 0) { next.days[empty] = { ...next.days[empty], date }; return empty; }
+      return -1; // 일차 칸이 모두 찼음
+    };
+    (group.dates || [group.date]).filter(Boolean).forEach((d) => dayIndexFor(d));
+    const samplerSource = reports.map(([, r]) => r).find((r) => String(r?.samplerId || '').trim() !== '');
+    if (samplerSource) {
+      const found = samplers.find((item) => String(item.id) === String(samplerSource.samplerId));
+      if (found) {
+        next.particleSamplerId = String(found.id);
+        next.particleSamplerYd = String(samplerSource.gasMeterFactor || found.yd || '');
+        // 기록부에서 Yd를 프리셋과 다르게 적었으면 그 값을 직접 고친 값으로 지킨다
+        next.particleSamplerYdManual = String(next.particleSamplerYd) !== String(found.yd ?? '');
+      } else if (samplerSource.gasMeterFactor) {
+        next.particleSamplerYd = String(samplerSource.gasMeterFactor);
+        next.particleSamplerYdManual = true;
+      }
+    }
+    reports.forEach(([sheetId, report]) => {
+      const values = buildSamplingLogValuesFromReport(report);
+      // 기록부에 없는 값(빈칸)으로 통합시료채취기록부에 직접 적은 값을 지우지 않는다
+      const filledValues = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== ''));
+      const dayIndex = dayIndexFor(String(report?.date || '').trim());
+      if (dayIndex < 0) return;
+      // 기록부에 적은 날씨·대기 온도·대기압을 그 일차의 현장기상에 옮긴다 (기록부에 값이 있는 것만)
+      next.days[dayIndex] = { ...next.days[dayIndex], ...pickSiteWeatherFromReport(report) };
+      const targetRows = new Set();
+      (SHEET_TO_LOG_ROWS[sheetId] || []).forEach((rowNum) => {
+        targetRows.add(String(rowNum));
+        // 같은 종으로 묶인 행(비소 입자상·가스상 등)은 의뢰 표시만 함께
+        const sub = SAMPLING_LOG_SUBSTANCES.find((item) => String(item.row) === String(rowNum));
+        if (sub) getSamplingLogRowsOfSpecies(sub).forEach((item) => {
+          const pairKey = String(item.row);
+          if (!targetRows.has(pairKey)) next.rows[pairKey] = { ...next.rows[pairKey], requested: true };
+        });
+      });
+      targetRows.forEach((key) => {
+        next.rows[key] = { ...next.rows[key], requested: true, dayIndex, ...filledValues };
+      });
+    });
+    next.rows = syncSamplingLogLinkedRows(next.rows);
+    return next;
+  };
   const applySheetGroupToSamplingLog = (group, { silent = false } = {}) => {
     if (!group) return;
     const reports = Object.entries(group.bySheet);
@@ -9507,58 +9563,7 @@ export default function App() {
       const fresh = incoming.filter((d) => !known.includes(d));
       return fresh.slice(freeSlots);
     })();
-    setSamplingLogData(prev => {
-      const next = { ...prev, rows: { ...prev.rows }, days: prev.days.map((d) => ({ ...d })) };
-      if (group.company) next.company = group.company;
-      if (group.location) next.stackName = group.location;
-      // 측정일자별 일차 배정: 이미 같은 날짜의 일차가 있으면 그 칸, 없으면 빈 일차에 날짜를 채움 (최대 4일)
-      const dayIndexFor = (date) => {
-        if (!date) return 0;
-        const found = next.days.findIndex((d) => d.date === date);
-        if (found >= 0) return found;
-        const empty = next.days.findIndex((d) => !d.date);
-        if (empty >= 0) { next.days[empty] = { ...next.days[empty], date }; return empty; }
-        return -1; // 일차 칸이 모두 찼음
-      };
-      (group.dates || [group.date]).filter(Boolean).forEach((d) => dayIndexFor(d));
-      const samplerSource = reports.map(([, r]) => r).find((r) => String(r?.samplerId || '').trim() !== '');
-      if (samplerSource) {
-        const found = samplers.find((item) => String(item.id) === String(samplerSource.samplerId));
-        if (found) {
-          next.particleSamplerId = String(found.id);
-          next.particleSamplerYd = String(samplerSource.gasMeterFactor || found.yd || '');
-          // 기록부에서 Yd를 프리셋과 다르게 적었으면 그 값을 직접 고친 값으로 지킨다
-          next.particleSamplerYdManual = String(next.particleSamplerYd) !== String(found.yd ?? '');
-        } else if (samplerSource.gasMeterFactor) {
-          next.particleSamplerYd = String(samplerSource.gasMeterFactor);
-          next.particleSamplerYdManual = true;
-        }
-      }
-      reports.forEach(([sheetId, report]) => {
-        const values = buildSamplingLogValuesFromReport(report);
-        // 기록부에 없는 값(빈칸)으로 통합시료채취기록부에 직접 적은 값을 지우지 않는다
-        const filledValues = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== ''));
-        const dayIndex = dayIndexFor(String(report?.date || '').trim());
-        if (dayIndex < 0) return;
-        // 기록부에 적은 날씨·대기 온도·대기압을 그 일차의 현장기상에 옮긴다 (기록부에 값이 있는 것만)
-        next.days[dayIndex] = { ...next.days[dayIndex], ...pickSiteWeatherFromReport(report) };
-        const targetRows = new Set();
-        (SHEET_TO_LOG_ROWS[sheetId] || []).forEach((rowNum) => {
-          targetRows.add(String(rowNum));
-          // 같은 종으로 묶인 행(비소 입자상·가스상 등)은 의뢰 표시만 함께
-          const sub = SAMPLING_LOG_SUBSTANCES.find((item) => String(item.row) === String(rowNum));
-          if (sub) getSamplingLogRowsOfSpecies(sub).forEach((item) => {
-            const pairKey = String(item.row);
-            if (!targetRows.has(pairKey)) next.rows[pairKey] = { ...next.rows[pairKey], requested: true };
-          });
-        });
-        targetRows.forEach((key) => {
-          next.rows[key] = { ...next.rows[key], requested: true, dayIndex, ...filledValues };
-        });
-      });
-      next.rows = syncSamplingLogLinkedRows(next.rows);
-      return next;
-    });
+    setSamplingLogData(prev => mergeSheetGroupIntoSamplingLog(prev, group));
     if (overflowDates.length > 0) {
       alert(`통합시료채취기록부 일차 칸(${SAMPLING_LOG_DAY_SLOTS}일)이 모두 차서 ${overflowDates.join(', ')} 기록은 옮기지 못했습니다.\n새 통합시료채취기록부에서 옮겨 주세요.`);
     }
@@ -9568,30 +9573,83 @@ export default function App() {
     }
   };
 
-  // 기록부 저장 시: 통합시료채취기록부가 비어 있거나 같은 사업장·배출구면 그 물질 행을 자동으로 채운다
-  const syncSamplingLogFromSavedReport = async (report) => {
-    const sheetId = resolveReportSheetId(report);
-    if (!LOG_SOURCE_SHEETS.includes(sheetId)) return false;
-    // 통합시료채취기록부 창이 열려 있을 때만 그 창에 바로 반영한다. 닫혀 있으면 다음에 열 때 빈 기록부로 시작하므로
-    // 반영해도 남지 않는다 (그때는 통합시료채취기록부의 '저장된 기록부에서 가져오기'로 날짜별 일차에 옮긴다)
-    if (!(await isSamplingLogWindowOpen())) return false;
+  // 기록부 저장 시: 통합시료채취기록부가 비어 있거나 같은 사업장·배출구면 그 물질 행을 자동으로 채운다.
+  //  - 통합시료채취기록부 창이 열려 있으면 그 창에 바로 반영한다 → 'window'
+  //  - 닫혀 있으면 저장해 둔 통합시료채취기록부(같은 사업장·배출구, 같은 회차)에 반영해 새로 저장한다. 저장본이 없으면
+  //    닫기 전에 적던 임시본(같은 사업장일 때) 또는 빈 기록부에서 새로 만든다 → 'saved'
+  // savedReports: 방금 저장한 기록부까지 들어 있는 저장 목록 (닫혀 있을 때 이 목록 뒤에 통합기록부를 붙여 저장한다)
+  const samplingLogAcceptsReport = (log, report) => {
     const company = String(report?.company || '').trim();
     const location = String(report?.location || '').trim();
-    const logCompany = String(samplingLogData.company || '').trim();
-    const logStack = String(samplingLogData.stackName || '').trim();
+    const logCompany = String(log?.company || '').trim();
+    const logStack = String(log?.stackName || '').trim();
     const sameSite = normalizeSiteName(logCompany) === normalizeSiteName(company)
       && (!logStack || !location || normalizeSiteName(logStack) === normalizeSiteName(location));
     if (logCompany && !sameSite) return false;
     const date = String(report?.date || '').trim();
-    // 같은 사업장이라도 지금 통합시료채취기록부의 측정일과 멀리 떨어진 날(다른 회차)이면 섞지 않는다
-    const logDates = (samplingLogData.days || []).map((d) => d.date).filter(Boolean);
+    // 같은 사업장이라도 그 통합시료채취기록부의 측정일과 멀리 떨어진 날(다른 회차)이면 섞지 않는다
+    const logDates = (log?.days || []).map((d) => d.date).filter(Boolean);
     if (date && logDates.length > 0 && !logDates.includes(date)) {
       const nearest = Math.min(...logDates.map((d) => Math.abs(daysBetween(d, date))));
       if (!Number.isFinite(nearest) || nearest > CAMPAIGN_MAX_GAP_DAYS) return false;
       if (logDates.length >= SAMPLING_LOG_DAY_SLOTS) return false;
     }
-    applySheetGroupToSamplingLog({ company, location, date, dates: date ? [date] : [], bySheet: { [sheetId]: report } }, { silent: true });
     return true;
+  };
+  const syncSamplingLogFromSavedReport = async (report, savedReports = null) => {
+    const sheetId = resolveReportSheetId(report);
+    if (!LOG_SOURCE_SHEETS.includes(sheetId)) return false;
+    const company = String(report?.company || '').trim();
+    const location = String(report?.location || '').trim();
+    const date = String(report?.date || '').trim();
+    const group = { company, location, date, dates: date ? [date] : [], bySheet: { [sheetId]: report } };
+    if (await isSamplingLogWindowOpen()) {
+      if (!samplingLogAcceptsReport(samplingLogData, report)) return false;
+      applySheetGroupToSamplingLog(group, { silent: true });
+      return 'window';
+    }
+    // 창이 닫혀 있다: 사업장을 모르면 어느 통합기록부인지 정할 수 없다
+    if (!company || !Array.isArray(savedReports) || !activeUser) return false;
+    const savedLogs = savedReports
+      .filter((item) => item && item.samplingLog && resolveReportSheetId(item) === 'samplinglog')
+      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+    const hasSite = (log) => normalizeSiteName(log?.company) === normalizeSiteName(company);
+    const target = savedLogs.find((item) => hasSite(item.samplingLog) && samplingLogAcceptsReport(sanitizeSamplingLog(item.samplingLog), report));
+    let base = target ? sanitizeSamplingLog(target.samplingLog) : null;
+    if (!base) {
+      // 저장본이 없으면: 닫기 전에 적던 임시본이 같은 사업장이면 그것을 잇는다
+      try {
+        const raw = samplingLogDraftKey ? localStorage.getItem(samplingLogDraftKey) : '';
+        const draft = raw ? sanitizeSamplingLog(JSON.parse(raw)) : null;
+        if (draft && hasSite(draft) && samplingLogAcceptsReport(draft, report)) base = draft;
+      } catch (error) { console.error('통합시료채취기록부 임시본 읽기 실패:', error); }
+    }
+    if (!base) base = createEmptySamplingLog();
+    const merged = resolveSamplingLogYds(sanitizeSamplingLog(mergeSheetGroupIntoSamplingLog(base, group)));
+    if (JSON.stringify(merged) === JSON.stringify(resolveSamplingLogYds(base)) && target) return 'saved';
+    const logReport = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      savedAt: new Date().toISOString(),
+      user: activeUser,
+      sheetId: 'samplinglog',
+      sheetTitle: '통합시료채취기록부',
+      date: merged.days.find((day) => day.date)?.date || '',
+      company: merged.company,
+      location: merged.stackName,
+      sampler: '',
+      isokineticStatus: '-',
+      actualConcentration: '-',
+      samplingLog: merged,
+      // 기록부를 저장하면서 자동으로 만든 저장본 (다음 자동 반영 때는 새 줄을 늘리지 않고 이 저장본을 바꾼다)
+      autoSynced: true,
+    };
+    const keep = target && target.autoSynced
+      ? savedReports.filter((item) => !(item.id === target.id && item.savedAt === target.savedAt))
+      : savedReports;
+    const nextReports = [...keep, logReport];
+    await persistReportsEncrypted(activeUser, nextReports);
+    setActiveUserReports(nextReports);
+    return 'saved';
   };
   const updateSamplingLogDay = (idx, key, value) => setSamplingLogData(prev => ({
     ...prev,
