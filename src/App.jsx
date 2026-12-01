@@ -4178,7 +4178,11 @@ export default function App() {
   useEffect(() => {
     if (!isStorageHydrated) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.secureUsers, JSON.stringify(secureUsers));
+      // 다른 창에서 받아 온 값은 다시 써 보내지 않는다. 받은 값을 되쓰면, 다른 창이 연달아 두 번 저장했을 때
+      // 앞의 값으로 뒤의 값을 덮어쓰고 창끼리 끝없이 주고받는다 (저장 목록이 계속 깜빡이고 방금 저장한 것이 사라질 수 있다)
+      const next = JSON.stringify(secureUsers);
+      if (next === secureUsersReceivedRef.current) return;
+      if (localStorage.getItem(STORAGE_KEYS.secureUsers) !== next) localStorage.setItem(STORAGE_KEYS.secureUsers, next);
     } catch (error) {
       console.error('보안 사용자 저장 실패:', error);
       // 저장 공간이 가득 차면 "저장했습니다"만 보고 재시작 후 사라지는 일이 없도록 알린다
@@ -4210,6 +4214,8 @@ export default function App() {
   // 다른 창에서 받아 온 임시본(문자열). 받은 그대로라면 다시 써 보내지 않는다 —
   // 늦게 도착한 옛 이벤트를 받아 놓고 되쓰면 더 새 값을 덮어쓰기 때문
   const samplingLogReceivedRef = useRef('');
+  // 다른 창에서 받아 온 저장 목록(문자열). 같은 이유로 되쓰지 않는다
+  const secureUsersReceivedRef = useRef('');
   const samplingLogFreshRef = useRef(OPENED_SAMPLING_LOG_FRESH);
   useEffect(() => {
     if (!samplingLogDraftKey) {
@@ -4300,6 +4306,7 @@ export default function App() {
         try {
           const parsed = sanitizeSecureUsers(JSON.parse(event.newValue));
           if (!parsed) return;
+          secureUsersReceivedRef.current = JSON.stringify(parsed);
           setSecureUsers(parsed);
           const record = activeUser ? parsed[activeUser] : null;
           const key = activeUser ? vaultKeyRef.current[activeUser] : null;
@@ -7244,11 +7251,14 @@ export default function App() {
     }
     const result = buildReportSnapshot(selectedSheet || 'dust');
 
-    const nextReports = [...activeUserReports, result];
+    let nextReports = [...activeUserReports, result];
     try {
+      // 통합시료채취기록부 반영: 창이 열려 있으면 그 창에, 닫혀 있으면 저장된 통합기록부에 (그때는 저장 목록에 함께 넣어 한 번에 저장한다)
+      const sync = await syncSamplingLogFromSavedReport(result, nextReports).catch((error) => { console.error('통합시료채취기록부 반영 실패:', error); return false; });
+      const synced = sync ? sync.how : false;
+      if (sync && Array.isArray(sync.reports)) nextReports = sync.reports;
       await persistReportsEncrypted(activeUser, nextReports);
       setActiveUserReports(nextReports);
-      const synced = await syncSamplingLogFromSavedReport(result, nextReports).catch((error) => { console.error('통합시료채취기록부 반영 실패:', error); return false; });
       unsavedRef.current = false;
       if (!silent) {
         const volumeStatus = getTargetVolumeStatus();
@@ -9649,7 +9659,7 @@ export default function App() {
     if (await isSamplingLogWindowOpen()) {
       if (!samplingLogAcceptsReport(samplingLogData, report)) return false;
       applySheetGroupToSamplingLog(group, { silent: true });
-      return 'window';
+      return { how: 'window', reports: null };
     }
     // 창이 닫혀 있다: 사업장을 모르면 어느 통합기록부인지 정할 수 없다
     if (!company || !Array.isArray(savedReports) || !activeUser) return false;
@@ -9669,7 +9679,7 @@ export default function App() {
     }
     if (!base) base = createEmptySamplingLog();
     const merged = resolveSamplingLogYds(sanitizeSamplingLog(mergeSheetGroupIntoSamplingLog(base, group)));
-    if (JSON.stringify(merged) === JSON.stringify(resolveSamplingLogYds(base)) && target) return 'saved';
+    if (JSON.stringify(merged) === JSON.stringify(resolveSamplingLogYds(base)) && target) return { how: 'saved', reports: null };
     const logReport = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       savedAt: new Date().toISOString(),
@@ -9689,10 +9699,8 @@ export default function App() {
     const keep = target && target.autoSynced
       ? savedReports.filter((item) => !(item.id === target.id && item.savedAt === target.savedAt))
       : savedReports;
-    const nextReports = [...keep, logReport];
-    await persistReportsEncrypted(activeUser, nextReports);
-    setActiveUserReports(nextReports);
-    return 'saved';
+    // 저장은 부른 쪽(기록부 저장)이 한 번에 한다: 여기서 따로 저장하면 연달아 두 번 저장하게 된다
+    return { how: 'saved', reports: [...keep, logReport] };
   };
   const updateSamplingLogDay = (idx, key, value) => setSamplingLogData(prev => ({
     ...prev,
