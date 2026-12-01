@@ -521,6 +521,21 @@ const SAMPLING_LOG_BAG_OR_TUBE = ['흡착관', '테들러백'];
 const SAMPLING_LOG_COLLECTOR_LABEL = { 흡착관: '흡착관', 테들러백: '음압상자', 흡수액: '흡수액(가스 샘플러)' };
 // 엑셀 sampler No. 칸에 적는 이름 (양식의 표기 '음압상자1'을 따른다)
 const SAMPLING_LOG_COLLECTOR_EXCEL = { 흡착관: '흡착관', 테들러백: '음압상자1' };
+// 채취 기구별 흡입속도(L/min)·목표 채취량(L) 기본값 — 「대기오염공정시험기준」 요약표의 값 그대로
+//  - 흡착관: 흡입속도 (100 ~ 250) mL/min, 표준채취량 (1 ~ 5) L          (ES 01511.1d·01509.1d·01512.1d·01513.1d·01514.1d·01520.b, ES 01113.c 3.3.1)
+//  - 시료채취 주머니(음압상자): 흡입속도 (1 ~ 2) L/min, 표준채취량 (1 ~ 10) L  (같은 시험법들과 ES 01510.1d·01515.1c·01521.a·01522.1a)
+//  - 흡수액(이황화탄소 자외선/가시선분광법): 흡입속도 약 0.1 L/min, 표준채취량 10 L  (ES 01309.2c)
+const SAMPLING_LOG_COLLECTOR_PLAN = {
+  흡착관: { suctionRate: '0.1~0.25', targetVolume: '1~5' },
+  테들러백: { suctionRate: '1~2', targetVolume: '1~10' },
+  흡수액: { suctionRate: '0.1', targetVolume: '10' },
+};
+// 그 물질을 그 채취 기구로 채취할 때의 기본값 (기준에 없는 조합은 빈칸)
+const getSamplingLogCollectorPlan = (substance, collector) => {
+  const name = collector || substance?.collectorDefault || (Array.isArray(substance?.collectors) ? substance.collectors[0] : '');
+  if (!name || (Array.isArray(substance?.noPlanFor) && substance.noPlanFor.includes(name))) return { suctionRate: '', targetVolume: '' };
+  return SAMPLING_LOG_COLLECTOR_PLAN[name] || { suctionRate: '', targetVolume: '' };
+};
 // 약어 색의 뜻 (물질 표 위 범례)
 const SAMPLING_LOG_BADGE_LEGEND = [
   { kind: 'particle', code: 'P', text: '입자 샘플러 (여과지)' },
@@ -542,7 +557,8 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 22, code: 'HCN', name: '시안화수소', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
   { row: 23, code: 'HDZ', name: '하이드라진', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
   // 이황화탄소: VOCs 동시측정법(흡착관·테들러백) 또는 자외선/가시선분광법(흡수액 → 가스 샘플러, Yd 적용)
-  { row: 24, code: 'CS2', name: '이황화탄소', kind: 'box', collectors: ['흡착관', '테들러백', '흡수액'], testPeriod: '9' },
+  // 이황화탄소: 시료채취 주머니(동시측정법 ES 01510.1d)와 흡수액(ES 01309.2c)만 기준에 흡입속도·채취량이 있다 → 흡착관은 빈칸
+  { row: 24, code: 'CS2', name: '이황화탄소', kind: 'box', collectors: ['흡착관', '테들러백', '흡수액'], noPlanFor: ['흡착관'], testPeriod: '9' },
   { row: 25, code: 'M', name: '구리', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
   { row: 26, code: 'M', name: '카드뮴', kind: 'particle', testPeriod: '6' },
   { row: 27, code: 'M', name: '납', kind: 'particle', testPeriod: '6' },
@@ -562,7 +578,7 @@ const SAMPLING_LOG_SUBSTANCES = [
   // 벤조(a)피렌: ES 01525.1a 5.2.5 — 4 시간 이상 또는 3 Sm3 이상
   { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'plain', targetVolume: '3000', testPeriod: '9' },
   { row: 42, code: 'VOCs', name: '염화비닐', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
-  { row: 43, code: 'VOCs', name: '벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', duration: '15', testPeriod: '9' },
+  { row: 43, code: 'VOCs', name: '벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 44, code: 'VOCs', name: '디클로로메탄', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 45, code: 'VOCs', name: '트리클로로에틸렌', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 46, code: 'VOCs', name: '1,3-부타디엔', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
@@ -573,12 +589,15 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 51, code: 'VOCs', name: '스틸렌', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 52, code: 'VOCs', name: '에틸벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 53, code: 'VOCs', name: '사염화탄소', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
-  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain' },
-  { row: 55, code: 'AN', name: '아닐린', kind: 'plain' },
+  // 벤지딘: 황산함침여지채취-기체크로마토그래피 ES 01518.1a 요약표 — 채취유량 1 L/min, 표준채취량 20 L
+  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '20' },
+  // 아닐린: 열탈착-기체크로마토그래피 ES 01520.b 요약표의 흡착관법 — (100 ~ 250) mL/min, (1 ~ 5) L
+  { row: 55, code: 'AN', name: '아닐린', kind: 'plain', suctionRate: '0.1~0.25', targetVolume: '1~5' },
   // 이황화메틸: 저온농축 기체크로마토그래피 — 시료채취 주머니로만 채취한다
-  { row: 56, code: 'DMS', name: '이황화메틸', kind: 'box' },
-  { row: 57, code: 'EO', name: '에틸렌옥사이드', kind: 'box', testPeriod: '9' },
-  { row: 58, code: 'PO', name: '프로필렌옥사이드', kind: 'box', testPeriod: '9' },
+  // 시료채취 주머니법: 흡입속도 (1 ~ 2) L/min, 표준채취량 (1 ~ 10) L (ES 01521.a, 01515.1c, 01522.1a 요약표)
+  { row: 56, code: 'DMS', name: '이황화메틸', kind: 'box', suctionRate: '1~2', targetVolume: '1~10' },
+  { row: 57, code: 'EO', name: '에틸렌옥사이드', kind: 'box', suctionRate: '1~2', targetVolume: '1~10', testPeriod: '9' },
+  { row: 58, code: 'PO', name: '프로필렌옥사이드', kind: 'box', suctionRate: '1~2', targetVolume: '1~10', testPeriod: '9' },
 ];
 
 // 기록부(먼지·금속·수은·PAHs) 저장본을 통합시료채취기록부 행에 옮길 때의 대응표
@@ -880,8 +899,8 @@ const createEmptySamplingLogRow = (substance) => ({
   // 일차를 같이 쓰는 묶음(중금속·암모니아·알데하이드·VOCs) 안에서 이 줄만 다른 일차로 둘지
   dayAlone: false,
   start: '', end: '', meterStart: '', meterEnd: '', temp: '', pressureH2O: '',
-  suctionRate: substance.suctionRate || '',
-  targetVolume: substance.targetVolume || '',
+  suctionRate: substance.suctionRate || (Array.isArray(substance.collectors) ? getSamplingLogCollectorPlan(substance).suctionRate : ''),
+  targetVolume: substance.targetVolume || (Array.isArray(substance.collectors) ? getSamplingLogCollectorPlan(substance).targetVolume : ''),
   duration: substance.duration || '',
   testPeriod: substance.testPeriod || '',
   // 한 행에 두 종이 묶인 경우(알데히드) 어느 종을 의뢰하는지
@@ -944,6 +963,8 @@ const sanitizeSamplingLog = (value) => {
       row.dayAlone = src.dayAlone === true && canSamplingLogDayAlone(item.row);
       // 비소(가스상)의 흡입속도에는 예전에 기본값 1이 들어 있었다 → 뺐으므로 예전 저장본의 1도 비운다
       if (item.row === 33 && row.suctionRate === '1') row.suctionRate = '';
+      // 벤젠의 소요에는 예전에 기본값 15가 들어 있었다 (공정시험기준에 근거가 없어 뺐다) → 예전 저장본의 15도 비운다
+      if (item.row === 43 && row.duration === '15') row.duration = '';
       if (Array.isArray(item.collectors) && item.collectors.includes(src.collector)) row.collector = src.collector;
       if (Array.isArray(item.options) && Array.isArray(src.speciesSel)) {
         const picked = item.options.filter((opt) => src.speciesSel.includes(opt));
@@ -9537,6 +9558,18 @@ export default function App() {
         keys.forEach((k) => { rows[k] = { ...rows[k], dayAlone: false, ...(mate ? { dayIndex: prev.rows[mate].dayIndex } : {}) }; });
       }
       return { ...prev, rows };
+    }
+    if (key === 'collector') {
+      const sub = SAMPLING_LOG_SUBSTANCES.find((item) => String(item.row) === String(rowKey));
+      const current = prev.rows[rowKey] || {};
+      const before = getSamplingLogCollectorPlan(sub, current.collector);
+      const after = getSamplingLogCollectorPlan(sub, value);
+      const next = { ...current, collector: value };
+      ['suctionRate', 'targetVolume'].forEach((field) => {
+        const now = String(current[field] ?? '').trim();
+        if (now === '' || now === before[field]) next[field] = after[field];
+      });
+      return { ...prev, rows: { ...prev.rows, [rowKey]: next } };
     }
     if (key === 'dayAlone') {
       if (!canSamplingLogDayAlone(rowKey)) return prev;
