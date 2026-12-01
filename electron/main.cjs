@@ -44,6 +44,34 @@ const isAppUrl = (url) => (
 );
 
 let mainWindow = null;
+// 기록부 창 장부: 창 이름(stackpilot-<기록부 종류>) → 떠 있는 창.
+// 같은 기록부 창이 이미 떠 있으면 새로 열지 않고 그 창을 앞으로 가져온다 (새로 열면 적던 내용이 빈 기록지로 바뀔 수 있다)
+const sheetWindows = new Map();
+const liveSheetWindow = (name) => {
+  const win = sheetWindows.get(name);
+  if (win && !win.isDestroyed()) return win;
+  sheetWindows.delete(name);
+  return null;
+};
+const showWindow = (win) => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+};
+// 떠 있는 기록부 창을 앞으로 가져온다. 주소에 load=(저장본 불러오기)가 있을 때만 그 창에 불러오기를 전한다 — 그 밖에는 창의 내용을 건드리지 않는다
+const focusSheetWindow = (name, url) => {
+  const win = liveSheetWindow(name);
+  if (!win) return false;
+  try {
+    const hash = String(url || '').split('#')[1] || '';
+    if (/(^|&)load=/.test(hash)) win.webContents.executeJavaScript(`window.location.hash = ${JSON.stringify(hash)};`, true).catch(() => {});
+  } catch (error) {
+    console.error('sheet window load failed', error);
+  }
+  showWindow(win);
+  return true;
+};
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -104,8 +132,10 @@ function attachWindowBehaviors(win) {
   });
 
   // 앱 내부 주소(window.open)는 새 창으로, 외부 링크는 시스템 브라우저로.
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
     if (isAppUrl(url)) {
+      // 같은 기록부 창이 이미 떠 있으면 새 창을 만들지 않는다
+      if (frameName && focusSheetWindow(frameName, url)) return { action: 'deny' };
       return {
         action: 'allow',
         // 기록부 창 안에서 연 다른 기록부 창이, 연 창을 닫을 때 같이 (저장 확인도 없이) 닫히지 않게 한다
@@ -125,8 +155,13 @@ function attachWindowBehaviors(win) {
     if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('did-create-window', (childWindow) => {
+  win.webContents.on('did-create-window', (childWindow, details) => {
     attachWindowBehaviors(childWindow);
+    const name = details && details.frameName;
+    if (name) {
+      sheetWindows.set(name, childWindow);
+      childWindow.on('closed', () => { if (sheetWindows.get(name) === childWindow) sheetWindows.delete(name); });
+    }
   });
 
   // Wrap native dialogs so the window regains keyboard focus after they close.
@@ -231,6 +266,11 @@ ipcMain.on('desktop:close-window', (event) => {
   if (win && !win.isDestroyed()) win.close();
 });
 
+// 화면에서 기록부 창을 열기 전에 묻는다: 같은 기록부 창이 떠 있으면 앞으로 가져오고 true
+ipcMain.on('desktop:focus-sheet-window', (event, name, url) => {
+  try { event.returnValue = focusSheetWindow(String(name || ''), String(url || '')); } catch (error) { console.error(error); event.returnValue = false; }
+});
+
 ipcMain.on('desktop:refocus', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
@@ -244,12 +284,12 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) app.quit();
 app.on('second-instance', () => {
   const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed());
-  // 첫 창(메뉴 창)을 먼저, 없으면 떠 있는 아무 창
-  const win = windows.find((item) => item === mainWindow) || windows[0];
-  if (!win) { if (app.isReady()) createWindow(); return; }
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
+  if (windows.length === 0) { if (app.isReady()) createWindow(); return; }
+  // 떠 있는 창을 모두 앞으로 가져오고(내용은 건드리지 않는다), 메뉴 창이 있으면 맨 앞에 둔다
+  windows.filter((win) => win !== mainWindow).forEach(showWindow);
+  if (mainWindow && !mainWindow.isDestroyed()) showWindow(mainWindow);
+  // 메뉴 창을 닫아 기록부 창만 남아 있었으면 메뉴 창을 다시 띄운다 (기록부 창은 그대로)
+  else if (app.isReady()) createWindow();
 });
 
 app.whenReady().then(() => {

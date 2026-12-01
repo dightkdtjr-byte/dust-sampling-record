@@ -2646,6 +2646,9 @@ const OPENED_SAMPLING_LOG_FRESH = IS_POPUP_WINDOW && (() => {
   return params.get('sheet') === 'samplinglog' && !params.get('load');
 })();
 
+// 이 창이 켜지는 순간에 다른 통합시료채취기록부 창이 이미 떠 있었는지 (이 창이 잠금을 잡기 전에 물어 둔다)
+const SAMPLING_LOG_OTHER_WINDOW_AT_START = OPENED_SAMPLING_LOG_FRESH ? isSamplingLogWindowOpen().catch(() => false) : Promise.resolve(false);
+
 const getSamplingLogDraftStorageKey = (userId) => (
   `${STORAGE_KEYS.samplingLogDraftPrefix}${encodeURIComponent(String(userId || '').trim().toLowerCase())}`
 );
@@ -4199,9 +4202,21 @@ export default function App() {
     }
     // 새로 연 창은 지난 임시본을 불러오지 않고 빈 기록지로 시작한다 (빈 임시본이 다른 창에도 전해진다)
     if (samplingLogFreshRef.current) {
-      samplingLogFreshRef.current = false;
-      setSamplingLogData(createEmptySamplingLog());
-      setSamplingLogDraftReadyKey(samplingLogDraftKey);
+      const key = samplingLogDraftKey;
+      SAMPLING_LOG_OTHER_WINDOW_AT_START.then((otherOpen) => {
+        if (!samplingLogFreshRef.current) return; // 이미 처리했다
+        samplingLogFreshRef.current = false;
+        if (otherOpen) {
+          // 다른 통합시료채취기록부 창이 이미 떠 있다: 빈 기록지로 지우면 그 창이 적던 내용까지 지워지므로, 적던 내용을 그대로 이어받는다
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) setSamplingLogData(sanitizeSamplingLog(JSON.parse(raw)));
+          } catch (error) { console.error('통합 기록부 임시 저장본 로딩 실패:', error); }
+        } else {
+          setSamplingLogData(createEmptySamplingLog());
+        }
+        setSamplingLogDraftReadyKey(key);
+      });
       return;
     }
     try {
@@ -4319,17 +4334,26 @@ export default function App() {
         console.error('리포트 전달 실패:', error);
       }
     }
+    const windowName = `stackpilot-${sheetId}`;
+    // 데스크톱 앱: 창을 앞으로 가져오는 일은 메인 프로세스에 맡긴다 (화면에서 focus()만 해서는 뒤에 있는 창이 앞으로 안 나온다)
+    const desktopFocus = (url) => {
+      try { return Boolean(window.stackpilotDesktop?.focusSheetWindow && window.stackpilotDesktop.focusSheetWindow(windowName, url)); } catch (error) { console.error(error); return false; }
+    };
     if (existing && !existing.closed) {
       try {
-        existing.location.hash = `sheet=${sheetId}&popup=1${loadToken ? `&load=${loadToken}` : ''}`;
+        // 이미 떠 있는 창: 저장본을 불러올 때만 주소를 바꾼다. 메뉴를 또 누른 것이면 창의 내용을 건드리지 않고 앞으로만 가져온다
+        if (loadToken) existing.location.hash = `sheet=${sheetId}&popup=1&load=${loadToken}`;
         existing.focus();
+        desktopFocus('');
       } catch (error) {
         console.error(error);
       }
       return;
     }
     const url = `${window.location.pathname}${window.location.search}#sheet=${sheetId}&popup=1${loadToken ? `&load=${loadToken}` : ''}`;
-    const popup = window.open(url, `stackpilot-${sheetId}`, 'popup=yes,width=1280,height=900');
+    // 이 창이 모르는 사이에 열린 같은 기록부 창(메뉴 창을 다시 켰거나 다른 창에서 연 것)이 있으면 새로 열지 않고 그 창을 쓴다
+    if (desktopFocus(url)) return;
+    const popup = window.open(url, windowName, 'popup=yes,width=1280,height=900');
     if (!popup) {
       alert('새 창을 열 수 없습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도해주세요.');
       return;
