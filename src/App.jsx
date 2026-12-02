@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
-import { tidyWorkbook, rowsAt, hideRowBlocks, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows } from './xlsxTidy.js';
+import { tidyWorkbook, rowsAt, hideRowBlocks, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures } from './xlsxEquations.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather } from '../electron/weather.mjs';
 import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
@@ -544,7 +544,7 @@ const SAMPLING_LOG_BADGE_LEGEND = [
   { kind: 'gas', code: 'HCl', text: '가스 샘플러 (흡수액)' },
   { kind: 'analyzer', code: 'G', text: '현장측정 (가스분석기·총탄화수소측정기)' },
   { kind: 'box', code: 'VOCs', text: '흡착관·음압상자' },
-  { kind: 'plain', code: 'BZ', text: '그 밖의 채취 (시작·종료값 차이)' },
+  { kind: 'plain', code: 'BEN', text: '그 밖의 채취 (시작·종료값 차이)' },
 ];
 const SAMPLING_LOG_SUBSTANCES = [
   { row: 13, code: 'P', name: '먼지', kind: 'particle', targetVolume: '1000', testPeriod: '2' },
@@ -579,7 +579,8 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 39, code: 'Br', name: '브롬', kind: 'gas', suctionRate: '1', targetVolume: '40', duration: '40', testPeriod: '4' },
   { row: 40, code: 'THC', name: '총탄화수소', kind: 'thc', duration: '30', testPeriod: '현장측정' },
   // 벤조(a)피렌: ES 01525.1a 5.2.5 — 4 시간 이상 또는 3 Sm3 이상
-  { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'plain', targetVolume: '3000', duration: '240', testPeriod: '9' },
+  // 벤조(a)피렌: 금속처럼 입자 샘플러로 등속흡인 채취한다 → 입자상 물질 (sampler No.에 입자 샘플러, 채취유량에 그 Yd)
+  { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'particle', targetVolume: '3000', duration: '240', testPeriod: '9' },
   { row: 42, code: 'VOCs', name: '염화비닐', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 43, code: 'VOCs', name: '벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 44, code: 'VOCs', name: '디클로로메탄', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
@@ -761,7 +762,7 @@ const groupSheetReportsForLog = (reports, resolveSheetId, sheetFilter = LOG_SOUR
 const SAMPLING_LOG_MERGED_CHECK_ROWS = new Set(SAMPLING_LOG_SUBSTANCES.filter((item) => item.sameAs).map((item) => item.row));
 const SAMPLING_LOG_UNMERGE_ON_EXPORT = ['C14:C15', 'C17:C18', 'C35:C37'];
 // sampler No. 칸이 샘플러 이름 칸을 읽는 줄: 입자 샘플러(P3), 가스 샘플러(R3)
-const SAMPLING_LOG_SAMPLER_NAME_ROWS = { P: [13, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34], R: [17, 18, 19, 20, 21, 22, 23, 35, 36, 37, 38, 39] };
+const SAMPLING_LOG_SAMPLER_NAME_ROWS = { P: [13, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 41], R: [17, 18, 19, 20, 21, 22, 23, 35, 36, 37, 38, 39] };
 // 두 종이 묶인 물질(알데히드)의 이름: 한 종만 의뢰하면 그 종의 이름으로, 둘 다이면 묶음 이름으로.
 // 회차 번호(알데히드-1의 '-1')는 그대로 붙인다
 const samplingLogSpeciesName = (sub, row) => {
@@ -9224,6 +9225,8 @@ export default function App() {
         // 기호 설명 그림은 먼저 글상자의 실제 글자로 바꾼다 (수식 그림의 이름으로 묶음을 찾으므로 수식 개체로 바꾸기 전에)
         try { await replaceLegendPictures(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 기호 설명 바꾸기 실패:', error); }
         try { await replacePicturesWithEquations(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 수식 개체 바꾸기 실패:', error); }
+        // 제목 앞 띄어쓰기 통일, '등속흡인계수 계산' 제목 위 띄우기, 먼지농도 수식이 숫자 줄을 덮지 않게
+        try { await tidyCalcSheetLayout(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 시트 다듬기 실패:', error); }
       }
       // 누출시험 시트: 양식번호 줄을 새로 넣은 시료측정위치 요약 아래로 옮긴다
       let leakPrintEnd = 18;
@@ -9415,6 +9418,8 @@ export default function App() {
               numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'O39:P43', code: '0.0000' }],
             },
             [recordSheet]: {
+              // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
+              multiPage: true, printTitleRows: [layout.meterStartRow - 2, layout.meterStartRow - 1],
               // 측정 표: 시간·진공은 정수, 온도는 모두 소수 첫째 자리 (측정 행과 평균 행을 같게)
               // 표 아래 Vmstd 두 칸은 위·아래 선만 있었다 → 네 변 모두 가는 선
               boxes: [`E${meterLast + 4}:G${meterLast + 4}`],
@@ -9445,9 +9450,11 @@ export default function App() {
               })()], align: false, shrinkText: /^.{1,8}=\s*$/, furniture: { sectionRule: true, sectionBand: exportPalette.soft },
               // 더 크게 인쇄되게: 넓은 열을 줄이고(가로), 묶음 사이의 남는 빈 줄을 숨긴다(세로)
               scaleCols: { factor: 0.7, minChars: 7, floor: 6 },
-              hideBlankRows: [16, 17, 23, 42, 45, 48, 50, 56, 57, 67, 72, 73, 82],
-              // 먼지 기록부는 먼지농도 계산까지 넣어 시트가 길다 → 이 시트만 따로 줄인다 (다른 시트 인쇄 크기는 그대로)
-              ownScale: exportSheetId === 'dust' },
+              // (48행은 숨기지 않는다: '물의 총량' 계산값과 '등속흡인계수 계산' 제목 사이를 띄우는 줄)
+              hideBlankRows: [16, 17, 23, 42, 45, 50, 56, 57, 67, 72, 73, 82],
+              // 먼지 기록부는 먼지농도 계산까지 넣어 시트가 길다 → 이 시트만 따로 줄여서 반드시 한 장에 넣는다 (다른 시트 인쇄 크기는 그대로).
+              // 그러면 혼자 좁게 인쇄되므로(다른 시트 177mm, 이 시트 156mm) 칸을 옆으로 넓혀 인쇄 폭은 다른 시트와 같게 한다
+              ownScale: exportSheetId === 'dust', stretchToWidth: true },
             // 누출시험 표는 A~F열 18행으로 그리므로 인쇄 범위도 맞춘다 (수은·PAHs 양식은 A1:D17로 잘려 있었다)
             [leakFooterRow ? positionSheetNameOf(layout) : '누출시험']: { printArea: `A1:F${leakPrintEnd}`, ...(leakPositionCells ? { rowHeights: rowsAt(leakPositionCells.methodFirst, leakPositionCells.methodLast, 19), numberFormats: [...(layout.leak ? [{ range: 'A14', code: EXPORT_DATE_FORMAT }] : []), { range: `C${leakPositionCells.dimRow}:E${leakPositionCells.dimRow}`, code: '0.00' }, { range: `B${leakPositionCells.dimRow + 3}:F${leakPositionCells.lastRow}`, code: '0.00' }] } : {}), ...(layout.leakAsPosition && leakFooterRow ? { hideRows: [3, 20] } : {}) },
             먼지측정결과보고서: { numberFormats: [{ range: 'G10', code: '0.0' }, { range: 'G2', code: EXPORT_DATE_FORMAT }] },
@@ -10254,24 +10261,28 @@ export default function App() {
           // 입력 시트에 자리가 있는 1·2일차는 그 칸을 읽는 수식으로, 자리가 없는 3·4일차는 글자로 적는다
           const rankValue = (inCol, i) => (rankRow !== undefined ? { formula: `IF(${src(inCol, rankRow)}="","",${src(inCol, rankRow)})` } : (dayStaff[i]?.rank || ''));
           const nameValue = (inCol, i) => (rankRow !== undefined ? { formula: `IF(${src(inCol, nameRow)}="","",${src(inCol, nameRow)}&" (인)")` } : (dayStaff[i]?.name ? `${dayStaff[i].name} (인)` : ''));
-          [['D', 'E'], ['F', 'F'], ['H', 'G']].forEach(([dayCol, inCol], i) => {
-            const signCol = String.fromCharCode(dayCol.charCodeAt(0) + 1);
-            slotUpdates.push({ ref: `${dayCol}58`, value: rankValue(inCol, i) });
-            // 이름과 (인)을 한 칸으로 합친다 (직급 칸과 같은 폭, 가운데에 '이름 (인)')
-            slotUpdates.push({ ref: `${dayCol}59`, value: nameValue(inCol, i), styleFrom: 'H59' });
-            slotUpdates.push({ ref: `${signCol}59`, value: '', styleFrom: 'H59' });
+          // 서명 자리(D~K열, 같은 너비 8칸)는 언제나 같은 너비로 나눈다:
+          //  - 네 명 이하: 두 칸씩 묶은 네 자리 (D:E, F:G, H:I, J:K)
+          //  - 다섯 명 이상: 한 칸씩 여덟 자리 (D ~ K)  ← 예전에는 다섯 명일 때 마지막 자리만 반으로 쪼개서 너비가 달랐다
+          // (위의 표가 같은 너비 8칸이라 병합만으로는 정확히 다섯 등분이 되지 않는다)
+          const wideSlots = dayStaff.length <= 4;
+          const daySlots = wideSlots ? [['D', 'E'], ['F', 'G'], ['H', 'I'], ['J', 'K']] : ['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'].map((col) => [col, col]);
+          daySlots.forEach(([first, last], i) => {
+            const inCol = STAFF_COLS[i]; // 입력 시트에서 i번째 사람의 칸
+            slotUpdates.push({ ref: `${first}58`, value: rankValue(inCol, i), styleFrom: 'H58' });
+            // 이름과 (인)을 한 칸에 적는다 (직급 칸과 같은 폭, 가운데에 '이름 (인)')
+            slotUpdates.push({ ref: `${first}59`, value: nameValue(inCol, i), styleFrom: 'H59' });
+            if (last !== first) {
+              slotUpdates.push({ ref: `${last}58`, value: '', styleFrom: 'H58' });
+              slotUpdates.push({ ref: `${last}59`, value: '', styleFrom: 'H59' });
+            }
           });
-          // 네 번째·다섯 번째 자리(J·K열): 다섯 명일 때만 두 칸으로 나누고, 네 명 이하면 한 칸으로 합친다
-          const fiveStaff = dayStaff.length >= 5;
-          slotUpdates.push({ ref: 'J58', value: rankValue('H', 3), styleFrom: 'H58' });
-          slotUpdates.push({ ref: 'J59', value: nameValue('H', 3), styleFrom: 'H59' });
-          slotUpdates.push({ ref: 'K58', value: fiveStaff ? rankValue('I', 4) : '', styleFrom: 'H58' });
-          slotUpdates.push({ ref: 'K59', value: fiveStaff ? nameValue('I', 4) : '', styleFrom: 'H59' });
           // 알데히드 이름은 입력 시트의 물질명(한 종만 의뢰하면 그 종의 이름)을 따라간다. 일차별 시트의 물질 줄 = 입력 시트 줄 - 1
           SAMPLING_LOG_SUBSTANCES.filter((sub) => Array.isArray(sub.options)).forEach((sub) => slotUpdates.push({ ref: `A${sub.row - 1}`, value: { formula: src('B', sub.row) } }));
-          return patchWorksheetXml(xml, slotUpdates, fiveStaff
-            ? { removeMerges: ['J58:K58'], addMerges: ['D59:E59', 'F59:G59', 'H59:I59'] }
-            : { addMerges: ['D59:E59', 'F59:G59', 'H59:I59', 'J59:K59'] });
+          const pairMerges = (row) => ['D', 'F', 'H', 'J'].map((col) => `${col}${row}:${String.fromCharCode(col.charCodeAt(0) + 1)}${row}`);
+          return patchWorksheetXml(xml, slotUpdates, wideSlots
+            ? { removeMerges: [...pairMerges(58), ...pairMerges(59)], addMerges: [...pairMerges(58), ...pairMerges(59)] }
+            : { removeMerges: [...pairMerges(58), ...pairMerges(59)] });
         };
         const dayInUse = (dayIdx) => Boolean(log.days[dayIdx]?.date)
           || SAMPLING_LOG_SUBSTANCES.some((sub) => {
