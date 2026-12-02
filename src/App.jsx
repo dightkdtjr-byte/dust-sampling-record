@@ -11775,8 +11775,12 @@ export default function App() {
                                 {/* 이름 칸은 어느 줄이나 두 줄 안에 들어가게 짠다 (줄 높이를 모두 같게 하려고):
                                     윗줄 = 이름·완료 표시, 아랫줄 = 약어와 고르는 것(채취 기구·알데하이드 종). 고를 것이 없는 줄은 약어도 윗줄에 둔다 */}
                                 {(() => {
-                                  const hasPick = Array.isArray(sub.collectors) || (Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row)
-                                    || String(sub.part || '').length > 4;
+                                  // 알데하이드 세 줄(1·2·3회차)은 모양을 같게: 윗줄 = 이름·회차, 아랫줄 = 약어 + 종.
+                                  // 종은 1회차 줄에서 고르고(세 줄이 함께 바뀐다), 2·3회차 줄에는 고른 종을 글자로 보여 준다
+                                  const isAldehyde = Array.isArray(sub.options);
+                                  const firstOfSpecies = isAldehyde && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row;
+                                  const pickedSpecies = isAldehyde ? sub.options.filter((opt) => !Array.isArray(row.speciesSel) || row.speciesSel.includes(opt)) : [];
+                                  const hasPick = Array.isArray(sub.collectors) || isAldehyde || String(sub.part || '').length > 4;
                                   // 알데히드 줄의 약어는 회차 번호를 뺀 'ALD'만 보인다 (회차는 이름 옆에 적혀 있다. 이름 칸이 두 줄을 넘지 않게)
                                   const badge = (
                                     <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`} title={SAMPLING_LOG_BADGE_LEGEND.find((item) => item.kind === (sub.kind === 'thc' ? 'analyzer' : sub.kind))?.text || ''}>{Array.isArray(sub.options) ? sub.code.replace(/-\d+$/, '') : sub.code}</span>
@@ -11784,7 +11788,7 @@ export default function App() {
                                   return (
                                     <div className="sp-log-name">
                                       <div className="sp-log-name-line">
-                                        <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : (sub.species || sub.name)}</span>
+                                        <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{isAldehyde ? (on && pickedSpecies.length === 1 ? pickedSpecies[0] : '알데하이드') : (sub.species || sub.name)}</span>
                                         {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
                                         {!hasPick && badge}
                                         {on && (
@@ -11807,7 +11811,10 @@ export default function App() {
                                       {sub.collectors.map((name) => <option key={name} value={name} title={SAMPLING_LOG_COLLECTOR_LABEL[name] || name}>{name === '흡수액' ? '흡수액' : (SAMPLING_LOG_COLLECTOR_LABEL[name] || name)}</option>)}
                                     </select>
                                   )}
-                                          {Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row && (
+                                          {isAldehyde && !firstOfSpecies && (
+                                            <span className={`text-[10px] font-semibold ${on ? 'text-slate-600' : 'text-slate-400'}`} title="종은 1회차 줄에서 고릅니다">{pickedSpecies.map((opt) => SAMPLING_LOG_SPECIES_SHORT[opt] || opt).join(' · ')}</span>
+                                          )}
+                                          {firstOfSpecies && (
                                     <span className="flex items-center gap-1.5">
                                       {sub.options.map((opt) => {
                                         const picked = Array.isArray(row.speciesSel) ? row.speciesSel.includes(opt) : true;
