@@ -214,14 +214,24 @@ const takeDownloadNote = (reported) => {
   const [entry] = pendingDownloads.splice(index, 1);
   return { fileName: valid ? reported : ((entry && entry.name) || reported), folderName: (entry && entry.folder) || '' };
 };
-// 묶음 폴더를 만들 상위 위치: 설정 창에서 고른 폴더, 고르지 않았으면 다운로드 폴더
+// 묶음 폴더를 만들 상위 위치: 설정 창에서 고른 폴더, 고르지 않았으면 문서\StackPilot\시료채취기록부 (없으면 만든다)
 const exportBaseFile = () => path.join(app.getPath('userData'), 'export-base.json');
+const defaultExportBase = () => {
+  try {
+    const dir = path.join(app.getPath('documents'), 'StackPilot', '시료채취기록부');
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  } catch (error) {
+    console.error('default export folder failed', error);
+    return app.getPath('downloads');
+  }
+};
 const readExportBase = () => {
   try {
     const dir = JSON.parse(fs.readFileSync(exportBaseFile(), 'utf8')).dir;
     if (dir && fs.existsSync(dir) && fs.statSync(dir).isDirectory()) return dir;
   } catch (error) { /* 처음 실행이거나 폴더가 없어졌으면 기본값 */ }
-  return app.getPath('downloads');
+  return defaultExportBase();
 };
 const writeExportBase = (dir) => {
   try { fs.writeFileSync(exportBaseFile(), JSON.stringify({ dir })); } catch (error) { console.error('export base save failed', error); }
