@@ -8304,6 +8304,53 @@ export default function App() {
   };
 
   // 공개 양식(회사 양식 파일 없이 프로그램이 직접 그리는 엑셀)으로 기록부 내보내기 — 배포용 빌드에서 사용
+  // ※ 아래 두 함수는 엑셀 추출이 쓴다. 메뉴 화면은 이 컴포넌트의 아래쪽(if (!selectedSheet) return …)에서 먼저 끝나므로,
+  //   그 뒤에 정의하면 메뉴 화면의 저장 목록에서 엑셀을 추출할 때 "Cannot access … before initialization" 오류가 난다 → 추출 함수보다 앞에 둔다
+  // 같은 측정(같은 사업장·배출구, 날짜가 이어지는 것)의 첫날: 엑셀을 한 폴더에 모으려고 폴더 이름의 날짜로 쓴다.
+  // 저장해 둔 기록부·통합시료채취기록부와 지금 적고 있는 통합시료채취기록부의 날짜를 모아, date가 든 묶음(사이가 CAMPAIGN_MAX_GAP_DAYS 이하로 이어지는 날짜들)의 첫날을 돌려준다
+  const getMeasurementStartDate = (company, location, date, extraLog = null) => {
+    const day = String(date || '').trim();
+    if (!day || !Number.isFinite(Date.parse(day))) return day;
+    const site = normalizeSiteName(company); const stack = normalizeSiteName(location);
+    if (!site) return day;
+    const sameSite = (c, l) => normalizeSiteName(c) === site && normalizeSiteName(l) === stack;
+    const dates = new Set([day]);
+    const addLog = (log) => { if (log && sameSite(log.company, log.stackName)) (log.days || []).forEach((d) => { if (d?.date) dates.add(String(d.date).trim()); }); };
+    (activeUserReports || []).forEach((report) => {
+      if (!report) return;
+      if (report.samplingLog) addLog(report.samplingLog);
+      else if (sameSite(report.company, report.location) && report.date) dates.add(String(report.date).trim());
+    });
+    addLog(samplingLogData); addLog(extraLog);
+    const sorted = [...dates].filter((d) => Number.isFinite(Date.parse(d))).sort((a, b) => Date.parse(a) - Date.parse(b));
+    // date에서 앞쪽으로, 사이가 벌어지지 않는 데까지 거슬러 올라간다
+    let start = day;
+    for (let i = sorted.indexOf(day) - 1; i >= 0; i -= 1) {
+      if (daysBetween(sorted[i], start) > CAMPAIGN_MAX_GAP_DAYS) break;
+      start = sorted[i];
+    }
+    return start;
+  };
+  // 이 기록부와 짝이 되는 통합시료채취기록부(사업장·배출구가 같은 것)의 시료번호. 없으면 빈 글자.
+  // 지금 적고 있는 통합기록부를 먼저 보고, 없으면 저장해 둔 통합기록부를 최근 것부터 본다. 채취일이 같은 것을 먼저 고른다
+  const getSamplingLogSampleNoForReport = (sheetId, data) => {
+    const rowKeys = SHEET_TO_LOG_ROWS[sheetId];
+    if (!rowKeys || !data) return '';
+    const company = normalizeSiteName(data.company); const stack = normalizeSiteName(data.location);
+    if (!company) return '';
+    const saved = (activeUserReports || [])
+      .filter((report) => report && report.samplingLog && resolveReportSheetId(report) === 'samplinglog')
+      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))
+      .map((report) => report.samplingLog);
+    const matches = [samplingLogData, ...saved].map((raw) => { try { return sanitizeSamplingLog(raw); } catch { return null; } })
+      .filter((log) => log && normalizeSiteName(log.company) === company && normalizeSiteName(log.stackName) === stack)
+      .map((log) => {
+        const sub = rowKeys.map((r) => SAMPLING_LOG_SUBSTANCES.find((item) => item.row === r)).find((item) => item && log.rows[String(item.row)]?.requested);
+        return sub ? { no: buildSamplingLogSampleNo(log, sub), date: log.days[log.rows[String(sub.row)].dayIndex]?.date || '' } : null;
+      }).filter((item) => item && item.no);
+    const date = String(data.date || '').trim();
+    return (matches.find((item) => date && item.date === date) || matches[0] || { no: '' }).no;
+  };
   const exportOpenRecordExcel = async (sourceReport = null) => {
     try {
       const report = sourceReport && typeof sourceReport === 'object' ? sourceReport : buildReportSnapshot(selectedSheet || 'dust');
@@ -11876,51 +11923,6 @@ export default function App() {
   };
 
   // 통합시료채취기록부(다른 창에서 적고 있는 것 포함)에 적어 둔 값을 지금 기록부로 옮긴다
-  // 같은 측정(같은 사업장·배출구, 날짜가 이어지는 것)의 첫날: 엑셀을 한 폴더에 모으려고 폴더 이름의 날짜로 쓴다.
-  // 저장해 둔 기록부·통합시료채취기록부와 지금 적고 있는 통합시료채취기록부의 날짜를 모아, date가 든 묶음(사이가 CAMPAIGN_MAX_GAP_DAYS 이하로 이어지는 날짜들)의 첫날을 돌려준다
-  const getMeasurementStartDate = (company, location, date, extraLog = null) => {
-    const day = String(date || '').trim();
-    if (!day || !Number.isFinite(Date.parse(day))) return day;
-    const site = normalizeSiteName(company); const stack = normalizeSiteName(location);
-    if (!site) return day;
-    const sameSite = (c, l) => normalizeSiteName(c) === site && normalizeSiteName(l) === stack;
-    const dates = new Set([day]);
-    const addLog = (log) => { if (log && sameSite(log.company, log.stackName)) (log.days || []).forEach((d) => { if (d?.date) dates.add(String(d.date).trim()); }); };
-    (activeUserReports || []).forEach((report) => {
-      if (!report) return;
-      if (report.samplingLog) addLog(report.samplingLog);
-      else if (sameSite(report.company, report.location) && report.date) dates.add(String(report.date).trim());
-    });
-    addLog(samplingLogData); addLog(extraLog);
-    const sorted = [...dates].filter((d) => Number.isFinite(Date.parse(d))).sort((a, b) => Date.parse(a) - Date.parse(b));
-    // date에서 앞쪽으로, 사이가 벌어지지 않는 데까지 거슬러 올라간다
-    let start = day;
-    for (let i = sorted.indexOf(day) - 1; i >= 0; i -= 1) {
-      if (daysBetween(sorted[i], start) > CAMPAIGN_MAX_GAP_DAYS) break;
-      start = sorted[i];
-    }
-    return start;
-  };
-  // 이 기록부와 짝이 되는 통합시료채취기록부(사업장·배출구가 같은 것)의 시료번호. 없으면 빈 글자.
-  // 지금 적고 있는 통합기록부를 먼저 보고, 없으면 저장해 둔 통합기록부를 최근 것부터 본다. 채취일이 같은 것을 먼저 고른다
-  const getSamplingLogSampleNoForReport = (sheetId, data) => {
-    const rowKeys = SHEET_TO_LOG_ROWS[sheetId];
-    if (!rowKeys || !data) return '';
-    const company = normalizeSiteName(data.company); const stack = normalizeSiteName(data.location);
-    if (!company) return '';
-    const saved = (activeUserReports || [])
-      .filter((report) => report && report.samplingLog && resolveReportSheetId(report) === 'samplinglog')
-      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))
-      .map((report) => report.samplingLog);
-    const matches = [samplingLogData, ...saved].map((raw) => { try { return sanitizeSamplingLog(raw); } catch { return null; } })
-      .filter((log) => log && normalizeSiteName(log.company) === company && normalizeSiteName(log.stackName) === stack)
-      .map((log) => {
-        const sub = rowKeys.map((r) => SAMPLING_LOG_SUBSTANCES.find((item) => item.row === r)).find((item) => item && log.rows[String(item.row)]?.requested);
-        return sub ? { no: buildSamplingLogSampleNo(log, sub), date: log.days[log.rows[String(sub.row)].dayIndex]?.date || '' } : null;
-      }).filter((item) => item && item.no);
-    const date = String(data.date || '').trim();
-    return (matches.find((item) => date && item.date === date) || matches[0] || { no: '' }).no;
-  };
   const importSamplingLogToSheet = () => {
     const sheetId = selectedSheet || 'dust';
     const log = sanitizeSamplingLog(samplingLogData);
