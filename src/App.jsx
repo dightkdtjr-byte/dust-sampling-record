@@ -853,6 +853,30 @@ const SAMPLING_LOG_DAY_ALONE_ROWS = new Set([25, 26, 27, 28, 29, 30, 31, 42, 43,
 const canSamplingLogDayAlone = (rowKey) => SAMPLING_LOG_DAY_ALONE_ROWS.has(Number(rowKey));
 const getSamplingLogRowsOfSpecies = (sub) => SAMPLING_LOG_SUBSTANCES.filter((item) => getSubstanceSpeciesKey(item) === getSubstanceSpeciesKey(sub));
 
+// 한 시료(같은 백·같은 흡착관)에 함께 채취하는 줄: VOCs(염화비닐 ~ 사염화탄소).
+// 의뢰 표시한 줄끼리는 시작·종료 시각과 가스미터 시작·종료값(→ 채취유량)이 같이 움직인다.
+// '따로' 둔 줄(다른 날 따로 채취한 것)과 채취 기구가 다른 줄(흡착관 ↔ 음압상자)은 함께 움직이지 않는다
+const SAMPLING_LOG_SHARED_SAMPLE_ROWS = [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53];
+const SAMPLING_LOG_SHARED_SAMPLE_FIELDS = ['start', 'end', 'meterStart', 'meterEnd'];
+const getSamplingLogSharedSampleMates = (rows, rowKey) => {
+  if (!SAMPLING_LOG_SHARED_SAMPLE_ROWS.includes(Number(rowKey))) return [];
+  const me = rows?.[String(rowKey)];
+  if (!me || me.dayAlone) return [];
+  const collectorOf = (key) => {
+    const sub = SAMPLING_LOG_SUBSTANCES.find((item) => String(item.row) === String(key));
+    return rows[String(key)]?.collector || sub?.collectorDefault || (Array.isArray(sub?.collectors) ? sub.collectors[0] : '') || '';
+  };
+  const mine = collectorOf(rowKey);
+  return SAMPLING_LOG_SHARED_SAMPLE_ROWS.map(String)
+    .filter((key) => key !== String(rowKey) && rows[key]?.requested && !rows[key]?.dayAlone && collectorOf(key) === mine);
+};
+// 줄 하나를 함께 채취하는 줄(있으면 첫 줄)의 시각·가스미터 값에 맞춘다 (없으면 그대로)
+const adoptSamplingLogSharedSample = (rows, rowKey) => {
+  const mate = getSamplingLogSharedSampleMates(rows, rowKey)[0];
+  if (!mate) return rows[String(rowKey)];
+  return { ...rows[String(rowKey)], ...Object.fromEntries(SAMPLING_LOG_SHARED_SAMPLE_FIELDS.map((field) => [field, rows[mate][field]])) };
+};
+
 // 다른 줄과 한 번에 채취하는 줄(비소 가스상 → 비소 입자상): 일차·시각·가스미터 값·온도·압력이 늘 같다
 const SAMPLING_LOG_LINKED_FIELDS = ['dayIndex', 'start', 'end', 'meterStart', 'meterEnd', 'temp', 'pressureH2O'];
 const getSamplingLogLinkedRowKeys = (rowKey) => {
@@ -9569,7 +9593,11 @@ export default function App() {
       if (empty >= 0) { next.days[empty] = { ...next.days[empty], date }; return empty; }
       return -1; // 일차 칸이 모두 찼음
     };
-    (group.dates || [group.date]).filter(Boolean).forEach((d) => dayIndexFor(d));
+    // 그 기록부의 물질 줄 가운데 통합기록부에서 이미 의뢰해 둔 줄
+    const requestedRowsOf = (sheetId) => (SHEET_TO_LOG_ROWS[sheetId] || []).map(String).filter((key) => prev.rows[key]?.requested);
+    // 날짜를 일차에 미리 배정한다. 이미 의뢰해 둔 줄만 있는 기록부는 그 줄의 일차를 따르므로 새 일차를 만들지 않는다
+    const datesToPlace = new Set(reports.filter(([sheetId]) => requestedRowsOf(sheetId).length === 0).map(([, r]) => String(r?.date || '').trim()).filter(Boolean));
+    (group.dates || [group.date]).filter((d) => d && datesToPlace.has(d)).forEach((d) => dayIndexFor(d));
     const samplerSource = reports.map(([, r]) => r).find((r) => String(r?.samplerId || '').trim() !== '');
     if (samplerSource) {
       const found = samplers.find((item) => String(item.id) === String(samplerSource.samplerId));
@@ -9587,12 +9615,21 @@ export default function App() {
       const values = buildSamplingLogValuesFromReport(report);
       // 기록부에 없는 값(빈칸)으로 통합시료채취기록부에 직접 적은 값을 지우지 않는다
       const filledValues = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== ''));
-      const dayIndex = dayIndexFor(String(report?.date || '').trim());
+      const date = String(report?.date || '').trim();
+      // 통합기록부에서 이미 의뢰해 둔 줄이 있으면 그 줄들만 채우고, 일차도 통합기록부에서 정해 둔 그대로 둔다.
+      // (예전에는 기록부의 측정일자로 줄의 일차를 바꿔서, 'N일차만 보기'로 보던 줄이 다른 일차로 옮겨 가 안 보였고,
+      //  금속 기록부를 저장하면 의뢰하지 않은 금속 줄까지 모두 체크됐다)
+      const alreadyRequested = requestedRowsOf(sheetId);
+      const dayIndex = alreadyRequested.length > 0 ? Number(prev.rows[alreadyRequested[0]].dayIndex) || 0 : dayIndexFor(date);
       if (dayIndex < 0) return;
-      // 기록부에 적은 날씨·대기 온도·대기압을 그 일차의 현장기상에 옮긴다 (기록부에 값이 있는 것만)
-      next.days[dayIndex] = { ...next.days[dayIndex], ...pickSiteWeatherFromReport(report) };
+      // 기록부에 적은 날씨·대기 온도·대기압을 그 일차의 현장기상에 옮긴다 (기록부에 값이 있는 것만).
+      // 그 일차의 날짜가 기록부의 측정일자와 다르면(다른 날의 기상) 옮기지 않는다
+      const dayDate = String(next.days[dayIndex]?.date || '').trim();
+      if (!date || !dayDate || dayDate === date) {
+        next.days[dayIndex] = { ...next.days[dayIndex], ...(dayDate || !date ? {} : { date }), ...pickSiteWeatherFromReport(report) };
+      }
       const targetRows = new Set();
-      (SHEET_TO_LOG_ROWS[sheetId] || []).forEach((rowNum) => {
+      (alreadyRequested.length > 0 ? alreadyRequested : (SHEET_TO_LOG_ROWS[sheetId] || [])).forEach((rowNum) => {
         targetRows.add(String(rowNum));
         // 같은 종으로 묶인 행(비소 입자상·가스상 등)은 의뢰 표시만 함께
         const sub = SAMPLING_LOG_SUBSTANCES.find((item) => String(item.row) === String(rowNum));
@@ -9602,7 +9639,9 @@ export default function App() {
         });
       });
       targetRows.forEach((key) => {
-        next.rows[key] = { ...next.rows[key], requested: true, dayIndex, ...filledValues };
+        // 이미 의뢰해 둔 줄은 제 일차 그대로 ('따로' 둔 줄도 그대로)
+        const keepDay = prev.rows[key]?.requested ? Number(prev.rows[key].dayIndex) || 0 : dayIndex;
+        next.rows[key] = { ...next.rows[key], requested: true, dayIndex: keepDay, ...filledValues };
       });
     });
     next.rows = syncSamplingLogLinkedRows(next.rows);
@@ -9722,6 +9761,8 @@ export default function App() {
         const dayGroup = getSamplingLogDayGroup(rowKey);
         const mate = dayGroup ? dayGroup.map(String).find((k) => !keys.includes(k) && prev.rows[k]?.requested && !prev.rows[k]?.dayAlone) : null;
         keys.forEach((k) => { rows[k] = { ...rows[k], dayAlone: false, ...(mate ? { dayIndex: prev.rows[mate].dayIndex } : {}) }; });
+        // VOCs: 이미 의뢰한 줄과 같은 백이면 그 줄의 시각·가스미터 값을 이어받는다
+        keys.forEach((k) => { rows[k] = adoptSamplingLogSharedSample(rows, k); });
       }
       return { ...prev, rows };
     }
@@ -9735,7 +9776,9 @@ export default function App() {
         const now = String(current[field] ?? '').trim();
         if (now === '' || now === before[field]) next[field] = after[field];
       });
-      return { ...prev, rows: { ...prev.rows, [rowKey]: next } };
+      // VOCs: 바꾼 채취 기구로 이미 채취하는 줄이 있으면 그 줄의 시각·가스미터 값을 이어받는다
+      const rowsAfter = { ...prev.rows, [rowKey]: next };
+      return { ...prev, rows: { ...rowsAfter, [rowKey]: adoptSamplingLogSharedSample(rowsAfter, rowKey) } };
     }
     if (key === 'dayAlone') {
       if (!canSamplingLogDayAlone(rowKey)) return prev;
@@ -9745,6 +9788,8 @@ export default function App() {
         const dayGroup = getSamplingLogDayGroup(rowKey);
         const mate = dayGroup ? dayGroup.map(String).find((k) => k !== String(rowKey) && prev.rows[k]?.requested && !prev.rows[k]?.dayAlone) : null;
         if (mate) rows[rowKey] = { ...rows[rowKey], dayIndex: prev.rows[mate].dayIndex };
+        // VOCs: 다시 묶음을 따르면 같은 백의 시각·가스미터 값도 이어받는다
+        rows[rowKey] = adoptSamplingLogSharedSample(rows, rowKey);
       }
       return { ...prev, rows };
     }
@@ -9752,6 +9797,8 @@ export default function App() {
       // 한 번에 채취하는 줄(비소 입자상·가스상)은 일차·시각·가스미터 값·온도·압력을 함께 바꾼다
       const rows = { ...prev.rows };
       getSamplingLogLinkedRowKeys(rowKey).forEach((k) => { rows[k] = { ...rows[k], [key]: value }; });
+      // VOCs: 같은 백에 함께 채취하는 줄은 시각·가스미터 값을 같이 바꾼다
+      if (SAMPLING_LOG_SHARED_SAMPLE_FIELDS.includes(key)) getSamplingLogSharedSampleMates(prev.rows, rowKey).forEach((k) => { rows[k] = { ...rows[k], [key]: value }; });
       // 일차를 같이 쓰는 묶음(중금속, 암모니아, 알데하이드, VOCs): 의뢰 표시한 줄은 모두 같은 일차로.
       // '따로' 둔 줄은 제 일차만 바뀌고, 묶음이 바뀔 때도 따라가지 않는다
       if (key === 'dayIndex' && !prev.rows[rowKey]?.dayAlone) {
