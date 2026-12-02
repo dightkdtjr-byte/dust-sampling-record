@@ -6,7 +6,7 @@ let seed = Number(process.env.SEED || 1); const rnd = () => { seed = (seed * 110
 const r = (lo, hi, dec) => (lo + rnd() * (hi - lo)).toFixed(dec);
 // 줄 번호 → 종류: 입자 샘플러(먼지·금속·수은), 가스 샘플러(흡수액), 음압상자·테들러백, 그 밖
 // (thc: 현장측정이라 채취유량 없음. 23·31·53행은 양식의 일차별 시트에 시험검사기간이 빠져 있던 줄, 33·36행은 기간이 따로 없던 줄)
-const ROWS = { 13: 'particle', 17: 'gas', 18: 'gas', 19: 'gas', 20: 'gas', 21: 'gas', 23: 'gas', 24: 'gas-liquid', 25: 'particle', 31: 'particle', 32: 'particle', 33: 'particle', 34: 'particle', 35: 'gas', 36: 'gas', 37: 'gas', 38: 'gas', 40: 'thc', 41: 'plain', 42: 'box', 43: 'box', 53: 'box', 57: 'box', 58: 'box' };
+const ROWS = { 13: 'particle', 17: 'gas', 18: 'gas', 19: 'gas', 20: 'gas', 21: 'gas', 23: 'gas', 24: 'gas-liquid', 25: 'particle', 31: 'particle', 32: 'particle', 33: 'particle', 34: 'particle', 35: 'gas', 36: 'gas', 37: 'gas', 38: 'gas', 40: 'thc', 41: 'particle', 42: 'box', 43: 'box', 53: 'box', 57: 'box', 58: 'box' };
 const log = {
   company: '견본산업(주)', industry: '폐기물 소각', facility: '소각로 1호기', stackName: 'S1', siteAbbr: 'GB',
   // PICK=1: 등록된 샘플러를 골라 추출한다 (채취유량 수식이 표에서 Yd를 찾는 경우: INDEX·MATCH·SUBSTITUTE).

@@ -8,6 +8,7 @@ const attr = (attrs, name) => {
   return m ? m[1] : null;
 };
 const decodeXml = (text) => String(text).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const encodeXml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const encodeAttr = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const colToNum = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
 const numToColName = (n) => {
@@ -1336,6 +1337,18 @@ const ensurePageElements = (xml) => {
   return head + out;
 };
 
+// 인쇄 범위 안의 열 너비를 모두 factor배로 (범위에 온전히 들어 있는 <col>만. 범위 밖에 걸친 것은 그대로 둔다)
+const scalePrintCols = (xml, range, factor) => {
+  const from = range?.from?.col || 1;
+  const to = range?.to?.col || 16384;
+  return xml.replace(/<cols>([\s\S]*?)<\/cols>/, (whole, body) => `<cols>${body.replace(/<col\b([^>]*?)\/>/g, (tag, attrs) => {
+    const min = Number(attr(attrs, 'min')); const max = Number(attr(attrs, 'max')); const w = attr(attrs, 'width');
+    if (w === null || min < from || max > to || isTrue(attr(attrs, 'hidden'))) return tag;
+    const next = Math.round(Number(w) * factor * 1000) / 1000;
+    return `<col${attrs.replace(/\bwidth="[^"]*"/, `width="${next}"`)}${/\bcustomWidth=/.test(attrs) ? '' : ' customWidth="1"'}/>`;
+  })}</cols>`);
+};
+
 const setPrintScale = (xml, scale, margins) => {
   const [head0, body0] = splitAtCustomViews(ensurePageElements(xml));
   // 시트 속성(sheetPr)은 맨 앞에 있으므로 앞부분에서, 나머지는 뒷부분에서
@@ -1392,6 +1405,7 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
   const sheetsForWidth = []; // 인쇄 크기 통일에 쓸 시트들
   let sheetIndex = -1;
   const printAreaUpdates = new Map(); // 시트 순서 → { name, range }
+  const printTitleUpdates = new Map(); // 시트 순서 → { name, rows: [첫 행, 끝 행] } (여러 쪽으로 나누는 시트의 반복 머리줄)
   const hiddenSheets = new Set(); // 숨긴 시트 순서 (인쇄 범위를 지워 LibreOffice·한셀이 인쇄하지 않게)
   for (const m of workbookXml.matchAll(/<sheet\b([^>]*)\/>/g)) {
     sheetIndex += 1;
@@ -1569,13 +1583,23 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
     // (긴 시트 하나 때문에 다른 시트까지 모두 작게 인쇄되지 않게)
     const ownScale = (x) => Boolean((typeof rules === 'function' ? rules(x.name) : rules[x.name])?.ownScale);
     const heightCap = (x) => Math.max(10, Math.floor((maxH / x.height) * 100));
-    const bound = Math.min(maxW, ...measured.filter((x) => !ownScale(x)).map((x) => (maxH / x.height) * x.width));
+    const fixedWidth = typeof equalWidth === 'object' && equalWidth.width ? equalWidth.width : null;
+    // multiPage 시트(줄 수가 늘어나는 기록지): 줄이 많아져 한 장에 넣으려면 모든 시트를 많이(10% 넘게) 줄여야 할 때는,
+    // 공통 폭을 다른 시트로만 정하고 그 시트는 같은 폭 그대로 여러 쪽에 나눠 인쇄한다
+    // (예전에는 기록지 50줄이면 표지까지 57%로 줄어 전체가 작게 인쇄됐다)
+    const ruleOfItem = (x) => (typeof rules === 'function' ? rules(x.name) : rules[x.name]);
+    const widthAtOnePage = (x) => (maxH / x.height) * x.width;
+    const boundOthers = Math.min(maxW, ...measured.filter((x) => !ownScale(x) && !ruleOfItem(x)?.multiPage).map(widthAtOnePage));
+    const usualWidth = Math.min(boundOthers, fixedWidth || Infinity);
+    // (10% 안쪽이면 나누지 않고 조금 줄인다: 한두 줄 때문에 둘째 쪽이 생기지 않게)
+    const paged = new Set(measured.filter((x) => ruleOfItem(x)?.multiPage && !ownScale(x) && widthAtOnePage(x) < usualWidth * 0.9).map((x) => x.index));
+    const fitsHeight = (x, scale) => paged.has(x.index) || (x.height * scale) / 100 <= maxH + 0.01;
+    const bound = Math.min(maxW, ...measured.filter((x) => !ownScale(x) && !paged.has(x.index)).map(widthAtOnePage));
     // 인쇄 범위가 없는 시트는 잰 범위(값·테두리가 있는 칸)를 인쇄 범위로 지정한다 (엑셀이 빈 서식 칸까지 잡지 않게)
     for (const x of measured) {
       if (!x.fromContent || printAreaUpdates.has(x.index)) continue;
       printAreaUpdates.set(x.index, { name: x.name, range: `A1:${numToColName(x.range.to.col)}${x.range.to.row}` });
     }
-    const fixedWidth = typeof equalWidth === 'object' && equalWidth.width ? equalWidth.width : null;
     // 배율은 정수(%)만 되므로, 배율이 작은 시트(계산식 등)는 반올림 오차로 폭이 어긋난다.
     // 공통 폭을 상한에서 조금씩 낮춰 가며, 모든 시트가 들어가면서 장끼리 폭 차이가 가장 작은 값을 고른다
     const scalesFor = (common, round) => measured.map((x) => Math.max(10, Math.min(400, ownScale(x) ? heightCap(x) : 400, round((common / x.width) * 100))));
@@ -1584,7 +1608,7 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
       const common = bound * (1 - k * 0.001);
       const scales = scalesFor(common, Math.round);
       const widths = measured.map((x, i) => (x.width * scales[i]) / 100);
-      const fits = measured.every((x, i) => widths[i] <= maxW + 0.01 && (x.height * scales[i]) / 100 <= maxH + 0.01);
+      const fits = measured.every((x, i) => widths[i] <= maxW + 0.01 && fitsHeight(x, scales[i]));
       if (!fits) continue;
       const shared = widths.filter((w, i) => !ownScale(measured[i]));
       const spread = shared.length ? Math.max(...shared) / Math.min(...shared) : 1;
@@ -1595,17 +1619,30 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
     // 기록부 종류가 달라도 같은 폭이 되게 정해 둔 공통 폭이 있으면 그 폭으로 (이 파일 시트가 모두 들어갈 때만)
     if (fixedWidth && fixedWidth <= bound) {
       const fixed = scalesFor(fixedWidth, Math.round);
-      if (measured.every((x, i) => (x.width * fixed[i]) / 100 <= maxW + 0.01 && (x.height * fixed[i]) / 100 <= maxH + 0.01)) scales = fixed;
+      if (measured.every((x, i) => (x.width * fixed[i]) / 100 <= maxW + 0.01 && fitsHeight(x, fixed[i]))) scales = fixed;
     }
     for (let i = 0; i < measured.length; i++) {
       let xml = await read(measured[i].path);
       // 제목·양식번호 줄·바깥 테두리 통일: 인쇄 배율이 정해진 뒤에 한다 (인쇄 크기 기준으로 글자·높이를 맞추므로)
       const rule = typeof rules === 'function' ? rules(measured[i].name) : rules[measured[i].name];
+      // 따로 줄이는 긴 시트(ownScale)는 한 장에 넣느라 배율이 작아 혼자 좁게 인쇄된다
+      // → stretchToWidth: 한 장·같은 배율 그대로 두고 인쇄 범위의 열을 고르게 넓혀서 인쇄 폭을 다른 시트와 같게 한다
+      if (rule?.stretchToWidth && ownScale(measured[i])) {
+        const shared = measured.map((x, j) => (ownScale(x) ? null : (x.width * scales[j]) / 100)).filter((w) => w !== null);
+        const target = shared.length ? Math.min(maxW, shared.reduce((sum, w) => sum + w, 0) / shared.length) : 0;
+        // 열 너비는 화면 점(픽셀) 단위로 끊기므로 한 번 넓힌 뒤 다시 재서 한 번 더 맞춘다
+        for (let pass = 0; pass < 3 && target; pass++) {
+          const size = measurePrintArea(xml, measured[i].range, mdw, styles);
+          const now = size ? (size.width * scales[i]) / 100 : 0;
+          if (!now || Math.abs(target - now) / target < 0.003) break;
+          xml = scalePrintCols(xml, measured[i].range, target / now);
+        }
+      }
       if (furniture && rule?.furniture !== false) {
         const next = normalizePageFurniture(xml, styles, { sharedStrings, range: measured[i].range, scale: scales[i] / 100, ...furniture, ...(rule?.furniture || {}) });
-        // 제목·양식번호 줄 높이가 바뀌어도 한 장에 들어갈 때만 적용한다
+        // 제목·양식번호 줄 높이가 바뀌어도 한 장에 들어갈 때만 적용한다 (여러 쪽으로 나누는 시트는 그대로 적용)
         const size = measurePrintArea(next, measured[i].range, mdw, styles);
-        if (size && (size.height * scales[i]) / 100 <= maxH + 0.01) xml = next;
+        if (size && (paged.has(measured[i].index) || (size.height * scales[i]) / 100 <= maxH + 0.01)) xml = next;
       }
       // 쪽 채우기(fillRows: [첫 행, 끝 행]): 그 행들의 높이를 늘려 양식번호 줄이 A4 맨 아래에 오게 한다
       if (rule?.fillRows) {
@@ -1719,11 +1756,12 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
         else outXml = outXml.replace(/(<pageSetup\b[^>]*\/>)/, (w) => `${w}${tag}`);
       }
       zip.file(measured[i].path, outXml);
+      if (paged.has(measured[i].index) && Array.isArray(rule?.printTitleRows)) printTitleUpdates.set(measured[i].index, { name: measured[i].name, rows: rule.printTitleRows });
     }
   }
   zip.file('xl/styles.xml', styles.serialize());
   // 인쇄 범위 바꾸기 (프로그램이 표를 넓혀 그린 시트), 숨긴 시트의 인쇄 범위 지우기
-  if (printAreaUpdates.size || hiddenSheets.size) {
+  if (printAreaUpdates.size || hiddenSheets.size || printTitleUpdates.size) {
     let wb = workbookXml;
     for (const index of hiddenSheets) {
       wb = wb.replace(new RegExp(`<definedName\\b(?=[^>]*name="_xlnm\\.Print_Area")(?=[^>]*localSheetId="${index}")[^>]*>[^<]*</definedName>`), '');
@@ -1739,6 +1777,15 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
       // (문자열로 넘기면 '$1'·'$18'이 '찾은 부분' 기호로 해석돼 $A$1:$H$46이 $A:$H$46으로 깨졌다)
       if (re.test(wb)) wb = wb.replace(re, () => tag);
       else if (/<definedNames\b[^>]*>/.test(wb)) wb = wb.replace(/<definedNames\b([^>]*)>/, (w, a) => `<definedNames${a}>${tag}`);
+      else wb = wb.replace(/(<\/sheets>)/, (w) => `${w}<definedNames>${tag}</definedNames>`);
+    }
+    // 쪽마다 반복할 머리줄 (여러 쪽으로 나눠 인쇄하는 시트)
+    for (const [index, { name, rows }] of printTitleUpdates) {
+      const text = `'${name.replace(/'/g, "''")}'!$${rows[0]}:$${rows[1]}`.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const re = new RegExp(`<definedName\\b(?=[^>]*name="_xlnm\\.Print_Titles")(?=[^>]*localSheetId="${index}")[^>]*>[^<]*</definedName>`);
+      const tag = `<definedName name="_xlnm.Print_Titles" localSheetId="${index}">${text}</definedName>`;
+      if (re.test(wb)) wb = wb.replace(re, () => tag);
+      else if (/<definedNames\b[^>]*>/.test(wb)) wb = wb.replace(/<\/definedNames>/, () => `${tag}</definedNames>`);
       else wb = wb.replace(/(<\/sheets>)/, (w) => `${w}<definedNames>${tag}</definedNames>`);
     }
     zip.file('xl/workbook.xml', wb);
@@ -1906,6 +1953,96 @@ const ensureRowHidden = (xml, row) => {
   if (/<sheetData\s*\/>/.test(out)) return out.replace(/<sheetData\s*\/>/, () => `<sheetData>${tag}</sheetData>`);
   return out.replace('</sheetData>', () => `${tag}</sheetData>`);
 };
+
+// ── '계산식' 시트 다듬기 ──
+//  1) 묶음 제목(A열)의 앞 띄어쓰기를 한 칸으로 맞춘다 (양식에는 제목마다 공백 수가 1~3칸으로 달랐다)
+//  2) '등속흡인계수 계산' 제목 윗줄을 띄운다 (바로 위의 '물의 총량' 계산값과 제목이 붙어 보였다)
+//  3) 먼지농도 수식(이름 '그림 5')이 아래 숫자 줄을 덮지 않게: 수식을 제목 아래 세 줄 안에 두고 그 세 줄을 수식 높이만큼 키운다
+export async function tidyCalcSheetLayout(zip, sheetPath, { titleGap = 14, equationName = '그림 5', equationRows = 3, equationRowHeight = 26 } = {}) {
+  const file = zip.file(sheetPath);
+  if (!file) return false;
+  let xml = await file.async('string');
+  const before = xml;
+  // 1) A열 글자 칸이 가리키는 공유 문자열의 앞 공백
+  const sstFile = zip.file('xl/sharedStrings.xml');
+  if (sstFile) {
+    const sst = await sstFile.async('string');
+    const used = new Set();
+    for (const m of xml.matchAll(/<c\b(?=[^>]*\br="A\d+")(?=[^>]*\bt="s")[^>]*>[\s\S]*?<v>(\d+)<\/v>/g)) used.add(Number(m[1]));
+    let index = -1;
+    const nextSst = sst.replace(/<si>([\s\S]*?)<\/si>/g, (whole, inner) => {
+      index += 1;
+      if (!used.has(index)) return whole;
+      const first = /<t\b([^>]*)>([^<]*)<\/t>/.exec(inner);
+      if (!first) return whole;
+      const text = decodeXml(first[2]);
+      if (!/^[\s\u00a0]{1,}\S/.test(text) || /^ \S/.test(text)) return whole; // 앞 공백이 없거나 이미 한 칸
+      const fixed = ` ${text.replace(/^[\s\u00a0]+/, '')}`;
+      return `<si>${inner.replace(first[0], () => `<t xml:space="preserve">${encodeXml(fixed)}</t>`)}</si>`;
+    });
+    if (nextSst !== sst) zip.file('xl/sharedStrings.xml', nextSst);
+  }
+  const strings = await readSharedStringList(zip);
+  // 2) '등속흡인(입)계수 계산' 제목 윗줄: 빈 줄이면 높이를 키운다
+  for (const m of xml.matchAll(/<c\b(?=[^>]*\br="A(\d+)")[^>]*>/g)) {
+    const row = Number(m[1]);
+    const text = cellTextOf(xml, `A${row}`, strings);
+    if (!/등속흡[인입]계수\s*계산/.test(text) || row < 2) continue;
+    const above = new RegExp(`<row\\b[^>]*\\br="${row - 1}"[^>]*>([\\s\\S]*?)</row>`).exec(xml);
+    const hasValue = above && /<(?:v|f|is)\b/.test(above[1]);
+    if (!hasValue) xml = ensureRowHeight(xml, row - 1, titleGap);
+    break;
+  }
+  // 3) 수식(그림 5): 제목 아래 equationRows 줄 안에 두고 그 줄들을 키운다
+  for (const drawingPath of await readSheetDrawingPaths(zip, sheetPath)) {
+    const dFile = zip.file(drawingPath);
+    if (!dFile) continue;
+    const drawing = await dFile.async('string');
+    let fromRow = -1;
+    const next = drawing.replace(/<xdr:twoCellAnchor\b([^>]*)>([\s\S]*?)<\/xdr:twoCellAnchor>/g, (whole, attrs, body) => {
+      if (!new RegExp(`<xdr:cNvPr\\b[^>]*\\bname="${equationName}"`).test(body)) return whole;
+      const from = /<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/.exec(body);
+      if (!from) return whole;
+      fromRow = Number(from[1]);
+      const fixed = body.replace(/(<xdr:to>[\s\S]*?<xdr:row>)\d+(<\/xdr:row>\s*<xdr:rowOff>)-?\d+(<\/xdr:rowOff>)/, (w, a, b, c) => `${a}${fromRow + equationRows - 1}${b}${Math.round((equationRowHeight - 10) * 12700)}${c}`);
+      return `<xdr:twoCellAnchor${attrs}>${fixed}</xdr:twoCellAnchor>`;
+    });
+    if (fromRow >= 0) {
+      for (let i = 0; i < equationRows; i += 1) xml = ensureRowHeight(xml, fromRow + 1 + i, equationRowHeight);
+    }
+    // 4) 그 밖의 수식: 맨 아랫부분이 숫자가 적힌 줄에 걸쳐 있으면(수분량 수식이 바로 아래 '22.4'를 덮었다)
+    //    수식을 그 윗줄에서 끝내고, 걸쳐 있던 만큼은 수식이 놓인 줄들을 고르게 키워 수식 크기는 그대로 둔다
+    const fmt = /<sheetFormatPr\b([^>]*)\/?>/.exec(xml);
+    const defaultRow = Number((fmt && attr(fmt[1], 'defaultRowHeight')) || 15);
+    const heightOf = (row) => {
+      const m = new RegExp(`<row\\b(?=[^>]*\\br="${row}")([^>]*?)/?>`).exec(xml);
+      return m && attr(m[1], 'ht') !== null ? Number(attr(m[1], 'ht')) : defaultRow;
+    };
+    const fixedAll = next.replace(/<xdr:twoCellAnchor\b([^>]*)>([\s\S]*?)<\/xdr:twoCellAnchor>/g, (whole, attrs, body) => {
+      const from = /<xdr:from>\s*<xdr:col>(\d+)<\/xdr:col>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/.exec(body);
+      const to = /<xdr:to>\s*<xdr:col>(\d+)<\/xdr:col>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>\s*<xdr:rowOff>(-?\d+)<\/xdr:rowOff>/.exec(body);
+      if (!from || !to) return whole;
+      const firstRow = Number(from[2]) + 1; const lastRow = Number(to[2]) + 1; // 1부터 세는 줄 번호
+      const over = Number(to[3]) / 12700; // 마지막 줄에 걸친 높이(pt)
+      if (lastRow <= firstRow || over <= 0) return whole;
+      const rowXml = new RegExp(`<row\\b(?=[^>]*\\br="${lastRow}")[^>]*>([\\s\\S]*?)</row>`).exec(xml);
+      const covered = rowXml ? [...rowXml[1].matchAll(/<c\b([^>]*?)>(?:(?!<\/c>)[\s\S])*?<(?:v|f)\b/g)].some((c) => {
+        const ref = parseRef(attr(c[1], 'r') || '');
+        return ref && ref.col >= Number(from[1]) + 1 && ref.col <= Number(to[1]) + 1;
+      }) : false;
+      if (!covered) return whole;
+      const count = lastRow - firstRow;
+      const add = Math.ceil((over / count) * 4) / 4; // 줄마다 더할 높이 (0.25pt 단위로 올림)
+      let lastHeight = 0;
+      for (let row = firstRow; row < lastRow; row += 1) { lastHeight = heightOf(row) + add; xml = ensureRowHeight(xml, row, lastHeight); }
+      const fixed = body.replace(/(<xdr:to>[\s\S]*?<xdr:row>)\d+(<\/xdr:row>\s*<xdr:rowOff>)-?\d+(<\/xdr:rowOff>)/, (w, a, b, c) => `${a}${lastRow - 2}${b}${Math.round((lastHeight - 1) * 12700)}${c}`);
+      return `<xdr:twoCellAnchor${attrs}>${fixed}</xdr:twoCellAnchor>`;
+    });
+    if (fixedAll !== drawing) zip.file(drawingPath, fixedAll);
+  }
+  if (xml !== before) zip.file(sheetPath, xml);
+  return true;
+}
 
 // ── 해당 없는 계산 묶음 숨기기 (예: 표준산소농도가 없을 때의 '표준산소 환산 배출가스 유량') ──
 // blocks: [[첫 행, 끝 행], ...]. titleIncludes가 있으면 첫 행에 그 글자가 있는 묶음만 숨긴다 (양식이 바뀌어 엉뚱한 줄을 숨기지 않게)
