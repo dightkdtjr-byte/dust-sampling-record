@@ -563,23 +563,23 @@ const SAMPLING_LOG_SUBSTANCES = [
   // 기본 채취 기구는 음압상자(시료채취 주머니)
   { row: 24, code: 'CS2', name: '이황화탄소', kind: 'box', collectors: ['흡착관', '테들러백', '흡수액'], collectorDefault: '테들러백', noPlanFor: ['흡착관'], testPeriod: '9' },
   { row: 25, code: 'M', name: '구리', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
-  { row: 26, code: 'M', name: '카드뮴', kind: 'particle', testPeriod: '6' },
-  { row: 27, code: 'M', name: '납', kind: 'particle', testPeriod: '6' },
-  { row: 28, code: 'M', name: '크롬', kind: 'particle', testPeriod: '6' },
-  { row: 29, code: 'M', name: '니켈', kind: 'particle', testPeriod: '6' },
-  { row: 30, code: 'M', name: '아연', kind: 'particle', testPeriod: '6' },
-  { row: 31, code: 'M', name: '베릴륨', kind: 'particle', testPeriod: '6' },
+  { row: 26, code: 'M', name: '카드뮴', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
+  { row: 27, code: 'M', name: '납', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
+  { row: 28, code: 'M', name: '크롬', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
+  { row: 29, code: 'M', name: '니켈', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
+  { row: 30, code: 'M', name: '아연', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
+  { row: 31, code: 'M', name: '베릴륨', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
   { row: 32, code: 'M', name: '비소(입자상)', species: '비소', part: '입자상', kind: 'particle', targetVolume: '1000', testPeriod: '9' },
   { row: 33, code: 'As-G', name: '비소(가스상)', species: '비소', part: '가스상', kind: 'particle', duration: '입자상 동일', testPeriod: '9', sameAs: 32 },
   { row: 34, code: 'Hg', name: '수은', kind: 'particle', targetVolume: '1000', testPeriod: '9' },
-  { row: 35, code: 'ALD-1', name: '알데히드-1', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '1회차', kind: 'gas', suctionRate: '1', targetVolume: '10', testPeriod: '7' },
-  { row: 36, code: 'ALD-2', name: '알데히드-2', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '2회차', kind: 'gas', suctionRate: '1', targetVolume: '10' },
-  { row: 37, code: 'ALD-3', name: '알데히드-3', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '3회차', kind: 'gas', suctionRate: '1', targetVolume: '10' },
-  { row: 38, code: 'PN', name: '페놀', kind: 'gas', suctionRate: '1', targetVolume: '20', testPeriod: '4' },
-  { row: 39, code: 'Br', name: '브롬', kind: 'gas', suctionRate: '1', targetVolume: '40', testPeriod: '4' },
+  { row: 35, code: 'ALD-1', name: '알데히드-1', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '1회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '7' },
+  { row: 36, code: 'ALD-2', name: '알데히드-2', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '2회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10' },
+  { row: 37, code: 'ALD-3', name: '알데히드-3', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '3회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10' },
+  { row: 38, code: 'PN', name: '페놀', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '4' },
+  { row: 39, code: 'Br', name: '브롬', kind: 'gas', suctionRate: '1', targetVolume: '40', duration: '40', testPeriod: '4' },
   { row: 40, code: 'THC', name: '총탄화수소', kind: 'thc', duration: '30', testPeriod: '현장측정' },
   // 벤조(a)피렌: ES 01525.1a 5.2.5 — 4 시간 이상 또는 3 Sm3 이상
-  { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'plain', targetVolume: '3000', testPeriod: '9' },
+  { row: 41, code: 'BZ', name: '벤조(a)피렌', kind: 'plain', targetVolume: '3000', duration: '240', testPeriod: '9' },
   { row: 42, code: 'VOCs', name: '염화비닐', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 43, code: 'VOCs', name: '벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 44, code: 'VOCs', name: '디클로로메탄', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
@@ -593,7 +593,7 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 52, code: 'VOCs', name: '에틸벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 53, code: 'VOCs', name: '사염화탄소', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   // 벤지딘: 황산함침여지채취-기체크로마토그래피 ES 01518.1a 요약표 — 채취유량 1 L/min, 표준채취량 20 L
-  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '20' },
+  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '20', duration: '20' },
   // 아닐린: 열탈착-기체크로마토그래피 ES 01520.b 요약표의 흡착관법 — (100 ~ 250) mL/min, (1 ~ 5) L
   { row: 55, code: 'AN', name: '아닐린', kind: 'plain', suctionRate: '0.1~0.25', targetVolume: '1~5' },
   // 이황화메틸: 저온농축 기체크로마토그래피 — 시료채취 주머니로만 채취한다
@@ -920,6 +920,13 @@ const SAMPLING_LOG_KIND_LABEL = {
   particle: '입자 샘플러', gas: '가스 샘플러', analyzer: '가스분석기', thc: '총탄화수소측정기', box: '음압상자', plain: '-',
 };
 
+// 기본값을 새로 넣은 칸: 예전 임시본·저장본에 빈칸으로 남아 있으면 기본값으로 채운다 (직접 적은 값은 그대로)
+//  - 목표 채취량: 카드뮴 ~ 베릴륨 (구리와 같은 1000)
+//  - 소요(분): 알데히드·페놀·브롬·벤지딘(목표 ÷ 흡입속도), 벤조(a)피렌(4시간)
+const SAMPLING_LOG_FILL_BLANK_DEFAULTS = { targetVolume: [26, 27, 28, 29, 30, 31], duration: [35, 36, 37, 38, 39, 41, 54] };
+// 엑셀 양식에서 흡입속도·목표 칸이 윗줄(구리)과 병합된 줄: 병합된 칸에는 적지 않는다
+const SAMPLING_LOG_MERGED_PLAN_ROWS = new Set([26, 27, 28, 29, 30]);
+
 const createEmptySamplingLogRow = (substance) => ({
   requested: false,
   dayIndex: 0,
@@ -986,6 +993,9 @@ const sanitizeSamplingLog = (value) => {
       Object.keys(row).forEach((field) => {
         if (field === 'requested' || field === 'dayIndex' || field === 'dayAlone' || field === 'speciesSel' || field === 'collector') return;
         if (src[field] !== undefined) row[field] = text(src[field]);
+      });
+      Object.entries(SAMPLING_LOG_FILL_BLANK_DEFAULTS).forEach(([field, rowsToFill]) => {
+        if (rowsToFill.includes(item.row) && !String(row[field] ?? '').trim()) row[field] = item[field] || '';
       });
       row.dayAlone = src.dayAlone === true && canSamplingLogDayAlone(item.row);
       // 비소(가스상)의 흡입속도에는 예전에 기본값 1이 들어 있었다 → 뺐으므로 예전 저장본의 1도 비운다
@@ -1452,12 +1462,29 @@ const SKYLINE_FLYER_CSS = `
 .sp-volume-note[data-state="ok"] { background-color: #ecfdf5 !important; border-color: #6ee7b7; color: #065f46; }
 .sp-volume-note[data-state="short"] { background-color: #fef2f2 !important; border-color: #fca5a5; color: #991b1b; }
 /* 통합시료채취기록부: 채취 기구(흡착관·음압상자·흡수액) 고르는 칸 — 누르는 칸인 줄 알아보게 테두리 있는 단추 모양으로 */
-html body .ds-page .sp-log-table select[title="채취 기구"] { width: 92px !important; min-width: 92px !important; max-width: 92px !important; height: auto !important; min-height: 0 !important; padding: 3px 6px !important; border: 1.5px solid #475569 !important; border-radius: 6px !important; background-color: #ffffff !important; color: #0f172a; font-size: 11px !important; font-weight: 800 !important; line-height: 1.2 !important; box-shadow: 0 1px 0 rgba(15, 23, 42, 0.12) !important; cursor: pointer; }
+html body .ds-page .sp-log-table select[title="채취 기구"] { width: 78px !important; min-width: 78px !important; max-width: 78px !important; height: auto !important; min-height: 0 !important; padding: 1px 4px !important; border: 1.5px solid #475569 !important; border-radius: 6px !important; background-color: #ffffff !important; color: #0f172a; font-size: 11px !important; font-weight: 800 !important; line-height: 1.2 !important; box-shadow: 0 1px 0 rgba(15, 23, 42, 0.12) !important; cursor: pointer; }
 html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border-color: #cbd5e1 !important; color: #94a3b8; box-shadow: none !important; cursor: not-allowed; }
 /* 통합시료채취기록부: 줄의 시각 입력 표시 — 미입력은 주황 점, 완료는 초록 동그라미에 ✓.
    (예전의 초록 점 'bg-emerald-500'은 옅은 배경색 규칙 [class*="bg-emerald-50"]에 걸려 거의 흰색으로 그려져, 완료하면 표시가 사라진 것처럼 보였다) */
 .sp-done-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 8px; height: 8px; border-radius: 9999px; background-color: #f59e0b !important; }
 .sp-done-mark[data-done="1"] { width: 14px; height: 14px; background-color: #059669 !important; color: #ffffff; font-size: 10px; font-weight: 900; line-height: 1; }
+/* 통합시료채취기록부 표: 물질 줄의 높이를 모두 같게 (이름 칸은 두 줄까지) */
+.ds-page .sp-log-table tbody tr.sp-log-row { height: 46px; }
+.ds-page .sp-log-table tbody tr.sp-log-row > td { padding-top: 2px !important; padding-bottom: 2px !important; }
+.sp-log-name { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 128px; }
+.sp-log-name label { gap: 2px !important; }
+.sp-log-name label input[type="checkbox"] { width: 12px !important; height: 12px !important; }
+.ds-page .sp-log-table tbody td.sp-log-no { font-size: 9.5px; letter-spacing: -0.3px; }
+html body .ds-page .sp-log-table tbody tr.sp-log-row td select.sp-day { min-width: 58px !important; padding-left: 1px !important; padding-right: 0 !important; font-size: 12px !important; text-align: left; text-align-last: left; }
+.ds-page .sp-log-table thead th { padding-left: 1px !important; padding-right: 1px !important; letter-spacing: -0.3px; }
+.ds-page .sp-log-table thead th.sp-pin-1 { padding-left: 6px !important; }
+.sp-log-name-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 3px; min-height: 16px; white-space: nowrap; line-height: 1.2; letter-spacing: -0.2px; }
+.sp-log-name-line > .text-\\[10px\\] { font-size: 9.5px; }
+html body .ds-page .sp-log-table tbody tr.sp-log-row td input:not([type="checkbox"]), html body .ds-page .sp-log-table tbody tr.sp-log-row td select:not([title="채취 기구"]) { padding-top: 4px !important; padding-bottom: 4px !important; }
+/* 흡입속도·목표·소요·검사기간: '입자상 동일'·'현장측정' 같은 글자가 잘리지 않게 작은 글자로 */
+html body .ds-page .sp-log-table input.sp-plan { font-size: 11px !important; padding-left: 1px !important; padding-right: 1px !important; letter-spacing: -0.2px; }
+/* 의뢰하지 않은 줄의 값은 옅고 가늘게 (의뢰한 줄보다 눈에 띄지 않게) */
+html body .ds-page .sp-log-table tbody td > input:disabled:not([type="checkbox"]) { font-weight: 400 !important; color: #a3a8a5 !important; }
 /* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
 .sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
 .sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
@@ -3286,16 +3313,18 @@ const describeKmaWeather = (obs) => {
 };
 
 // 엑셀 저장 이름: 폴더 = 날짜_사업장명_#배출구, 파일 = 날짜_기록부명_사업장명_#배출구
-const buildExportNames = ({ date, title, company, location, ext }) => {
+// folderDate: 묶음 폴더 이름에 쓸 날짜(그 측정의 첫날). 없으면 파일의 날짜와 같다
+const buildExportNames = ({ date, title, company, location, ext, folderDate }) => {
   const clean = (v) => String(v || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
   // 날짜는 20261029처럼 붙여 쓴다
   const day = (clean(date) || new Date().toISOString().slice(0, 10)).replace(/[-./\s]/g, '');
+  const folderDay = clean(folderDate) ? clean(folderDate).replace(/[-./\s]/g, '') : day;
   const site = clean(company);
   const stackRaw = clean(location);
   const stack = stackRaw ? (stackRaw.startsWith('#') ? stackRaw : `#${stackRaw}`) : '';
   const join = (parts) => parts.filter(Boolean).join('_').replace(/[. ]+$/, '');
   return {
-    folder: join([day, site, stack]),
+    folder: join([folderDay, site, stack]),
     file: `${join([day, clean(title), site, stack])}.${ext}`,
   };
 };
@@ -4218,6 +4247,7 @@ export default function App() {
       // 다른 창에서 받아 온 값은 다시 써 보내지 않는다. 받은 값을 되쓰면, 다른 창이 연달아 두 번 저장했을 때
       // 앞의 값으로 뒤의 값을 덮어쓰고 창끼리 끝없이 주고받는다 (저장 목록이 계속 깜빡이고 방금 저장한 것이 사라질 수 있다)
       const next = JSON.stringify(secureUsers);
+      secureUsersWrittenRef.current = next;
       if (next === secureUsersReceivedRef.current) return;
       if (localStorage.getItem(STORAGE_KEYS.secureUsers) !== next) localStorage.setItem(STORAGE_KEYS.secureUsers, next);
     } catch (error) {
@@ -4253,6 +4283,9 @@ export default function App() {
   const samplingLogReceivedRef = useRef('');
   // 다른 창에서 받아 온 저장 목록(문자열). 같은 이유로 되쓰지 않는다
   const secureUsersReceivedRef = useRef('');
+  // 이 창이 마지막으로 써 넣은 저장 목록과, 마지막으로 받아 반영한 저장 목록 (같은 것을 두 번 풀지 않으려고)
+  const secureUsersWrittenRef = useRef('');
+  const secureUsersSeenRawRef = useRef('');
   const samplingLogFreshRef = useRef(OPENED_SAMPLING_LOG_FRESH);
   useEffect(() => {
     if (!samplingLogDraftKey) {
@@ -4340,24 +4373,44 @@ export default function App() {
       }
       if (event.key === STORAGE_KEYS.secureUsers && event.newValue) {
         // 다른 창에서 리포트를 저장하면 이 창의 저장 목록도 갱신 (덮어쓰기 방지)
-        try {
-          const parsed = sanitizeSecureUsers(JSON.parse(event.newValue));
-          if (!parsed) return;
-          secureUsersReceivedRef.current = JSON.stringify(parsed);
-          setSecureUsers(parsed);
-          const record = activeUser ? parsed[activeUser] : null;
-          const key = activeUser ? vaultKeyRef.current[activeUser] : null;
-          if (record && key) {
-            const decrypted = await decryptJsonWithKey(key, record.dataIv, record.dataCipher);
-            setActiveUserReports(Array.isArray(decrypted) ? decrypted.filter((item) => item && typeof item === 'object') : []);
-          }
-        } catch (error) {
-          console.error('다른 창의 저장 목록 동기화 실패:', error);
-        }
+        await takeStoredReports(event.newValue);
       }
     };
+    // 다른 창이 저장한 저장 목록(raw)을 이 창에 반영한다
+    const takeStoredReports = async (raw) => {
+      try {
+        if (!raw || raw === secureUsersSeenRawRef.current) return;
+        secureUsersSeenRawRef.current = raw;
+        const parsed = sanitizeSecureUsers(JSON.parse(raw));
+        if (!parsed) return;
+        secureUsersReceivedRef.current = JSON.stringify(parsed);
+        setSecureUsers(parsed);
+        const record = activeUser ? parsed[activeUser] : null;
+        const key = activeUser ? vaultKeyRef.current[activeUser] : null;
+        if (record && key) {
+          const decrypted = await decryptJsonWithKey(key, record.dataIv, record.dataCipher);
+          setActiveUserReports(Array.isArray(decrypted) ? decrypted.filter((item) => item && typeof item === 'object') : []);
+        }
+      } catch (error) {
+        console.error('다른 창의 저장 목록 동기화 실패:', error);
+      }
+    };
+    // 다른 창의 저장 알림을 놓쳤을 때를 대비해, 이 창으로 돌아오면(앞으로 나오거나 다시 보이면) 저장 목록을 한 번 더 맞춘다
+    const onReturn = () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.secureUsers);
+        if (raw && raw !== secureUsersWrittenRef.current) takeStoredReports(raw);
+      } catch (error) { console.error(error); }
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [samplingLogDraftKey, activeUser]);
 
@@ -8286,7 +8339,7 @@ export default function App() {
       });
       const buffer = await buildWorkbook(sheets);
       downloadExportFile(buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        buildExportNames({ date: report.date, title, company: report.company, location: report.location, ext: 'xlsx' }));
+        buildExportNames({ date: report.date, title, company: report.company, location: report.location, ext: 'xlsx', folderDate: getMeasurementStartDate(report.company, report.location, report.date) }));
     } catch (error) {
       console.error(error);
       alert('엑셀 저장 중 오류가 발생했습니다. 입력값을 확인해주세요.');
@@ -9442,7 +9495,7 @@ export default function App() {
       const link = document.createElement('a');
       link.href = url;
       const targetSheetTitle = sourceData.sheetTitle || activeSheet?.title || '먼지시료채취기록부';
-      const exportNames = buildExportNames({ date: sourceData.date, title: targetSheetTitle, company: sourceData.company, location: sourceData.location, ext: 'xlsm' });
+      const exportNames = buildExportNames({ date: sourceData.date, title: targetSheetTitle, company: sourceData.company, location: sourceData.location, ext: 'xlsm', folderDate: getMeasurementStartDate(sourceData.company, sourceData.location, sourceData.date) });
       try { if (window.stackpilotDesktop?.noteDownloadFolder) window.stackpilotDesktop.noteDownloadFolder(exportNames.folder); } catch (error) { console.error(error); }
       link.setAttribute('download', exportNames.file);
       document.body.appendChild(link);
@@ -9451,7 +9504,7 @@ export default function App() {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error(error);
-      alert('템플릿 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.');
+      alert(`템플릿 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.\n\n(오류 내용: ${String(error?.message || error).slice(0, 300)})`);
     }
   };
 
@@ -9962,7 +10015,7 @@ export default function App() {
       const buffer = await buildWorkbook(sheets);
       const firstDay = log.days.find((day) => day.date)?.date || new Date().toISOString().slice(0, 10);
       downloadExportFile(buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        buildExportNames({ date: firstDay, title: '통합시료채취기록부', company: log.company, location: log.stackName, ext: 'xlsx' }));
+        buildExportNames({ date: firstDay, title: '통합시료채취기록부', company: log.company, location: log.stackName, ext: 'xlsx', folderDate: getMeasurementStartDate(log.company, log.stackName, firstDay, log) }));
     } catch (error) {
       console.error(error);
       alert('통합시료채취기록부 엑셀 저장 중 오류가 발생했습니다. 입력값을 확인해주세요.');
@@ -10075,8 +10128,11 @@ export default function App() {
         }
         add(`L${r}`, on && gasMeterRow ? toNumber(row.temp) : null);
         add(`M${r}`, on && gasMeterRow ? toNumber(row.pressureH2O) : null);
-        add(`O${r}`, meterRow ? numOrText(row.suctionRate) : null);
-        add(`P${r}`, meterRow ? numOrText(row.targetVolume) : null);
+        // 흡입속도·목표 칸이 구리 줄과 병합된 줄(카드뮴 ~ 아연)에는 적지 않는다 (구리 줄의 값이 병합 칸 전체에 보인다)
+        if (!SAMPLING_LOG_MERGED_PLAN_ROWS.has(r)) {
+          add(`O${r}`, meterRow ? numOrText(row.suctionRate) : null);
+          add(`P${r}`, meterRow ? numOrText(row.targetVolume) : null);
+        }
         add(`Q${r}`, numOrText(row.duration));
         add(`S${r}`, numOrText(row.testPeriod));
         // 표준 채취량(V): 게이지압(N)이 비면 양식 수식이 #VALUE!를 내므로 빈 압력은 0으로 본다
@@ -10325,7 +10381,7 @@ export default function App() {
       const link = document.createElement('a');
       link.href = url;
       const firstDay = log.days.find((day) => day.date)?.date || new Date().toISOString().slice(0, 10);
-      const exportNames = buildExportNames({ date: firstDay, title: '통합시료채취기록부', company: log.company, location: log.stackName, ext: 'xlsx' });
+      const exportNames = buildExportNames({ date: firstDay, title: '통합시료채취기록부', company: log.company, location: log.stackName, ext: 'xlsx', folderDate: getMeasurementStartDate(log.company, log.stackName, firstDay, log) });
       try { if (window.stackpilotDesktop?.noteDownloadFolder) window.stackpilotDesktop.noteDownloadFolder(exportNames.folder); } catch (error) { console.error(error); }
       link.setAttribute('download', exportNames.file);
       document.body.appendChild(link);
@@ -10334,7 +10390,7 @@ export default function App() {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error(error);
-      alert('통합시료채취기록부 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.');
+      alert(`통합시료채취기록부 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.\n\n(오류 내용: ${String(error?.message || error).slice(0, 300)})`);
     }
   };
 
@@ -11063,11 +11119,11 @@ export default function App() {
                       {canSetExportBase && (
                         <div className="mb-3 p-3 rounded-lg border border-slate-200 bg-slate-50">
                           <p className="text-xs font-black text-slate-800">엑셀 저장 위치</p>
-                          <p className="text-[11px] text-slate-600 mt-1">이 폴더 아래에 "날짜_사업장명_#배출구" 폴더를 만들어 엑셀을 저장합니다.</p>
+                          <p className="text-[11px] text-slate-600 mt-1">이 폴더 아래에 "날짜_사업장명_#배출구" 폴더를 만들어 엑셀을 저장합니다. 같은 측정(같은 사업장·배출구, 이어지는 날짜)의 기록부는 한 폴더에 모읍니다. 기본 위치는 문서 › StackPilot › 시료채취기록부입니다.</p>
                           <p className="mt-2 px-2 py-1.5 rounded border border-slate-300 bg-white text-[11px] text-slate-800 break-all" title={exportBase}>{exportBase || '불러오는 중…'}</p>
                           <div className="mt-2 flex gap-2">
                             <button type="button" onClick={chooseExportBase} className="flex-1 px-3 py-2 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold text-xs">폴더 선택</button>
-                            <button type="button" onClick={resetExportBase} className="flex-1 px-3 py-2 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold text-xs">다운로드 폴더로 되돌리기</button>
+                            <button type="button" onClick={resetExportBase} className="flex-1 px-3 py-2 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold text-xs">기본 위치로 되돌리기</button>
                           </div>
                         </div>
                       )}
@@ -11612,18 +11668,18 @@ export default function App() {
                   <tr className="bg-slate-800 text-white">
                     <th className="sp-pin-0 bg-slate-800 p-2 border border-slate-700 w-10">의뢰</th>
                     <th className="sp-pin-1 bg-slate-800 p-2 border border-slate-700 text-left min-w-[120px]">물질명</th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[104px]">일차</th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[112px]">시작</th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[112px]">종료</th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[70px]">시작값</th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[70px]">종료값</th>
-                    <th className="px-1 py-2 border border-slate-700 bg-orange-700 min-w-[56px]">채취유량<span className="sp-th-unit">(L)</span></th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[46px]">온도<span className="sp-th-unit">(℃)</span></th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[52px]">압력<span className="sp-th-unit">(mmH2O)</span></th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[50px]">흡입<span className="sp-th-unit">속도</span></th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[50px]">목표<span className="sp-th-unit">(L)</span></th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[50px]">소요<span className="sp-th-unit">(min)</span></th>
-                    <th className="px-1 py-2 border border-slate-700 min-w-[54px]">검사<span className="sp-th-unit">기간</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[100px]">일차</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[106px]">시작</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[106px]">종료</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[64px]">시작값</th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[64px]">종료값</th>
+                    <th className="px-1 py-2 border border-slate-700 bg-orange-700 min-w-[50px]">채취유량<span className="sp-th-unit">(L)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[44px]">온도<span className="sp-th-unit">(℃)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[50px]">압력<span className="sp-th-unit">(mmH2O)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[62px]">흡입<span className="sp-th-unit">속도</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[46px]">목표<span className="sp-th-unit">(L)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[68px]">소요<span className="sp-th-unit">(min)</span></th>
+                    <th className="px-1 py-2 border border-slate-700 min-w-[52px]">검사<span className="sp-th-unit">기간</span></th>
                     <th className="px-1 py-2 border border-slate-700">시료번호</th>
                   </tr>
                 </thead>
@@ -11664,36 +11720,48 @@ export default function App() {
                           const grayTd = <td className="p-1 border border-slate-200 sp-skip" title="엑셀 양식에서 회색인 칸입니다. 적지 않습니다." />;
                           const timeDone = on && row.start && row.end;
                           return (
-                            <tr key={`log-row-${sub.row}`} className={on ? 'bg-orange-50/60' : 'text-slate-500'}>
+                            <tr key={`log-row-${sub.row}`} className={`sp-log-row ${on ? 'bg-orange-50/60' : 'text-slate-500'}`}>
                               <td className={`sp-pin-0 p-1 border border-slate-200 ${on ? 'bg-orange-50' : 'bg-white'}`}>
                                 <input type="checkbox" name={`log-row-${sub.row}-requested`} checked={on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'requested', e.target.checked)} className="w-4 h-4" />
                               </td>
-                              <td className={`sp-pin-1 p-1 border border-slate-200 text-left whitespace-nowrap ${on ? 'bg-orange-50' : 'bg-white'}`}>
-                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5" style={{ maxWidth: '128px' }}>
-                                  <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : (sub.species || sub.name)}</span>
-                                  {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
-                                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`} title={SAMPLING_LOG_BADGE_LEGEND.find((item) => item.kind === (sub.kind === 'thc' ? 'analyzer' : sub.kind))?.text || ''}>{sub.code}</span>
-                                  {on && (
+                              <td className={`sp-pin-1 p-1 border border-slate-200 text-left ${on ? 'bg-orange-50' : 'bg-white'}`}>
+                                {/* 이름 칸은 어느 줄이나 두 줄 안에 들어가게 짠다 (줄 높이를 모두 같게 하려고):
+                                    윗줄 = 이름·완료 표시, 아랫줄 = 약어와 고르는 것(채취 기구·알데하이드 종). 고를 것이 없는 줄은 약어도 윗줄에 둔다 */}
+                                {(() => {
+                                  const hasPick = Array.isArray(sub.collectors) || (Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row)
+                                    || String(sub.part || '').length > 4;
+                                  // 알데히드 줄의 약어는 회차 번호를 뺀 'ALD'만 보인다 (회차는 이름 옆에 적혀 있다. 이름 칸이 두 줄을 넘지 않게)
+                                  const badge = (
+                                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`} title={SAMPLING_LOG_BADGE_LEGEND.find((item) => item.kind === (sub.kind === 'thc' ? 'analyzer' : sub.kind))?.text || ''}>{Array.isArray(sub.options) ? sub.code.replace(/-\d+$/, '') : sub.code}</span>
+                                  );
+                                  return (
+                                    <div className="sp-log-name">
+                                      <div className="sp-log-name-line">
+                                        <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : (sub.species || sub.name)}</span>
+                                        {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
+                                        {!hasPick && badge}
+                                        {on && (
                                     <span className="sp-done-mark" data-done={timeDone ? '1' : '0'} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} aria-label={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'}>{timeDone ? '✓' : ''}</span>
                                   )}
-                                </div>
-                                {/* 채취 기구를 고르는 물질(VOCs 등)도 이름 아랫줄에서 고른다 */}
-                                  {Array.isArray(sub.collectors) && (
+                                      </div>
+                                      {hasPick && (
+                                        <div className="sp-log-name-line">
+                                          {badge}
+                                          {Array.isArray(sub.collectors) && (
                                     <select
                                       value={row.collector || sub.collectorDefault || sub.collectors[0]}
                                       disabled={!on}
                                       onChange={(e) => updateSamplingLogRow(String(sub.row), 'collector', e.target.value)}
                                       title="채취 기구"
                                       aria-label={`${sub.name} 채취 기구`}
-                                      className="mt-0.5 block px-1 py-0.5 border border-slate-300 rounded text-[10px] font-semibold bg-white disabled:bg-slate-50 disabled:text-slate-400"
+                                      className="px-1 py-0.5 border border-slate-300 rounded text-[10px] font-semibold bg-white disabled:bg-slate-50 disabled:text-slate-400"
                                     >
                                       {/* 단추 크기를 물질마다 같게 하려고 짧은 이름을 쓴다 (흡수액은 가스 샘플러로 채취한다는 설명을 마우스를 올리면 보이게) */}
                                       {sub.collectors.map((name) => <option key={name} value={name} title={SAMPLING_LOG_COLLECTOR_LABEL[name] || name}>{name === '흡수액' ? '흡수액' : (SAMPLING_LOG_COLLECTOR_LABEL[name] || name)}</option>)}
                                     </select>
                                   )}
-                                {/* 두 종이 묶인 물질(알데하이드): 어느 종을 의뢰하는지는 이름 아랫줄에서 고른다 (이름 칸이 길어지지 않게 짧은 이름으로) */}
-                                {Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row && (
-                                    <span className="mt-0.5 flex items-center gap-2">
+                                          {Array.isArray(sub.options) && getSamplingLogRowsOfSpecies(sub)[0].row === sub.row && (
+                                    <span className="flex items-center gap-1.5">
                                       {sub.options.map((opt) => {
                                         const picked = Array.isArray(row.speciesSel) ? row.speciesSel.includes(opt) : true;
                                         return (
@@ -11715,10 +11783,15 @@ export default function App() {
                                       })}
                                     </span>
                                 )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <select value={row.dayIndex} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'dayIndex', parseInt(e.target.value, 10))} className={`${cellInput} min-w-0`}
+                                  <select value={row.dayIndex} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'dayIndex', parseInt(e.target.value, 10))} className={`${cellInput} min-w-0 sp-day`}
                                     title={log.days[row.dayIndex]?.date ? `${Number(row.dayIndex) + 1}일차 (${log.days[row.dayIndex].date})` : `${Number(row.dayIndex) + 1}일차`}>
                                     {log.days.map((day, idx) => <option key={idx} value={idx} title={day.date || undefined}>{idx + 1}일차</option>)}
                                   </select>
@@ -11732,13 +11805,13 @@ export default function App() {
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <input type="time" value={row.start} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'start', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '84px', minWidth: '84px', paddingLeft: '2px', paddingRight: '1px' }} />
+                                  <input type="time" value={row.start} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'start', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '80px', minWidth: '80px', paddingLeft: '1px', paddingRight: '1px', fontSize: '12.5px' }} />
                                   <button type="button" disabled={!on} className={`${NOW_BUTTON_CLASS} sp-now`} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'start', nowClock()); }}>지금</button>
                                 </div>
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <input type="time" value={row.end} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'end', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '84px', minWidth: '84px', paddingLeft: '2px', paddingRight: '1px' }} />
+                                  <input type="time" value={row.end} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'end', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '80px', minWidth: '80px', paddingLeft: '1px', paddingRight: '1px', fontSize: '12.5px' }} />
                                   <button type="button" disabled={!on} className={`${NOW_BUTTON_CLASS} sp-now`} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'end', nowClock()); }}>지금</button>
                                 </div>
                               </td>
@@ -11747,11 +11820,11 @@ export default function App() {
                               {isMeter ? <td className={`p-1 border border-slate-200 font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? volume.toFixed(2) : '-'}</td> : grayTd}
                               {usesGasMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.temp} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'temp', e.target.value)} className={cellInput} /></td> : grayTd}
                               {usesGasMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.pressureH2O} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'pressureH2O', e.target.value)} className={cellInput} /></td> : grayTd}
-                              {isMeter ? <td className="p-1 border border-slate-200"><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={cellInput} /></td> : grayTd}
-                              {isMeter ? <td className="p-1 border border-slate-200"><input type="text" value={row.targetVolume} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'targetVolume', e.target.value)} className={cellInput} /></td> : grayTd}
-                              <td className="p-1 border border-slate-200"><input type="text" value={row.duration} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'duration', e.target.value)} className={cellInput} /></td>
-                              <td className="p-1 border border-slate-200"><input type="text" value={row.testPeriod} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'testPeriod', e.target.value)} className={cellInput} /></td>
-                              <td className="p-1 border border-slate-200 text-[10px] font-mono text-slate-600 whitespace-nowrap">{on ? buildSamplingLogSampleNo(log, sub) : ''}</td>
+                              {isMeter ? <td className="p-1 border border-slate-200"><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={`${cellInput} sp-plan`} title={row.suctionRate || undefined} /></td> : grayTd}
+                              {isMeter ? <td className="p-1 border border-slate-200"><input type="text" value={row.targetVolume} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'targetVolume', e.target.value)} className={`${cellInput} sp-plan`} title={row.targetVolume || undefined} /></td> : grayTd}
+                              <td className="p-1 border border-slate-200"><input type="text" value={row.duration} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'duration', e.target.value)} className={`${cellInput} sp-plan`} title={row.duration || undefined} /></td>
+                              <td className="p-1 border border-slate-200"><input type="text" value={row.testPeriod} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'testPeriod', e.target.value)} className={`${cellInput} sp-plan`} title={row.testPeriod || undefined} /></td>
+                              <td className="sp-log-no p-1 border border-slate-200 text-[10px] font-mono text-slate-600 whitespace-nowrap">{on ? buildSamplingLogSampleNo(log, sub) : ''}</td>
                             </tr>
                           );
                         })}
@@ -11803,6 +11876,31 @@ export default function App() {
   };
 
   // 통합시료채취기록부(다른 창에서 적고 있는 것 포함)에 적어 둔 값을 지금 기록부로 옮긴다
+  // 같은 측정(같은 사업장·배출구, 날짜가 이어지는 것)의 첫날: 엑셀을 한 폴더에 모으려고 폴더 이름의 날짜로 쓴다.
+  // 저장해 둔 기록부·통합시료채취기록부와 지금 적고 있는 통합시료채취기록부의 날짜를 모아, date가 든 묶음(사이가 CAMPAIGN_MAX_GAP_DAYS 이하로 이어지는 날짜들)의 첫날을 돌려준다
+  const getMeasurementStartDate = (company, location, date, extraLog = null) => {
+    const day = String(date || '').trim();
+    if (!day || !Number.isFinite(Date.parse(day))) return day;
+    const site = normalizeSiteName(company); const stack = normalizeSiteName(location);
+    if (!site) return day;
+    const sameSite = (c, l) => normalizeSiteName(c) === site && normalizeSiteName(l) === stack;
+    const dates = new Set([day]);
+    const addLog = (log) => { if (log && sameSite(log.company, log.stackName)) (log.days || []).forEach((d) => { if (d?.date) dates.add(String(d.date).trim()); }); };
+    (activeUserReports || []).forEach((report) => {
+      if (!report) return;
+      if (report.samplingLog) addLog(report.samplingLog);
+      else if (sameSite(report.company, report.location) && report.date) dates.add(String(report.date).trim());
+    });
+    addLog(samplingLogData); addLog(extraLog);
+    const sorted = [...dates].filter((d) => Number.isFinite(Date.parse(d))).sort((a, b) => Date.parse(a) - Date.parse(b));
+    // date에서 앞쪽으로, 사이가 벌어지지 않는 데까지 거슬러 올라간다
+    let start = day;
+    for (let i = sorted.indexOf(day) - 1; i >= 0; i -= 1) {
+      if (daysBetween(sorted[i], start) > CAMPAIGN_MAX_GAP_DAYS) break;
+      start = sorted[i];
+    }
+    return start;
+  };
   // 이 기록부와 짝이 되는 통합시료채취기록부(사업장·배출구가 같은 것)의 시료번호. 없으면 빈 글자.
   // 지금 적고 있는 통합기록부를 먼저 보고, 없으면 저장해 둔 통합기록부를 최근 것부터 본다. 채취일이 같은 것을 먼저 고른다
   const getSamplingLogSampleNoForReport = (sheetId, data) => {
