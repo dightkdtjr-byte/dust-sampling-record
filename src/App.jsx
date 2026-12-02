@@ -9491,10 +9491,9 @@ export default function App() {
           const firstRow = exportSheetId === 'flow' ? 92 : 93;
           const calcPathNow = sheetPathMap.get('계산식');
           const calcNow = await zip.file(calcPathNow).async('string');
-          zip.file(calcPathNow, calcNow.replace(/<row\b[^>]*>/g, (tag) => {
-            const r = Number((/\br="(\d+)"/.exec(tag) || [])[1]);
-            return r >= firstRow ? tag.replace(/\s*\bhidden="[^"]*"/, '').replace(/(\/?>)$/, ' hidden="1"$1') : tag;
-          }));
+          const lastRow = Math.max(firstRow, ...[...calcNow.matchAll(/<row\b[^>]*\br="(\d+)"/g)].map((m) => Number(m[1])));
+          // 줄만 숨기면 그 묶음의 수식 그림·설명 글상자가 남아 시트 맨 아래에 겹쳐서 떠 보였다 → 숨기는 줄에 놓인 그림·도형도 함께 지운다
+          await hideRowBlocks(zip, calcPathNow, [[firstRow, lastRow]]);
         } catch (error) { console.error('계산식 아래 묶음 숨기기 실패:', error); }
       }
       // 먼지 기록부: 인쇄 범위를 먼지농도 계산까지 늘렸으므로, 그 사이에 낀 양식번호 줄(■…)은 숨긴다 (양식번호는 쪽 바닥글에 나온다)
