@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
-import { tidyWorkbook, rowsAt, hideRowBlocks, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
+import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures } from './xlsxEquations.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather } from '../electron/weather.mjs';
 import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
@@ -9510,6 +9510,11 @@ export default function App() {
             }));
           }
         } catch (error) { console.error('계산식 양식번호 줄 숨기기 실패:', error); }
+      }
+      // 계산식: 숨긴 묶음(유량 기록부의 수분량·등속흡인계수, 해당 없는 표준산소 환산 등)에 놓였던 수식·설명 글상자가 남아 있으면 지운다
+      // (남겨 두면 접힌 자리에서 다음 묶음 위에 겹쳐 보인다)
+      if (sheetPathMap.get('계산식')) {
+        try { await removeDrawingsOnHiddenRows(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 숨긴 줄의 그림 지우기 실패:', error); }
       }
       // 연소가스 시트의 그래프 정리: 굵은 검은 점선 눈금·검은 테두리를 연한 회색 실선으로, 가로축 시각이 0으로만 나오던
       // 표시 형식(#,##0)을 시:분으로, 120칸마다 하나만 보이던 가로축 눈금을 측정값마다 보이게 한다. 자료 선의 색은 그대로 둔다

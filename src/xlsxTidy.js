@@ -2077,6 +2077,37 @@ export async function hideRowBlocks(zip, sheetPath, blocks, { titleIncludes = ''
   return chosen;
 }
 
+// ── 숨긴 줄에만 놓인 그림·도형 지우기 ──
+// 줄을 숨겨도 '셀과 함께 이동만' 하는 그림과 글상자(수식·설명)는 그대로 남아, 숨긴 줄이 접힌 자리(다음 묶음 위)에 겹쳐 보인다.
+// 놓인 줄이 모두 숨겨진 것만 지운다 (보이는 줄에 걸친 것은 그대로). 지운 개수를 돌려준다
+export async function removeDrawingsOnHiddenRows(zip, sheetPath) {
+  const file = zip.file(sheetPath);
+  if (!file) return 0;
+  const xml = await file.async('string');
+  const hidden = new Set();
+  for (const m of xml.matchAll(/<row\b([^>]*?)\/?>/g)) if (isTrue(attr(m[1], 'hidden'))) hidden.add(Number(attr(m[1], 'r')));
+  if (hidden.size === 0) return 0;
+  let removed = 0;
+  for (const path of await readSheetDrawingPaths(zip, sheetPath)) {
+    const drawingFile = zip.file(path);
+    if (!drawingFile) continue;
+    const drawing = await drawingFile.async('string');
+    const next = drawing.replace(/<xdr:(twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/xdr:\1>/g, (anchor) => {
+      const from = /<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/.exec(anchor);
+      if (!from) return anchor;
+      const to = /<xdr:to>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>\s*<xdr:rowOff>(-?\d+)<\/xdr:rowOff>/.exec(anchor);
+      const start = Number(from[1]) + 1;
+      // 끝 칸의 위쪽 경계(rowOff 0)에서 끝나는 그림은 그 행을 차지하지 않는다
+      const end = to ? Math.max(start, Number(to[1]) + (Number(to[2]) > 0 ? 1 : 0)) : start;
+      for (let row = start; row <= end; row++) if (!hidden.has(row)) return anchor;
+      removed += 1;
+      return '';
+    });
+    if (next !== drawing) zip.file(path, next);
+  }
+  return removed;
+}
+
 // 칸 하나의 글자 읽기 (양식 확인용: 예상한 제목·꼬리말이 그 자리에 있을 때만 고친다)
 export async function readSheetCellText(zip, sheetPath, ref) {
   const file = zip.file(sheetPath);
