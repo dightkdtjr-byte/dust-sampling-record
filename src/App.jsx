@@ -3368,6 +3368,17 @@ const roundFixed = (val, digits = 2) => {
   return (Math.round((num + Number.EPSILON) * factor) / factor).toFixed(digits);
 };
 
+// 결과 표기용 반올림: 엑셀의 표시 형식과 같은 4사5입(값의 유효 15자리 기준)으로 소수 digits 자리까지 맺는다.
+// (toFixed만 쓰면 1.005가 1.00으로 나오는 것처럼 이진수 오차로 엑셀과 달라질 수 있다)
+const roundLikeExcel = (value, digits) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '-';
+  const text = String(Math.abs(Number(num.toPrecision(15))));
+  if (/e/i.test(text)) return num.toFixed(digits);
+  const rounded = Number(`${Math.round(Number(`${text}e${digits}`))}e-${digits}`);
+  return (num < 0 && rounded !== 0 ? -rounded : rounded).toFixed(digits);
+};
+
 const formatFlowDisplay = (val) => {
   const num = Number(val);
   if (!Number.isFinite(num)) return '-';
@@ -4556,7 +4567,9 @@ export default function App() {
       if (sheetId === 'flow') return `유속 ${data.avgVelocity || '-'} m/s · 건조유량 ${data.dryFlowRate || '-'} Sm³/hr`;
       // 실측·보정 농도는 먼지 기록부에만 있는 값이다 (금속·수은·벤조(a)피렌은 등속흡인율만)
       if (sheetId !== 'dust') return `등속 ${data.isokineticRate || '-'}%`;
-      return `등속 ${data.isokineticRate || '-'}% · 실측 ${data.actualConcentration || '-'} · 보정 ${data.correctedConcentration || '-'}`;
+      // 먼지농도는 결과 표기 자리수(소수 첫째 자리)로 보인다. 예전에 저장한 기록은 표기값이 없으므로 계산값(둘째 자리)을 맺어서 보인다
+      const shown = (display, calc) => (display && display !== '-' ? display : (Number.isFinite(parseFloat(calc)) ? roundLikeExcel(parseFloat(calc), 1) : '-'));
+      return `등속 ${data.isokineticRate || '-'}% · 실측 ${shown(data.actualConcentrationShown, data.actualConcentration)} · 보정 ${shown(data.correctedConcentrationShown, data.correctedConcentration)}`;
     };
     const exportOne = async (data) => {
       if (resolveReportSheetId(data) === 'samplinglog') await exportSamplingLogExcel(data);
@@ -7272,19 +7285,24 @@ export default function App() {
     const Vm_std_sm3 = getRawVmStd() / 1000;
     const Wm = getRawDustWeightDiff();
     let actualC = '-', correctedC = '-';
+    // 먼지농도는 '소수점 둘째 자리까지 계산하고 소수점 첫째 자리로 표기'한다 (대기오염공정시험기준 ES 01301.1 8.1).
+    // actualC·correctedC = 계산값(둘째 자리), actualShown·correctedShown = 결과 표기(첫째 자리, 엑셀 결과보고서와 같은 값)
+    let actualShown = '-', correctedShown = '-';
 
     // 실측농도(mg/Sm3) = 채취무게(mg) / 표준가스량(Sm3)
     if (Vm_std_sm3 > 0 && Wm > 0) {
       const C = Wm / Vm_std_sm3;
       actualC = C.toFixed(2);
+      actualShown = roundLikeExcel(C, 1);
       const K = calcO2CorrectionFactor();
       correctedC = Number.isFinite(K) ? (C * K).toFixed(2) : '-';
+      correctedShown = Number.isFinite(K) ? roundLikeExcel(C * K, 1) : '-';
     }
-    return { actualC, correctedC };
+    return { actualC, correctedC, actualShown, correctedShown };
   };
 
   const buildReportSnapshot = (targetSheetId = (selectedSheet || 'dust')) => {
-    const { actualC, correctedC } = calcDustConcentrations();
+    const { actualC, correctedC, actualShown, correctedShown } = calcDustConcentrations();
     const flowRates = calcGasFlowRates();
     const isokineticRate = calcIsokineticRate(true);
     const isokineticNum = parseFloat(isokineticRate);
@@ -7312,6 +7330,9 @@ export default function App() {
       dustWeight: calcDustWeightDiff(),
       actualConcentration: actualC,
       correctedConcentration: correctedC,
+      // 결과 표기값(소수 첫째 자리). 저장 목록에는 이 값을 보인다
+      actualConcentrationShown: actualShown,
+      correctedConcentrationShown: correctedShown,
       wetFlowRate: flowRates.wet,
       dryFlowRate: flowRates.dry,
       gasMeterVolumeRaw: calcGasMeterVolDiff(),
@@ -9402,6 +9423,11 @@ export default function App() {
             수분량: {
               rowHeights: { ...rowsAt(26, 28, 20.1), ...rowsAt(postHead, postHead + 2, 20.1) },
               maxPrintCol: 8, // 인쇄는 H열까지 (J~L열은 가스샘플러 Yd 등 보조 칸)
+              // 수분량 결과(%)는 소수 첫째 자리로 표기한다 (대기오염공정시험기준 ES 01321.1~.5 '소수점 둘째 자리까지 계산하고 소수점 첫째 자리로 표기').
+              // 자동측정법의 횟수별 읽음값(B10:B14)은 측정값이라 그대로 두고, 결과인 평균(B15)·흡습관법(H28)·임핀저법(본 측정) 수분량만 맞춘다.
+              // 기압(mmHg)은 계산식 시트와 같게 소수 첫째 자리 (규정 없음 → 같은 값은 어느 시트에서나 같은 자리수로)
+              numberFormats: [{ range: 'B15', code: '0.0' }, { range: 'H28', code: '0.0' }, { range: `H${postHead + 2}`, code: '0.0' },
+                { range: 'E28', code: '0.0' }, { range: `E${postHead + 2}`, code: '0.0' }],
             },
             노즐산정: {
               rowHeights: rowsAt(37, 38, 15),
@@ -9415,7 +9441,10 @@ export default function App() {
                 { range: `F39:F${38 + layout.nozzleRows}`, fill: exportPalette.soft }, { range: `J39:J${38 + layout.nozzleRows}`, fill: exportPalette.soft },
               ],
               // 밀도는 모두 소수 셋째 자리, 샘플러 ΔH@·Yd는 넷째 자리
-              numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'O39:P43', code: '0.0000' }],
+              numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'O39:P43', code: '0.0000' },
+                // 같은 값은 어느 시트에서나 같은 자리수로: 기압(B8)·스택온도 평균(G15)은 소수 첫째 자리,
+                // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1 5.6.5 '0.1 mmH2O의 단위까지 읽는다')
+                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: `H15:I${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }],
             },
             [recordSheet]: {
               // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
@@ -9438,11 +9467,23 @@ export default function App() {
                 { range: `B${meterFirst}:C${meterLast}`, code: '0' },
                 { range: `D${meterFirst}:D${meterLast}`, code: '0.0' },
                 { range: `K${meterFirst}:K${meterLast}`, code: '0.0' },
+                // 수분량(%) 결과는 소수 첫째 자리로 표기 (ES 01321). 피토계수·기압은 다른 시트(노즐산정·계산식)와 같은 자리수로
+                { range: 'J9', code: '0.0' }, { range: 'J5', code: '0.000' }, { range: 'J7:J8', code: '0.0' },
+                // 줄별 배출가스 밀도(인쇄 범위 밖의 보조 칸)도 다른 곳의 밀도와 같게 소수 셋째 자리
+                { range: `N${meterFirst}:N${meterLast}`, code: '0.000' },
               ],
             },
             // 계산식 시트는 수식 모양대로 칸을 붙여 놓았으므로 정렬은 건드리지 않는다
             // 계산식은 가로 구분선으로 묶음을 나누므로 제목 아래·양식번호 줄 위에도 구분선을 둔다
             계산식: { numberFormats: [{ range: 'G24:G25', code: '0.0' }, { range: 'J75:J76', code: '0.0' }, { range: 'O75', code: '0.0' }, { range: 'O76', code: '0' },
+              // 수분량 결과(P10)는 소수 첫째 자리로 표기 (ES 01321). 아래는 같은 값을 다른 시트와 같은 자리수로 맞춘 것:
+              // 온도(평균 배출가스 온도 E25·H76, 절대온도 B58·I58)는 기록지와 같게 첫째 자리, 가스미터압(I11, mmHg)은 수분량 시트와 같게 둘째 자리,
+              // 오리피스압차(M58)는 기록지와 같게 둘째 자리, 굴뚝 단면적(D75)은 기록지와 같게 셋째 자리
+              { range: 'P10', code: '0.0' }, { range: 'E25', code: '0.0' }, { range: 'H76', code: '0.0' }, { range: 'B58', code: '0.0' }, { range: 'I58', code: '0.0' },
+              { range: 'I11', code: '0.00' }, { range: 'M58', code: '0.00' }, { range: 'D75', code: '0.000' },
+              // 먼지 기록부: 여과지 무게는 0.1 mg까지(ES 01301.1 7.1·7.3) → 측정후 무게(E97)도 측정전(G97)·기록지와 같게 첫째 자리,
+              // 채취 가스량 V'm(B98, Sm3 아닌 m3)은 등속흡인계수 식(G58)·기록지와 같게 셋째 자리
+              ...(exportSheetId === 'dust' ? [{ range: 'E97', code: '0.0' }, { range: 'B98', code: '0.000' }] : []),
               // 표준산소 환산 식에 옮겨 적는 값(유량 Qa, 표준·실측 산소농도)은 소수 둘째 자리까지 보인다
               ...(() => {
                 const o2 = layout.o2 || O2_CALC_CELLS_A; const t = o2.flowBlocks[0][0]; const d = Number(String(o2.dcCell).replace(/\D/g, ''));
@@ -13647,9 +13688,9 @@ export default function App() {
                 { label: '표준 건조가스 유량', sym: 'Qs', value: gasFlowRates.dry, unit: 'Sm³/hr' },
                 { label: '배출가스 유속', sym: 'Vs', value: calcFinalGasVelocity(), unit: 'm/s' },
                 ...(isDustSheet ? [
-                  { label: '실측 먼지 농도', sym: 'C', value: calcDustConcentrations().actualC, unit: 'mg/Sm³' },
+                  { label: '실측 먼지 농도', sym: 'C', value: calcDustConcentrations().actualShown, unit: 'mg/Sm³' },
                   // 표준산소농도를 적지 않았으면 보정하지 않으므로 보정 농도 칸을 두지 않는다 (예전에는 '보정 제외'라고 적고 실측과 같은 값을 보였다)
-                  ...(String(formData.standardO2 ?? '').trim() ? [{ label: 'O₂ 보정 농도', sym: 'Cc', value: calcDustConcentrations().correctedC, unit: 'mg/Sm³', strong: true }] : []),
+                  ...(String(formData.standardO2 ?? '').trim() ? [{ label: 'O₂ 보정 농도', sym: 'Cc', value: calcDustConcentrations().correctedShown, unit: 'mg/Sm³', strong: true }] : []),
                 ] : []),
               ];
               return (
