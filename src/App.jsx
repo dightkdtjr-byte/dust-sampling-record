@@ -560,7 +560,8 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 23, code: 'HDZ', name: '하이드라진', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
   // 이황화탄소: VOCs 동시측정법(흡착관·테들러백) 또는 자외선/가시선분광법(흡수액 → 가스 샘플러, Yd 적용)
   // 이황화탄소: 시료채취 주머니(동시측정법 ES 01510.1d)와 흡수액(ES 01309.2c)만 기준에 흡입속도·채취량이 있다 → 흡착관은 빈칸
-  { row: 24, code: 'CS2', name: '이황화탄소', kind: 'box', collectors: ['흡착관', '테들러백', '흡수액'], noPlanFor: ['흡착관'], testPeriod: '9' },
+  // 기본 채취 기구는 음압상자(시료채취 주머니)
+  { row: 24, code: 'CS2', name: '이황화탄소', kind: 'box', collectors: ['흡착관', '테들러백', '흡수액'], collectorDefault: '테들러백', noPlanFor: ['흡착관'], testPeriod: '9' },
   { row: 25, code: 'M', name: '구리', kind: 'particle', targetVolume: '1000', testPeriod: '6' },
   { row: 26, code: 'M', name: '카드뮴', kind: 'particle', testPeriod: '6' },
   { row: 27, code: 'M', name: '납', kind: 'particle', testPeriod: '6' },
@@ -992,6 +993,13 @@ const sanitizeSamplingLog = (value) => {
       // 벤젠의 소요에는 예전에 기본값 15가 들어 있었다 (공정시험기준에 근거가 없어 뺐다) → 예전 저장본의 15도 비운다
       if (item.row === 43 && row.duration === '15') row.duration = '';
       if (Array.isArray(item.collectors) && item.collectors.includes(src.collector)) row.collector = src.collector;
+      // 이황화탄소의 기본 채취 기구가 흡착관에서 음압상자로 바뀌었다 → 의뢰하지 않은 줄에 남아 있는 예전 기본값은 새 기본값으로 (흡입속도·목표도 그 값으로)
+      if (item.row === 24 && !row.requested && src.collector === '흡착관') {
+        row.collector = item.collectorDefault;
+        const plan = getSamplingLogCollectorPlan(item, row.collector);
+        if (!row.suctionRate) row.suctionRate = plan.suctionRate;
+        if (!row.targetVolume) row.targetVolume = plan.targetVolume;
+      }
       if (Array.isArray(item.options) && Array.isArray(src.speciesSel)) {
         const picked = item.options.filter((opt) => src.speciesSel.includes(opt));
         row.speciesSel = picked.length > 0 ? picked : [...item.options];
@@ -1444,7 +1452,7 @@ const SKYLINE_FLYER_CSS = `
 .sp-volume-note[data-state="ok"] { background-color: #ecfdf5 !important; border-color: #6ee7b7; color: #065f46; }
 .sp-volume-note[data-state="short"] { background-color: #fef2f2 !important; border-color: #fca5a5; color: #991b1b; }
 /* 통합시료채취기록부: 채취 기구(흡착관·음압상자·흡수액) 고르는 칸 — 누르는 칸인 줄 알아보게 테두리 있는 단추 모양으로 */
-html body .ds-page .sp-log-table select[title="채취 기구"] { width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important; padding: 3px 6px !important; border: 1.5px solid #475569 !important; border-radius: 6px !important; background-color: #ffffff !important; color: #0f172a; font-size: 11px !important; font-weight: 800 !important; line-height: 1.2 !important; box-shadow: 0 1px 0 rgba(15, 23, 42, 0.12) !important; cursor: pointer; }
+html body .ds-page .sp-log-table select[title="채취 기구"] { width: 92px !important; min-width: 92px !important; max-width: 92px !important; height: auto !important; min-height: 0 !important; padding: 3px 6px !important; border: 1.5px solid #475569 !important; border-radius: 6px !important; background-color: #ffffff !important; color: #0f172a; font-size: 11px !important; font-weight: 800 !important; line-height: 1.2 !important; box-shadow: 0 1px 0 rgba(15, 23, 42, 0.12) !important; cursor: pointer; }
 html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border-color: #cbd5e1 !important; color: #94a3b8; box-shadow: none !important; cursor: not-allowed; }
 /* 통합시료채취기록부: 줄의 시각 입력 표시 — 미입력은 주황 점, 완료는 초록 동그라미에 ✓.
    (예전의 초록 점 'bg-emerald-500'은 옅은 배경색 규칙 [class*="bg-emerald-50"]에 걸려 거의 흰색으로 그려져, 완료하면 표시가 사라진 것처럼 보였다) */
@@ -1459,7 +1467,8 @@ html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border
 .ds-page .sp-log-table tbody td.sp-pin-1 { padding-left: 4px !important; }
 .ds-page .sp-log-table button.sp-now, .ds-page .sp-log-table button.sp-alone { padding: 3px 5px !important; font-size: 10px !important; min-width: 0 !important; }
 /* 시각 칸의 시계 그림은 숨긴다 (칸을 좁히려고. 시각은 직접 치거나 '지금'으로 넣는다) */
-.sp-log-table input.sp-time::-webkit-calendar-picker-indicator { display: none; }
+.sp-log-table input.sp-time::-webkit-calendar-picker-indicator { display: block; margin: 0 0 0 1px; padding: 0; width: 14px; height: 14px; cursor: pointer; opacity: 0.85; }
+.sp-log-table input.sp-time:disabled::-webkit-calendar-picker-indicator { display: none; }
 .sp-log-table thead .sp-th-unit { display: block; font-size: 9.5px; font-weight: 500; opacity: 0.75; }
 /* 막대가 어느 컴퓨터에서나 또렷이 보이게 직접 그린다 (스크롤 막대를 숨기는 환경에서도 보인다) */
 .sp-sticky-scroll-x::-webkit-scrollbar { height: 16px; }
@@ -11679,7 +11688,8 @@ export default function App() {
                                       aria-label={`${sub.name} 채취 기구`}
                                       className="mt-0.5 block px-1 py-0.5 border border-slate-300 rounded text-[10px] font-semibold bg-white disabled:bg-slate-50 disabled:text-slate-400"
                                     >
-                                      {sub.collectors.map((name) => <option key={name} value={name}>{SAMPLING_LOG_COLLECTOR_LABEL[name] || name}</option>)}
+                                      {/* 단추 크기를 물질마다 같게 하려고 짧은 이름을 쓴다 (흡수액은 가스 샘플러로 채취한다는 설명을 마우스를 올리면 보이게) */}
+                                      {sub.collectors.map((name) => <option key={name} value={name} title={SAMPLING_LOG_COLLECTOR_LABEL[name] || name}>{name === '흡수액' ? '흡수액' : (SAMPLING_LOG_COLLECTOR_LABEL[name] || name)}</option>)}
                                     </select>
                                   )}
                                 {/* 두 종이 묶인 물질(알데하이드): 어느 종을 의뢰하는지는 이름 아랫줄에서 고른다 (이름 칸이 길어지지 않게 짧은 이름으로) */}
@@ -11723,13 +11733,13 @@ export default function App() {
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <input type="time" value={row.start} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'start', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '76px', minWidth: '76px', paddingLeft: '2px', paddingRight: '2px' }} />
+                                  <input type="time" value={row.start} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'start', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '84px', minWidth: '84px', paddingLeft: '2px', paddingRight: '1px' }} />
                                   <button type="button" disabled={!on} className={`${NOW_BUTTON_CLASS} sp-now`} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'start', nowClock()); }}>지금</button>
                                 </div>
                               </td>
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
-                                  <input type="time" value={row.end} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'end', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '76px', minWidth: '76px', paddingLeft: '2px', paddingRight: '2px' }} />
+                                  <input type="time" value={row.end} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'end', e.target.value)} className={`${cellInput} min-w-0 sp-time`} style={{ width: '84px', minWidth: '84px', paddingLeft: '2px', paddingRight: '1px' }} />
                                   <button type="button" disabled={!on} className={`${NOW_BUTTON_CLASS} sp-now`} title="지금 시각 넣기" onClick={() => { unsavedRef.current = true; updateSamplingLogRow(String(sub.row), 'end', nowClock()); }}>지금</button>
                                 </div>
                               </td>
