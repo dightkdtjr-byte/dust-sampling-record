@@ -11304,7 +11304,6 @@ export default function App() {
     const log = samplingLogData;
     const logForCalc = resolveSamplingLogYds(log);
     const logStats = getSamplingLogStats(log);
-    const savedLogs = savedData.filter((item) => resolveReportSheetId(item) === 'samplinglog');
     const setGroupRequested = (group, requested) => setSamplingLogData(prev => ({
       ...prev,
       rows: Object.fromEntries(Object.entries(prev.rows).map(([key, row]) => {
@@ -11789,13 +11788,14 @@ export default function App() {
                 <button onClick={handleExportSelectedTemplateExcel} className="px-3 py-1.5 text-white font-bold rounded-lg text-xs bg-orange-600 hover:bg-orange-700">선택 항목 엑셀로 추출</button>
               </div>
             </div>
+            {/* 다른 기록부 창처럼 저장된 것을 모두 보여 준다 (통합시료채취기록부만이 아니라 먼지·금속·수은·PAHs·유량도) */}
             {renderReportGroupTable({
-              groups: groupSheetReportsForLog(savedLogs, resolveReportSheetId, null, { includeBlank: true }),
+              groups: groupSheetReportsForLog(savedData, resolveReportSheetId, null, { includeBlank: true }),
               checkedSet: sheetCheckedReportKeySet,
               toggleCheck: toggleSheetReportCheck,
-              allChecked: savedLogs.length > 0 && savedLogs.every((item) => sheetCheckedReportKeySet.has(getReportKey(item))),
-              toggleAll: (checked) => savedLogs.forEach((item) => toggleSheetReportCheck(getReportKey(item), checked)),
-              emptyText: '저장된 통합시료채취기록부가 없습니다.',
+              allChecked: isAllSheetReportsChecked,
+              toggleAll: toggleSheetAllReportChecks,
+              emptyText: '저장된 리포트가 없습니다.',
             })}
           </div>
       </>
