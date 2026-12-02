@@ -1422,6 +1422,10 @@ const SKYLINE_FLYER_CSS = `
 /* 통합시료채취기록부: 채취 기구(흡착관·음압상자·흡수액) 고르는 칸 — 누르는 칸인 줄 알아보게 테두리 있는 단추 모양으로 */
 html body .ds-page .sp-log-table select[title="채취 기구"] { width: auto !important; min-width: 0 !important; height: auto !important; min-height: 0 !important; padding: 3px 6px !important; border: 1.5px solid #475569 !important; border-radius: 6px !important; background-color: #ffffff !important; color: #0f172a; font-size: 11px !important; font-weight: 800 !important; line-height: 1.2 !important; box-shadow: 0 1px 0 rgba(15, 23, 42, 0.12) !important; cursor: pointer; }
 html body .ds-page .sp-log-table select[title="채취 기구"]:disabled { border-color: #cbd5e1 !important; color: #94a3b8; box-shadow: none !important; cursor: not-allowed; }
+/* 통합시료채취기록부: 줄의 시각 입력 표시 — 미입력은 주황 점, 완료는 초록 동그라미에 ✓.
+   (예전의 초록 점 'bg-emerald-500'은 옅은 배경색 규칙 [class*="bg-emerald-50"]에 걸려 거의 흰색으로 그려져, 완료하면 표시가 사라진 것처럼 보였다) */
+.sp-done-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 8px; height: 8px; border-radius: 9999px; background-color: #f59e0b !important; }
+.sp-done-mark[data-done="1"] { width: 14px; height: 14px; background-color: #059669 !important; color: #ffffff; font-size: 10px; font-weight: 900; line-height: 1; }
 /* 통합시료채취기록부: 엑셀 양식에서 회색으로 칠해 둔 칸(적지 않아도 되는 칸)은 화면에서도 회색 */
 .sp-log-table td.sp-skip { background-color: #d4d4d4 !important; }
 .sp-pin-table .sp-pin-group { position: sticky; left: 8px; width: max-content; max-width: 100%; }
@@ -11615,7 +11619,7 @@ export default function App() {
                                   {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
                                   <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${SAMPLING_LOG_KIND_BADGE[sub.kind]}`} title={SAMPLING_LOG_BADGE_LEGEND.find((item) => item.kind === (sub.kind === 'thc' ? 'analyzer' : sub.kind))?.text || ''}>{sub.code}</span>
                                   {on && (
-                                    <span className={`w-2 h-2 rounded-full ${timeDone ? 'bg-emerald-500' : 'bg-amber-400'}`} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} />
+                                    <span className="sp-done-mark" data-done={timeDone ? '1' : '0'} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} aria-label={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'}>{timeDone ? '✓' : ''}</span>
                                   )}
                                 </div>
                                 {/* 채취 기구를 고르는 물질(VOCs 등)도 이름 아랫줄에서 고른다 */}
