@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures } from './xlsxEquations.js';
-import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather } from '../electron/weather.mjs';
+import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather, simplifyWeatherText } from '../electron/weather.mjs';
 import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
 
 // 배포용(데스크톱 exe) 빌드 여부. `vite build --mode desktop` 에서 .env.desktop 으로 켜지며,
@@ -3305,12 +3305,26 @@ const buildKmaObservationTime = (date, timeText) => {
   if (day === today) hour = Math.min(hour, now.getHours());
   return { day, hour, tm: `${day.replace(/-/g, '.')}.${pad(hour)}:00` };
 };
-// 현재일기 글자가 없으면 전운량(10분위)으로 하늘 상태를 정한다
+// 현재일기 글자(비·눈·안개 등)가 있으면 그것을, 없으면 전운량(10분위)으로 하늘 상태를 정한다
 const describeKmaWeather = (obs) => {
-  if (obs.weather) return obs.weather;
+  const text = simplifyWeatherText(obs.weather);
+  if (text) return text;
   if (obs.cloud === null || obs.cloud === undefined) return '';
   if (obs.cloud <= 5) return '맑음';
   return obs.cloud <= 8 ? '구름많음' : '흐림';
+};
+// 무인 관측 지점은 하늘 상태(현재일기·운량)를 재지 않는다. 그럴 때는 하늘 상태를 재는 가장 가까운 지점의 값을 빌린다
+const findNearestKmaSky = (stations, lat, lon) => {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  let best = null;
+  (stations || []).forEach((item) => {
+    const text = describeKmaWeather(item);
+    const pos = KMA_STATION_COORDS[item.stn];
+    if (!text || !pos) return;
+    const km = Math.hypot((lat - pos[0]) * 111, (lon - pos[1]) * 111 * Math.cos((lat * Math.PI) / 180));
+    if (!best || km < best.km) best = { text, name: item.name, km };
+  });
+  return best;
 };
 
 // 엑셀 저장 이름: 폴더 = 날짜_사업장명_#배출구, 파일 = 날짜_기록부명_사업장명_#배출구
@@ -3378,6 +3392,10 @@ const roundLikeExcel = (value, digits) => {
   const rounded = Number(`${Math.round(Number(`${text}e${digits}`))}e-${digits}`);
   return (num < 0 && rounded !== 0 ? -rounded : rounded).toFixed(digits);
 };
+// 등속흡인계수: 기록부에 적히는 값(소수 첫째 자리로 맺은 값)으로 보이고, 그 값이 90 이상 110 이하이면 적합으로 본다.
+// 근거: 대기오염공정시험기준 총칙 1.6·2.14.2(한 자리 더 계산해 4사5입으로 맺어 기록), 2.13.6("a ~ b"는 a 이상 b 이하), ES 01301.1 5.6.14(90 % ~ 110 %)
+const showIsokinetic = (value) => (Number.isFinite(Number(value)) && value !== '' && value !== null ? roundLikeExcel(Number(value), 1) : '-');
+const isIsokineticInRange = (value) => { const shown = Number(showIsokinetic(value)); return Number.isFinite(shown) && shown >= 90 && shown <= 110; };
 
 const formatFlowDisplay = (val) => {
   const num = Number(val);
@@ -3607,7 +3625,17 @@ export default function App() {
         try {
           const local = await weatherApi.fetchLocalWeather(weatherPlace.dongCode);
           if (local && (local.sky || local.humidity !== null || local.windDir)) {
-            return { name: weatherPlace.label, stn: '', weather: local.sky || '', weatherText: local.sky || '', cloud: null, temp: local.temp, humidity: local.humidity, windDir: local.windDir, windSpeed: local.windSpeed, shownTime: `${local.updated} 현재`, local: true };
+            // 동네예보에서 하늘 상태를 못 읽었으면 가까운 관측 지점의 하늘 상태를 빌린다
+            let sky = simplifyWeatherText(local.sky);
+            let skyFrom = null;
+            if (!sky) {
+              try {
+                const around = await weatherApi.fetchWeather(when.tm);
+                skyFrom = findNearestKmaSky(around?.stations, Number(weatherPlace.lat), Number(weatherPlace.lon));
+                if (skyFrom) sky = skyFrom.text;
+              } catch (error) { console.error('가까운 지점의 하늘 상태 가져오기 실패:', error); }
+            }
+            return { name: weatherPlace.label, stn: '', weather: sky, weatherText: sky, skyFrom, cloud: null, temp: local.temp, humidity: local.humidity, windDir: local.windDir, windSpeed: local.windSpeed, shownTime: `${local.updated} 현재`, local: true };
           }
         } catch (error) {
           console.error('동네 날씨 가져오기 실패, 관측 지점 자료로 대신합니다:', error);
@@ -3619,7 +3647,15 @@ export default function App() {
         alert(`기상청에 ${when.day} ${when.hour}시 관측 자료가 없습니다. 날짜와 시각을 확인해 주세요.`);
         return null;
       }
-      return { ...obs, shownTime: String(result.tm || when.tm), weatherText: describeKmaWeather(obs) };
+      // 고른 지점이 하늘 상태를 재지 않는 곳이면(무인 관측) 가장 가까운 유인 지점의 값을 쓴다
+      let weatherText = describeKmaWeather(obs);
+      let skyFrom = null;
+      if (!weatherText) {
+        const origin = weatherPlace && Number.isFinite(Number(weatherPlace.lat)) ? [Number(weatherPlace.lat), Number(weatherPlace.lon)] : KMA_STATION_COORDS[obs.stn];
+        skyFrom = origin ? findNearestKmaSky(result.stations, origin[0], origin[1]) : null;
+        if (skyFrom) weatherText = skyFrom.text;
+      }
+      return { ...obs, shownTime: String(result.tm || when.tm), weatherText, skyFrom };
     } catch (error) {
       console.error('기상청 자료 가져오기 실패:', error);
       alert('기상청 자료를 가져오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
@@ -3632,6 +3668,7 @@ export default function App() {
   const describeKmaObservation = (obs) => [
     obs.local ? `기상청 ${obs.name} · ${obs.shownTime}` : (weatherPlace ? `기상청 ${weatherPlace.label} 부근 · ${obs.shownTime} 관측` : `기상청 ${obs.name} 지점 · ${obs.shownTime} 관측`),
     `날씨 ${obs.weatherText || '(관측값 없음)'} · 습도 ${obs.humidity ?? '-'} % · 풍향 ${obs.windDir || '-'} · 풍속 ${obs.windSpeed ?? '-'} m/s`,
+    ...(obs.skyFrom ? [`(날씨는 하늘 상태를 관측하는 가장 가까운 지점인 ${obs.skyFrom.name}의 값입니다. 약 ${Math.round(obs.skyFrom.km)} km)`] : []),
   ].join('\n');
   // 통합시료채취기록부: 그 일차의 기상·습도·풍향·풍속을 채운다 (시각은 그날 가장 이른 채취 시작 시각, 없으면 12시)
   const applyKmaWeatherToLogDay = async (dayIdx) => {
@@ -4566,10 +4603,11 @@ export default function App() {
       if (sheetId === 'samplinglog') return '통합시료채취기록부';
       if (sheetId === 'flow') return `유속 ${data.avgVelocity || '-'} m/s · 건조유량 ${data.dryFlowRate || '-'} Sm³/hr`;
       // 실측·보정 농도는 먼지 기록부에만 있는 값이다 (금속·수은·벤조(a)피렌은 등속흡인율만)
-      if (sheetId !== 'dust') return `등속 ${data.isokineticRate || '-'}%`;
+      const isoShown = data.isokineticRateShown && data.isokineticRateShown !== '-' ? data.isokineticRateShown : (Number.isFinite(parseFloat(data.isokineticRate)) ? showIsokinetic(parseFloat(data.isokineticRate)) : '-');
+      if (sheetId !== 'dust') return `등속 ${isoShown}%`;
       // 먼지농도는 결과 표기 자리수(소수 첫째 자리)로 보인다. 예전에 저장한 기록은 표기값이 없으므로 계산값(둘째 자리)을 맺어서 보인다
       const shown = (display, calc) => (display && display !== '-' ? display : (Number.isFinite(parseFloat(calc)) ? roundLikeExcel(parseFloat(calc), 1) : '-'));
-      return `등속 ${data.isokineticRate || '-'}% · 실측 ${shown(data.actualConcentrationShown, data.actualConcentration)} · 보정 ${shown(data.correctedConcentrationShown, data.correctedConcentration)}`;
+      return `등속 ${isoShown}% · 실측 ${shown(data.actualConcentrationShown, data.actualConcentration)} · 보정 ${shown(data.correctedConcentrationShown, data.correctedConcentration)}`;
     };
     const exportOne = async (data) => {
       if (resolveReportSheetId(data) === 'samplinglog') await exportSamplingLogExcel(data);
@@ -7231,7 +7269,7 @@ export default function App() {
     return raw.toFixed(2);
   };
 
-  const calcIsokineticRate = (isPost = false) => {
+  const calcIsokineticRateRaw = (isPost = false) => {
     const Vm = getRawGasMeterVolDiff();
     const traverseTs = getRawAvgTs();
     const samplingTs = getRawAvgSamplingTs();
@@ -7261,11 +7299,11 @@ export default function App() {
         const part1 = 0.00346 * Vic;
         const part2 = (Vm_m3 * Y * Pm_abs) / (Tm + 273); // 가스미터 보정계수 Yd를 곱한 실제 부피 (회사 양식과 같다)
         const I = ((Ts + 273) * (part1 + part2)) / (Ps * theta * Vs * AnCm2) * 16670;
-        return I.toFixed(2);
+        return I;
       } else {
         const gasComp = getGasComposition();
         const Xw = gasComp.Xw;
-        if (!Number.isFinite(Xw) || Xw < 0 || Xw >= 100) return '-';
+        if (!Number.isFinite(Xw) || Xw < 0 || Xw >= 100) return NaN;
 
         // 엑셀 사전수분량 기준 대응:
         // Vic_pre = ((Vm*Y*(273/(273+Tm))*((Pa+Pm)/760))*Xw/(100-Xw))*(18/22.4)
@@ -7275,11 +7313,13 @@ export default function App() {
         const part1 = 0.00346 * VicPre;
         const part2 = (Vm_m3 * Y * Pm_abs) / (Tm + 273); // 가스미터 보정계수 Yd를 곱한 실제 부피 (회사 양식과 같다)
         const I = ((Ts + 273) * (part1 + part2)) / (Ps * theta * Vs * AnCm2) * 16670;
-        return I.toFixed(2);
+        return I;
       }
     }
-    return '-';
+    return NaN;
   };
+  // 계산값(소수 둘째 자리까지). 화면·기록부에 적는 값은 showIsokinetic(calcIsokineticRateRaw(...))로 첫째 자리까지 맺는다
+  const calcIsokineticRate = (isPost = false) => { const I = calcIsokineticRateRaw(isPost); return Number.isFinite(I) ? I.toFixed(2) : '-'; };
 
   const calcDustConcentrations = () => {
     const Vm_std_sm3 = getRawVmStd() / 1000;
@@ -7306,7 +7346,8 @@ export default function App() {
     const flowRates = calcGasFlowRates();
     const isokineticRate = calcIsokineticRate(true);
     const isokineticNum = parseFloat(isokineticRate);
-    const isokineticStatus = !isNaN(isokineticNum) && isokineticNum >= 90 && isokineticNum <= 110 ? '적합' : '부적합';
+    const isokineticRaw = calcIsokineticRateRaw(true);
+    const isokineticStatus = !isNaN(isokineticNum) && isIsokineticInRange(isokineticRaw) ? '적합' : '부적합';
     const normalizedGasMeters = normalizeGasMeterRows(formData.gasMeters, formData.points.length);
     const sheetMeta = SHEET_MENU.find((item) => item.id === targetSheetId);
     const targetImpingers = normalizeImpingers(formData.impingers, getImpingerStageCount(targetSheetId));
@@ -7326,6 +7367,7 @@ export default function App() {
       moisturePercent: calcTotalMoistureWeight() > 0 ? calcPostMoisture() : calcMoisture(),
       avgVelocity: calcFinalGasVelocity(),
       isokineticRate,
+      isokineticRateShown: showIsokinetic(isokineticRaw),
       isokineticStatus,
       dustWeight: calcDustWeightDiff(),
       actualConcentration: actualC,
@@ -9475,19 +9517,25 @@ export default function App() {
             },
             // 계산식 시트는 수식 모양대로 칸을 붙여 놓았으므로 정렬은 건드리지 않는다
             // 계산식은 가로 구분선으로 묶음을 나누므로 제목 아래·양식번호 줄 위에도 구분선을 둔다
-            계산식: { numberFormats: [{ range: 'G24:G25', code: '0.0' }, { range: 'J75:J76', code: '0.0' }, { range: 'O75', code: '0.0' }, { range: 'O76', code: '0' },
-              // 수분량 결과(P10)는 소수 첫째 자리로 표기 (ES 01321). 아래는 같은 값을 다른 시트와 같은 자리수로 맞춘 것:
+            // 계산식 시트의 자리수: 공정시험기준은 수분량(ES 01321)·먼지농도(ES 01301.1 8.1)·산소(ES 01314)를
+            // "소수점 둘째 자리까지 계산하고 첫째 자리로 표기"하라고 한다(총칙 2.14.2도 한 자리 더 계산해 맺으라고 한다).
+            // → 계산 과정을 적는 이 시트에는 둘째 자리(계산값)까지, 기록지·결과보고서·수분량 시트의 결과 칸에는 첫째 자리(표기값)로 보인다.
+            //   자리수 규정이 없는 유량·등속흡인계수도 같은 방식으로 맞춘다(계산식 둘째 자리, 결과 첫째 자리)
+            계산식: { numberFormats: [{ range: 'G24:G25', code: '0.0' }, { range: 'J75:J76', code: '0.0' }, { range: 'O75', code: '0.00' }, { range: 'O76', code: '0' },
+              // 수분량 계산값(P10)과 유량 식에 옮겨 적는 수분량(O75), 등속흡인계수 계산값(T58)은 둘째 자리까지. 아래는 같은 값을 다른 시트와 같은 자리수로 맞춘 것:
               // 온도(평균 배출가스 온도 E25·H76, 절대온도 B58·I58)는 기록지와 같게 첫째 자리, 가스미터압(I11, mmHg)은 수분량 시트와 같게 둘째 자리,
               // 오리피스압차(M58)는 기록지와 같게 둘째 자리, 굴뚝 단면적(D75)은 기록지와 같게 셋째 자리
-              { range: 'P10', code: '0.0' }, { range: 'E25', code: '0.0' }, { range: 'H76', code: '0.0' }, { range: 'B58', code: '0.0' }, { range: 'I58', code: '0.0' },
+              { range: 'P10', code: '0.00' }, { range: 'T58', code: '0.00' }, { range: 'E25', code: '0.0' }, { range: 'H76', code: '0.0' }, { range: 'B58', code: '0.0' }, { range: 'I58', code: '0.0' },
               { range: 'I11', code: '0.00' }, { range: 'M58', code: '0.00' }, { range: 'D75', code: '0.000' },
               // 먼지 기록부: 여과지 무게는 0.1 mg까지(ES 01301.1 7.1·7.3) → 측정후 무게(E97)도 측정전(G97)·기록지와 같게 첫째 자리,
               // 채취 가스량 V'm(B98, Sm3 아닌 m3)은 등속흡인계수 식(G58)·기록지와 같게 셋째 자리
               ...(exportSheetId === 'dust' ? [{ range: 'E97', code: '0.0' }, { range: 'B98', code: '0.000' }] : []),
-              // 표준산소 환산 식에 옮겨 적는 값(유량 Qa, 표준·실측 산소농도)은 소수 둘째 자리까지 보인다
+              // 표준산소 환산 식에 옮겨 적는 값(유량 Qa, 표준·실측 산소농도)은 소수 둘째 자리까지 보인다.
+              // 먼지 기록부: 먼지농도 계산값(실측 P97, 환산 식에 옮겨 적는 값 G·환산 결과 M)도 둘째 자리까지 (표기값은 결과보고서에 첫째 자리)
               ...(() => {
                 const o2 = layout.o2 || O2_CALC_CELLS_A; const t = o2.flowBlocks[0][0]; const d = Number(String(o2.dcCell).replace(/\D/g, ''));
-                return [{ range: `G${t + 1}`, code: '0.00' }, { range: `K${t + 1}:K${t + 2}`, code: '0.00' }, { range: `K${d}:K${d + 1}`, code: '0.00' }];
+                return [{ range: `G${t + 1}`, code: '0.00' }, { range: `K${t + 1}:K${t + 2}`, code: '0.00' }, { range: `K${d}:K${d + 1}`, code: '0.00' },
+                  ...(exportSheetId === 'dust' ? [{ range: 'P97', code: '0.00' }, { range: `G${d}`, code: '0.00' }, { range: `M${d}`, code: '0.00' }] : [])];
               })()], align: false, shrinkText: /^.{1,8}=\s*$/, furniture: { sectionRule: true, sectionBand: exportPalette.soft },
               // 더 크게 인쇄되게: 넓은 열을 줄이고(가로), 묶음 사이의 남는 빈 줄을 숨긴다(세로)
               scaleCols: { factor: 0.7, minChars: 7, floor: 6 },
@@ -13455,7 +13503,7 @@ export default function App() {
                       const rowVelocity = calcRowGasVelocity(idx);
                       const rowDensity = calcRowCorrectedGasDensity(idx);
                       const rowMoisture = calcRowMoistureCapture(idx);
-                      const isRateValid = rowRate !== '-' && parseFloat(rowRate) >= 90 && parseFloat(rowRate) <= 110;
+                      const isRateValid = rowRate !== '-' && isIsokineticInRange(parseFloat(rowRate));
                       
                       return (
                         <tr key={`meter-row-${idx}`} className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors`}>
@@ -13537,7 +13585,7 @@ export default function App() {
                             {rowRate === '-' ? (
                               <span className="ds-iso-empty">-</span>
                             ) : (
-                              <span className={`ds-iso-value ${isRateValid ? 'is-ok' : 'is-out'}`} title={isRateValid ? '등속 범위(90~110%) 안' : '등속 범위(90~110%) 밖'}>{rowRate}%</span>
+                              <span className={`ds-iso-value ${isRateValid ? 'is-ok' : 'is-out'}`} title={isRateValid ? '등속 범위(90~110%) 안' : '등속 범위(90~110%) 밖'}>{showIsokinetic(parseFloat(rowRate))}%</span>
                             )}
                           </td>
                           )}
@@ -13628,19 +13676,19 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                 <div className="bg-slate-100 p-4 rounded-xl border border-slate-300 flex flex-col items-center justify-center">
                   <span className="text-xs text-slate-700 mb-1 font-bold">사전 수분량 기준 (전체)</span>
-                  <div className="text-3xl font-black text-slate-900">{(() => { const v = calcIsokineticRate(false); return Number.isFinite(parseFloat(v)) ? <>{v}<span className="text-base ml-1 text-slate-600">%</span></> : '-'; })()}</div>
+                  <div className="text-3xl font-black text-slate-900">{(() => { const v = showIsokinetic(calcIsokineticRateRaw(false)); return Number.isFinite(parseFloat(v)) ? <>{v}<span className="text-base ml-1 text-slate-600">%</span></> : '-'; })()}</div>
                 </div>
                 <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex flex-col items-center justify-center shadow-md relative overflow-hidden">
                   <div className="absolute top-0 left-0 w-full h-1 bg-white/50"></div>
                   <span className="text-xs text-slate-200 mb-1 font-bold">사후 수분량 기준 (최종)</span>
-                  <div className="text-4xl font-black text-white">{(() => { const v = calcIsokineticRate(true); return Number.isFinite(parseFloat(v)) ? <>{v}<span className="text-xl ml-1 text-slate-200">%</span></> : <span className="text-2xl text-slate-200">사후 수분량 입력 전</span>; })()}</div>
+                  <div className="text-4xl font-black text-white">{(() => { const v = showIsokinetic(calcIsokineticRateRaw(true)); return Number.isFinite(parseFloat(v)) ? <>{v}<span className="text-xl ml-1 text-slate-200">%</span></> : <span className="text-2xl text-slate-200">사후 수분량 입력 전</span>; })()}</div>
                 </div>
               </div>
 
               <div className="mt-5 flex justify-end">
                 {calcIsokineticRate(true) !== '-' && (
                   <div>
-                    {(parseFloat(calcIsokineticRate(true)) >= 90 && parseFloat(calcIsokineticRate(true)) <= 110) ? 
+                    {isIsokineticInRange(calcIsokineticRateRaw(true)) ? 
                       <span className="flex items-center text-white text-sm font-bold bg-green-700 px-4 py-2 rounded-full shadow-sm">적합</span> : 
                       <span className="flex items-center text-white text-sm font-bold bg-red-600 px-4 py-2 rounded-full shadow-sm">부적합 (재측정 필요)</span>
                     }
@@ -13679,9 +13727,10 @@ export default function App() {
 
             {/* 최종 농도 산출 결과 패널 */}
             {(() => {
-              const finalRate = calcIsokineticRate(true);
+              const finalRateRaw = calcIsokineticRateRaw(true);
+              const finalRate = showIsokinetic(finalRateRaw);
               const finalRateNum = parseFloat(finalRate);
-              const rateState = !Number.isFinite(finalRateNum) ? 'none' : (finalRateNum >= 90 && finalRateNum <= 110 ? 'ok' : 'out');
+              const rateState = !Number.isFinite(finalRateNum) ? 'none' : (isIsokineticInRange(finalRateRaw) ? 'ok' : 'out');
               const volumeStatus = getTargetVolumeStatus();
               const items = [
                 { label: '표준 습가스 유량', sym: 'Qsw', value: gasFlowRates.wet, unit: 'Sm³/hr' },

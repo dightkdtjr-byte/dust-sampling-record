@@ -16,27 +16,36 @@ const toNumber = (text) => {
   return m ? Number(m[0]) : null;
 };
 
-// 표 한 줄 → 관측값. 열 순서: 지점, 현재일기, 시정, 운량, 중하운량, 기온, 이슬점, 체감, 일강수, 적설, 습도, 풍향, 풍속, 해면기압
+// 표 한 줄 → 관측값. 열: 지점, 현재일기, 시정, 운량, 중하운량, 기온, 이슬점, 체감, 일강수, (적설), 습도, 풍향, 풍속, 해면기압
+// 적설 칸은 눈이 오는 철에만 있어 열 수가 계절마다 다르다 → 표 머리글의 이름으로 열을 찾는다
 const parseCityObservations = (html) => {
   const rows = [];
+  const heads = [...String(html).matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => stripTags(m[1]));
+  const first = heads.findIndex((text) => text.startsWith('이름'));
+  const labels = first >= 0 ? heads.slice(first) : [];
   const rowPattern = /<tr[^>]*>([\s\S]*?)<\/tr>/g;
   let match;
   while ((match = rowPattern.exec(html)) !== null) {
     const body = match[1];
     const stn = /[?&;]stn=(\d+)/.exec(body);
     const cells = [...body.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
-    if (!stn || cells.length < 14) continue;
-    const wind = /writeWindSpeed\('([^']*)'/.exec(cells[12]);
+    if (!stn || cells.length < 12) continue;
+    // 머리글과 열 수가 맞으면 이름으로, 아니면 앞쪽(일기·운량·기온)은 앞에서 뒤쪽(습도·바람·기압)은 뒤에서 센다
+    const named = labels.length === cells.length;
+    const at = (word, fallback) => { const i = named ? labels.findIndex((text) => text.includes(word)) : -1; return i >= 0 ? i : fallback; };
+    const n = cells.length;
+    const windCell = cells[at('풍속', n - 2)];
+    const wind = /writeWindSpeed\('([^']*)'/.exec(windCell);
     rows.push({
       stn: stn[1],
       name: stripTags(cells[0]),
-      weather: stripTags(cells[1]),
-      cloud: toNumber(stripTags(cells[3])),
-      temp: toNumber(stripTags(cells[5])),
-      humidity: toNumber(stripTags(cells[10])),
-      windDir: stripTags(cells[11]),
-      windSpeed: wind ? toNumber(wind[1]) : toNumber(stripTags(cells[12])),
-      seaPressure: toNumber(stripTags(cells[13])),
+      weather: stripTags(cells[at('현재일기', 1)]),
+      cloud: toNumber(stripTags(cells[at('운량', 3)])),
+      temp: toNumber(stripTags(cells[at('현재기온', 5)])),
+      humidity: toNumber(stripTags(cells[at('습도', n - 4)])),
+      windDir: stripTags(cells[at('풍향', n - 3)]),
+      windSpeed: wind ? toNumber(wind[1]) : toNumber(stripTags(windCell)),
+      seaPressure: toNumber(stripTags(cells[at('해면기압', n - 1)])),
     });
   }
   return rows;
@@ -92,10 +101,44 @@ const parseCurrentWeather = (html) => {
     windSpeed: windMatch ? Number(windMatch[2]) : null,
   };
 };
-// 동네예보 시간별 표의 첫 칸(지금 시각대) 하늘 상태
-const parseForecastSky = (html) => {
-  const m = /<ul class="item[^"]*"[^>]*data-time="[^"]*"[\s\S]*?class="wic[^"]*"\s+title="([^"]*)"/.exec(html);
-  return m ? m[1].replace(/\s+/g, '') : '';
+// 기상청의 날씨 글자를 기록부에 적는 짧은 말로 줄인다 (예: '흐리고 비' → '비', '안개 짙어짐' → '안개').
+// 비·눈이 그쳤다는 말과 박무·연무는 하늘 상태가 아니므로 빈 글자를 돌려 운량으로 정하게 한다.
+const simplifyWeatherText = (text) => {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t || /끝|그침/.test(t)) return '';
+  if (/진눈깨비|비.*눈|눈.*비/.test(t)) return '비/눈';
+  if (/우박/.test(t)) return '우박';
+  if (/눈|싸락/.test(t)) return '눈';
+  if (/비|소나기|뇌우/.test(t)) return '비';
+  if (/안개/.test(t)) return '안개';
+  if (/황사/.test(t)) return '황사';
+  if (/박무|연무/.test(t)) return '';
+  return t.replace(/\s+/g, '');
+};
+// 동네예보 쪽에 담겨 오는 일별·시간별 자료(rawDailyItems). 없거나 읽지 못하면 빈 목록
+const parseForecastDays = (html) => {
+  const m = /rawDailyItems\s*=\s*(\[.*\])\s*;?\s*$/m.exec(String(html || ''));
+  if (!m) return [];
+  try { const list = JSON.parse(m[1]); return Array.isArray(list) ? list : []; } catch (error) { return []; }
+};
+// 동네예보의 지금 시각대 하늘 상태. 시간별 자료 → (예전 화면) 시간별 표 → 오늘의 오전/오후 순으로 찾는다
+const parseForecastSky = (html, hourNow = new Date(Date.now() + 9 * 3600 * 1000).getUTCHours()) => {
+  const days = parseForecastDays(html);
+  for (const day of days.slice(0, 1)) {
+    for (const item of (Array.isArray(day.items) ? day.items : [])) {
+      const sky = simplifyWeatherText(item.weatherText || item.weather);
+      if (sky) return sky;
+    }
+  }
+  const old = /<ul class="item[^"]*"[^>]*data-time="[^"]*"[\s\S]*?class="wic[^"]*"\s+title="([^"]*)"/.exec(html);
+  if (old && simplifyWeatherText(old[1])) return simplifyWeatherText(old[1]);
+  if (days[0]) {
+    const half = simplifyWeatherText(hourNow < 12 ? (days[0].weatherAmKo || days[0].weatherPmKo) : (days[0].weatherPmKo || days[0].weatherAmKo));
+    if (half) return half;
+  }
+  const label = hourNow < 12 ? '오전' : '오후';
+  const daily = new RegExp(`title="(?:${label} )?날씨 ([^"]+)"`).exec(html);
+  return daily ? simplifyWeatherText(daily[1]) : '';
 };
 // 동(행정동 코드)의 현재 날씨: 가까운 관측값(습도·바람)과 동네예보의 지금 하늘 상태
 const fetchLocalWeather = async (dongCode, fetchImpl = fetch) => {
@@ -112,4 +155,4 @@ const fetchLocalWeather = async (dongCode, fetchImpl = fetch) => {
   return { ...result, sky };
 };
 
-export { parseCityObservations, fetchCityObservations, searchPlaces, fetchLocalWeather, parseCurrentWeather, parseForecastSky };
+export { parseCityObservations, fetchCityObservations, searchPlaces, fetchLocalWeather, parseCurrentWeather, parseForecastSky, parseForecastDays, simplifyWeatherText };
