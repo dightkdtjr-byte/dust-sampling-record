@@ -32,4 +32,6 @@ python3 -I audit_case_test.py $W/golden $W/acase > $W/acase.log 2>&1; log "방�
 python3 -I cond_check.py $W/golden > $W/cond.log 2>&1; log "방식25 $(tail -1 $W/cond.log)"
 python3 -I rawfind_test.py $W/golden $W/rft > $W/rft.log 2>&1; log "방식26 $(tail -1 $W/rft.log)"
 python3 -I indep_case_test.py $W/golden $W/icase > $W/icase.log 2>&1; log "방식27 $(tail -1 $W/icase.log)"
+mkdir -p $W/p28 && (cd /tmp/claude-0/-home-user-dust-sampling-record/1c05a7b3-347e-5a3c-9019-6431ab941f16/scratchpad && cp "$OLDPWD/verify_js/prefill.js" prefill.js && node prefill.js "$OLDPWD/$W/시험기록부.html" "$OLDPWD/$W/p28") > $W/p28.log 2>&1
+python3 -I prefill_test.py $W/golden $W/master_checked.json $W/p28 > $W/p28test.log 2>&1; log "방식28 $(tail -1 $W/p28test.log)"
 log "최종 회차 끝"
