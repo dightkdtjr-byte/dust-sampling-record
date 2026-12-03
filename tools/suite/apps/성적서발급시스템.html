@@ -94,6 +94,10 @@ table.list td.num{text-align:right}
 .badge.warn{background:var(--warn-soft);color:var(--warn)} .badge.bad{background:var(--bad-soft);color:var(--bad)} .badge.good{background:var(--good-soft);color:var(--good)} .badge.gray{background:var(--bg);color:var(--muted)}
 .disp{display:inline-block;min-width:64px;text-align:right;font-variant-numeric:tabular-nums;padding:3px 6px;border-radius:4px;background:var(--bg)}
 .cmpin.cmpname{width:100%;min-width:150px;text-align:left}
+/* 물질명 칸 옆의 TMS 표시가 다음 칸(단위·허가배출기준)으로 넘어가 잘리지 않게: 표시 자리만큼 입력 칸을 줄임 */
+#compareTable td:first-child{min-width:200px}
+#compareTable td:first-child:has(> .badge.tms) > .cmpin.cmpname{width:calc(100% - 46px);min-width:120px}
+#compareTable td:first-child > .badge.tms{margin-left:4px;vertical-align:middle}
 .disp.mismatch{background:var(--warn-soft);color:var(--warn)} .disp.nd{color:var(--muted)}
 .empty{padding:40px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line-strong);border-radius:8px}
 .drop{border:1.5px dashed rgba(18,48,58,.28);border-radius:16px;padding:26px 24px;text-align:center;color:var(--muted);background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 12px 32px -20px rgba(18,48,58,.4);transition:border-color .15s,background .15s}
@@ -119,7 +123,8 @@ html[data-sky=night] .drop{background:rgba(255,255,255,.95);border-color:rgba(25
 .entry .e input{width:84px;text-align:right;padding:3px 6px}
 .entry .e .u{font-size:10.5px;color:var(--muted)}
 .compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
-@media (max-width:1300px){.compare{grid-template-columns:1fr}}
+@media (max-width:1300px){.compare{grid-template-columns:minmax(0,1fr)}}
+#compareTable td:last-child{white-space:normal}
 .compare table.list td,.compare table.list th{padding:4px 6px;font-size:12px}
 .compare .curper{background:var(--accent-soft);font-weight:700;color:#0f4f58}
 .compare th.curper{color:#0f4f58}
@@ -693,7 +698,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.2</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.3</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
