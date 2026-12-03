@@ -62,10 +62,10 @@ def case():
     f = '시험기록부_사이안화수소.xlsx'; V, t, Pa, g = gas(); fbv = [round(U(0, 0.02), 4) for _ in range(3)]; sv = [round(U(0.03, 0.9), 4) for _ in range(3)]
     put(f, '계산과정', {**{f'B{3 + i}': fbv[i] for i in range(3)}, **{f'B{6 + i}': sv[i] for i in range(3)}, 'M3': V, 'L3': t, 'I3': Pa, 'J3': g})
     E.append((f, '시험기록부', (mean(sv) - mean(fbv)) * 25 * 10 / Vs(V, t, Pa, g / 13.6) * 22.4 / 26.017))
-    # 황화수소 (ES 01310.1d 식 7): 0.698 × (a−b) × 10 × 1000/Vs, a = 농도(mg/L) × 0.02 L (분취 20 mL), 10 = 200/20
+    # 황화수소 (ES 01310.1d 식 7): (a−b) × 10/Vs × 22.4/32.06, a = 농도(μg/mL) × 20 mL (분취 20 mL 속 μg), 10 = 200/20
     f = '시험기록부_황화수소.xlsx'; V, t, Pa, g = gas(); fbv = [round(U(0, 0.01), 4) for _ in range(3)]; sv = [round(U(0.02, 0.8), 4) for _ in range(3)]; s, m = o2()
     put(f, '계산과정', {**{f'B{3 + i}': fbv[i] for i in range(3)}, **{f'B{6 + i}': sv[i] for i in range(3)}, 'K3': V, 'J3': t, 'G3': Pa, 'H3': g, 'M3': s, 'N3': m})
-    E.append((f, '시험기록부', corr(0.698 * (mean(sv) - mean(fbv)) * 0.02 * 10 * 1000 / Vs(V, t, Pa, g / 13.6), s, m)))
+    E.append((f, '시험기록부', corr((mean(sv) - mean(fbv)) * 20 * 10 / Vs(V, t, Pa, g / 13.6) * 22.4 / 32.06, s, m)))
     # 암모니아 (ES 01303.1): (a−b) × (250/10)/Vs, a = 농도(μL/mL) × 분취량 10. 붕산(4~9행)·과산화수소(10~15행), 전체 = 큰 값
     f = '시험기록부_암모니아.xlsx'; Pa = random.randint(745, 775); s, m = o2(); res = {}
     for name, r0 in (('시험기록부(BA)', 4), ('시험기록부 (H2O2)', 10)):

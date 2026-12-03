@@ -164,11 +164,11 @@ case('dust_txt', '먼지', dw[:5] + [('계산과정', 'B13', '9.1480')])
 
 # ── 산소 보정: 한 흡수액을 분석 안 함(#VALUE! 아님), 실측산소 21 % 이상
 case('nh3_noh2o2', '암모니아', [('계산과정', f'B{r}', None) for r in (13, 14, 15)])
-case('h2s_nofb', '황화수소', [('계산과정', 'N3', 12)] + [('계산과정', f'B{r}', None) for r in (3, 4, 5)])
+case('h2s_nofb', '황화수소', [('계산과정', 'N3', 12), (None, 'J17', '1.6 (12)')] + [('계산과정', f'B{r}', None) for r in (3, 4, 5)])
 sox = [(None, 'J23', '100(4)'), ('계산과정', 'D5', 50), ('계산과정', 'D6', 50), ('계산과정', 'D7', 50)]
 case('sox_o22', 'SOx, CO, NOx', sox + [('계산과정', f'G{r}', 22) for r in (5, 6, 7)])
 case('sox_o21', 'SOx, CO, NOx', sox + [('계산과정', f'G{r}', 21) for r in (5, 6, 7)])
-case('h2s_o21', '황화수소', [('계산과정', 'N3', 21)])
+case('h2s_o21', '황화수소', [('계산과정', 'N3', 21), (None, 'J17', '1.6 (12)')])
 case('dust_o22', '먼지', [(None, 'I14', '8(12)'), ('계산과정', 'M3', 22)])
 
 # ── 전각 띄어쓰기 숫자, 수은 음수 표시
@@ -242,6 +242,14 @@ case('sox_o15u', 'SOx, CO, NOx', sox + [('계산과정', f'G{r}', '　15') for r
 case('hcn_dil2', '사이안화수소', [('계산과정', f'B{r}', 0.5) for r in (6, 7, 8)] + [('계산과정', 'C8', 2)])
 case('hcn_dilu', '사이안화수소', [('계산과정', f'B{r}', 0.5) for r in (6, 7, 8)] + [('계산과정', 'C8', '　2')])
 case('hcn_d11', '사이안화수소', [(None, f'{c}{r}', None) for c in 'GI' for r in range(28, 34)])
+
+# ── v2.3.4 새 황화수소 양식 독립 점검
+_h2s = [('계산과정', f'B{r}', v) for r, v in zip((3, 4, 5, 6, 7, 8), (0.010, 0.012, 0.011, 0.5, 0.52, 0.51))]
+case('h2s_base', '황화수소', _h2s)
+case('h2s_f3', '황화수소', _h2s + [('계산과정', 'F3', None)])
+case('h2s_dilb', '황화수소', _h2s + [('계산과정', f'C{r}', None) for r in range(3, 9)] + [('계산과정', 'B8', None)])
+case('h2s_l21', '황화수소', _h2s + [(None, 'J17', '1.6 (12)'), ('계산과정', 'N3', 15.5)])
+case('hcl_o2t', '염화수소', [('계산과정', 'E3', 0.19), ('계산과정', 'F3', 0), ('계산과정', 'N3', 10), ('계산과정', 'L3', 12), ('계산과정', 'M3', 12)])
 
 subprocess.run(['bash', os.path.join(here, 'lo.sh'), W], capture_output=True)
 _cache = {}
@@ -336,4 +344,14 @@ import zipfile, re as _re
 _x = zipfile.ZipFile(src('암모니아')).read('xl/charts/chart2.xml').decode()
 _l = (_re.search(r'<c:trendlineLbl>.*?</c:trendlineLbl>', _x, _re.S) or [''])[0]
 chk('암모니아 BA 차트 추세선 글: 손으로 적은 글 없음, 글꼴(txPr) 있음', ('<c:tx>' not in _l, '<c:txPr>' in _l and 'sz=' in _l), (True, True))
+# v2.3.4 새 황화수소 양식 독립 점검
+chk('황화수소 식 7 손계산 (a·b μg, × 10 × 22.4/32.06) = 기록부 농도', nv('h2s_base', None, 'K21'), float(f"{int(((0.5 + 0.52 + 0.51) / 3 * 20 - (0.010 + 0.012 + 0.011) / 3 * 20) * 10 / nv('h2s_base', '계산과정', 'L3') * 22.4 / 32.06 * 100) / 100:.2f}"))
+chk('황화수소 부피 비 칸 F3을 지워도 결과 같음 (불검출 아님)', nv('h2s_f3', None, 'D17'), nv('h2s_base', None, 'D17'))
+chk('황화수소 희석배수 빈칸 → 기록부 f = 1, 분석 안 한 반복은 빈칸', [nv('h2s_dilb', None, f'E{r}') for r in (21, 22, 23)], [1, 1, None])
+chk('황화수소 표준산소 적용 농도 끝자리 0 (6.0(12), 결과 칸과 같게)', (nv('h2s_l21', None, 'L21'), nv('h2s_l21', None, 'D17')), ('6.0(12)', '6.0 (초과)'))
+chk('염화수소 보정값 끝자리 0 (계산 자릿수까지 1.20(12))', (nv('hcl_o2t', '계산과정', 'P3'), nv('hcl_o2t', None, 'J21')), ('1.20(12)', '1.20(12)'))
+_sv = _re.search(r'<sheetView\b[^>]*>', zipfile.ZipFile(src('황화수소')).read('xl/worksheets/sheet1.xml').decode()).group(0)
+chk('황화수소 기록부 화면 배율 70 %·맨 위부터', ('zoomScale="70"' in _sv, 'topLeftCell' not in _sv), (True, True))
+_c = openpyxl.load_workbook(src('황화수소'))['계산과정']
+chk('황화수소 계산과정 머리말 μg·황화이온 농도', ('황화이온 농도' in _c['B2'].value and 'μg/mL' in _c['B2'].value, 'μg' in _c['D2'].value and 'ug' not in _c['D2'].value), (True, True))
 print(f'독립 점검 결함 회귀 시험: {ok + bad}건 중 맞음 {ok}, 틀림 {bad}')
