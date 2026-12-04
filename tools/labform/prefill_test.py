@@ -27,13 +27,16 @@ def D(iso):
     return datetime.datetime.strptime(iso, '%Y-%m-%d')
 
 
-def unpack(z):
+def unpack(z):   # 내려받은 이름(채취일_물질_사업장_#배출구_시험기록부)을 원래 양식 이름으로 되돌려 확인
     d = os.path.join(out, z[:-4]); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
-    names = []
+    names = []; nm = J['names'][z[0]]
     with zipfile.ZipFile(os.path.join(out, z)) as zz:
         for n in zz.namelist():
             if re.search(r'\.xls[xm]$', n):
-                open(os.path.join(d, os.path.basename(n)), 'wb').write(zz.read(n)); names.append(os.path.basename(n))
+                folder, base = n.split('/', 1)
+                chk(f'{z} 폴더 이름', folder == nm['folder'], folder); chk(f'{z} 파일 이름', base in nm['map'], base)
+                base = nm['map'].get(base, base)
+                open(os.path.join(d, base), 'wb').write(zz.read(n)); names.append(base)
     subprocess.run(['bash', os.path.join(HERE, 'lo.sh'), d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return d, sorted(names)
 
@@ -106,6 +109,12 @@ def check(tag, d, names, info, expect_files):
             an = c.get('analysis')
             if info['analysis'] and an and 'text' not in an and not an['formula']:
                 chk(f'{tag} {f} {sh} 분석일자', wl[an['cell']].value == D(info['analysis']), f"{wl[an['cell']].value}"); t.add(an['cell'])
+            for gk in ('tester', 'manager'):
+                if info.get(gk, '').strip() and gk in c:
+                    nm = info[gk].strip(); exp = nm if re.search(r'\(\s*인\s*\)$', nm) else nm + ' (인)'
+                    chk(f'{tag} {f} {sh} 서명 {gk}(계산값)', str(wl[c[gk]['cell']].value) == exp, repr(wl[c[gk]['cell']].value))
+                    if not c[gk]['formula']:
+                        t.add(c[gk]['cell'])
             if info['hour'] != '' and 'hour' in c:
                 chk(f'{tag} {f} {sh} 인수 시각', ws[c['hour']['cell']].value == int(info['hour']) and ws[c['hour']['cell']].data_type == 'n', repr(ws[c['hour']['cell']].value)); t.add(c['hour']['cell'])
             # 시험기한: WORKDAY(인수일, 13시 전이면 기간-1) — 다시 계산한 값
@@ -126,6 +135,8 @@ def check(tag, d, names, info, expect_files):
             if v is None or pi['formula']:
                 chk(f'{tag} {f} {r["item"]} 허가배출기준 그대로', c.value == g[pi['sheet']][pi['cell']].value, repr(c.value)); continue
             t = v.strip(); plain = re.fullmatch(r'\d+(\.\d+)?', t)
+            if plain and pi.get('dec') is not None and len((t.split('.') + [''])[1]) > pi['dec']:
+                plain = None                                                # 서식보다 소수 자리가 많으면 글자로
             exp = float(t) if plain else re.sub(r'\s*\)$', ')', re.sub(r'\s*\(\s*', '(', t))
             chk(f'{tag} {f} {r["item"]} 허가배출기준', (c.value == exp and c.data_type == 'n') if plain else (c.value == exp and c.data_type != 'n'), f'{c.value!r} != {exp!r}')
             touched.setdefault(pi['sheet'], set()).add(pi['cell'])
@@ -143,7 +154,8 @@ def check(tag, d, names, info, expect_files):
                 chk(f'{tag} {f} {ws.title} 탭색 그대로', (tc and tc.rgb) == (gc and gc.rgb))
         if tb and sel is not None:
             ws = wb[tb['summary']]; on = [x['sheet'] for x in tb['sheets'] if x['row'] in sel]
-            every = on + [x['sheet'] for x in tb['sheets'] if x['row'] not in sel]      # 고르지 않은 물질은 숨긴 줄에 이름만
+            lab = {x['sheet']: x.get('label') or x['sheet'] for x in tb['sheets']}
+            every = [lab[n] for n in on] + [lab[x['sheet']] for x in tb['sheets'] if x['row'] not in sel]      # 고르지 않은 물질은 숨긴 줄에 이름만 (양식에 적힌 꼴)
             for i in range(tb['first'], tb['last'] + 1):
                 exp = every[i - tb['first']] if i - tb['first'] < len(every) else None
                 chk(f'{tag} {f} 요약표 A{i}', ws[f'A{i}'].value == exp, repr(ws[f'A{i}'].value))
@@ -151,17 +163,43 @@ def check(tag, d, names, info, expect_files):
                 touched.setdefault(tb['summary'], set()).add(f'A{i}')
             x = sheet_xml(src, tb['summary'])
             chk(f'{tag} {f} sheetPr 맨 앞', all(re.search(r'<worksheet\b[^>]*>\s*<sheetPr', sheet_xml(src, s['sheet'])) for s in tb['sheets']))
+            chk(f'{tag} {f} tabColor가 sheetPr 첫 요소', all(re.search(r'<sheetPr\b[^>]*>\s*<tabColor', sheet_xml(src, s['sheet'])) for s in tb['sheets'] if s['row'] in sel))
             # 요약표의 결과 칸이 고른 물질 것으로 계산됨 (INDIRECT)
             wl = lo[tb['summary']]
             for i, name in enumerate(on):
                 vals = [c.value for c in wl[tb['first'] + i] if c.value is not None]
-                chk(f'{tag} {f} 요약표 {name} 줄 계산', vals and vals[0] == name and not any(str(v).startswith(('#', 'Err')) for v in vals), repr(vals)[:120])
+                chk(f'{tag} {f} 요약표 {name} 줄 계산', vals and vals[0] == lab[name] and not any(str(v).startswith(('#', 'Err')) for v in vals), repr(vals)[:120])
+        # 써 넣은 칸도 서식(s=)은 원본 그대로 (요약표 줄은 옮긴 물질 줄의 서식)
+        for sh, tt in touched.items():
+            a, b = cells(sheet_xml(src, sh)), cells(sheet_xml(os.path.join(golden, f), sh))
+            sid = lambda x: (re.search(r'\ss="(\d+)"', x or '') or [None, '0'])[1]
+            moved = tb and sel is not None and sh == tb['summary']
+            for ref in tt:
+                if moved and re.fullmatch(r'A\d+', ref):
+                    continue
+                chk(f'{tag} {f} {sh}!{ref} 서식 그대로', sid(a.get(ref)) == sid(b.get(ref)), f'{sid(a.get(ref))} != {sid(b.get(ref))}')
+        if tb and sel is not None:
+            a = cells(sheet_xml(src, tb['summary'])); every_ = [x for x in tb['sheets'] if x['row'] in sel] + [x for x in tb['sheets'] if x['row'] not in sel]
+            for i, x in enumerate(every_):
+                for col, st in (x.get('style') or {}).items():
+                    got = (re.search(r'\ss="(\d+)"', a.get(f'{col}{tb["first"] + i}', '')) or [None, '0'])[1]
+                    chk(f'{tag} {f} 요약표 {col}{tb["first"] + i} 서식 = {x["sheet"]} 줄', got == st, f'{got} != {st}')
+            # 범위 밖 줄은 숨김·글자 그대로
+            gs, ws_ = g[tb['summary']], wb[tb['summary']]
+            for i in list(range(max(1, tb['first'] - 3), tb['first'])) + list(range(tb['last'] + 1, tb['last'] + 4)):
+                chk(f'{tag} {f} 요약표 범위 밖 {i}행', bool(ws_.row_dimensions[i].hidden) == bool(gs.row_dimensions[i].hidden) and ws_[f'A{i}'].value == gs[f'A{i}'].value)
         # 그 밖의 칸은 원본 XML과 글자 하나 다르지 않음 (탭색·줄 숨김 속성 빼고)
         for ws in wb.worksheets:
             a, b = sheet_xml(src, ws.title), sheet_xml(os.path.join(golden, f), ws.title)
             if ws.title == '기준':
                 continue
             ca, cb = cells(a), cells(b); t = touched.get(ws.title, set())
+            if tb and sel is not None and ws.title == tb['summary']:   # 요약표 줄: 옮긴 물질 줄의 서식(s=)은 위 「요약표 … 서식」에서 확인했으니 서식만 빼고 비교
+                nos = lambda v: re.sub(r'\ss="\d+"', '', v or '')
+                rows_ = range(tb['first'], tb['last'] + 1)
+                for k in list(ca):
+                    if int(re.sub(r'[A-Z]+', '', k)) in rows_ and nos(ca.get(k)) == nos(cb.get(k)):
+                        ca[k] = cb.get(k)
             diff = sorted(k for k in set(ca) | set(cb) if ca.get(k) != cb.get(k) and k not in t)
             chk(f'{tag} {f} {ws.title} 다른 칸 그대로', not diff, f'{diff[:8]}')
             strip = lambda x: re.sub(r'<c r="[A-Z]+\d+"(?:\s[^>]*?)?(?:/>|>(?:(?!<c[\s>]).)*?</c>)', '', re.sub(r'<tabColor[^>]*/>|\shidden="1"', '', x), flags=re.S)
@@ -173,16 +211,32 @@ def check(tag, d, names, info, expect_files):
 
 # 화면 쪽
 chk('브라우저 오류 0', not J['errors'], str(J['errors'])[:200])
-chk('저장소 없을 때 만들지 않음', J['dbBefore'] in ([], None) and J['noPermitUi'])
-chk('성적서 저장소 그대로 (판 1, 저장 칸 5)', J['dbAfter'] == {'n': ['meta', 'permitImages', 'permits', 'reports', 'settings'], 'v': 1})
+chk('허가증 인식 들어 있음', J['hasParser'] is True)
+chk('성적서 저장소를 열지 않음', 'report-store' not in (J['dbAfter'] or []), str(J['dbAfter']))
+E = J['E']
+chk('E PDF 허가증 읽기: 배출구 2개', [s[0] for s in E['stacks']] == ['#C07', '#C08'], str(E['stacks']))
+chk('E 기준 값', E['stacks'][0][1] == ['dust=8(12)', 'cs2=7(12)', 'benzene=3'], str(E['stacks'][0][1]))
+chk('E 읽은 허가증 저장·다시 열어도 남음', E['stored'] and E['reloaded'] == 2); chk('E 허가증 지우기', E['forgot'] is True)
+EI = E['info']; chk('E 넣기: 사업장·배출구·기준', EI['site'] == '라마바산업(주)' and EI['stack'] == '#C07' and EI['permit'].get('시험기록부_CS2.xlsx|2') == '7(12)' and EI['sel'] == {'시험기록부_VOCs.xlsm': ['2']}, str(EI)[:300])
+P0 = J['P0']; chk('기간 직접 고르기 (첫 기간)', P0['permit'].get('시험기록부_먼지.xlsx|2') == '10(12)' and '기준 ~26.8' in P0['src'], P0['src'])
+A_ = J['A']; chk('A 파일 이름 형식', '261201_이황화탄소_다라마(주)_#0330_시험기록부.xlsx' in J['names']['a']['map'], str(list(J['names']['a']['map'])[:2]))
+chk('B 폴더 이름 형식', J['names']['b']['folder'] == '261120_(주)가나다_#A1_시험기록부', J['names']['b']['folder'])
+chk('D 채취일 없으면 인수일로 이름', J['names']['d']['folder'] == '261204_시험기록부', J['names']['d']['folder'])
 chk('탭 선택 처음 값 = 양식 탭색', J['tabsDefault'] == [True, False, True, True, True, False, False])
+chk('HTML 글자로만 (허가증 이름·배출구·단위)', J['xss'] == 0)
+chk('허가번호 제…호 한 번만', '제2026-12호' in J['permitLabel'] and '제제' not in J['permitLabel'])
+chk('틀린 허가배출기준이면 내려받지 않음', J['blockedBadLimit'] is True)
+chk('분석 항목 고른 뒤 초점 유지', J['focusKept'] is not None)
 chk('좁은 화면 넘침 없음', J['overflow375'] <= 0); chk('지우기', J['cleared'] is True); chk('다른 쪽 다녀와도 값 유지', J['homeKeeps'] == '다라마(주)')
 B, C = J['B'], J['C']
 P = lambda i, f, row: i['permit'].get(f'시험기록부_{f}|{row}')
 chk('B 성적서 값: 기간 2의 기준', P(B, '먼지.xlsx', 2) == '8(12)' and P(B, '암모니아.xlsx', 2) == '16(12)' and P(B, '수은화합물.xlsx', 2) == '0.04(12)')
 chk('B % 뺌', P(B, 'SOx, CO, NOx.xlsx', 2) == '20 (12)'); chk('B TMS 물질 뺌', P(B, 'SOx, CO, NOx.xlsx', 3) is None)
 chk('B 이름으로 맞춤 (납 및 그 화합물)', P(B, '중금속.xlsm', 3) == '0.4(12)'); chk('B 크롬 → 크로뮴', P(B, '중금속.xlsm', 5) == '0.1')
-chk('B 단위 바꿈 mg → ng', P(B, 'PAHs.xlsx', 2) == '50000'); chk('B 단위 바꿈 ppb → ppm', P(B, 'CS2.xlsx', 2) == '8')
+chk('B 단위 바꿈 mg → ng', P(B, 'PAHs.xlsx', 2) == '50000'); chk('B 단위 바꿈 ppb → ppm (표준산소 괄호 유지)', P(B, 'CS2.xlsx', 2) == '8(12)')
+chk('B 먼저 넣은 의뢰기관 그대로', B['client'] == '시험용 의뢰기관 $1 & <과>')
+chk('C 허가증만: TMS 뺌', P(C, 'SOx, CO, NOx.xlsx', 3) is None)
+chk('B·C 담당·인수 시각 그대로', B['tester'] == C['tester'] == '' and B['hour'] == '9')
 chk('B 쉼표 숫자', P(B, '총탄화수소.xlsx', 2) == '1,000'); chk('B 해당없음 그대로', P(B, '황화수소.xlsx', 2) == '해당없음')
 chk('B 분석 항목', B['sel'] == {'시험기록부_중금속.xlsm': ['5', '3'], '시험기록부_VOCs.xlsm': ['2', '13']})
 chk('B 날짜', (B['sample'], B['receipt'], B['analysis']) == ('2026-11-20', '2026-11-21', '2026-11-23'))
@@ -191,6 +245,24 @@ chk('C 허가증만: 날짜 빈칸·마지막 기간', C['sample'] == '' and P(C
 # 엑셀 쪽
 da, na = unpack('a.zip'); check('A', da, na, J['A'], list(MAP))
 db, nb = unpack('b.zip'); check('B', db, nb, B, J['permitFiles'])
+D_ = J['D']; chk('D 인수일만', D_['receipt'] == '2026-12-04' and D_['sample'] == '')
+dd, nd = unpack('d.zip'); check('D', dd, nd, D_, list(MAP))
+# 따로 정한 칸 (지도와 별개로): 지도가 칸을 잃어도 걸리게
+FIX = {'시험기록부_CS2.xlsx': ('시험기록부-이황화탄소', {'D4': 'client', 'D5': 'target', 'D6': 'receipt', 'E6': 'hour', 'D7': 'analysis', 'I2': 'tester', 'J2': 'manager'}),
+       '시험기록부_황화수소.xlsx': ('시험기록부', {'J6': 'sample', 'F6': 'hour', 'I2': 'tester', 'K2': 'manager', 'J17': 'permit'}),
+       '시험기록부_암모니아.xlsx': ('시험기록부 (H2O2)', {'D6': 'receipt', 'F6': 'hour', 'I2': 'tester', 'K2': 'manager', 'K17': 'permit'})}
+for f, (sh, cs) in FIX.items():
+    e = MAP[f]['sheets'][sh]
+    for ref, k in cs.items():
+        got = MAP[f]['permit']['2']['cell'] if k == 'permit' else (e.get(k) or {}).get('cell')
+        chk(f'지도 {f} {sh} {k}', got == ref, f'{got}')
+wa = openpyxl.load_workbook(os.path.join(da, '시험기록부_CS2.xlsx'))['시험기록부-이황화탄소']
+chk('A 숫자 모양 의뢰기관은 글자로', wa['D4'].value == '0123' and wa['D4'].data_type == 's')
+chk('A 서명 「(인)」 붙임·두 번 안 붙임', wa['I2'].value == '김 시 험 (인)' and wa['J2'].value == '박 책 임 (인)')
+wd = openpyxl.load_workbook(os.path.join(da, '시험기록부_먼지.xlsx'))['시험기록부']
+chk('A 먼지 7.5 (정수 서식 칸) 글자로 그대로', wd['I14'].value == '7.5' and wd['I14'].data_type == 's', repr(wd['I14'].value))
+ld = openpyxl.load_workbook(os.path.join(dd, 'lo', '시험기록부_CS2.xlsx'), data_only=True)['시험기록부-이황화탄소']
+chk('D 13시: 시험기한 = 인수일 + 근무일 2일', ld['I7'].value == workday(D('2026-12-04'), 2), f"{ld['I7'].value}")
 for x in fails[:40]:
     print('틀림:', x)
 print(f'기본정보 넣기 시험: {ok + bad}건 중 맞음 {ok}, 틀림 {bad}')

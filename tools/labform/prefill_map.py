@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apply_master as AM
 
 LABELS = {'의뢰기관': 'client', '측정대상': 'target', '시료인수일': 'receipt', '시료채취일': 'sample', '분석일자': 'analysis'}
+SIGNERS = {'담당': 'tester', '기술책임자': 'manager'}   # 1행 라벨 → 2행 이름 칸
+NEED = ('client', 'target', 'sample', 'analysis', 'tester', 'manager')   # 기록부 첫 시트에 꼭 있어야 하는 칸 (없으면 빌드에서 멈춤)
 
 
 def _merged(ws):
@@ -28,6 +30,12 @@ def _isf(v):
 def sheet_info(ws):
     """기록부 시트 한 장의 기본정보 칸. 인쇄 범위(A~L열, 3~8행)의 라벨만 본다"""
     M, out = _merged(ws), {}
+    for row in ws.iter_rows(min_row=1, max_row=1, max_col=14):   # 서명란: 담당·기술책임자 아래 칸
+        for c in row:
+            k = SIGNERS.get(re.sub(r'\s', '', str(c.value or '')))
+            if k and k not in out:
+                v = ws.cell(2, c.column)
+                out[k] = {'cell': v.coordinate, 'formula': _isf(v.value)}
     for row in ws.iter_rows(min_row=3, max_row=8, max_col=12):
         for c in row:
             if not isinstance(c.value, str):
@@ -52,6 +60,18 @@ def sheet_info(ws):
                         out['hour'] = {'cell': a.coordinate, 'formula': False}
                         break
     return out
+
+
+def _sid(path, sheet, ref, _cache={}):
+    """시트 XML의 그 칸 s= 번호 (프로그램이 칸 서식을 바꿔 달 때 씀)"""
+    import zipfile
+    if (path, sheet) not in _cache:
+        z = zipfile.ZipFile(path); wb = z.read('xl/workbook.xml').decode(); rels = z.read('xl/_rels/workbook.xml.rels').decode()
+        rid = re.search(r'<sheet[^>]*name="%s"[^>]*r:id="([^"]+)"' % re.escape(sheet.replace('&', '&amp;')), wb).group(1)
+        t = re.search(r'<Relationship[^>]*Id="%s"[^>]*Target="([^"]+)"' % rid, rels) or re.search(r'<Relationship[^>]*Target="([^"]+)"[^>]*Id="%s"' % rid, rels)
+        x = z.read('xl/' + re.sub(r'^/?xl/', '', t.group(1))).decode()
+        _cache[(path, sheet)] = {m.group(1): m.group(2) or '0' for m in re.finditer(r'<c r="([A-Z]+\d+)"(?:[^>]*?\ss="(\d+)")?', x)}
+    return _cache[(path, sheet)].get(ref)   # 없는 칸은 None (서식을 옮기지 않음)
 
 
 def build(golden, rows):
@@ -94,6 +114,24 @@ def build(golden, rows):
                     hi += 1
                 tabs = {'summary': first.title, 'first': lo, 'last': hi, 'color': color,
                         'sheets': [{'row': str(r['row']), 'sheet': r['sheet'], 'on': bool(wb[r['sheet']].sheet_properties.tabColor)} for r in subs]}
+        first_rec = next(iter(sheets.values()), {})
+        miss = [k for k in NEED if k not in first_rec]
+        if miss:
+            raise SystemExit(f'prefill_map: {f} 첫 기록부 시트에 칸 없음 {miss} (라벨 글자가 바뀌었는지 확인)')
+        for k, e in permit.items():
+            c = wb[e['sheet']][e['cell']]
+            m = re.fullmatch(r'0(?:\.(0+))?(?:_ ?.*)?', str(c.number_format).strip())
+            e['dec'] = len(m.group(1) or '') if m else None      # 숫자 서식의 소수 자리 (General 등은 None)
+        if tabs:   # 요약표 줄마다 허가배출기준 칸 서식(물질마다 소수 자리가 다름): 줄을 옮길 때 서식도 같이
+            st, lab = {}, {}
+            for i in range(tabs['first'], tabs['last'] + 1):
+                nm = first.cell(i, 1).value
+                if isinstance(nm, str):
+                    lab[nm.lower()] = nm
+                    st[nm.lower()] = {CL(cc): v for cc in range(2, 13) if (v := _sid(p, first.title, f'{CL(cc)}{i}')) is not None}
+            for x in tabs['sheets']:
+                x['style'] = st.get(x['sheet'].lower())
+                x['label'] = lab.get(x['sheet'].lower(), x['sheet'])   # 요약표에 적힌 이름 (시트 탭 오타 VInyl → 양식 글 Vinyl)
         res[f] = {'sheets': sheets, 'permit': permit, 'tabs': tabs}
     return res
 

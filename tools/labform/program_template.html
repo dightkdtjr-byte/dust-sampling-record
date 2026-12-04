@@ -168,9 +168,12 @@
   .info-h { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; margin-bottom:14px; }
   .info-h h2 { font-size:18px; font-weight:800; margin:0; }
   .info-h p { margin:0; color:var(--soft); font-size:13px; }
+  .info-h .pill { white-space:normal; max-width:100%; text-align:left; }
   .info .fields { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  @media (max-width:960px) { .info .field.spacer { display:none; } }
   .info .from { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 14px; margin-bottom:14px; background:var(--paper-2); border-radius:12px; }
   .info .from b { font-size:13px; margin-right:4px; }
+  .info .from.over { outline:2px dashed var(--accent, #2f6fde); outline-offset:2px; }
   .info .from select { min-width:0; max-width:100%; flex:1 1 180px; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; }
   .info .acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; }
   .info .lims { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
@@ -214,6 +217,7 @@
 <div id="toast" role="status"></div>
 <script>/*__JSZIP__*/</script>
 <script>/*__SCENE__*/</script>
+/*__PERMIT_LIBS__*/
 <script>
 const DATA = "__DATA__";
 const FILES = "__FILES__";
@@ -241,20 +245,23 @@ function cleanEdits(o) { // 저장·백업 값: 기준 줄 키와 고칠 수 있
 try { edits = cleanEdits(JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { edits = {}; }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(edits)); } catch (e) {} };
 // 기본정보 (의뢰기관·측정대상·날짜·허가배출기준·분석 항목): 채운 칸만 내려받는 기록부에 넣는다. 빈칸은 양식 예시 값 그대로
-const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis'];
-const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시각', analysis: '분석일자' };
-const emptyInfo = () => ({ client: '', site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
+const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis', 'tester', 'manager'];
+const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시각', analysis: '분석일자', tester: '담당', manager: '기술책임자' };
+const emptyInfo = () => ({ client: '', site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', tester: '', manager: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
 const FILE_NAMES = () => Object.keys(FILES);
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+const cut = (v, n) => Array.from(String(v)).slice(0, n).join('');   // 글자 단위로 자름 (이모지 등 반쪽 글자가 남지 않게)
+function dateOk(v) { if (!ISO_RE.test(v)) return false; const [y, m, d] = v.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d)); return y >= 2000 && y <= 2099 && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; }
+const hourOk = v => String(v ?? '').trim() === '' || (/^\d{1,2}$/.test(String(v).trim()) && Number(v) <= 23);
 function cleanInfo(o) {
   const out = emptyInfo(); if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
-  for (const f of IFIELDS) if (typeof o[f] === 'string' || typeof o[f] === 'number') out[f] = String(o[f]).slice(0, 200);
-  for (const f of ['sample', 'receipt', 'analysis']) if (out[f] && !ISO_RE.test(out[f])) out[f] = '';
-  if (typeof o.src === 'string') out.src = o.src.slice(0, 200);
+  for (const f of IFIELDS) if (typeof o[f] === 'string' || typeof o[f] === 'number') out[f] = cut(o[f], 200);
+  for (const f of ['sample', 'receipt', 'analysis']) if (out[f] && !dateOk(out[f])) out[f] = '';
+  if (typeof o.src === 'string') out.src = cut(o.src, 200);
   const keys = new Set(DATA.map(key));
-  if (o.permit && typeof o.permit === 'object') for (const [k, v] of Object.entries(o.permit)) if (keys.has(k) && (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '') out.permit[k] = String(v).slice(0, 60);
+  if (o.permit && typeof o.permit === 'object') for (const [k, v] of Object.entries(o.permit)) if (keys.has(k) && (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '') out.permit[k] = cut(v, 60);
   if (Array.isArray(o.files)) out.files = FILE_NAMES().filter(f => o.files.includes(f));
-  if (Array.isArray(o.notes)) out.notes = o.notes.filter(x => typeof x === 'string').slice(0, 60).map(x => x.slice(0, 300));
+  if (Array.isArray(o.notes)) out.notes = o.notes.filter(x => typeof x === 'string').slice(0, 60).map(x => cut(x, 300));
   if (o.sel && typeof o.sel === 'object') for (const [f, a] of Object.entries(o.sel)) if (INFO[f] && INFO[f].tabs && Array.isArray(a)) { const ok = new Set(INFO[f].tabs.sheets.map(t => t.row)); out.sel[f] = [...new Set(a.map(String).filter(x => ok.has(x)))]; }
   return out;
 }
@@ -575,33 +582,53 @@ function tabPanel(f) {
     ${sel ? `<div style="margin-top:10px"><button class="btn sm" data-tab-reset="${esc(f)}">양식 그대로</button></div>` : ''}
   </section>`;
 }
-// 성적서 프로그램이 브라우저에 저장한 허가증·성적서 (같은 LABVAULT 파일 안에서만 보인다. 읽기만 함)
-const rep = { state: 'idle', permits: [], reports: [], pick: { permit: '', stack: '', page: '' } };
-function idbAll(db, store) { return new Promise(res => { try { const q = db.transaction(store, 'readonly').objectStore(store).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); } catch (e) { res([]); } }); }
-function loadReportData() {
-  return new Promise(res => {
-    const fromLocal = () => { const g = k => { try { return Object.values(JSON.parse(localStorage.getItem(k) || '{}') || {}); } catch (e) { return []; } }; res({ permits: g('report-permits'), reports: g('report-reports') }); };
-    let q; try { q = indexedDB.open('report-store'); } catch (e) { return fromLocal(); }
-    q.onupgradeneeded = e => { try { e.target.transaction.abort(); } catch (x) {} };   // 저장소가 아직 없음: 만들지 않는다 (성적서가 처음 열릴 때 스스로 만들게)
-    q.onerror = () => fromLocal(); q.onblocked = () => fromLocal();
-    q.onsuccess = async () => { const db = q.result; const has = n => db.objectStoreNames.contains(n);
-      const out = { permits: has('permits') ? await idbAll(db, 'permits') : [], reports: has('reports') ? await idbAll(db, 'reports') : [] };
-      db.close(); if (!out.permits.length && !out.reports.length) fromLocal(); else res(out); };
-  });
+// 허가증 넣기: 시험기록부가 허가증(검토 결과서) PDF·사진을 스스로 읽는다. 성적서 자료는 읽지 않음
+//   인식 코드(pdf.js·글자 인식·허가서 파서)는 빌드 때 성적서 프로그램에서 복사해 넣음 (permit_libs.py). 없으면 직접 입력만
+const PSTORE = 'labform-permit-v1';
+const pm = { state: 'idle', msg: '', permit: null, stack: '', period: -1 };
+const HAS_PARSER = () => typeof SGS !== 'undefined' && typeof pdfjsLib !== 'undefined' && !!window.PermitOCR;
+function cleanPermit(p) {   // 저장·불러오기: 화면·넣기에 쓰는 칸만, 글자·숫자만
+  if (!p || typeof p !== 'object' || !Array.isArray(p.stacks)) return null;
+  const S = v => typeof v === 'string' || typeof v === 'number' ? cut(v, 200) : '';
+  return { site: S(p.site).split(/\s*(?:대표자|소재지|사업자\s*등록\s*번호|업\s*종)/)[0].trim(), permitNo: S(p.permitNo), fileName: S(p.fileName), ocr: !!p.ocr,
+    periods: (Array.isArray(p.periods) ? p.periods : []).slice(0, 12).map(x => ({ label: S(x && x.label), start: x && typeof x.start === 'string' ? x.start.slice(0, 7) : null })),
+    stacks: p.stacks.slice(0, 200).map(st => ({ code: S(st && st.code), items: (st && Array.isArray(st.items) ? st.items : []).slice(0, 120).map(i => ({ name: S(i && i.name), rawName: S(i && i.rawName), unit: S(i && i.unit), masterId: i && typeof i.masterId === 'string' ? i.masterId.slice(0, 40) : null,
+      limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: !!(i && i.tms), needsCheck: !!(i && i.needsCheck) })) })) };
 }
-async function refreshReportData(quiet) {
-  rep.state = 'loading';
-  const d = await loadReportData();
-  rep.permits = d.permits.filter(p => p && typeof p === 'object' && Array.isArray(p.stacks)).sort((a, b) => String(a.site || '').localeCompare(String(b.site || ''), 'ko'));
-  rep.reports = d.reports.filter(x => x && typeof x === 'object' && Array.isArray(x.pages));
-  rep.state = 'ready';
-  if (!rep.permits.find(p => p.id === rep.pick.permit)) rep.pick = { permit: '', stack: '', page: '' };
+try { pm.permit = cleanPermit(JSON.parse(localStorage.getItem(PSTORE) || 'null')); if (pm.permit) pm.state = 'ready'; } catch (e) {}
+const savePermit = () => { try { pm.permit ? localStorage.setItem(PSTORE, JSON.stringify(pm.permit)) : localStorage.removeItem(PSTORE); } catch (e) {} };
+async function readPermit(files) {
+  const list = Array.from(files || []).filter(Boolean); if (!list.length) return;
+  if (!HAS_PARSER()) { toast('이 판에는 허가증 인식이 들어 있지 않음 (직접 입력)'); return; }
+  const isPdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+  const bad = list.filter(f => !isPdf(f) && !/^image\//.test(f.type) && !/\.(png|jpe?g|bmp|gif|webp|tiff?)$/i.test(f.name));
+  if (bad.length) { toast('PDF 또는 사진만: ' + bad.map(f => f.name).join(', ')); return; }
+  const say = m => { pm.msg = m; const el = $('#pmMsg'); if (el) el.textContent = m; };
+  pm.state = 'reading'; say('허가증 읽는 중'); if (!route()) render();
+  try {
+    const master = SGS.DEFAULT_MASTER; let permit;
+    const pdf = list.find(isPdf);
+    if (pdf) {
+      const buf = new Uint8Array(await pdf.arrayBuffer());
+      permit = await SGS.parsePermitPdf(pdfjsLib, buf, master, (p, n, mode) => say(mode === 'ocr' ? `스캔 PDF 글자 인식 중 ${p}쪽 (쪽마다 수십 초)` : `허가증 읽는 중 ${p}/${n}쪽`),
+        { ocrPage: async page => PermitOCR.ocrCanvas(await PermitOCR.renderPdfPage(page, 5.5)) });
+      permit.fileName = pdf.name;
+    } else {
+      const res = [];
+      for (let i = 0; i < list.length; i++) { say(`사진 글자 인식 중 ${i + 1}/${list.length} (장마다 수십 초)`); res.push(await PermitOCR.ocrCanvas(await PermitOCR.imageToCanvas(list[i]))); }
+      permit = SGS.parsePermitFromOcr(res, master); permit.fileName = list.map(f => f.name).join(', '); permit.ocr = true;
+    }
+    const c = cleanPermit(permit);
+    if (!c || !c.stacks.length) { pm.state = pm.permit ? 'ready' : 'idle'; toast('허가배출기준 표를 찾지 못함 (직접 입력)'); if (!route()) render(); return; }
+    pm.permit = c; pm.stack = c.stacks.length === 1 ? c.stacks[0].code : ''; pm.period = -1; pm.state = 'ready'; savePermit();
+    toast(`허가증 읽음: 배출구 ${c.stacks.length}개`);
+  } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; toast('허가증을 읽지 못함: ' + (err && err.message || err)); }
   if (!route()) render();
-  if (!quiet) toast(rep.permits.length ? `허가증 ${rep.permits.length}건 읽음` : '저장된 허가증 없음');
 }
 const isoDate = v => { const t = String(v ?? '').trim().replace(/\.$/, '').replace(/[./]/g, '-'); const m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
 const dots = v => ISO_RE.test(v) ? v.replace(/-/g, '.') : '';
-function pickPeriod(periods, date) { const ps = Array.isArray(periods) ? periods : []; if (!ps.length) return 0; const ym = String(date || '').slice(0, 7); if (!ym) return ps.length - 1; let i = 0; ps.forEach((p, j) => { if (!p || !p.start || p.start <= ym) i = j; }); return i; }
+// 허가배출기준 적용 기간: 채취일(없으면 오늘)에 시행 중인 기간
+function pickPeriod(periods, date) { const ps = Array.isArray(periods) ? periods : []; if (!ps.length) return 0; const ym = String(date || new Date().toISOString()).slice(0, 7); let i = 0; ps.forEach((p, j) => { if (!p || !p.start || p.start <= ym) i = j; }); return i; }
 // 성적서 물질(masterId·이름) → 기록부 항목 이름
 const MID = { so2: '황산화물', co: '일산화탄소', nox: '질소산화물', pb: '납화합물', benzene: '벤젠', dust: '먼지', zn: '아연화합물', nh3: '암모니아', cs2: '이황화탄소', cr: '크로뮴화합물', hg: '수은화합물', cu: '구리화합물', h2s: '황화수소',
   dcm: '다이클로로메테인', tce: '트라이클로로에틸렌', as: '비소화합물', ni: '니켈화합물', cd: '카드뮴화합물', br: '브로민화합물', f: '플루오린화합물', hcn: '사이안화수소', hcl: '염화수소', phenol: '페놀화합물', hcho: '폼알데하이드', acetaldehyde: '아세트알데하이드',
@@ -632,57 +659,60 @@ function limitFor(text, fromUnit, toUnit) {   // 돌려줌: { v } 또는 { skip:
   return { v: plainDec(Number(x.toPrecision(12))) + m[2].replace(/\s+/g, ''), conv: true };
 }
 // 허가증(+성적서 회차)을 기본정보에 넣는다
-function importFrom(permit, stack, report, page) {
-  const notes = [], next = emptyInfo();
-  next.client = report && report.client ? String(report.client) : '';
+function importFrom(permit, stack, period) {
+  const notes = [], next = cleanInfo(info);   // 날짜·의뢰기관·담당 등 허가증에 없는 칸은 그대로 둠
+  next.permit = {}; next.sel = {}; next.files = []; next.notes = [];
   next.site = String(permit.site || ''); next.stack = String(stack.code || '');
-  if (page) { next.sample = isoDate(page.sampleDate); next.receipt = isoDate(page.receiptDate) || next.sample; next.analysis = isoDate(page.analysisStart); }
-  if (page && page.afternoon === false) notes.push('오전 접수: 인수 시각을 넣어야 시험기한이 맞음 (13시 전이면 하루 당겨짐)');
-  const pidx = pickPeriod(permit.periods, next.sample);
-  const fromReport = report && page ? (report.items || []).filter(i => !i.pageId || i.pageId === page.id) : null;
-  const src = fromReport || (stack.items || []).filter(i => !i.tms);
+  const pidx = period >= 0 ? period : pickPeriod(permit.periods, next.sample);
+  const src = (stack.items || []).filter(i => !i.tms);   // 연속측정(TMS) 물질은 뺌
   const none = [];
   for (const pi of src) {
     const it = itemOf(pi); const rows = it ? DATA.filter(r => r.item === it && permitInfo(r) && !permitInfo(r).formula) : [];
     if (!rows.length) { none.push(pi.name || pi.rawName || '?'); continue; }
-    const lim = fromReport ? (pi.limit ?? '') : (Array.isArray(pi.limits) ? pi.limits[pidx] ?? '' : '');
+    const lim = Array.isArray(pi.limits) ? pi.limits[pidx] ?? '' : '';
+    if (pi.needsCheck) notes.push(`${it}: 인식 확인 필요 (허가증과 대조)`);
     for (const r of rows) {
       const t = INFO[r.file].tabs; if (t && t.sheets.some(x => x.row === String(r.row))) (next.sel[r.file] = next.sel[r.file] || []).push(String(r.row));
-      const L = limitFor(lim, pi.unit, cur(r).unit);
-      if (L.v !== undefined) { next.permit[key(r)] = L.v; if (L.conv) notes.push(`${it}: ${lim} ${pi.unit} → ${L.v} ${unitShow(cur(r).unit)}`); }
+      const u = pi.unit, L = limitFor(lim, u, cur(r).unit);
+      if (L.v !== undefined) { next.permit[key(r)] = L.v; if (L.conv) notes.push(`${it}: ${lim} ${u} → ${L.v} ${unitShow(cur(r).unit)}`); }
       else if (L.skip) notes.push(`${it}: ${L.skip} (허가배출기준 직접 입력)`);
     }
   }
   // 허가 물질이지만 허가배출기준이 빈 기록부도 '허가 물질'로 남게 표시
   next.files = [...new Set(src.map(itemOf).filter(Boolean).flatMap(it => DATA.filter(r => r.item === it).map(r => r.file)))];
   if (none.length) notes.push(`기록부 없는 물질: ${[...new Set(none)].join(', ')}`);
-  next.src = `${next.site} ${next.stack}`.trim() + (page && next.sample ? ` · ${dots(next.sample)} 채취` : '') + (Array.isArray(permit.periods) && permit.periods.length > 1 && permit.periods[pidx] && !fromReport ? ` · 기준 ${permit.periods[pidx].label || pidx + 1}` : '');
+  next.src = `${next.site} ${next.stack}`.trim() + (Array.isArray(permit.periods) && permit.periods.length > 1 && permit.periods[pidx] ? ` · 기준 ${permit.periods[pidx].label || pidx + 1}` : '') + ' · 허가증';
   next.notes = notes;
   return next;
 }
 function infoActs() { const pf = permitFiles();
-  return `${pf.length ? `<button class="btn fill" id="btnPermitZip">허가 물질 기록부 ${pf.length}종 내려받기 (ZIP)</button>` : ''}${infoFilled() ? '<button class="btn" id="btnInfoClear">기본정보 지우기</button>' : ''}<span class="hint">시료인수일이 비면 채취일과 같은 날로 넣습니다.</span>`; }
+  return `${pf.length ? `<button class="btn fill" id="btnPermitZip">허가 물질 기록부 ${pf.length}종 내려받기 (ZIP)</button>` : ''}${infoFilled() ? '<button class="btn" id="btnInfoClear">기본정보 지우기</button>' : ''}${dateNote()}`; }
+function dateNote() { const w = []; if (info.sample && info.receipt && info.receipt < info.sample) w.push('시료인수일이 채취일보다 앞섬'); if (info.analysis && (info.receipt || info.sample) && info.analysis < (info.receipt || info.sample)) w.push('분석일자가 인수일보다 앞섬');
+  return w.length ? `<span class="note" style="margin:0">${w.join(' · ')}</span>` : ''; }
 function infoPanel() {
-  const P = rep.permits.find(p => p.id === rep.pick.permit), S = P && (P.stacks || []).find(s => s.code === rep.pick.stack);
-  const pages = P && S ? rep.reports.filter(x => x.permitId === P.id && x.stackCode === S.code).flatMap(x => x.pages.map((pg, i) => ({ x, pg, label: `${x.issueNo || '발급번호 없음'}${x.pages.length > 1 ? ` ${i + 1}회차` : ''} · ${dots(isoDate(pg.sampleDate)) || '채취일 없음'}` }))) : [];
   const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
-  const from = rep.permits.length ? `<div class="from"><b>성적서에서 가져오기</b>
-      <select id="ipPermit" aria-label="허가증">${opt('', '허가증(사업장) 선택', !P)}${rep.permits.map(p => opt(p.id, `${p.site || '사업장명 없음'}${p.permitNo ? ` (제${p.permitNo}호)` : ''}`, P && p.id === P.id)).join('')}</select>
-      <select id="ipStack" aria-label="배출구" ${P ? '' : 'disabled'}>${opt('', '배출구 선택', !S)}${P ? P.stacks.map(s => opt(s.code, s.code || '번호 없음', S && s.code === S.code)).join('') : ''}</select>
-      <select id="ipPage" aria-label="성적서" ${S ? '' : 'disabled'}>${opt('', pages.length ? '성적서 선택 안 함 (허가증만)' : '성적서 없음 (허가증만)', !rep.pick.page)}${pages.map(o => opt(o.pg.id, o.label, rep.pick.page === o.pg.id)).join('')}</select>
-      <button class="btn sm fill" id="ipApply" ${S ? '' : 'disabled'}>가져오기</button><button class="btn sm" id="ipReload">다시 읽기</button></div>`
-    : `<div class="from"><b>성적서에서 가져오기</b><span class="hint">${rep.state === 'loading' ? '읽는 중' : '저장된 허가증 없음 (LABVAULT의 성적서에 허가증을 넣으면 여기서 고를 수 있음)'}</span><span class="grow"></span><button class="btn sm" id="ipReload">다시 읽기</button></div>`;
-  const fld = (f, type, extra) => `<div class="field"><label>${IFIELD_NAME[f]}</label><input data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''}" value="${esc(info[f])}"></div>`;
-  const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(itemLabel(r, cur(r)))}<b>${esc(v)}</b> ${unitShow(cur(r).unit)}</span>` : ''; }).join('');
+  const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack), many = P && P.periods.length > 1;
+  const pick = P ? `<span class="hint">${esc(P.site || '사업장명 못 읽음')}${P.permitNo ? ` · 제${esc(String(P.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}${P.ocr ? ' · 사진 인식' : ''}</span>
+      <select id="pmStack" aria-label="배출구">${opt('', '배출구 선택', !S)}${P.stacks.map(x => opt(x.code, `${x.code || '번호 없음'} (${x.items.filter(i => !i.tms).length}물질)`, S && x.code === S.code)).join('')}</select>
+      ${many ? `<select id="pmPeriod" aria-label="기준 시기">${opt('-1', '기준 시기: 채취일로 자동', pm.period < 0)}${P.periods.map((q, i) => opt(String(i), q.label || `${i + 1}번째 기준`, pm.period === i)).join('')}</select>` : ''}
+      <button class="btn sm fill" id="pmApply" ${S ? '' : 'disabled'}>넣기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : '';
+  const from = `<div class="from" id="pmDrop"><b>허가증 넣기</b>${HAS_PARSER() ? `<button class="btn sm" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}>PDF·사진 고르기</button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>
+      <span class="hint" id="pmMsg">${pm.state === 'reading' ? esc(pm.msg) : P ? '' : '허가증(검토 결과서) PDF 또는 사진을 고르거나 여기로 끌어 놓기. 사업장명·배출구·허가배출기준·분석 항목을 채움'}</span>${pm.state === 'reading' ? '' : pick}`
+    : '<span class="hint">이 판에는 허가증 인식이 없음. 아래 칸에 직접 입력</span>'}</div>`;
+  const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis'].includes(f) && info[f] && !dateOk(info[f]));
+  const fld = (f, type, extra, hint) => `<div class="field"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(itemLabel(r, cur(r)))}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
   return `<section class="panel info" id="infoPanel">
     <div class="info-h"><h2>기본정보</h2><p>채운 칸만 내려받는 기록부에 들어갑니다. 빈칸은 양식 예시 값 그대로.</p><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
     ${from}
     <div class="fields">
       ${fld('client', 'text')}${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}${fld('sample', 'date')}
-      ${fld('receipt', 'date')}${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="예: 17"')}${fld('analysis', 'date')}
-      <div class="field"><label>허가배출기준·분석 항목</label><input disabled value="${Object.keys(info.permit).length ? `허가배출기준 ${Object.keys(info.permit).length}항목` : '기록부마다 「기준 보기」에서 입력'}"></div>
+      ${fld('receipt', 'date', '', '비면 채취일과 같은 날')}${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="예: 17"', '0~23시, 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
+      <div class="field spacer" aria-hidden="true"></div>
+      ${fld('tester', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}
     </div>
+    <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
     ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
     ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
     <div class="acts">${infoActs()}</div>
@@ -710,7 +740,10 @@ document.addEventListener('input', e => {
   if (e.isComposing) return;     // 한글 조합 중 (다시 그리면 글자가 겹친다)
   if (e.target.id === 'q') { view.q = e.target.value; clearTimeout(window.__tq); window.__tq = setTimeout(render, 120); return; }
   if (e.target.dataset.i) {   // 기본정보 칸: 다시 그리지 않고 값만 저장 (날짜 고르는 창이 닫히지 않게)
-    const f = e.target.dataset.i; info[f] = e.target.value; e.target.classList.toggle('changed', e.target.value.trim() !== ''); saveInfo(); const ac = $('#infoPanel .acts'); if (ac && !ac.querySelector('#btnInfoClear')) ac.innerHTML = infoActs(); return;
+    const f = e.target.dataset.i; info[f] = e.target.value; e.target.classList.toggle('changed', e.target.value.trim() !== '');
+    e.target.classList.toggle('invalid', (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis'].includes(f) && !!info[f] && !dateOk(info[f])));
+    if (info.src && !/고침\)$/.test(info.src)) { info.src += ' (직접 고침)'; const pl = $('#infoPanel .info-h .pill'); if (pl) pl.textContent = info.src; }
+    saveInfo(); const ac = $('#infoPanel .acts'); if (ac && !ac.querySelector('#btnInfoClear')) ac.innerHTML = infoActs(); return;
   }
   const box = e.target.closest('[data-k]'); if (!box) return;
   const k = box.dataset.k;
@@ -737,19 +770,18 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'ipPermit') { rep.pick = { permit: t.value, stack: '', page: '' }; const P = rep.permits.find(p => p.id === t.value); if (P && (P.stacks || []).length === 1) rep.pick.stack = P.stacks[0].code; render(); return; }
-  if (t.id === 'ipStack') { rep.pick.stack = t.value; rep.pick.page = ''; render(); return; }
-  if (t.id === 'ipPage') { rep.pick.page = t.value; return; }
+  if (t.id === 'pmStack') { pm.stack = t.value; render(); return; }
+  if (t.id === 'pmPeriod') { pm.period = Number(t.value); return; }
+  if (t.id === 'pmFile') { const fs = Array.from(t.files || []); t.value = ''; readPermit(fs); return; }
   if (t.dataset && t.dataset.tab) {
     const box = t.closest('[data-tabs]'), f = box.dataset.tabs;
-    info.sel[f] = [...box.querySelectorAll('[data-tab]')].filter(x => x.checked).map(x => x.dataset.tab); saveInfo(); render(); return;
+    info.sel[f] = [...box.querySelectorAll('[data-tab]')].filter(x => x.checked).map(x => x.dataset.tab); saveInfo(); render(); const el = document.querySelector(`[data-tab="${CSS.escape(t.dataset.tab)}"]`); if (el) el.focus(); return;
   }
 });
 function applyPick() {
-  const P = rep.permits.find(p => p.id === rep.pick.permit), S = P && (P.stacks || []).find(s => s.code === rep.pick.stack); if (!S) return;
-  let R = null, G = null; if (rep.pick.page) for (const x of rep.reports) { const pg = x.pages.find(q => q.id === rep.pick.page); if (pg) { R = x; G = pg; } }
-  if (infoFilled() && !confirm('지금 기본정보를 지우고 고른 허가증 내용으로 바꿀까요?')) return;
-  info = cleanInfo(importFrom(P, S, R, G)); saveInfo(); render();
+  const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack); if (!S) return;
+  if (infoFilled() && !confirm('지금 기본정보를 이 허가증 내용으로 바꿀까요? (채취일·인수일·분석일자·의뢰기관·담당·기술책임자는 그대로)')) return;
+  info = cleanInfo(importFrom(P, S, pm.period)); saveInfo(); render();
   toast(`허가배출기준 ${Object.keys(info.permit).length}항목 · 기록부 ${permitFiles().length}종`);
 }
 function openFile(f) { location.hash = '#f=' + encodeURIComponent(f); }
@@ -765,9 +797,10 @@ document.addEventListener('click', e => {
   if (t.dataset.ev) { const r = DATA.find(x => key(x) === t.dataset.ev), c = cur(r); showEvidence(`${chem(itemLabel(r, c))} <span class="kicker">원문 근거</span>`, evidence(c, t.dataset.kind)); return; }
   if (t.id === 'btnAll') { downloadAll(t); return; }
   if (t.id === 'btnPermitZip') { downloadAll(t, permitFiles()); return; }
-  if (t.id === 'ipApply') { applyPick(); return; }
-  if (t.id === 'ipReload') { refreshReportData(); return; }
-  if (t.id === 'btnInfoClear') { if (!confirm('기본정보(허가배출기준·분석 항목 포함)를 모두 지울까요?')) return; info = emptyInfo(); saveInfo(); render(); toast('기본정보 지움'); return; }
+  if (t.id === 'pmApply') { applyPick(); return; }
+  if (t.id === 'pmPick') { $('#pmFile').click(); return; }
+  if (t.id === 'pmForget') { pm.permit = null; pm.stack = ''; pm.period = -1; pm.state = 'idle'; savePermit(); render(); return; }
+  if (t.id === 'btnInfoClear') { if (!confirm('기본정보(허가배출기준·분석 항목 포함)를 모두 지울까요?')) return; info = emptyInfo(); saveInfo(); if (view.flt === 'permit') view.flt = 'all'; render(); toast('기본정보 지움'); return; }
   if (t.dataset.tabReset) { delete info.sel[t.dataset.tabReset]; saveInfo(); render(); return; }
   if (t.matches('article.card')) openFile(t.dataset.file);
 });
@@ -780,6 +813,11 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(window.__tt); window.__tt = setTimeout(() => t.style.display = 'none', 3200); }
 function stamp() { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`; }
+// 내려받는 엑셀 이름: 채취일(YYMMDD)_물질명_사업장명_#배출구_시험기록부.xlsx — 빈 칸은 건너뜀, 채취일 없으면 인수일, 둘 다 없으면 오늘
+const safeName = v => cut(String(v || '').replace(/[\\/:*?"<>|\x00-\x1F]/g, '').replace(/\s+/g, ' ').trim(), 60);
+const ymd6 = () => { const d = [info.sample, info.receipt].find(x => x && dateOk(x)); return (d ? d.replace(/-/g, '') : stamp()).slice(2); };
+const stackTag = () => { const s = safeName(info.stack).replace(/^#+\s*/, ''); return s ? '#' + s : ''; };
+function outName(f) { return [ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 
 // 엑셀 '기준' 시트 칸 고치기
@@ -845,6 +883,7 @@ async function buildFile(name) {
 }
 // 기본정보를 기록부 칸에 넣는다. 직접 입력하는 칸만 쓰고, 다른 칸을 따라가는 수식 칸은 그대로 둔다 (물질 시트는 첫 시트를 따라감)
 const serial = iso => { const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : null; };
+const SIGN = v => { const t = String(v).trim(); return /\(\s*인\s*\)$/.test(t) ? t : t + ' (인)'; };   // 서명란 꼴: "이름 (인)"
 function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
   const map = INFO[name], out = {}; if (!map) return out;
   const put = (sh, cell, v, text) => (out[sh] = out[sh] || []).push([cell, v, !!text]);
@@ -864,12 +903,15 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
     }
     if (A !== null && dateCell(c.analysis) && !c.analysis.formula) put(sh, c.analysis.cell, A);
     if (hour !== null && c.hour) put(sh, c.hour.cell, hour);
+    for (const g of ['tester', 'manager']) if (String(info[g]).trim() && c[g] && !c[g].formula) put(sh, c[g].cell, SIGN(info[g]), true);
   }
   for (const r of DATA.filter(x => x.file === name)) {
     const pi = permitInfo(r), v = info.permit[key(r)];
     if (!pi || pi.formula || v === undefined || String(v).trim() === '') continue;
-    const t = String(v).trim(), plain = /^\d+(?:\.\d+)?$/.test(t);
-    put(pi.sheet, pi.cell, plain ? Number(t) : t.replace(/\s*\(\s*/, '(').replace(/\s*\)$/, ')'), !plain);
+    const t = String(v).trim(), plain = /^\d+(?:\.\d+)?$/.test(t), dec = (t.split('.')[1] || '').length;
+    // 칸 숫자 서식보다 소수 자리가 많으면 글자로 (서식대로 반올림돼 인쇄되지 않게. 결과 수식은 글자 기준도 읽음)
+    const asNum = plain && (pi.dec === null || pi.dec === undefined || dec <= pi.dec);
+    put(pi.sheet, pi.cell, asNum ? Number(t) : t.replace(/\s*\(\s*/, '(').replace(/\s*\)$/, ')'), !asNum);
   }
   return out;
 }
@@ -880,6 +922,9 @@ function setTab(xml, rgb) {   // 시트 탭색 넣기(rgb)·빼기(null). sheetP
   if (/<sheetPr\b[^>]*\/>/.test(xml)) return xml.replace(/<sheetPr\b([^>]*)\/>/, (m, a) => `<sheetPr${a}>${tc}</sheetPr>`);
   if (/<sheetPr\b[^>]*>/.test(xml)) return xml.replace(/<sheetPr\b([^>]*)>/, (m, a) => `<sheetPr${a}>${tc}`);
   return xml.replace(/(<worksheet\b[^>]*>)/, (m, a) => `${a}<sheetPr>${tc}</sheetPr>`);
+}
+function setStyle(xml, ref, st) {   // 있는 칸의 s= 만 바꿈
+  return xml.replace(new RegExp(`<c r="${ref}"(\\s[^>]*?)?(/?>)`), (m, a, end) => { a = (a || '').replace(/\ss="\d+"/, ''); return `<c r="${ref}"${st && st !== '0' ? ` s="${st}"` : ''}${a}${end}`; });
 }
 function setRowHidden(xml, row, hide) {
   return xml.replace(new RegExp(`<row r="${row}"(\\s[^>]*?)?(/?)>`), (m, a, sl) => { a = (a || '').replace(/\shidden="[^"]*"/, ''); return `<row r="${row}"${a}${hide ? ' hidden="1"' : ''}${sl}>`; });
@@ -896,9 +941,19 @@ async function applyInfo(zip, name) {
     const o = await load(t.summary);
     // 고르지 않은 물질은 숨긴 줄에 이름을 남긴다 (양식과 같은 꼴: 숨긴 줄의 수식이 오류를 내지 않게)
     const rest = t.sheets.filter(x => !sel.includes(x.row)), all = on.concat(rest);
-    if (o) for (let i = t.first; i <= t.last; i++) { const s = all[i - t.first]; o.x = setCell(o.x, 'A' + i, s ? s.sheet : '', true); o.x = setRowHidden(o.x, i, i - t.first >= on.length); }
+    // 요약표 줄을 옮길 때 그 물질 줄의 칸 서식(허가배출기준 소수 자리 등)도 같이 옮김. 이름은 양식에 적힌 꼴 그대로
+    if (o) for (let i = t.first; i <= t.last; i++) { const s = all[i - t.first]; o.x = setCell(o.x, 'A' + i, s ? (s.label || s.sheet) : '', true); o.x = setRowHidden(o.x, i, i - t.first >= on.length);
+      if (s && s.style) for (const [col, st] of Object.entries(s.style)) o.x = setStyle(o.x, col + i, st); }
   }
   for (const o of Object.values(xmls)) if (o) zip.file(o.p, o.x);
+}
+function infoOk(names) {   // 내려받기 전: 틀린 기본정보는 넣지 않고 알림
+  const w = [];
+  for (const f of ['sample', 'receipt', 'analysis']) if (info[f] && !dateOk(info[f])) w.push(IFIELD_NAME[f]);
+  if (!hourOk(info.hour)) w.push('인수 시각(0~23)');
+  for (const [k, v] of Object.entries(info.permit)) { const r = DATA.find(x => key(x) === k); if (r && names.includes(r.file) && !limitOk(v)) w.push(`${itemLabel(r, cur(r))} 허가배출기준`); }
+  if (w.length) { toast('기본정보 확인: ' + w.join(', ')); return false; }
+  return true;
 }
 function digitsOk(list) {
   const bad = list.filter(r => { const c = cur(r); return !digitOk(c.calc) || !digitOk(c.final); });
@@ -913,19 +968,20 @@ async function busy(btn, label, job) {
   btn.disabled = false; btn.textContent = old;
 }
 function downloadOne(name, btn) {
-  if (!digitsOk(DATA.filter(r => r.file === name))) return;
+  if (!digitsOk(DATA.filter(r => r.file === name)) || !infoOk([name])) return;
   return busy(btn, '만드는 중', async () => {
     const mime = name.endsWith('m') ? 'application/vnd.ms-excel.sheet.macroEnabled.12' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    download(name, new Blob([await buildFile(name)], { type: mime }));
+    download(outName(name), new Blob([await buildFile(name)], { type: mime }));
     toast(`${title(name)} 기록부 내려받음`);
   });
 }
 function downloadAll(btn, only) {   // only: 허가 물질 기록부만
-  if (!digitsOk(DATA)) return;
   const list = only && only.length ? only : FILE_LIST;
+  if (!digitsOk(DATA) || !infoOk(list)) return;
   return busy(btn, '만드는 중', async () => {
-    const out = new JSZip(); const folder = `시험기록부_${only ? [info.site, info.stack].map(x => String(x).trim().replace(/[\\/:*?"<>|]/g, '')).filter(Boolean).concat(stamp()).join('_') : stamp()}`;
-    for (const name of list) out.file(`${folder}/${name}`, await buildFile(name));
+    const out = new JSZip(); const folder = [ymd6(), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_');
+    const used = new Set();
+    for (const name of list) { let n = outName(name); while (used.has(n)) n = n.replace(/(\.\w+)$/, '_' + used.size + '$1'); used.add(n); out.file(`${folder}/${n}`, await buildFile(name)); }
     out.file(`${folder}/기준표_${stamp()}.csv`, csvText());
     out.file(`${folder}/수정내역_${stamp()}.txt`, '﻿' + changeLog());
     download(`${folder}.zip`, await out.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
@@ -968,7 +1024,10 @@ $('#btnImport').onclick = () => $('#fileImport').click();
 $('#fileImport').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); const e2 = cleanEdits(j && j.edits ? j.edits : j); if (!Object.keys(e2).length && !(j && j.edits && !Object.keys(j.edits).length)) { toast('백업 파일에 기준 수정 내용이 없음'); } else { edits = e2; save(); if (j && j.info) { info = cleanInfo(j.info); saveInfo(); } render(); toast(`백업 불러옴 (${Object.keys(e2).length}항목)`); } } catch (x) { toast('백업 파일을 읽지 못함'); } e.target.value = ''; };
 $('#btnReset').onclick = () => { if (!confirm('모든 수정 내용을 지우고 처음 값으로 되돌릴까요?')) return; edits = {}; save(); render(); toast('처음 값으로 되돌림'); };
 render();
-refreshReportData(true);
+// 허가증 끌어 놓기
+document.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('#pmDrop')) { e.preventDefault(); e.target.closest('#pmDrop').classList.add('over'); } });
+document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#pmDrop'); if (d) d.classList.remove('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#pmDrop'); if (!d) return; e.preventDefault(); d.classList.remove('over'); if (pm.state !== 'reading') readPermit(e.dataTransfer.files); });
 // 풍경(시간대·테마·계절)은 LABVAULT 전체 설정(브라우저 저장 suite-sky)을 따른다. 처음 화면 › 설정에서 바꾸면 바로 바뀜
 const suiteSky = () => { let s = null; try { s = JSON.parse(localStorage.getItem('suite-sky') || 'null'); } catch (e) {} return Object.assign({ sky: 'auto', skyTheme: 'basic', skySeason: 'auto' }, s && typeof s === 'object' ? s : {}); };
 // 하늘 위에 바로 놓인 제목·설명 글자색 (성적서와 같은 규칙, 같은 코드)

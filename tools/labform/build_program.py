@@ -39,5 +39,13 @@ html = (html.replace('/*__JSZIP__*/', open(jszip, encoding='utf8').read())
             .replace('"__EV__"', js(open(evidence, encoding='utf8').read()) if evidence else '{"codes":{},"rules":{},"img":{}}')
             .replace('__VERSION__', VERSION)
             .replace('__BUILT__', datetime.date.today().isoformat()))
+# 허가증 인식 (pdf.js·글자 인식·허가서 파서): 성적서 프로그램에서 복사. 다른 자리 바꾸기가 끝난 뒤 넣어야 라이브러리 안 글자가 바뀌지 않음
+import permit_libs
+REPORT_APP = os.environ.get('LABFORM_REPORT_APP') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'suite', 'apps', '성적서발급시스템.html')
+if os.path.exists(REPORT_APP):
+    html = html.replace('/*__PERMIT_LIBS__*/', permit_libs.extract(REPORT_APP), 1)
+else:
+    print('경고: 성적서 프로그램이 없어 허가증 인식 없이 만듦 (직접 입력만)', REPORT_APP)
+    html = html.replace('/*__PERMIT_LIBS__*/', '', 1)
 open(out, 'w', encoding='utf8').write(html)
 print(out, f'{os.path.getsize(out) / 1e6:.1f} MB', '기준', len(data), '항목', len(files), '파일')
