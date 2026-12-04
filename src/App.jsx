@@ -1060,8 +1060,16 @@ const samplingLogUsesMeter = (substance) => ['particle', 'gas', 'box', 'plain'].
 //  - 유량(ES 01114 3.5)·등속흡인계수(ES 01301.1 5.6.14)는 식만 있고 자리수 규정이 없다 → 총칙 1.6·2.14.2
 //    (마지막 유효숫자 다음 단위까지 계산해 KS Q 5002 4사5입으로 기록). 표기 자리는 회사 양식의 결과 칸(소수 첫째 자리)
 const EXPORT_RESULT_DIGITS = { calc: 2, show: 1 };
-// 채취유량(L) 최종값 자리수: 셋째 자리까지 구해 그 아래는 버리고 둘째 자리로 4사5입 (총칙 2.14.2, 양식 표시 0.00)
-const SAMPLING_LOG_VOLUME_DIGITS = { calc: 3, show: 2 };
+// 채취유량·표준 채취량(L) 최종값 자리수: 총칙 2.14.2(마지막 유효숫자 다음 자리까지 계산해 4사5입)에 따라,
+// 유효숫자는 시험기준이 정한 가스미터 읽는 단위로 본다
+//  - 입자 샘플러(먼지·금속·수은·비소·벤조(a)피렌): "가스미터의 눈금을 0.1 L까지 읽어둔다"
+//    (ES 01112 8.2.1.1, ES 01114 5.3.4.2, ES 01301.2) → 둘째 자리까지 구해 버리고 첫째 자리로 4사5입
+//  - 그 밖(가스 샘플러·흡착관 등): "가스미터의 지시 값을 0.01 L까지 확인한다"
+//    (ES 01113 3.3.1.3·3.3.1.4, 암모니아·불소·염화수소·황화수소·사이안화수소·페놀·브로민·폼알데하이드 등 각 시험기준)
+//    → 셋째 자리까지 구해 버리고 둘째 자리로 4사5입
+const SAMPLING_LOG_VOLUME_DIGITS_PARTICLE = { calc: 2, show: 1 };
+const SAMPLING_LOG_VOLUME_DIGITS_OTHER = { calc: 3, show: 2 };
+const samplingLogVolumeDigits = (substance) => (substance?.kind === 'particle' ? SAMPLING_LOG_VOLUME_DIGITS_PARTICLE : SAMPLING_LOG_VOLUME_DIGITS_OTHER);
 // 채취유량(L): 입자/가스 샘플러는 (종료값-시작값)×Yd, 음압상자 등은 종료값-시작값
 const calcSamplingLogVolume = (log, substance) => {
   const row = log.rows[String(substance.row)];
@@ -10293,7 +10301,7 @@ export default function App() {
           name: Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : `${sub.name}${species}`,
           date: log.days[row.dayIndex]?.date || '',
           start: row.start, end: row.end, meterStart: row.meterStart, meterEnd: row.meterEnd,
-          volume: Number.isFinite(volume) ? Number(roundFinal(volume, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show)) : null,
+          volume: Number.isFinite(volume) ? Number(roundFinal(volume, samplingLogVolumeDigits(sub).calc, samplingLogVolumeDigits(sub).show)) : null,
           temp: row.temp, pressure: row.pressureH2O, suctionRate: row.suctionRate,
           note: notes.join(' · '),
         };
@@ -10423,7 +10431,8 @@ export default function App() {
           const tableYd = kKind === 'particle' ? particleTableYd : gasTableYd;
           rawVolumeExpr = `(J${r}-I${r})*${tableYd === yd ? lookup : yd}`;
         }
-        if (rawVolumeExpr) add(`K${r}`, { formula: `IF(OR(I${r}="",J${r}=""),"",${finalFormula(rawVolumeExpr, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show)})` });
+        const volDigits = samplingLogVolumeDigits(sub);
+        if (rawVolumeExpr) add(`K${r}`, { formula: `IF(OR(I${r}="",J${r}=""),"",${finalFormula(rawVolumeExpr, volDigits.calc, volDigits.show)})` });
         add(`L${r}`, on && gasMeterRow ? toNumber(row.temp) : null);
         add(`M${r}`, on && gasMeterRow ? toNumber(row.pressureH2O) : null);
         // 흡입속도·목표 칸이 구리 줄과 병합된 줄(카드뮴 ~ 아연)에는 적지 않는다 (구리 줄의 값이 병합 칸 전체에 보인다)
@@ -10442,7 +10451,7 @@ export default function App() {
           const dayRow = on && String(day?.pressure ?? '').trim() ? 6 + row.dayIndex : 6;
           // 온도(L)를 적지 않은 줄은 0 ℃로 계산하지 않고 비워 둔다
           add(`V${r}`, { formula: rawVolumeExpr
-            ? `IF(OR(K${r}="",$L${r}=""),"",${finalFormula(`${rawVolumeExpr}*(273/(273+$L${r}))*($I$${dayRow}+N($N${r}))/760`, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show)})`
+            ? `IF(OR(K${r}="",$L${r}=""),"",${finalFormula(`${rawVolumeExpr}*(273/(273+$L${r}))*($I$${dayRow}+N($N${r}))/760`, volDigits.calc, volDigits.show)})`
             : `IF(OR(K${r}="",$L${r}=""),"",K${r}*(273/(273+$L${r}))*($I$${dayRow}+N($N${r}))/760)` });
         }
       });
@@ -10657,13 +10666,18 @@ export default function App() {
                 fontSizes: [{ range: 'D13:D58', sz: 9 }],
                 numberFormats: [
                   { range: 'Q6:Q10', code: '0.0000' }, { range: 'T6:T10', code: '0.0000' },
+                  // 입자 샘플러 줄의 채취유량은 첫째 자리로 맺으므로 표시도 첫째 자리 (가스미터 0.1 L까지 읽음).
+                  // 먼저 적은 범위가 이기므로 넓은 범위(I13:K58)보다 앞에 둔다
+                  ...SAMPLING_LOG_SUBSTANCES.filter((sub) => sub.kind === 'particle').map((sub) => ({ range: `K${sub.row}`, code: '0.0' })),
                   { range: 'I13:K58', code: '0.00' }, { range: 'L13:M58', code: '0.0' }, { range: 'N13:N58', code: '0.00' },
                 ],
                 center: ['E6:M9'],
               }
             : {
                 borders: false,
-                numberFormats: [{ range: 'F12:H57', code: '0.00' }, { range: 'I12:J57', code: '0.0' }, { range: 'K12:K57', code: '0.00' }],
+                // 일차별 시트의 채취유량(H): 입자 샘플러 줄(입력 시트보다 한 줄 위)은 첫째 자리. 넓은 범위보다 앞에 둔다
+                numberFormats: [...SAMPLING_LOG_SUBSTANCES.filter((sub) => sub.kind === 'particle').map((sub) => ({ range: `H${sub.row - 1}`, code: '0.0' })),
+                  { range: 'F12:H57', code: '0.00' }, { range: 'I12:J57', code: '0.0' }, { range: 'K12:K57', code: '0.00' }],
               }),
         });
       } catch (error) { console.error('서식 정리 실패:', error); }
@@ -12137,7 +12151,7 @@ export default function App() {
                               </td>
                               {isMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.01" value={row.meterStart} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterStart', e.target.value)} className={cellInput} /></td> : grayTd}
                               {isMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.01" value={row.meterEnd} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterEnd', e.target.value)} className={cellInput} /></td> : grayTd}
-                              {isMeter ? <td className={`p-1 border border-slate-200 font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? roundFinal(volume, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show) : '-'}</td> : grayTd}
+                              {isMeter ? <td className={`p-1 border border-slate-200 font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? roundFinal(volume, samplingLogVolumeDigits(sub).calc, samplingLogVolumeDigits(sub).show) : '-'}</td> : grayTd}
                               {usesGasMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.temp} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'temp', e.target.value)} className={cellInput} /></td> : grayTd}
                               {usesGasMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.pressureH2O} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'pressureH2O', e.target.value)} className={cellInput} /></td> : grayTd}
                               {isMeter ? <td className="p-1 border border-slate-200"><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={`${cellInput} sp-plan`} title={row.suctionRate || undefined} /></td> : grayTd}
