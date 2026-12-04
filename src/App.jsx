@@ -6908,8 +6908,8 @@ export default function App() {
   const calcO2CorrectionFactor = () => {
     const o2_ref = parseFloat(formData.standardO2);
     const gasComp = getGasComposition();
-    // 실측 산소농도는 회사 양식(연소가스 시트 평균 칸)처럼 소수 둘째 자리로 반올림한 값으로 환산한다
-    const o2_act = Math.round(Number((gasComp.o2 * 100).toPrecision(12))) / 100;
+    // 실측 산소농도는 연소가스 시트 평균 칸(AVERAGE, 반올림하지 않음)과 같은 값으로 환산한다. 자리수는 표시 형식(0.00)으로만 맞춘다
+    const o2_act = gasComp.o2;
     if (isNaN(o2_ref)) return 1.0;
     // 표준산소농도는 있는데 실측 O2가 없으면 0%로 보정하지 않고 계산 불가로 둔다
     if (!hasMeasuredO2() || isNaN(o2_act) || o2_act >= 21) return NaN;
@@ -9084,7 +9084,8 @@ export default function App() {
       //    오류가 된다 → 앱 화면과 같이 조성을 0%(나머지 N2)로 보고 계산한다. 연소가스자료의 평균 칸은 빈칸으로 둔다
       // 연소가스 시트 오른쪽(H1:K3)에 양식의 빈 색칠 칸이 남아 있었다(값도 없고 어디서도 쓰지 않는다) → 색을 지운다
       ['H', 'I', 'J', 'K'].forEach((c) => [1, 2, 3].forEach((r) => restyle('연소가스자료', `${c}${r}`)));
-      addUpdate('연소가스자료', 'B5', { formula: 'IF(COUNT(B8:B10)=0,"",ROUND(AVERAGE(B8:B10),2))' });
+      // O2 평균도 다른 칸처럼 반올림하지 않는다 (양식은 ROUND(…,2)). 표시는 표시 형식(소수 둘째 자리)으로 맞추고, 계산에는 그대로 쓴다 — 맺음은 결과에서 한 번
+      addUpdate('연소가스자료', 'B5', { formula: 'IF(COUNT(B8:B10)=0,"",AVERAGE(B8:B10))' });
       // C5:F5는 첫 측정값(8행)이 비면 나머지가 있어도 빈칸이 되어, 밀도 계산이 CO2 0%로 조용히 바뀌었다 → 값이 하나라도 있으면 평균.
       // 양식에서는 C5를 주인으로 한 공유 수식 묶음이므로 네 칸을 모두 직접 써서 묶음이 깨지지 않게 한다
       ['C', 'D', 'E', 'F'].forEach((col) => addUpdate('연소가스자료', `${col}5`, { formula: `IF(COUNT(${col}8:${col}10)=0,"",AVERAGE(${col}8:${col}10))` }));
@@ -9160,6 +9161,8 @@ export default function App() {
         //  - 유량은 등속계수 칸도 비운다  - 줄을 뺀 만큼 항목 기호(가나다)를 당긴다
         const reportTitle = { metal: '금속 시료채취 결과보고서', mercury: '수은 시료채취 결과보고서', pahs: 'PAHs 시료채취 결과보고서', flow: '유량측정 결과보고서' }[exportSheetId];
         if (reportTitle) addUpdate('먼지측정결과보고서', 'A1', reportTitle);
+        // 표지 제목: 금속은 먼지 양식을 같이 써서 '배출가스 중 먼지 측정'으로 나왔다 (수은·PAHs·유량은 각 양식에 제 이름이 있다)
+        if (exportSheetId === 'metal') addUpdate('표지', 'A10', '배출가스 중 금속 측정');
         if (exportSheetId !== 'dust') {
           ['C12', 'G12'].forEach((ref) => addUpdate('먼지측정결과보고서', ref, null));
           const isFlowReport = exportSheetId === 'flow';
