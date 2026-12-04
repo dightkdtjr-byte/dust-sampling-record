@@ -458,7 +458,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.5</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.6</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -698,7 +698,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.5</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.6</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -1748,7 +1748,7 @@ const renderScene = (themeId, time, scope, opts) => {
     M(18, '카드뮴화합물', 'mg/Sm³', 0.002, '대기오염공정시험기준 ES 01402.2d', 'ICP-OES', 3, ['카드뮴', 'Cd'], 'cd'),
     M(19, '브롬화합물', 'ppm', 0.04, '대기오염공정시험기준 ES 01502.3', 'IC', 1, ['브롬', 'Br', '브로민화합물'], 'br'),
     M(20, '불소화합물', 'ppm', 0.1, '대기오염공정시험기준 ES 01311.2', 'IC', 2, ['불소', 'F', '플루오린화합물', '불화수소'], 'f'),
-    M(21, '시안화수소', 'ppm', 0.02, '대기오염공정시험기준 ES 01312.1e', 'UV/VIS', 2, ['HCN', '사이안화수소'], 'hcn'),
+    M(21, '시안화수소', 'ppm', 0.02, '대기오염공정시험기준 ES 01312.1e', 'UV/VIS', 2, ['HCN', '사이안화수소', '시안화물', '사이안화물'], 'hcn'),
     M(22, '염화수소', 'ppm', 0.1, '대기오염공정시험기준 ES 01305.1e', 'IC', 1, ['HCl'], 'hcl'),
     M(23, '페놀화합물', 'ppm', 0.32, '대기오염공정시험기준 ES 01503.2c', 'UV/VIS', 2, ['페놀'], 'phenol'),
     M(24, '포름알데히드', 'ppm', 0.003, '대기오염공정시험기준 ES 01501.1d', 'LC', 3, ['포름알데하이드', 'HCHO', '폼알데하이드'], 'hcho'),
@@ -1940,7 +1940,13 @@ const renderScene = (themeId, time, scope, opts) => {
     for (const it of tc.items) {
       if (!it.str || !it.str.trim()) continue;
       const x = it.transform[4], y = H - it.transform[5];
-      items.push({ s: it.str, x, y, w: it.width || 0, h: it.height || Math.abs(it.transform[3]) || 9 });
+      const h = it.height || Math.abs(it.transform[3]) || 9, w = it.width || 0;
+      // 「0.02(12)      0.010(12)」처럼 옆 칸 값이 한 덩어리로 붙은 글자: 큰 빈칸에서 나눠 칸마다 들어가게
+      const parts = w > 0 ? it.str.split(/(\s{3,})/) : [it.str];
+      if (parts.length > 1) { const cw = w / it.str.length; let off = 0;
+        for (const part of parts) { if (part.trim()) items.push({ s: part, x: x + off * cw, y, w: part.length * cw, h }); off += part.length; }
+        continue; }
+      items.push({ s: it.str, x, y, w, h });
     }
     const ops = await page.getOperatorList();
     const OPS = pdfjs.OPS;
@@ -2174,16 +2180,25 @@ const renderScene = (themeId, time, scope, opts) => {
       if (cell.y1 < headerBottom - 0.5 || !cell.text.trim()) continue;
       const yc = (cell.y1 + cell.y2) / 2;
       const get = (ci) => (ci >= 0 ? (cellAt(cols[ci], yc) || {}).text || '' : '');
+      // 물질 한 칸 옆 기준 칸이 둘 이상(「1안 15(12) / 2안 10(12)」): 모두 이어 붙임
+      const getV = (ci) => { const subs = cols[ci].cells.filter((c) => c.y1 >= cell.y1 - 0.5 && c.y2 <= cell.y2 + 0.5 && c.text.trim());
+        if (subs.length < 2) { const v = get(ci); if (String(v).trim()) return v;
+          // 기준 열이 일부 줄에서만 두 칸(1안·2안 표시)으로 갈라진 표: 칸선 없는 줄의 값이 왼쪽 칸에 걸림
+          const j = ci - 1, wall = geo.vs.some((l) => Math.abs(l.x - cols[ci].x1) < 2.5 && l.y1 <= yc + 0.5 && l.y2 >= yc - 0.5);
+          return (j > nameCol && !wall && !valueCols.some((x) => x.col === j && x.role === 'value') && j !== unitCol) ? get(j) : v; }
+        return subs.map((c) => { const lc = ci - 1 > nameCol ? cellAt(cols[ci - 1], (c.y1 + c.y2) / 2) : null; const lm = lc && String(lc.text || '').replace(/\s/g, '').match(/^\(?(\d안)\)?$/);
+          return (lm ? lm[1] + ' ' : '') + c.text.trim(); }).join(' / '); };
       const row = {
         name: cell.text, unit: get(unitCol).replace(/\s+/g, ''), stack: get(stackCol), control: get(controlCol), note: get(noteCol).replace(/\s+/g, ''),
-        values: valueCols.map((vc) => get(vc.col).replace(/\s+/g, '').replace(/이하$/, '')),
+        values: valueCols.map((vc) => getV(vc.col).replace(/\s+/g, '').replace(/이하$/, '')),
       };
       if (/^(물질명|오염물질|측정항목)$/.test(row.name.replace(/\s/g, ''))) continue;
       rows.push(row);
     }
     if (!rows.length) return null;
     if (unitCol < 0 && !valueCols.some((v) => v.role === 'freq')) return null;   // 단위 열 없는 표는 허가배출기준 표가 아님
-    return { valueCols, rows, kind: valueCols.some((v) => v.role === 'freq') && unitCol < 0 ? 'freq' : 'limit', region: { y1: top, y2: bottom }, limitUnsure };
+    const stackTms = roles.some((r, i) => r === 'stack' && /TMS/i.test(headerText(cols[i])));   // 머리글 「배출구(TMS)」
+    return { valueCols, rows, kind: valueCols.some((v) => v.role === 'freq') && unitCol < 0 ? 'freq' : 'limit', region: { y1: top, y2: bottom }, limitUnsure, stackTms };
   }
   function parsePageTables(geo) {
     if (geo.vs.length < 3 || geo.hs.length < 3) return [];
@@ -2492,6 +2507,7 @@ const renderScene = (themeId, time, scope, opts) => {
         let st = stacks.find((s) => s.code === code && s.code !== '(배출구 미확인)') || stacks.find((s) => s.code === code && s.pages && s.pages.includes(t.page));
         if (!st) { st = { code, stackText: sText.replace(/\s+/g, ' ').trim(), control: (r.control || '').replace(/\s+/g, ' ').trim(), items: [], pages: [] }; stacks.push(st); }
         if (/TMS/i.test(sText) && !/TMS\s*[:：]?\s*(?:미|없|해당\s*없)/i.test(sText)) st.tmsMark = true;   // 배출구 칸 「TMS 번호 : 3」
+        if (t.stackTms && /\(\s*#?\s*[A-Za-z]{0,2}\s*-?\s*0*[1-9]\d*\s*\)/.test(sText)) st.tmsMark = true;   // 「(A00)」은 TMS 없음   // 머리글 「배출구(TMS)」 + 칸에 TMS 번호 「(#5)」「(A04)」
         if (!st.pages.includes(t.page)) st.pages.push(t.page);
         if (!st.control && r.control) st.control = r.control.replace(/\s+/g, ' ').trim();
         const vals = t.valueCols.map((vc, i) => ({ vc, v: r.values[i] })).filter((x) => x.vc.role === 'value').map((x) => x.v);
@@ -2524,13 +2540,18 @@ const renderScene = (themeId, time, scope, opts) => {
     const expand = (c) => { const m = String(c).match(/^#([A-Za-z]*-?)(\d+)[~∼～〜]#?[A-Za-z]*-?(\d+)$/); if (!m) return [String(c).replace(/-/g, '')]; const out = []; for (let n = +m[2]; n <= +m[3] && out.length < 60; n++) out.push('#' + m[1].replace(/-/g, '') + n); return out; };
     const stacksOf = (code) => { const want = expand(code); return stacks.filter((s) => s.code === code || expand(s.code).some((c) => want.includes(c))); };
     const TMS_ITEM0 = /^(dust|so2|nox|hcl|hf|f|nh3|co)$/;
+    // 측정기기 목록표(「0∼500ppm / 굴뚝부착형 / 연속측정 / 위탁관리」)는 자가측정 표가 아님
+    const EQUIP_RE = /부착형|샘플링형|고정설치형|이동형|위탁\s*관리|자체\s*관리|위탁\s*[(（]|^\s*\d[\d.,]*\s*[~∼～〜]\s*[\d.,]+\s*(?:ppm|㎎|mg|%|℃|m\/s|㎥)/i;
     for (const t of freqTables) {
+      if (t.rows.filter((r) => r.values.some((v) => EQUIP_RE.test(String(v || '')))).length >= Math.max(1, t.rows.length * 0.3)) continue;
       let lastStack = '';
       const rows = t.rows.map((r) => { const sText = r.stack && r.stack.trim() ? r.stack : lastStack; if (r.stack && r.stack.trim()) lastStack = r.stack;
-        const info = [...r.values, r.note || ''].join(' '); return { r, code: stackCode(sText), isTms: TMS_RE.test(info.replace(/\s+/g, ' ')), empty: !r.values.some((v) => String(v || '').trim()) }; });
+        const info = [...r.values, r.note || ''].join(' '); return { r, code: stackCode(sText), isTms: TMS_RE.test(info.replace(/\s+/g, ' ')), empty: !r.values.some((v) => String(v || '').trim()) && !/분기|반기|매월|월\s*\d|연\s*\d|\d\s*회|자가\s*측정/.test(String(r.name || '')) }; });
       // 세로로 합친 「연속측정」 칸: 글자는 가운데 한 줄에만 → 같은 배출구에서 붙어 있는 빈 줄도 TMS (TMS로 재는 물질만)
-      for (let i = 0; i < rows.length; i++) { if (!rows[i].isTms) continue;
-        for (const d of [-1, 1]) for (let j = i + d; j >= 0 && j < rows.length && rows[j].code === rows[i].code && rows[j].empty; j += d) rows[j].inherit = true; }
+      // 위아래 모두 빈 줄일 때만 (두 줄짜리는 위 줄 주기 글자가 빠진 것과 구별 안 됨)
+      const same = (i, j) => j >= 0 && j < rows.length && rows[j].code === rows[i].code && rows[j].empty;
+      for (let i = 0; i < rows.length; i++) { if (!rows[i].isTms || !same(i, i - 1) || !same(i, i + 1)) continue;
+        for (const d of [-1, 1]) for (let j = i + d; same(i, j); j += d) rows[j].inherit = true; }
       for (const x of rows) {
         const sts = stacksOf(x.code); if (!sts.length) continue;
         const names = String(x.r.name).split(/[,，、\n]+/).map((y) => y.trim()).filter(Boolean);
@@ -2539,17 +2560,21 @@ const renderScene = (themeId, time, scope, opts) => {
           const it = st.items.find((y) => (hit && y.masterId === hit.id) || normName(y.name) === normName(nm));
           if (!it) continue;
           if (!x.empty) it.freq = x.r.values.filter(Boolean).join(' / ');
-          if (x.isTms || (x.inherit && TMS_ITEM0.test(it.masterId || ''))) { it.tms = true; st.tms = true; }
+          if (x.isTms || (x.inherit && TMS_ITEM0.test(it.masterId || ''))) { it.tms = true; st.tms = true; st.tmsExplicit = true; it.tmsSrc = x.isTms ? 'freq' : 'inherit'; }
           it.selfPage = t.page;
         }
       }
     }
     // TMS 표시가 배출구 칸(「TMS 번호」)·비고 칸(「(TMS)」)에만 있는 허가증: TMS로 재는 물질만 TMS
     const TMS_ITEM = /^(dust|so2|nox|hcl|hf|f|nh3|co)$/;
+    // 물질마다 TMS가 적혀 있으면(자가측정 표·비고 칸) 그것만 따르고, 배출구 칸 표시는 그런 게 없을 때만
+    for (const st of stacks) for (const it of st.items) if (it.tmsNote) { if (!it.tms) it.tmsSrc = 'note'; it.tms = true; st.tms = true; st.tmsExplicit = true; }
     for (const st of stacks) for (const it of st.items) {
-      if ((it.tmsNote || (st.tmsMark && TMS_ITEM.test(it.masterId || '')))) { it.tms = true; st.tms = true; }
+      if (!it.tms && !st.tmsExplicit && st.tmsMark && TMS_ITEM.test(it.masterId || '')) { it.tms = true; st.tms = true; it.tmsSrc = 'mark'; }
       delete it.tmsNote;
     }
+    // 기준이 두 가지(「1안 15(12) / 2안 10(12)」): 직접 고르게
+    for (const st of stacks) for (const it of st.items) if ((it.limits || []).some((v) => /\d안/.test(String(v || '')))) { it.needsCheck = true; it.checkReason = [it.checkReason, '기준이 두 가지(1안·2안): 맞는 값으로 고치기'].filter(Boolean).join(', '); }
     // 다른 물질은 기준이 있는데 이 물질만 비었음: 표 칸을 못 맞춘 것 → 확인 필요
     for (const st of stacks) { const some = st.items.some((it) => (it.limits || []).some((v) => /\d/.test(String(v || ''))));
       if (some) for (const it of st.items) if (it.matched && !(it.limits || []).some((v) => String(v || '').trim())) { it.needsCheck = true; it.checkReason = [it.checkReason, '기준값 비어 있음 (허가증과 대조)'].filter(Boolean).join(', '); } }
@@ -2558,8 +2583,10 @@ const renderScene = (themeId, time, scope, opts) => {
       const num = (it) => (it.limits || []).some((v) => /\d/.test(String(v || '')));
       const key = (it) => it.masterId || normName(it.name);
       const best = new Map(); for (const it of st.items) { const k = key(it); if (!best.has(k) || (!num(best.get(k)) && num(it))) best.set(k, it); }
+      // 남긴 줄에 단위가 비었으면 겹친 줄(다른 쪽 같은 표)의 단위로
+      for (const it of st.items) { const b = best.get(key(it)); if (b !== it && !String(b.unit || '').trim() && String(it.unit || '').trim()) b.unit = it.unit; }
       st.items = st.items.filter((it) => best.get(key(it)) === it);
-      delete st.tmsMark;
+      delete st.tmsMark; delete st.tmsExplicit;
     }
     const selfPagesRead = [...new Set(freqTables.map((x) => x.page))];
     return { ...info, periods, stacks, skipped, pageCount, selfPagesRead, parsedAt: new Date().toISOString() };
