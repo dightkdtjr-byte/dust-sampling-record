@@ -1054,6 +1054,14 @@ const samplingLogUsesGasMeter = (substance, row) => substance.kind === 'gas'
   || (Array.isArray(substance.collectors) && (row?.collector || substance.collectorDefault || substance.collectors[0]) === '흡수액');
 const samplingLogUsesMeter = (substance) => ['particle', 'gas', 'box', 'plain'].includes(substance.kind);
 
+// 시료채취기록부의 결과값(수분량·산소·등속흡인계수·먼지농도·유량) 최종값 자리수:
+// 소수 둘째 자리까지 구해 그 아래는 버리고(TRUNC), 첫째 자리로 4사5입(ROUND)
+//  - 먼지농도 ES 01301.1 8.1, 수분량 ES 01321.1~.5, 산소 ES 01314.1~.3: "소수점 둘째 자리까지 계산하고 첫째 자리로 표기"
+//  - 유량(ES 01114 3.5)·등속흡인계수(ES 01301.1 5.6.14)는 식만 있고 자리수 규정이 없다 → 총칙 1.6·2.14.2
+//    (마지막 유효숫자 다음 단위까지 계산해 KS Q 5002 4사5입으로 기록). 표기 자리는 회사 양식의 결과 칸(소수 첫째 자리)
+const EXPORT_RESULT_DIGITS = { calc: 2, show: 1 };
+// 채취유량(L) 최종값 자리수: 셋째 자리까지 구해 그 아래는 버리고 둘째 자리로 4사5입 (총칙 2.14.2, 양식 표시 0.00)
+const SAMPLING_LOG_VOLUME_DIGITS = { calc: 3, show: 2 };
 // 채취유량(L): 입자/가스 샘플러는 (종료값-시작값)×Yd, 음압상자 등은 종료값-시작값
 const calcSamplingLogVolume = (log, substance) => {
   const row = log.rows[String(substance.row)];
@@ -3392,15 +3400,33 @@ const roundLikeExcel = (value, digits) => {
   const rounded = Number(`${Math.round(Number(`${text}e${digits}`))}e-${digits}`);
   return (num < 0 && rounded !== 0 ? -rounded : rounded).toFixed(digits);
 };
+// 최종값 맺음 (대기오염공정시험기준 총칙 1.6·2.14.2): 계산 자리수(calcDigits)까지 구하고 그 아래는 버린 뒤(TRUNC),
+// 표시 자리수(showDigits)로 한 번 4사5입(ROUND)한다. 엑셀에는 같은 모양의 ROUND(TRUNC(값,계산 자리),표시 자리)로 적는다.
+// 중간 계산에는 쓰지 않는다 → 다음 계산은 언제나 맺지 않은 원래 값으로 한다
+const truncLikeExcel = (value, digits) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return NaN;
+  const text = String(Math.abs(Number(num.toPrecision(15))));
+  if (/e/i.test(text)) return Math.trunc(num * 10 ** digits) / 10 ** digits;
+  const cut = Number(`${Math.trunc(Number(`${text}e${digits}`))}e-${digits}`);
+  return num < 0 && cut !== 0 ? -cut : cut;
+};
+const roundFinal = (value, calcDigits, showDigits) => {
+  if (value === '' || value === null || value === undefined) return '-';
+  const cut = truncLikeExcel(value, calcDigits);
+  return Number.isFinite(cut) ? roundLikeExcel(cut, showDigits) : '-';
+};
+const finalFormula = (expr, calcDigits, showDigits) => `ROUND(TRUNC(${expr},${calcDigits}),${showDigits})`;
 // 등속흡인계수: 기록부에 적히는 값(소수 첫째 자리로 맺은 값)으로 보이고, 그 값이 90 이상 110 이하이면 적합으로 본다.
 // 근거: 대기오염공정시험기준 총칙 1.6·2.14.2(한 자리 더 계산해 4사5입으로 맺어 기록), 2.13.6("a ~ b"는 a 이상 b 이하), ES 01301.1 5.6.14(90 % ~ 110 %)
-const showIsokinetic = (value) => (Number.isFinite(Number(value)) && value !== '' && value !== null ? roundLikeExcel(Number(value), 1) : '-');
+const showIsokinetic = (value) => (Number.isFinite(Number(value)) && value !== '' && value !== null ? roundFinal(Number(value), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show) : '-');
 const isIsokineticInRange = (value) => { const shown = Number(showIsokinetic(value)); return Number.isFinite(shown) && shown >= 90 && shown <= 110; };
 
+// 유량 결과 표기: 자리수 규정이 없어 총칙 2.14.2에 따라 둘째 자리까지 구해 버리고 첫째 자리로 4사5입 (엑셀 결과보고서와 같은 값)
 const formatFlowDisplay = (val) => {
   const num = Number(val);
   if (!Number.isFinite(num)) return '-';
-  return num.toFixed(2);
+  return roundFinal(num, EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show);
 };
 
 const calcExpectedOrificeDH = (kVal, dpVal) => {
@@ -4606,7 +4632,7 @@ export default function App() {
       const isoShown = data.isokineticRateShown && data.isokineticRateShown !== '-' ? data.isokineticRateShown : (Number.isFinite(parseFloat(data.isokineticRate)) ? showIsokinetic(parseFloat(data.isokineticRate)) : '-');
       if (sheetId !== 'dust') return `등속 ${isoShown}%`;
       // 먼지농도는 결과 표기 자리수(소수 첫째 자리)로 보인다. 예전에 저장한 기록은 표기값이 없으므로 계산값(둘째 자리)을 맺어서 보인다
-      const shown = (display, calc) => (display && display !== '-' ? display : (Number.isFinite(parseFloat(calc)) ? roundLikeExcel(parseFloat(calc), 1) : '-'));
+      const shown = (display, calc) => (display && display !== '-' ? display : (Number.isFinite(parseFloat(calc)) ? roundFinal(parseFloat(calc), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show) : '-'));
       return `등속 ${isoShown}% · 실측 ${shown(data.actualConcentrationShown, data.actualConcentration)} · 보정 ${shown(data.correctedConcentrationShown, data.correctedConcentration)}`;
     };
     const exportOne = async (data) => {
@@ -6607,8 +6633,8 @@ export default function App() {
   const getRawOrificePressureFromRow = (row) => {
     const kVal = parseFloat(formData.kFactor);
     const dpVal = parseFloat(row?.dp);
-    // 엑셀 기록지 F열 = ROUND(K×동압, 4)와 같게 넷째 자리로 맞춘다 (평균·등속흡입계수가 끝자리에서 달라지지 않게)
-    if (Number.isFinite(kVal) && Number.isFinite(dpVal)) return Math.round(Number((kVal * dpVal * 10000).toPrecision(12))) / 10000;
+    // 중간값은 반올림하지 않는다: 엑셀 기록지 F열 = K×동압 그대로 (최종값만 공정시험기준 자리수로 맞춤)
+    if (Number.isFinite(kVal) && Number.isFinite(dpVal)) return kVal * dpVal;
     const manualPressure = parseFloat(row?.pressure);
     return Number.isFinite(manualPressure) ? manualPressure : NaN;
   };
@@ -7185,7 +7211,8 @@ export default function App() {
       * 16670;
 
     if (!Number.isFinite(rate) || rate <= 0) return '-';
-    return rate.toFixed(2);
+    // 맺지 않은 원래 값을 돌려준다. 화면에 적을 때만 showIsokinetic으로 최종값(둘째 자리까지 구해 버리고 첫째 자리 4사5입)을 만든다
+    return rate;
   };
 
   const getRowCorrectedGasDensityRaw = (idx) => {
@@ -7326,17 +7353,17 @@ export default function App() {
     const Wm = getRawDustWeightDiff();
     let actualC = '-', correctedC = '-';
     // 먼지농도는 '소수점 둘째 자리까지 계산하고 소수점 첫째 자리로 표기'한다 (대기오염공정시험기준 ES 01301.1 8.1).
-    // actualC·correctedC = 계산값(둘째 자리), actualShown·correctedShown = 결과 표기(첫째 자리, 엑셀 결과보고서와 같은 값)
+    // actualC·correctedC = 계산값(둘째 자리), actualShown·correctedShown = 결과 표기(둘째 자리까지 구해 버리고 첫째 자리로 4사5입, 엑셀 결과보고서와 같은 값)
     let actualShown = '-', correctedShown = '-';
 
     // 실측농도(mg/Sm3) = 채취무게(mg) / 표준가스량(Sm3)
     if (Vm_std_sm3 > 0 && Wm > 0) {
       const C = Wm / Vm_std_sm3;
       actualC = C.toFixed(2);
-      actualShown = roundLikeExcel(C, 1);
+      actualShown = roundFinal(C, EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show);
       const K = calcO2CorrectionFactor();
       correctedC = Number.isFinite(K) ? (C * K).toFixed(2) : '-';
-      correctedShown = Number.isFinite(K) ? roundLikeExcel(C * K, 1) : '-';
+      correctedShown = Number.isFinite(K) ? roundFinal(C * K, EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show) : '-';
     }
     return { actualC, correctedC, actualShown, correctedShown };
   };
@@ -9050,11 +9077,11 @@ export default function App() {
         const exportK = toNumber(sourceData.kFactor);
         const exportDp = toNumber(meter.dp);
         const orifice = exportK !== null && exportDp !== null
-          ? Math.round(exportK * exportDp * 10000) / 10000
+          ? exportK * exportDp
           : toNumber(meter.pressure);
         // K factor(C12) × 동압을 엑셀이 계산한다. K가 없으면 직접 입력한 값을 적는다
         addUpdate(recordSheet, `F${row}`, idx > 0 && exportK !== null && exportDp !== null
-          ? { formula: `IF(OR(E${row}="",N($C$12)=0),${orifice ?? '""'},ROUND($C$12*E${row},4))` }
+          ? { formula: `IF(OR(E${row}="",N($C$12)=0),${orifice ?? '""'},$C$12*E${row})` }
           : orifice);
         addUpdate(recordSheet, `G${row}`, toNumber(meter.volume));
         addUpdate(recordSheet, `H${row}`, toNumber(meter.tmIn));
@@ -9328,6 +9355,111 @@ export default function App() {
           }));
         }
       }
+      // ── 최종값 맺음 (대기오염공정시험기준 자리수) ──
+      // 결과로 적는 값만 ROUND(TRUNC(값, 계산 자리), 표기 자리)로 맺는다 (EXPORT_RESULT_DIGITS 참고).
+      // 그 값을 다음 계산에 쓰는 곳은 맺지 않은 원래 값을 쓴다: 원래 계산식을 같은 줄의 인쇄 범위 밖 칸(숨긴 열)으로 옮기고,
+      // 그 칸을 가리키던 이름(Qa·Q·Ca·DC·I·Xw·Oa)과 칸 참조(수분량 결과)는 옮긴 칸을 보게 한다
+      const finalMovedCells = []; // { sheetName, ref, helper }
+      try {
+        const RD = EXPORT_RESULT_DIGITS;
+        const decodeXmlText = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+        const readFormula = (xml, ref) => {
+          const m = new RegExp(`<c r="${ref}"([^>]*?)(/?)>`).exec(xml);
+          if (!m || m[2] === '/') return null;
+          const rest = xml.slice(m.index + m[0].length);
+          const f = /<f\b([^>]*)>([\s\S]*?)<\/f>/.exec(rest.slice(0, rest.indexOf('</c>')));
+          // 공유·배열 수식은 옮기면 묶음이 깨지므로 그대로 둔다
+          if (!f || /\bt="(shared|array)"/.test(f[1])) return null;
+          return decodeXmlText(f[2]);
+        };
+        // 양식이 결과 칸 수식을 ROUND(…, n)로 감싸 두었으면(계산식 T75의 Qa) 벗겨 맺지 않은 원래 식으로 옮긴다
+        const unwrapRound = (formula) => {
+          const m = /^ROUND\(([\s\S]*),\s*-?\d+\)$/.exec(formula.trim());
+          if (!m) return formula;
+          let depth = 0;
+          for (const ch of m[1]) { if (ch === '(') depth += 1; else if (ch === ')') { depth -= 1; if (depth < 0) return formula; } }
+          return depth === 0 ? m[1] : formula;
+        };
+        const wrapFinal = (ref) => `IF(ISNUMBER(${ref}),${finalFormula(ref, RD.calc, RD.show)},${ref})`;
+        // 인쇄 범위 밖의 열을 숨긴다 (옮긴 원래 계산식이 화면에 보이지 않게). 그 열을 덮는 <col>이 있으면 나눈다
+        const hideColumn = (xml, colIndex) => {
+          const hiddenCol = (min, max, attrs) => `<col min="${min}" max="${max}"${attrs.replace(/\s*\bhidden="[^"]*"/, '')} hidden="1"/>`;
+          if (!/<cols>/.test(xml)) return xml.replace(/<sheetData\b/, `<cols><col min="${colIndex}" max="${colIndex}" width="9" customWidth="1" hidden="1"/></cols><sheetData`);
+          let covered = false;
+          let out = xml.replace(/<cols>([\s\S]*?)<\/cols>/, (whole, inner) => `<cols>${inner.replace(/<col\b([^>]*?)\/>/g, (tag, attrs) => {
+            const min = Number((/\bmin="(\d+)"/.exec(attrs) || [])[1]); const max = Number((/\bmax="(\d+)"/.exec(attrs) || [])[1]);
+            if (!(colIndex >= min && colIndex <= max)) return tag;
+            covered = true;
+            const rest = attrs.replace(/\s*\bmin="\d+"/, '').replace(/\s*\bmax="\d+"/, '');
+            return `${min < colIndex ? `<col min="${min}" max="${colIndex - 1}"${rest}/>` : ''}${hiddenCol(colIndex, colIndex, rest)}${max > colIndex ? `<col min="${colIndex + 1}" max="${max}"${rest}/>` : ''}`;
+          })}</cols>`);
+          if (!covered) {
+            out = out.replace(/<cols>([\s\S]*?)<\/cols>/, (whole, inner) => {
+              const tags = inner.match(/<col\b[^>]*\/>/g) || [];
+              const added = `<col min="${colIndex}" max="${colIndex}" width="9" customWidth="1" hidden="1"/>`;
+              const at = tags.findIndex((tag) => Number((/\bmin="(\d+)"/.exec(tag) || [])[1]) > colIndex);
+              if (at < 0) tags.push(added); else tags.splice(at, 0, added);
+              return `<cols>${tags.join('')}</cols>`;
+            });
+          }
+          return out;
+        };
+        const finalizeSheet = async (sheetName, helperCol, refs) => {
+          const path = sheetPathMap.get(sheetName);
+          const file = path && zip.file(path);
+          if (!file) return;
+          const xml = await file.async('string');
+          const updates = [];
+          refs.forEach((ref) => {
+            const read = readFormula(xml, ref);
+            if (!read) return;
+            const formula = unwrapRound(read);
+            const helper = `${helperCol}${parseCellRef(ref).row}`;
+            updates.push({ ref: helper, value: { formula } }, { ref, value: { formula: wrapFinal(helper) } });
+            finalMovedCells.push({ sheetName, ref, helper });
+          });
+          if (updates.length === 0) return;
+          zip.file(path, hideColumn(patchWorksheetXml(xml, updates), parseCellRef(`${helperCol}1`).col));
+        };
+        // 1) 수분량 결과 칸(계산식의 유량 식이 옮겨 적는 칸: 먼지·금속·수은 H43, PAHs H45). 유량 기록부는 사전 수분량(노즐산정)을 써서 해당 없음
+        const calcPathForFinal = sheetPathMap.get('계산식');
+        const calcXmlForFinal = calcPathForFinal && zip.file(calcPathForFinal) ? await zip.file(calcPathForFinal).async('string') : '';
+        const moistureRef = /^'?수분량'?!\$?H\$?(\d+)$/.exec(readFormula(calcXmlForFinal, 'O75') || '');
+        if (moistureRef) {
+          const row = moistureRef[1];
+          await finalizeSheet('수분량', 'J', [`H${row}`]);
+          // 수분량 결과를 옮겨 적던 칸(계산식 O75, 기록지 J9)은 맺지 않은 원래 값을 보게 한다
+          for (const path of new Set(sheetPathMap.values())) {
+            const file = zip.file(path);
+            if (!file) continue;
+            const xml = await file.async('string');
+            const next = xml.replace(/(<f\b[^>]*>)([^<]*)(<\/f>)/g, (w, open, body, close) => `${open}${body.replace(new RegExp(`('?수분량'?!)\\$?H\\$?${row}(?!\\d)`, 'g'), (m, sh) => `${sh}J${row}`)}${close}`);
+            if (next !== xml) zip.file(path, next);
+          }
+        }
+        // 2) 계산식: 수분량(P10)·등속흡인계수(T58)·건조 배출가스 유량 Qa(T75)·표준산소 환산 유량 Q·먼지농도 Ca(P97)·표준산소 환산 농도 DC
+        const o2Final = layout.o2 || O2_CALC_CELLS_A;
+        await finalizeSheet('계산식', 'X', ['P10', 'T58', 'T75', o2Final.qCells[0], 'P97', o2Final.dcCell]);
+        // 3) 기록지: 산소(C11)·등속흡인계수(C13)·수분량(J9), 측정점마다의 등속흡인계수(L열)
+        const meterLastRow = layout.meterStartRow + meterRowsForTemplate;
+        const meterLRefs = [];
+        for (let r = layout.meterStartRow + 1; r < meterLastRow; r++) meterLRefs.push(`L${r}`);
+        await finalizeSheet(recordSheet, 'Z', ['C11', 'C13', 'J9', ...meterLRefs]);
+        // 4) 결과보고서: 이름(맺지 않은 원래 값)을 받아 적는 칸을 맺는다
+        const reportPath = sheetPathMap.get('먼지측정결과보고서');
+        if (reportPath && zip.file(reportPath)) {
+          const xml = await zip.file(reportPath).async('string');
+          const updates = [];
+          for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"[^>]*>\s*<f>([^<]*)<\/f>/g)) {
+            const formula = decodeXmlText(m[2]).trim();
+            if (/^(Xw|I|Ca|DC|Q)$/.test(formula)) updates.push({ ref: m[1], value: { formula: wrapFinal(formula) } });
+            else if (formula === 'IF(Oa="","-",Oa)') updates.push({ ref: m[1], value: { formula: `IF(Oa="","-",${wrapFinal('Oa')})` } });
+            else if (formula.includes(',Qa*C7/G7,')) updates.push({ ref: m[1], value: { formula: formula.replace(',Qa*C7/G7,', `,${finalFormula('Qa*C7/G7', RD.calc, RD.show)},`) } });
+          }
+          if (updates.length) zip.file(reportPath, patchWorksheetXml(xml, updates));
+        }
+      } catch (error) { console.error('최종값 맺음 실패:', error); }
+
       // 계산 체인은 Excel이 다시 만들므로 항상 제거 (수식 칸에 값을 써도 복구 메시지가 뜨지 않게)
       await removeCalcChainFromZip(zip);
 
@@ -9411,6 +9543,17 @@ export default function App() {
           const newName = positionSheetNameOf(layout);
           wbXml = wbXml.replace(/(<sheet\b[^>]*\bname=")누출시험(")/, (w, a2, b2) => `${a2}${newName}${b2}`).replace(/>누출시험!/g, () => `>'${newName}'!`);
         }
+        // 최종값으로 맺은 칸을 가리키던 이름(Qa·Q·Ca·DC·I·Xw·Oa)은 옮겨 둔 원래 계산식 칸(맺지 않은 값)을 보게 한다
+        finalMovedCells.forEach(({ sheetName, ref, helper }) => {
+          const { row, col } = parseCellRef(ref);
+          const colText = ref.replace(/\d+$/, ''); const helperCol = helper.replace(/\d+$/, '');
+          const base = sheetName.replace(/\(.*$/, '');
+          wbXml = wbXml.replace(/(<definedName\b(?![^>]*\blocalSheetId=)[^>]*>)([^<]*)(<\/definedName>)/g, (full, open, body, close) => {
+            const m = /^('?)([^'!]+)\1!\$?([A-Z]+)\$?(\d+)$/.exec(body);
+            if (!m || !m[2].startsWith(base) || m[3] !== colText || Number(m[4]) !== row || !col) return full;
+            return `${open}${m[1]}${m[2]}${m[1]}!$${helperCol}$${row}${close}`;
+          });
+        });
         if (/<calcPr\b[^>]*\/>/.test(wbXml)) {
           wbXml = wbXml.replace(/<calcPr\b([^>]*?)(\s*fullCalcOnLoad="[^"]*")?([^>]*)\/>/, '<calcPr$1$3 fullCalcOnLoad="1"/>');
         } else {
@@ -9522,23 +9665,25 @@ export default function App() {
             // 계산식은 가로 구분선으로 묶음을 나누므로 제목 아래·양식번호 줄 위에도 구분선을 둔다
             // 계산식 시트의 자리수: 공정시험기준은 수분량(ES 01321)·먼지농도(ES 01301.1 8.1)·산소(ES 01314)를
             // "소수점 둘째 자리까지 계산하고 첫째 자리로 표기"하라고 한다(총칙 2.14.2도 한 자리 더 계산해 맺으라고 한다).
-            // → 계산 과정을 적는 이 시트에는 둘째 자리(계산값)까지, 기록지·결과보고서·수분량 시트의 결과 칸에는 첫째 자리(표기값)로 보인다.
-            //   자리수 규정이 없는 유량·등속흡인계수도 같은 방식으로 맞춘다(계산식 둘째 자리, 결과 첫째 자리)
+            // → 각 식의 결과(최종값) 칸은 ROUND(TRUNC(값,2),1)로 맺어 첫째 자리로 보이고(결과보고서·기록지와 같은 값),
+            //   식 안에 옮겨 적는 값(다음 계산에 쓰는 맺지 않은 원래 값)은 둘째 자리까지 보인다.
+            //   자리수 규정이 없는 유량·등속흡인계수도 총칙에 따라 같은 방식으로 맞춘다
             계산식: { numberFormats: [{ range: 'G24:G25', code: '0.0' }, { range: 'J75:J76', code: '0.0' }, { range: 'O75', code: '0.00' }, { range: 'O76', code: '0' },
-              // 수분량 계산값(P10)과 유량 식에 옮겨 적는 수분량(O75), 등속흡인계수 계산값(T58)은 둘째 자리까지. 아래는 같은 값을 다른 시트와 같은 자리수로 맞춘 것:
+              // 유량 식에 옮겨 적는 수분량(O75)은 둘째 자리까지, 수분량 결과(P10)·등속흡인계수 결과(T58)·유량 결과(T75)는 첫째 자리(최종값). 아래는 같은 값을 다른 시트와 같은 자리수로 맞춘 것:
               // 온도(평균 배출가스 온도 E25·H76, 절대온도 B58·I58)는 기록지와 같게 첫째 자리, 가스미터압(I11, mmHg)은 수분량 시트와 같게 둘째 자리,
               // 오리피스압차(M58)는 기록지와 같게 둘째 자리, 굴뚝 단면적(D75)은 기록지와 같게 셋째 자리
-              { range: 'P10', code: '0.00' }, { range: 'T58', code: '0.00' }, { range: 'E25', code: '0.0' }, { range: 'H76', code: '0.0' }, { range: 'B58', code: '0.0' }, { range: 'I58', code: '0.0' },
+              { range: 'P10', code: '0.0' }, { range: 'T58', code: '0.0' }, { range: 'T75', code: '0.0' }, { range: 'E25', code: '0.0' }, { range: 'H76', code: '0.0' }, { range: 'B58', code: '0.0' }, { range: 'I58', code: '0.0' },
               { range: 'I11', code: '0.00' }, { range: 'M58', code: '0.00' }, { range: 'D75', code: '0.000' },
               // 먼지 기록부: 여과지 무게는 0.1 mg까지(ES 01301.1 7.1·7.3) → 측정후 무게(E97)도 측정전(G97)·기록지와 같게 첫째 자리,
               // 채취 가스량 V'm(B98, Sm3 아닌 m3)은 등속흡인계수 식(G58)·기록지와 같게 셋째 자리
               ...(exportSheetId === 'dust' ? [{ range: 'E97', code: '0.0' }, { range: 'B98', code: '0.000' }] : []),
-              // 표준산소 환산 식에 옮겨 적는 값(유량 Qa, 표준·실측 산소농도)은 소수 둘째 자리까지 보인다.
-              // 먼지 기록부: 먼지농도 계산값(실측 P97, 환산 식에 옮겨 적는 값 G·환산 결과 M)도 둘째 자리까지 (표기값은 결과보고서에 첫째 자리)
+              // 표준산소 환산 식에 옮겨 적는 값(유량 Qa, 표준·실측 산소농도)은 소수 둘째 자리까지 보인다. 환산 유량 결과(Q)는 첫째 자리(최종값).
+              // 먼지 기록부: 먼지농도 결과(실측 P97, 환산 결과 M)는 첫째 자리(최종값), 환산 식에 옮겨 적는 값(G)은 둘째 자리
               ...(() => {
                 const o2 = layout.o2 || O2_CALC_CELLS_A; const t = o2.flowBlocks[0][0]; const d = Number(String(o2.dcCell).replace(/\D/g, ''));
                 return [{ range: `G${t + 1}`, code: '0.00' }, { range: `K${t + 1}:K${t + 2}`, code: '0.00' }, { range: `K${d}:K${d + 1}`, code: '0.00' },
-                  ...(exportSheetId === 'dust' ? [{ range: 'P97', code: '0.00' }, { range: `G${d}`, code: '0.00' }, { range: `M${d}`, code: '0.00' }] : [])];
+                  { range: o2.qCells[0], code: '0.0' },
+                  ...(exportSheetId === 'dust' ? [{ range: 'P97', code: '0.0' }, { range: `G${d}`, code: '0.00' }, { range: `M${d}`, code: '0.0' }] : [])];
               })()], align: false, shrinkText: /^.{1,8}=\s*$/, furniture: { sectionRule: true, sectionBand: exportPalette.soft },
               // 더 크게 인쇄되게: 넓은 열을 줄이고(가로), 묶음 사이의 남는 빈 줄을 숨긴다(세로)
               scaleCols: { factor: 0.7, minChars: 7, floor: 6 },
@@ -10148,7 +10293,7 @@ export default function App() {
           name: Array.isArray(sub.options) ? samplingLogSpeciesName(sub, row) : `${sub.name}${species}`,
           date: log.days[row.dayIndex]?.date || '',
           start: row.start, end: row.end, meterStart: row.meterStart, meterEnd: row.meterEnd,
-          volume: Number.isFinite(volume) ? Math.round(volume * 100) / 100 : null,
+          volume: Number.isFinite(volume) ? Number(roundFinal(volume, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show)) : null,
           temp: row.temp, pressure: row.pressureH2O, suctionRate: row.suctionRate,
           note: notes.join(' · '),
         };
@@ -10266,16 +10411,19 @@ export default function App() {
         // 채취유량(K): 숫자를 박지 않고 수식으로 둔다 → 엑셀에서 시작·종료값을 고치면 따라 바뀐다.
         // 양식은 고른 샘플러와 상관없이 입자 4번(Q9)·가스 1번(T6)의 Yd만 곱했다 → 고른 샘플러의 Yd를 곱한다.
         // 고른 샘플러가 표(O6:T10)에 있고 그 Yd를 그대로 쓰면 양식 원본의 '표에서 찾는' 수식을 두고,
-        // Yd를 직접 적었거나 표 밖의 샘플러면 그 값을 수식 안에 적는다. 화면과 같이 소수 둘째 자리로 반올림한다.
+        // Yd를 직접 적었거나 표 밖의 샘플러면 그 값을 수식 안에 적는다. 화면과 같은 자리수로 맺는다(아래).
         const kKind = sub.kind === 'particle' ? 'particle' : (sub.kind === 'gas' || row?.collector === '흡수액') ? 'gas' : (sub.kind === 'box' || sub.kind === 'plain') ? 'diff' : '';
-        if (kKind === 'diff') add(`K${r}`, { formula: `IF(OR(I${r}="",J${r}=""),"",ROUND(J${r}-I${r},2))` });
+        // 채취유량은 최종값: 셋째 자리까지 구해 버리고 둘째 자리로 4사5입. 표준 채취량(V)은 맺지 않은 원래 양으로 계산한다
+        let rawVolumeExpr = '';
+        if (kKind === 'diff') rawVolumeExpr = `(J${r}-I${r})`;
         else if (kKind) {
           const used = parseFloat(kKind === 'particle' ? log.particleSamplerYd : log.gasSamplerYd);
           const yd = Number.isFinite(used) && used > 0 ? used : 1;
           const lookup = kKind === 'particle' ? SAMPLING_LOG_YD_LOOKUP.particle : SAMPLING_LOG_YD_LOOKUP.gas;
           const tableYd = kKind === 'particle' ? particleTableYd : gasTableYd;
-          add(`K${r}`, { formula: `IF(OR(I${r}="",J${r}=""),"",ROUND((J${r}-I${r})*${tableYd === yd ? lookup : yd},2))` });
+          rawVolumeExpr = `(J${r}-I${r})*${tableYd === yd ? lookup : yd}`;
         }
+        if (rawVolumeExpr) add(`K${r}`, { formula: `IF(OR(I${r}="",J${r}=""),"",${finalFormula(rawVolumeExpr, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show)})` });
         add(`L${r}`, on && gasMeterRow ? toNumber(row.temp) : null);
         add(`M${r}`, on && gasMeterRow ? toNumber(row.pressureH2O) : null);
         // 흡입속도·목표 칸이 구리 줄과 병합된 줄(카드뮴 ~ 아연)에는 적지 않는다 (구리 줄의 값이 병합 칸 전체에 보인다)
@@ -10293,7 +10441,9 @@ export default function App() {
           // 대기압: 그 줄을 채취한 날의 대기압을 쓴다 (그날 값이 비면 1일차). 양식 원본도 날짜(F)로 그날 기압을 찾도록 고쳐 두었다
           const dayRow = on && String(day?.pressure ?? '').trim() ? 6 + row.dayIndex : 6;
           // 온도(L)를 적지 않은 줄은 0 ℃로 계산하지 않고 비워 둔다
-          add(`V${r}`, { formula: `IF(OR(K${r}="",$L${r}=""),"",K${r}*(273/(273+$L${r}))*($I$${dayRow}+N($N${r}))/760)` });
+          add(`V${r}`, { formula: rawVolumeExpr
+            ? `IF(OR(K${r}="",$L${r}=""),"",${finalFormula(`${rawVolumeExpr}*(273/(273+$L${r}))*($I$${dayRow}+N($N${r}))/760`, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show)})`
+            : `IF(OR(K${r}="",$L${r}=""),"",K${r}*(273/(273+$L${r}))*($I$${dayRow}+N($N${r}))/760)` });
         }
       });
 
@@ -10609,10 +10759,19 @@ export default function App() {
               xwReport: num(isFlowRecordSheet ? getRawPreMoisture() : getRawPostMoisture()),
               density: num(isFlowRecordSheet ? gas.r0 * (273 / (273 + tsPre)) * (preAbs / 760) : getRawAvgCorrectedDensityFromMeterRows()),
               velocity: num(isFlowRecordSheet ? vsPre : getRawGasVelocityFromMeterRows()),
-              isokinetic: num(calcIsokineticRate(true)), qa: num(flows.dryRaw), qWet: num(flows.wetRaw), o2Factor: num(calcO2CorrectionFactor()),
+              isokinetic: num(calcIsokineticRate(true)), isokineticRaw: num(calcIsokineticRateRaw(true)), qa: num(flows.dryRaw), qWet: num(flows.wetRaw), o2Factor: num(calcO2CorrectionFactor()),
+              o2: num(gas.o2),
               ca: (() => { const v = getRawVmStd() / 1000, w = getRawDustWeightDiff(); return v > 0 && w > 0 ? w / v : null; })(),
               dc: (() => { const v = getRawVmStd() / 1000, w = getRawDustWeightDiff(), k = calcO2CorrectionFactor(); return v > 0 && w > 0 && Number.isFinite(k) ? (w / v) * k : null; })(),
               dustMg: num(getRawDustWeightDiff()),
+            },
+            // 화면에 적는 최종값(글자 그대로): 엑셀의 최종값 칸과 같아야 한다
+            shown: {
+              isokinetic: showIsokinetic(calcIsokineticRateRaw(true)), flowDry: flows.dry, flowWet: flows.wet,
+              ca: conc.actualShown, dc: conc.correctedShown,
+              moisturePre: roundFinal(getRawPreMoisture(), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show),
+              moisturePost: roundFinal(getRawPostMoisture(), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show),
+              rows: formData.gasMeters.map((_, idx) => showIsokinetic(calcRowIsokineticRate(idx))),
             },
           };
         })(),
@@ -10828,7 +10987,7 @@ export default function App() {
       velocity: fmt(velocityAvg, 2),
       density: fmt(densityAvg, 2),
       moisture: fmt(finalMoisture, 2),
-      rate: fmt(finalRate, 1),
+      rate: showIsokinetic(finalRate), // 최종값: 둘째 자리까지 구해 버리고 첫째 자리 4사5입 (기록지 L열과 같은 값)
     };
   };
 
@@ -11978,7 +12137,7 @@ export default function App() {
                               </td>
                               {isMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.01" value={row.meterStart} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterStart', e.target.value)} className={cellInput} /></td> : grayTd}
                               {isMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.01" value={row.meterEnd} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'meterEnd', e.target.value)} className={cellInput} /></td> : grayTd}
-                              {isMeter ? <td className={`p-1 border border-slate-200 font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? volume.toFixed(2) : '-'}</td> : grayTd}
+                              {isMeter ? <td className={`p-1 border border-slate-200 font-black ${on && Number.isFinite(volume) ? 'text-orange-800 bg-orange-100/70' : ''}`}>{on && Number.isFinite(volume) ? roundFinal(volume, SAMPLING_LOG_VOLUME_DIGITS.calc, SAMPLING_LOG_VOLUME_DIGITS.show) : '-'}</td> : grayTd}
                               {usesGasMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.temp} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'temp', e.target.value)} className={cellInput} /></td> : grayTd}
                               {usesGasMeter ? <td className="p-1 border border-slate-200"><input type="number" step="0.1" value={row.pressureH2O} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'pressureH2O', e.target.value)} className={cellInput} /></td> : grayTd}
                               {isMeter ? <td className="p-1 border border-slate-200"><input type="text" value={row.suctionRate} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'suctionRate', e.target.value)} className={`${cellInput} sp-plan`} title={row.suctionRate || undefined} /></td> : grayTd}
@@ -12677,7 +12836,7 @@ export default function App() {
                     <span className="font-bold">사전 적용 수분량</span>
                     <span className="block text-[11px] text-slate-500">{activeMoistureMethod.label}</span>
                   </div>
-                  <div className="text-2xl font-black text-cyan-700">{getMoistureByMethod(activeMoistureMethod.id).ready ? `${calcMoisture()}%` : '-'}</div>
+                  <div className="text-2xl font-black text-cyan-700">{getMoistureByMethod(activeMoistureMethod.id).ready ? `${roundFinal(getRawPreMoisture(), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show)}%` : '-'}</div>
                 </div>
                 
                 {!isFlowSheet && (
@@ -12720,7 +12879,7 @@ export default function App() {
                     </div>
                     <div className="flex justify-between items-center bg-emerald-600 p-3 rounded-lg shadow-sm text-white">
                       <span className="text-sm font-bold">사후 수분량 (X<sub>w</sub>)</span>
-                      <span className="font-black text-xl text-emerald-100">{calcPostMoisture()}%</span>
+                      <span className="font-black text-xl text-emerald-100">{roundFinal(getRawPostMoisture(), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show)}%</span>
                     </div>
                   </div>
                 </div>
