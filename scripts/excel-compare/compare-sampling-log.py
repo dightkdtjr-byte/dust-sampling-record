@@ -1,6 +1,7 @@
 # 통합시료채취기록부: 넣은 값에서 따로 계산한 값과, 추출한 엑셀을 다시 계산한 값을 줄마다 대조한다.
 #  - 채취유량 K = (가스미터 종료값 − 시작값) × Yd  (입자 샘플러·가스 샘플러만 Yd, 음압상자·그 밖은 그대로). 숫자가 아니라 수식이어야 한다
-#    최종값이라 셋째 자리까지 구해 버리고(TRUNC) 둘째 자리로 4사5입. 표준 채취량은 맺지 않은 원래 양으로 계산해 같은 방식으로 맺는다
+#    최종값: 입자 샘플러 줄은 둘째 자리까지 구해 버리고(TRUNC) 첫째 자리로 4사5입(가스미터 0.1 L까지 읽음),
+#    그 밖의 줄은 셋째 자리까지 구해 버리고 둘째 자리로(0.01 L까지 읽음). 표준 채취량은 맺지 않은 원래 양으로 계산해 같은 방식으로 맺는다
 #  - 게이지압 N = 압력(mmH2O) ÷ 13.6,  표준 채취량 V = K × 273/(273+온도) × (채취한 날의 대기압 + 게이지압)/760  (온도를 안 적은 줄은 빈칸)
 #  - 분석기한 T = 채취일에서 시험검사기간(평일 수)만큼 뒤. 기간이 글자(현장측정)면 그 글자, 비면 빈칸
 #  - 일차별 시트: 그날 채취한 줄만 보이고, 시험검사기간·분석기한이 입력 시트와 같으며, 가장 이른/늦은 기한이 맞아야 한다
@@ -47,7 +48,8 @@ for row, kind in kinds.items():
     if kind == 'thc': continue
     yd = float(log['particleSamplerYd']) if kind == 'particle' else float(log['gasSamplerYd']) if kind.startswith('gas') else 1
     k = (float(rd['meterEnd']) - float(rd['meterStart'])) * yd
-    cmp(f'{r}행 채취유량', ws[f'K{r}'].value, fin(k), 1e-12)
+    dg = (2, 1) if kind == 'particle' else (3, 2)
+    cmp(f'{r}행 채취유량', ws[f'K{r}'].value, fin(k, *dg), 1e-12)
     same(f'{r}행 채취유량이 수식인지', str(wsf[f'K{r}'].value).startswith('='), True)
     # 가스 샘플러를 쓰지 않는 줄(먼지·금속·수은·VOCs 등)의 온도·압력 칸은 양식에서 회색 → 적지 않으므로 표준 채취량도 빈칸
     if not kind.startswith('gas'):
@@ -60,7 +62,7 @@ for row, kind in kinds.items():
         nval = ws[f'N{r}'].value
         if rd['pressureH2O']: cmp(f'{r}행 게이지압', nval, gauge)
         if rd['temp'] == '': same(f'{r}행 표준 채취량(온도 없음 → 빈칸)', ws[f'V{r}'].value, '')
-        else: cmp(f'{r}행 표준 채취량', ws[f'V{r}'].value, fin(k * 273 / (273 + float(rd['temp'])) * (pa + gauge) / 760), 1e-12)
+        else: cmp(f'{r}행 표준 채취량', ws[f'V{r}'].value, fin(k * 273 / (273 + float(rd['temp'])) * (pa + gauge) / 760, *dg), 1e-12)
 # 비소(입자상 32행·가스상 33행)는 한 물질: 의뢰 칸은 병합해 O 하나, 의뢰 개수에 1로 잡히고, 채취유량이 같다
 if '32' in kinds and '33' in kinds:
     same('비소 가스상 의뢰 칸(병합이라 빈칸)', ws['C33'].value, '')
