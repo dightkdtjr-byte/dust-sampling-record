@@ -13,15 +13,6 @@ def blocks(html):
         yield m.group(1), html[m.end():j]
 
 
-# 허가증 31종 대조에서 나온 인식 오류 고침 (시험기록부 사본에만)
-PATCHES = [
-    # 배출구 묶음 「#A-6∼29」(∼ U+223C)·「#A1～3」·「#A-4 ~ #A-11」: 물결표가 ~ 만 되어 뒤 번호가 잘림
-    (r"const m = t.match(/#\s*[A-Za-z]?[\-\s]?\d+(?:\s*~\s*\d+)?/);",
-     r"const m = t.match(/#\s*[A-Za-z]?[\-\s]?\d+(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]?[\-\s]?)?\d+)?/);",
-     '배출구 묶음 물결표'),
-]
-
-
 def extract(path):
     html = open(path, encoding='utf8').read()
     out, plain = [], {}
@@ -47,12 +38,6 @@ def extract(path):
     for nm in ('parsePermitPdf', 'parsePermitFromOcr', 'DEFAULT_MASTER', 'matchMaster', 'pickPeriodIndex'):
         if nm not in sgs:
             raise SystemExit(f'permit_libs: SGS 모듈에 {nm} 없음')
-    # 시험기록부에 넣는 사본에만 고침 (성적서 파일은 그대로). 못 찾으면 알리기만 하고 그대로 둠
-    for old, new, why in PATCHES:
-        if old in sgs:
-            sgs = sgs.replace(old, new)
-        else:
-            print(f'permit_libs: 고침 못 함 (원본 코드가 바뀜): {why}')
     js = lambda t: t.replace('</script', '<\\/script')
     out.append('<script>window.SGS_HTML_OCR=true;</script>')
     for b in (pdf, worker, tess, sgs):
