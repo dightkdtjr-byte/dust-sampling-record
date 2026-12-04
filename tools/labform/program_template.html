@@ -169,9 +169,25 @@
   .info-h h2 { font-size:18px; font-weight:800; margin:0; }
   .info-h p { margin:0; color:var(--soft); font-size:13px; }
   .info-h .pill { white-space:normal; max-width:100%; text-align:left; }
-  .info .fields { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  @media (max-width:960px) { .info .field.spacer { display:none; } }
-  .info .from { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 14px; margin-bottom:14px; background:var(--paper-2); border-radius:12px; }
+  .info .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
+  .info .fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+  .info .field.wide { grid-column:1 / -1; }
+  .cmp { border:1px solid var(--line); border-radius:12px; padding:12px 14px; min-width:0; }
+  .cmp-h { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin-bottom:8px; }
+  .info .cmp-h b { font-size:15px; margin:0; }
+  .cmp table { width:100%; border-collapse:collapse; font-size:13px; }
+  .cmp th, .cmp td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
+  .cmp th { font-size:12px; color:var(--soft); font-weight:700; white-space:nowrap; }
+  .cmp td.now, .cmp th.now { background:#eef5ff; font-weight:700; }
+  .cmp .ok { color:#1f7a4a; font-weight:700; } .cmp .ng { color:#b3261e; font-weight:700; } .cmp .na { color:var(--soft); }
+  .cmp .tag { display:inline-block; font-size:11px; padding:0 6px; border-radius:999px; margin-left:4px; background:#fdeccf; color:#8a5a00; }
+  .cmp .wrap { overflow-x:auto; }
+  .cmp .banner { margin:0 0 8px; padding:7px 10px; border-radius:10px; font-size:12.5px; background:#fdf1e6; color:#8a4a00; }
+  .cmp .banner.good { background:#e6f1ea; color:#1f5f43; }
+  .pick-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  .pick-row select { flex:1 1 200px; padding:8px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; }
+  @media (max-width:960px) { .info .cols { grid-template-columns:1fr; } }
+  .info .from { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; margin-bottom:10px; background:var(--paper-2); border-radius:12px; }
   .info .from b { font-size:13px; margin-right:4px; }
   .info .from.over { outline:2px dashed var(--accent, #2f6fde); outline-offset:2px; }
   .info .from select { min-width:0; max-width:100%; flex:1 1 180px; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; }
@@ -184,7 +200,6 @@
   .tabsel { padding:16px 22px; margin-top:16px; }
   .tabsel .boxes { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; }
   .tabsel label { display:inline-flex; gap:6px; align-items:center; font-size:13.5px; }
-  @media (max-width:960px) { .info .fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:999px; display:none; z-index:60; font-size:13.5px; max-width:calc(100% - 32px); text-align:center; }
   @media (max-width:960px) { .hero { grid-template-columns:1fr; padding:22px; } .item-b { grid-template-columns:1fr; } .item-b > div + div { border-left:0; border-top:1px solid var(--line); } }
   @media (max-width:560px) { .fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .hero h1 { font-size:28px; } main { padding:22px 20px 60px; } .fhead, .rules { padding:18px; } .item-h, .item-b > div { padding-left:16px; padding-right:16px; } }
@@ -247,7 +262,8 @@ const save = () => { try { localStorage.setItem(STORE, JSON.stringify(edits)); }
 // 기본정보 (의뢰기관·측정대상·날짜·허가배출기준·분석 항목): 채운 칸만 내려받는 기록부에 넣는다. 빈칸은 양식 예시 값 그대로
 const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis', 'tester', 'manager'];
 const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시각', analysis: '분석일자', tester: '담당', manager: '기술책임자' };
-const emptyInfo = () => ({ client: '', site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', tester: '', manager: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
+const DEFAULT_CLIENT = '수도권대기환경청 대기총량과';   // 의뢰기관 기본값 (고칠 수 있음, 비우면 다시 기본값)
+const emptyInfo = () => ({ client: DEFAULT_CLIENT, site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', tester: '', manager: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
 const FILE_NAMES = () => Object.keys(FILES);
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const cut = (v, n) => Array.from(String(v)).slice(0, n).join('');   // 글자 단위로 자름 (이모지 등 반쪽 글자가 남지 않게)
@@ -257,6 +273,7 @@ function cleanInfo(o) {
   const out = emptyInfo(); if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
   for (const f of IFIELDS) if (typeof o[f] === 'string' || typeof o[f] === 'number') out[f] = cut(o[f], 200);
   for (const f of ['sample', 'receipt', 'analysis']) if (out[f] && !dateOk(out[f])) out[f] = '';
+  if (String(out.client).trim() === '') out.client = DEFAULT_CLIENT;
   if (typeof o.src === 'string') out.src = cut(o.src, 200);
   const keys = new Set(DATA.map(key));
   if (o.permit && typeof o.permit === 'object') for (const [k, v] of Object.entries(o.permit)) if (keys.has(k) && (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '') out.permit[k] = cut(v, 60);
@@ -268,7 +285,7 @@ function cleanInfo(o) {
 let info = emptyInfo();
 try { info = cleanInfo(JSON.parse(localStorage.getItem(ISTORE) || '{}')); } catch (e) { info = emptyInfo(); }
 const saveInfo = () => { try { localStorage.setItem(ISTORE, JSON.stringify(info)); } catch (e) {} };
-const infoFilled = () => IFIELDS.some(f => String(info[f]).trim() !== '') || Object.keys(info.permit).length > 0 || Object.keys(info.sel).length > 0 || (info.files || []).length > 0;
+const infoFilled = () => IFIELDS.some(f => String(info[f]).trim() !== '' && !(f === 'client' && info[f] === DEFAULT_CLIENT)) || Object.keys(info.permit).length > 0 || Object.keys(info.sel).length > 0 || (info.files || []).length > 0;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // 단위·화학식 위첨자·아래첨자 (화면 표시)
@@ -596,7 +613,34 @@ function cleanPermit(p) {   // 저장·불러오기: 화면·넣기에 쓰는 �
       limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: !!(i && i.tms), needsCheck: !!(i && i.needsCheck) })) })) };
 }
 try { pm.permit = cleanPermit(JSON.parse(localStorage.getItem(PSTORE) || 'null')); if (pm.permit) pm.state = 'ready'; } catch (e) {}
+const PICKSTORE = 'labform-permit-pick-v1';
+try { const k = JSON.parse(localStorage.getItem(PICKSTORE) || 'null'); if (pm.permit && k && pm.permit.stacks.some(x => x.code === k.stack)) { pm.stack = k.stack; pm.period = Number.isInteger(k.period) && k.period < pm.permit.periods.length ? k.period : -1; } } catch (e) {}
+const savePick = () => { try { pm.permit && pm.stack ? localStorage.setItem(PICKSTORE, JSON.stringify({ stack: pm.stack, period: pm.period })) : localStorage.removeItem(PICKSTORE); } catch (e) {} };
 const savePermit = () => { try { pm.permit ? localStorage.setItem(PSTORE, JSON.stringify(pm.permit)) : localStorage.removeItem(PSTORE); } catch (e) {} };
+// 사업장명 보조 인식: 「상호(사업장)」 칸이 없는 허가증 — 표지 「- ○○ 주식회사 -」, 「업체명」·「사업장명」 칸
+function siteFromText(text) {
+  const L = String(text || '').split(/\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const ok = v => { v = String(v || '').split(/\s*(?:신청서|접수\s*번호|성\s*명|대\s*표\s*자|사업자\s*등록|소재지|전화)/)[0].replace(/^[\s:：\-–—]+|[\s\-–—]+$/g, '').trim(); return v.length >= 2 && v.length <= 60 && !/검토|결과서|허가|배출|시설|^\d|쪽|페이지/.test(v) ? v : ''; };
+  for (const l of L) { const m = l.match(/^(?:상\s*호|업\s*체\s*명|사\s*업\s*장\s*명|회\s*사\s*명)\s*(?:\(\s*사\s*업\s*장\s*(?:명\s*칭)?\s*\))?\s*[:：]?\s*(.+)$/); if (m && ok(m[1])) return ok(m[1]); }
+  for (const l of L) { const m = l.match(/^[-–—]\s*(.+?)\s*[-–—]$/); if (m && ok(m[1]) && /주식회사|\(주\)|㈜|유한|공사|발전|산업|화학|에너지|파워|[가-힣]{2,}/.test(m[1])) return ok(m[1]); }
+  return '';
+}
+async function pdfCoverText(buf) {   // 앞 두 쪽 글 (줄 나눔 유지)
+  const doc = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise; let out = '';
+  for (let p = 1; p <= Math.min(2, doc.numPages); p++) { const tc = await (await doc.getPage(p)).getTextContent(); out += tc.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('') + '\n'; }
+  return out;
+}
+async function siteFromScan(buf, say) {   // 앞 세 쪽 중 글이 거의 없는(스캔) 쪽을 글자 인식해 「상호」 칸 찾기
+  const doc = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
+  for (let p = 1; p <= Math.min(3, doc.numPages); p++) {
+    const page = await doc.getPage(p), tc = await page.getTextContent();
+    if (tc.items.map(i => i.str).join('').replace(/\s/g, '').length > 80) continue;
+    say(`사업장명 찾는 중: ${p}쪽 글자 인식 (수십 초)`);
+    const r = await PermitOCR.ocrCanvas(await PermitOCR.renderPdfPage(page, 3)), v = siteFromText(r && r.text);
+    if (v) return v;
+  }
+  return '';
+}
 async function readPermit(files) {
   const list = Array.from(files || []).filter(Boolean); if (!list.length) return;
   if (!HAS_PARSER()) { toast('이 판에는 허가증 인식이 들어 있지 않음 (직접 입력)'); return; }
@@ -609,19 +653,22 @@ async function readPermit(files) {
     const master = SGS.DEFAULT_MASTER; let permit;
     const pdf = list.find(isPdf);
     if (pdf) {
-      const buf = new Uint8Array(await pdf.arrayBuffer());
+      const buf = new Uint8Array(await pdf.arrayBuffer()), keep = buf.slice(0);   // pdf.js가 넘겨받은 버퍼는 비워지므로 사본
       permit = await SGS.parsePermitPdf(pdfjsLib, buf, master, (p, n, mode) => say(mode === 'ocr' ? `스캔 PDF 글자 인식 중 ${p}쪽 (쪽마다 수십 초)` : `허가증 읽는 중 ${p}/${n}쪽`),
         { ocrPage: async page => PermitOCR.ocrCanvas(await PermitOCR.renderPdfPage(page, 5.5)) });
       permit.fileName = pdf.name;
+      if (!String(permit.site || '').trim()) try { permit.site = siteFromText(await pdfCoverText(keep)); } catch (e) {}
+      if (!String(permit.site || '').trim()) try { permit.site = await siteFromScan(keep, say); } catch (e) { console.warn(e); }
     } else {
       const res = [];
       for (let i = 0; i < list.length; i++) { say(`사진 글자 인식 중 ${i + 1}/${list.length} (장마다 수십 초)`); res.push(await PermitOCR.ocrCanvas(await PermitOCR.imageToCanvas(list[i]))); }
       permit = SGS.parsePermitFromOcr(res, master); permit.fileName = list.map(f => f.name).join(', '); permit.ocr = true;
+      if (!String(permit.site || '').trim()) permit.site = siteFromText(res.map(r => r && r.text || '').join('\n'));
     }
     const c = cleanPermit(permit);
     if (!c || !c.stacks.length) { pm.state = pm.permit ? 'ready' : 'idle'; toast('허가배출기준 표를 찾지 못함 (직접 입력)'); if (!route()) render(); return; }
-    pm.permit = c; pm.stack = c.stacks.length === 1 ? c.stacks[0].code : ''; pm.period = -1; pm.state = 'ready'; savePermit();
-    toast(`허가증 읽음: 배출구 ${c.stacks.length}개`);
+    pm.permit = c; pm.stack = c.stacks.length === 1 ? c.stacks[0].code : ''; pm.period = -1; pm.state = 'ready'; savePermit(); savePick();
+    toast(`허가증 읽음: 배출구 ${c.stacks.length}개`); if (!route()) render(); openPick(); return;
   } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; toast('허가증을 읽지 못함: ' + (err && err.message || err)); }
   if (!route()) render();
 }
@@ -645,7 +692,7 @@ const NAME_IX = (() => { const m = {}; for (const it of new Set(DATA.map(r => r.
 function itemOf(pi) { const it = pi.masterId && MID[pi.masterId]; if (it) return it; const n = normName(pi.name || pi.rawName); return NAME_IX[n] || NAME_IX[n.replace(/화합물$/, '')] || null; }
 // 단위: 허가증 단위가 기록부 단위와 다르면 같은 계열(질량농도·부피비) 안에서만 바꾼다
 const UNIT_F = { 'mg/sm3': ['m', 1e6], 'μg/sm3': ['m', 1e3], 'ng/sm3': ['m', 1], 'ppm': ['v', 1e3], 'ppb': ['v', 1] };
-const unitNorm = u => String(u ?? '').trim().toLowerCase().replace(/³/g, '3').replace(/㎥/g, 'm3').replace(/^[uµ]g/, 'μg').replace(/\s/g, '');
+const unitNorm = u => String(u ?? '').trim().toLowerCase().replace(/³/g, '3').replace(/㎥/g, 'm3').replace(/^[uµ]g/, 'μg').replace(/\s/g, '').replace(/^(m|μ|n)g\/n?m3$/, '$1g/sm3');   // 허가증 mg/㎥·mg/Nm³ = 표준상태 mg/Sm³
 function limitFor(text, fromUnit, toUnit) {   // 돌려줌: { v } 또는 { skip: 까닭 }
   let t = String(text ?? '').trim().replace(/\(\s*(\d+(?:\.\d+)?)\s*%\s*\)/, '($1)');
   if (t === '' || /^[-–—]$/.test(t)) return { skip: '' };
@@ -662,7 +709,9 @@ function limitFor(text, fromUnit, toUnit) {   // 돌려줌: { v } 또는 { skip:
 function importFrom(permit, stack, period) {
   const notes = [], next = cleanInfo(info);   // 날짜·의뢰기관·담당 등 허가증에 없는 칸은 그대로 둠
   next.permit = {}; next.sel = {}; next.files = []; next.notes = [];
-  next.site = String(permit.site || ''); next.stack = String(stack.code || '');
+  const siteOk = String(permit.site || '').trim() !== '', stackOk = /\d/.test(String(stack.code || '')) && !/미확인/.test(stack.code);
+  if (siteOk) next.site = String(permit.site); else notes.push('사업장명을 허가증에서 못 읽음: 「사업장명」 칸에 직접 입력' + (next.site ? ` (지금 값 「${next.site}」 그대로 둠)` : ''));
+  if (stackOk) next.stack = String(stack.code); else notes.push('배출구 번호를 허가증에서 못 읽음: 「배출구」 칸에 직접 입력' + (next.stack ? ` (지금 값 「${next.stack}」 그대로 둠)` : ''));
   const pidx = period >= 0 ? period : pickPeriod(permit.periods, next.sample);
   const src = (stack.items || []).filter(i => !i.tms);   // 연속측정(TMS) 물질은 뺌
   const none = [];
@@ -690,34 +739,79 @@ function infoActs() { const pf = permitFiles();
 function dateNote() { const w = []; if (info.sample && info.receipt && info.receipt < info.sample) w.push('시료인수일이 채취일보다 앞섬'); if (info.analysis && (info.receipt || info.sample) && info.analysis < (info.receipt || info.sample)) w.push('분석일자가 인수일보다 앞섬');
   return w.length ? `<span class="note" style="margin:0">${w.join(' · ')}</span>` : ''; }
 function infoPanel() {
-  const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
-  const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack), many = P && P.periods.length > 1;
-  const pick = P ? `<span class="hint">${esc(P.site || '사업장명 못 읽음')}${P.permitNo ? ` · 제${esc(String(P.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}${P.ocr ? ' · 사진 인식' : ''}</span>
-      <select id="pmStack" aria-label="배출구">${opt('', '배출구 선택', !S)}${P.stacks.map(x => opt(x.code, `${x.code || '번호 없음'} (${x.items.filter(i => !i.tms).length}물질)`, S && x.code === S.code)).join('')}</select>
-      ${many ? `<select id="pmPeriod" aria-label="기준 시기">${opt('-1', '기준 시기: 채취일로 자동', pm.period < 0)}${P.periods.map((q, i) => opt(String(i), q.label || `${i + 1}번째 기준`, pm.period === i)).join('')}</select>` : ''}
-      <button class="btn sm fill" id="pmApply" ${S ? '' : 'disabled'}>넣기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : '';
-  const from = `<div class="from" id="pmDrop"><b>허가증 넣기</b>${HAS_PARSER() ? `<button class="btn sm" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}>PDF·사진 고르기</button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>
-      <span class="hint" id="pmMsg">${pm.state === 'reading' ? esc(pm.msg) : P ? '' : '허가증(검토 결과서) PDF 또는 사진을 고르거나 여기로 끌어 놓기. 사업장명·배출구·허가배출기준·분석 항목을 채움'}</span>${pm.state === 'reading' ? '' : pick}`
-    : '<span class="hint">이 판에는 허가증 인식이 없음. 아래 칸에 직접 입력</span>'}</div>`;
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis'].includes(f) && info[f] && !dateOk(info[f]));
-  const fld = (f, type, extra, hint) => `<div class="field"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(itemLabel(r, cur(r)))}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
   return `<section class="panel info" id="infoPanel">
     <div class="info-h"><h2>기본정보</h2><p>채운 칸만 내려받는 기록부에 들어갑니다. 빈칸은 양식 예시 값 그대로.</p><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
-    ${from}
-    <div class="fields">
-      ${fld('client', 'text')}${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}${fld('sample', 'date')}
-      ${fld('receipt', 'date', '', '비면 채취일과 같은 날')}${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="예: 17"', '0~23시, 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
-      <div class="field spacer" aria-hidden="true"></div>
-      ${fld('tester', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}
+    <div class="cols">
+      <div>
+        <div class="fields">
+          ${fld('client', 'text', '', '기본값: 수도권대기환경청 대기총량과 (고칠 수 있음)', 'wide')}
+          ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
+          ${fld('sample', 'date')}${fld('receipt', 'date', '', '비면 채취일과 같은 날')}
+          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="예: 17"', '0~23시, 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
+          ${fld('tester', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}
+        </div>
+        <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
+        ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
+        ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
+      </div>
+      ${comparePanel()}
     </div>
-    <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
-    ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
-    ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
     <div class="acts">${infoActs()}</div>
   </section>`;
 }
+// 허가물질 대조 (오른쪽): 허가증 배출기준 ↔ 기록부에 넣은 값
+const pmPidx = () => { const P = pm.permit; return !P ? 0 : pm.period >= 0 ? pm.period : pickPeriod(P.periods, info.sample); };
+function compareRows(S, pidx) {
+  return (S.items || []).map(pi => {
+    const it = itemOf(pi), rows = it ? DATA.filter(r => r.item === it && permitInfo(r) && !permitInfo(r).formula) : [];
+    const lim = Array.isArray(pi.limits) ? pi.limits[pidx] ?? '' : '';
+    let st = 'na', txt = '기록부 없음', got = '';
+    if (pi.tms) txt = 'TMS (넣지 않음)';
+    else if (rows.length) {
+      const vals = [...new Set(rows.map(r => String(info.permit[key(r)] ?? '').trim()))];
+      const want = [...new Set(rows.map(r => { const L = limitFor(lim, pi.unit, cur(r).unit); return L.v !== undefined ? String(L.v).trim() : ''; }))];
+      got = vals.filter(Boolean).join(' / ') + (rows[0] ? ` ${unitShow(cur(rows[0]).unit)}` : '');
+      if (vals.every(v => v === '')) { st = String(lim).trim() ? 'ng' : 'na'; txt = String(lim).trim() ? '비어 있음' : '기준 없음'; got = ''; }
+      else if (vals.length === 1 && want.length === 1 && vals[0].replace(/\s/g, '') === want[0].replace(/\s/g, '')) { st = 'ok'; txt = '✓ 같음'; }
+      else { st = 'ng'; txt = '⚠ 다름'; }
+    }
+    return { pi, it, st, txt, got };
+  });
+}
+function comparePanel() {
+  const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack);
+  const head = `<div class="cmp-h"><b>허가물질 대조</b><span class="grow"></span>${HAS_PARSER() ? `<button class="btn sm" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}>허가증 PDF·사진 고르기</button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>` : ''}${P ? `<button class="btn sm fill" id="pmChoose">배출구 고르기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : ''}</div>`;
+  const msg = pm.state === 'reading' ? esc(pm.msg) : !HAS_PARSER() ? '이 판에는 허가증 인식이 없음. 왼쪽 칸에 직접 입력'
+    : !P ? '허가증(검토 결과서) PDF 또는 사진을 고르거나 여기로 끌어 놓기. 배출구를 고르면 사업장명·배출구·허가배출기준·분석 항목을 채우고, 여기서 기록부 값과 맞는지 봅니다.'
+    : `${P.site ? esc(P.site) : '<span class="ng">사업장명 못 읽음 (왼쪽 칸에 직접 입력)</span>'}${P.permitNo ? ` · 제${esc(String(P.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}${P.ocr ? ' · 사진 인식' : ''} · 배출구 ${P.stacks.length}개${S ? '' : ' · 「배출구 고르기」로 고르세요'}`;
+  let body = '';
+  if (P && S && pm.state !== 'reading') {
+    const pidx = pmPidx(), rows = compareRows(S, pidx), per = P.periods.length ? P.periods : [{ label: '허가배출기준' }];
+    const ng = rows.filter(x => x.st === 'ng').length, chk = rows.filter(x => x.pi.needsCheck).length, none = rows.filter(x => !x.pi.tms && !x.it).length;
+    const warn = [ng ? `기록부 값이 다르거나 빈 물질 ${ng}개` : '', chk ? `인식 확인 필요 ${chk}개 (허가증 원본과 대조)` : '', none ? `기록부 없는 물질 ${none}개` : ''].filter(Boolean);
+    body = `<p class="banner ${warn.length ? '' : 'good'}">${warn.length ? warn.join(' · ') : `${S.code} 배출기준이 기록부 값과 모두 같음`}</p>
+    <div class="wrap"><table><thead><tr><th>허가증 물질 (${esc(S.code || '번호 없음')})</th><th>단위</th>${per.map((q, i) => `<th class="${i === pidx ? 'now' : ''}">${esc(q.label || `${i + 1}번째`)}${i === pidx ? ' (적용)' : ''}</th>`).join('')}<th>기록부</th></tr></thead>
+    <tbody>${rows.map(x => `<tr><td>${esc(x.pi.name || x.pi.rawName || '?')}${x.pi.tms ? '<span class="tag">TMS</span>' : ''}${x.pi.needsCheck ? '<span class="tag">확인 필요</span>' : ''}</td><td>${esc(unitShow(x.pi.unit || ''))}</td>${per.map((q, i) => `<td class="${i === pidx ? 'now' : ''}">${esc((x.pi.limits || [])[i] ?? '')}</td>`).join('')}<td>${x.got ? esc(x.got) + '<br>' : ''}<span class="${x.st}">${x.txt}</span></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  return `<div class="cmp from" id="pmDrop" style="display:block">${head}<span class="hint" id="pmMsg">${msg}</span>${body}</div>`;
+}
+// 배출구·기준 시기 고르기 (새 창)
+function pickBody() {
+  const P = pm.permit; if (!P) return '<div class="empty">허가증 없음</div>';
+  const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
+  const S = P.stacks.find(x => x.code === pm.stack), many = P.periods.length > 1, pidx = pmPidx();
+  const prev = S ? `<div class="cmp"><div class="wrap"><table><thead><tr><th>물질</th><th>단위</th>${(many ? P.periods : [{ label: '허가배출기준' }]).map((q, i) => `<th class="${i === pidx ? 'now' : ''}">${esc(q.label || `${i + 1}번째`)}</th>`).join('')}</tr></thead><tbody>${S.items.map(i => `<tr><td>${esc(i.name || i.rawName)}${i.tms ? '<span class="tag">TMS</span>' : ''}${i.needsCheck ? '<span class="tag">확인 필요</span>' : ''}</td><td>${esc(unitShow(i.unit || ''))}</td>${(many ? P.periods : [0]).map((q, k) => `<td class="${k === pidx ? 'now' : ''}">${esc((i.limits || [])[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>` : '<p class="hint">배출구를 고르면 물질과 허가배출기준이 여기에 보입니다.</p>';
+  return `<p class="hint" style="margin:0 0 10px">${esc(P.site || '')}${P.fileName ? ` · ${esc(P.fileName)}` : ''}</p>
+    <div class="pick-row"><select id="pmStack" aria-label="배출구">${opt('', '배출구 선택', !S)}${P.stacks.map(x => opt(x.code, `${x.code || '번호 없음'} (${x.items.filter(i => !i.tms).length}물질)`, S && x.code === S.code)).join('')}</select>
+    ${many ? `<select id="pmPeriod" aria-label="기준 시기">${opt('-1', '기준 시기: 채취일로 자동', pm.period < 0)}${P.periods.map((q, i) => opt(String(i), q.label || `${i + 1}번째 기준`, pm.period === i)).join('')}</select>` : ''}
+    <button class="btn fill" id="pmApply" ${S ? '' : 'disabled'}>이 배출구로 넣기</button></div>${prev}`;
+}
+function openPick() { if (!pm.permit) return; $('#modalTitle').textContent = '배출구 고르기'; $('#modalBody').innerHTML = pickBody(); $('#modal').classList.add('open'); const el = $('#pmStack'); if (el) el.focus(); }
+const pickOpen = () => $('#modal').classList.contains('open') && !!$('#modalBody #pmStack');
 // 원문 그림
 const RULE_KINDS = ['calc', 'nd', 'lt', 'unit', 'sig', 'ratio'];
 function evidence(c, kind) {
@@ -732,7 +826,7 @@ function showEvidence(heading, list) {
   $('#modalBody').innerHTML = list.map(x => `<figure><figcaption><b>${esc(cap(x))}</b><span>ES ${esc(x.code || '')} · ${x.page}쪽</span></figcaption><img alt="${esc(cap(x))} 원문" src="data:image/jpeg;base64,${EV.img[x.img]}"></figure>`).join('') || '<div class="empty">원문 그림 없음</div>';
   $('#modal').classList.add('open'); $('#modalClose').focus();
 }
-function closeModal() { $('#modal').classList.remove('open'); }
+function closeModal() { $('#modal').classList.remove('open'); $('#modalBody').innerHTML = ''; }
 
 // 입력
 document.addEventListener('compositionend', e => { if (e.target.matches && e.target.matches('#q, [data-f], [data-try], [data-i], [data-b]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -770,8 +864,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'pmStack') { pm.stack = t.value; render(); return; }
-  if (t.id === 'pmPeriod') { pm.period = Number(t.value); return; }
+  if (t.id === 'pmStack') { pm.stack = t.value; savePick(); $('#modalBody').innerHTML = pickBody(); const el = $('#pmStack'); if (el) el.focus(); return; }
+  if (t.id === 'pmPeriod') { pm.period = Number(t.value); savePick(); $('#modalBody').innerHTML = pickBody(); return; }
   if (t.id === 'pmFile') { const fs = Array.from(t.files || []); t.value = ''; readPermit(fs); return; }
   if (t.dataset && t.dataset.tab) {
     const box = t.closest('[data-tabs]'), f = box.dataset.tabs;
@@ -781,7 +875,7 @@ document.addEventListener('change', e => {
 function applyPick() {
   const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack); if (!S) return;
   if (infoFilled() && !confirm('지금 기본정보를 이 허가증 내용으로 바꿀까요? (채취일·인수일·분석일자·의뢰기관·담당·기술책임자는 그대로)')) return;
-  info = cleanInfo(importFrom(P, S, pm.period)); saveInfo(); render();
+  info = cleanInfo(importFrom(P, S, pm.period)); saveInfo(); if (pickOpen()) closeModal(); render();
   toast(`허가배출기준 ${Object.keys(info.permit).length}항목 · 기록부 ${permitFiles().length}종`);
 }
 function openFile(f) { location.hash = '#f=' + encodeURIComponent(f); }
@@ -798,8 +892,9 @@ document.addEventListener('click', e => {
   if (t.id === 'btnAll') { downloadAll(t); return; }
   if (t.id === 'btnPermitZip') { downloadAll(t, permitFiles()); return; }
   if (t.id === 'pmApply') { applyPick(); return; }
+  if (t.id === 'pmChoose') { openPick(); return; }
   if (t.id === 'pmPick') { $('#pmFile').click(); return; }
-  if (t.id === 'pmForget') { pm.permit = null; pm.stack = ''; pm.period = -1; pm.state = 'idle'; savePermit(); render(); return; }
+  if (t.id === 'pmForget') { pm.permit = null; pm.stack = ''; pm.period = -1; pm.state = 'idle'; savePermit(); savePick(); render(); return; }
   if (t.id === 'btnInfoClear') { if (!confirm('기본정보(허가배출기준·분석 항목 포함)를 모두 지울까요?')) return; info = emptyInfo(); saveInfo(); if (view.flt === 'permit') view.flt = 'all'; render(); toast('기본정보 지움'); return; }
   if (t.dataset.tabReset) { delete info.sel[t.dataset.tabReset]; saveInfo(); render(); return; }
   if (t.matches('article.card')) openFile(t.dataset.file);

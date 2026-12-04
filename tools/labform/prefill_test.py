@@ -241,7 +241,7 @@ chk('B 쉼표 숫자', P(B, '총탄화수소.xlsx', 2) == '1,000'); chk('B 해�
 chk('B 분석 항목', B['sel'] == {'시험기록부_중금속.xlsm': ['5', '3'], '시험기록부_VOCs.xlsm': ['2', '13']})
 chk('B 날짜', (B['sample'], B['receipt'], B['analysis']) == ('2026-11-20', '2026-11-21', '2026-11-23'))
 chk('B 기록부 없는 물질 알림', any('악취' in n for n in B['notes'])); chk('B 기록부 11종', len(J['permitFiles']) == 11)
-chk('C 허가증만: 날짜 빈칸·마지막 기간', C['sample'] == '' and P(C, '먼지.xlsx', 2) == '8(12)' and C['client'] == '')
+chk('C 허가증만: 날짜 빈칸·마지막 기간', C['sample'] == '' and P(C, '먼지.xlsx', 2) == '8(12)' and C['client'] == '수도권대기환경청 대기총량과')
 # 엑셀 쪽
 da, na = unpack('a.zip'); check('A', da, na, J['A'], list(MAP))
 db, nb = unpack('b.zip'); check('B', db, nb, B, J['permitFiles'])

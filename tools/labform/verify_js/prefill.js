@@ -47,7 +47,7 @@ const PDF_HTML = `<!doctype html><meta charset="utf-8"><style>body{font-size:11p
   out.E = await page.evaluate(() => ({ stacks: pm.permit.stacks.map(s => [s.code, s.items.map(i => i.masterId + '=' + i.limits.join('/'))]), stored: !!localStorage.getItem('labform-permit-v1') }));
   await page.reload(); await page.waitForSelector('#infoPanel');
   out.E.reloaded = await page.evaluate(() => pm.permit && pm.permit.stacks.length);
-  await page.selectOption('#pmStack', '#C07'); await page.click('#pmApply');
+  await page.click('#pmChoose'); await page.selectOption('#pmStack', '#C07'); await page.click('#pmApply');
   out.E.info = await page.evaluate(() => JSON.parse(JSON.stringify(info)));
   await page.click('#pmForget'); await page.click('#btnInfoClear');
   out.E.forgot = await page.evaluate(() => !localStorage.getItem('labform-permit-v1') && !document.querySelector('#pmStack'));
@@ -81,22 +81,22 @@ const PDF_HTML = `<!doctype html><meta charset="utf-8"><style>body{font-size:11p
   out.homeKeeps = await page.evaluate(() => document.querySelector('#infoPanel [data-i="site"]').value);
   out.names.a = await names(); await dl('#btnAll', 'a.zip');
   // B. 허가증에서 읽은 내용 넣기 (인식 결과를 바로 넣어 기준 변환·맞춤을 확인)
-  const usePermit = P => page.evaluate(P => { pm.permit = cleanPermit(P); pm.stack = ''; pm.period = -1; pm.state = 'ready'; render(); }, P);
+  const usePermit = P => page.evaluate(P => { pm.permit = cleanPermit(P); pm.stack = ''; pm.period = -1; pm.state = 'ready'; render(); openPick(); }, P);
   await usePermit(EVIL); await page.waitForSelector('#pmStack'); await page.hover('#pmStack');
   await page.selectOption('#pmStack', { index: 1 }); await page.waitForTimeout(200); await page.hover('#pmApply');
   out.xss = await page.evaluate(() => window.__xss || 0);
   await usePermit(PERMIT);
   out.permitLabel = await page.$eval('#pmDrop', el => el.textContent);
   // C. 허가증만 (기본정보 비운 뒤): 채취일이 없으면 오늘 기준 → 마지막 기간
-  await page.click('#btnInfoClear');
-  await page.selectOption('#pmStack', '#A1'); await page.click('#pmApply'); await page.waitForFunction(() => info.site === '(주)가나다');
+  await page.click('#modalClose'); await page.click('#btnInfoClear');
+  await page.click('#pmChoose'); await page.selectOption('#pmStack', '#A1'); await page.click('#pmApply'); await page.waitForFunction(() => info.site === '(주)가나다');
   out.C = await page.evaluate(() => JSON.parse(JSON.stringify(info)));
   // B. 날짜·의뢰기관을 먼저 넣고 허가증 넣기: 그 칸들은 그대로
   const BI = { client: '시험용 의뢰기관 $1 & <과>', sample: '2026-11-20', receipt: '2026-11-21', hour: '9', analysis: '2026-11-23' };
   for (const [k, v] of Object.entries(BI)) await page.fill(`#infoPanel [data-i="${k}"]`, v);
-  await page.selectOption('#pmPeriod', '0'); await page.click('#pmApply'); await page.waitForTimeout(200);
+  await page.click('#pmChoose'); await page.selectOption('#pmPeriod', '0'); await page.click('#pmApply'); await page.waitForTimeout(200);
   out.P0 = await page.evaluate(() => JSON.parse(JSON.stringify(info)));
-  await page.selectOption('#pmPeriod', '-1'); await page.click('#pmApply'); await page.waitForTimeout(200);
+  await page.click('#pmChoose'); await page.selectOption('#pmPeriod', '-1'); await page.click('#pmApply'); await page.waitForTimeout(200);
   out.B = await page.evaluate(() => JSON.parse(JSON.stringify(info)));
   out.permitFiles = await page.evaluate(() => permitFiles());
   out.dbAfter = await page.evaluate(async () => indexedDB.databases ? (await indexedDB.databases()).map(d => d.name) : []);
