@@ -81,11 +81,25 @@ for f, rs in sorted(by.items()):
             b.finish(os.path.join(work, f'{stem}__{k}__{tag}{ext}'))
         cases.append((f, k, results))
 print('경우', len(cases), '파일 만들기 끝', flush=True)
-subprocess.run(['bash', os.path.join(HERE, 'lo.sh'), work], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# 한 번에 다시 계산하는 시간이 280초로 묶여 있어 24개씩 나눠서
+allf = sorted(x for x in os.listdir(work) if re.search(r'\.xls[xm]$', x))
+os.makedirs(os.path.join(work, 'lo'), exist_ok=True)
+for i in range(0, len(allf), 24):
+    chunk = os.path.join(out, f'chunk{i // 24:03d}'); shutil.rmtree(chunk, ignore_errors=True); os.makedirs(chunk)
+    for x in allf[i:i + 24]:
+        shutil.copy(os.path.join(work, x), chunk)
+    subprocess.run(['bash', os.path.join(HERE, 'lo.sh'), chunk], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for x in os.listdir(os.path.join(chunk, 'lo')) if os.path.isdir(os.path.join(chunk, 'lo')) else []:
+        shutil.move(os.path.join(chunk, 'lo', x), os.path.join(work, 'lo', x))
+    shutil.rmtree(chunk, ignore_errors=True)
+    print('다시 계산', min(i + 24, len(allf)), '/', len(allf), flush=True)
 
 ok = bad = 0; fails = []
+miss = 0
 for f, k, results in cases:
     stem = os.path.splitext(f)[0]
+    if not all(os.path.exists(os.path.join(work, 'lo', f'{stem}__{k}__{t}.xlsx')) for t in ('old', 'new')):
+        miss += 1; print('다시 계산 못 함:', f, k); continue
     a = openpyxl.load_workbook(os.path.join(work, 'lo', f'{stem}__{k}__old.xlsx'), data_only=True)
     b = openpyxl.load_workbook(os.path.join(work, 'lo', f'{stem}__{k}__new.xlsx'), data_only=True)
     src_new = openpyxl.load_workbook(os.path.join(new_dir, f), keep_vba=f.endswith('m'))
@@ -106,4 +120,4 @@ for f, k, results in cases:
     print(f'{f} 경우{k}: ' + ' | '.join(f'{ref}={v!r}' for sh, ref, v in res_vals[:3]), flush=True)
 for x in fails[:30]:
     print('다름:', x)
-print(f'수식 줄이기 전후 같은 값 시험: 칸 {ok + bad}개 중 같음 {ok}, 다름 {bad}')
+print(f'수식 줄이기 전후 같은 값 시험: 경우 {len(cases) - miss}개, 칸 {ok + bad}개 중 같음 {ok}, 다름 {bad}' + (f', 계산 못 한 경우 {miss}' if miss else ''))
