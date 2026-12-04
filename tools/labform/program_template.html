@@ -906,14 +906,18 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
     for (const g of ['tester', 'manager']) if (String(info[g]).trim() && c[g] && !c[g].formula) put(sh, c[g].cell, SIGN(info[g]), true);
   }
   for (const r of DATA.filter(x => x.file === name)) {
-    const pi = permitInfo(r), v = info.permit[key(r)];
-    if (!pi || pi.formula || v === undefined || String(v).trim() === '') continue;
-    const t = String(v).trim(), plain = /^\d+(?:\.\d+)?$/.test(t), dec = (t.split('.')[1] || '').length;
-    // 칸 숫자 서식보다 소수 자리가 많으면 글자로 (서식대로 반올림돼 인쇄되지 않게. 결과 수식은 글자 기준도 읽음)
-    const asNum = plain && (pi.dec === null || pi.dec === undefined || dec <= pi.dec);
-    put(pi.sheet, pi.cell, asNum ? Number(t) : t.replace(/\s*\(\s*/, '(').replace(/\s*\)$/, ')'), !asNum);
+    const pi = permitInfo(r), v = permitCellVal(pi, info.permit[key(r)]);
+    if (!pi || pi.formula || !v) continue;   // 중금속·VOCs는 첫 장 입력 표 칸 (물질 시트가 가져감)
+    put(pi.sheet, pi.cell, v[0], v[1]);
   }
   return out;
+}
+function permitCellVal(pi, v) {   // 허가배출기준 → [칸 값, 글자로?]. 빈 값이면 null
+  if (!pi || v === undefined || v === null || String(v).trim() === '') return null;
+  const t = String(v).trim(), plain = /^\d+(?:\.\d+)?$/.test(t), dec = (t.split('.')[1] || '').length;
+  // 칸 숫자 서식보다 소수 자리가 많으면 글자로 (서식대로 반올림돼 인쇄되지 않게. 결과 수식은 글자 기준도 읽음)
+  const asNum = plain && (pi.dec === null || pi.dec === undefined || dec <= pi.dec);
+  return [asNum ? Number(t) : t.replace(/\s*\(\s*/, '(').replace(/\s*\)$/, ')'), !asNum];
 }
 function setTab(xml, rgb) {   // 시트 탭색 넣기(rgb)·빼기(null). sheetPr은 worksheet의 첫 요소, tabColor는 sheetPr의 첫 요소
   xml = xml.replace(/<tabColor\b[^>]*\/>/, '');

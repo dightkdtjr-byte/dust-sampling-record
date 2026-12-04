@@ -98,7 +98,12 @@ def build(golden, rows):
             if not pc:
                 continue
             c = ws[pc]
-            permit[str(r['row'])] = {'sheet': r['sheet'], 'cell': c.coordinate, 'formula': _isf(c.value)}
+            e = {'sheet': r['sheet'], 'cell': c.coordinate, 'formula': _isf(c.value)}
+            # 중금속·VOCs: 물질 시트 칸 =IF('첫 장'!V7="","",'첫 장'!V7) → 첫 장 입력 표 칸에 씀 (summary_permit.py)
+            m = re.fullmatch(r"=IF\\('([^']+)'!([A-Z]+\\d+)="","",'\\1'!\\2\\)", str(c.value)) if e['formula'] else None
+            if m:
+                e = {'sheet': m.group(1), 'cell': m.group(2), 'formula': False, 'via': r['sheet']}
+            permit[str(r['row'])] = e
         tabs = None
         subs = [r for r in by.get(f, []) if len({x['sheet'] for x in by[f]}) > 1 and not r.get('linked')]
         first = wb.worksheets[0]

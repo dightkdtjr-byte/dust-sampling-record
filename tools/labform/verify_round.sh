@@ -13,6 +13,7 @@ python3 -I apply_master.py $W/out $W/golden $W/master.json > $W/apply.log 2>&1; 
 python3 -I wrap_blank_errors.py $W/golden > $W/wrapblank.log 2>&1; log "2-1 빈 양식 오류 막기: $(tail -1 $W/wrapblank.log)"
 python3 -I anonymize.py $W/golden > $W/anon.log 2>&1; log "2-2 $(tail -1 $W/anon.log)"
 python3 -I rawfind.py $W/golden > $W/rawfind.log 2>&1; log "2-3 기기 자료 이름·머리글로 찾기: $(grep -c '찾게 바꿈' $W/rawfind.log)개 파일 $(grep -c Traceback $W/rawfind.log | sed 's/^0$//;s/^[1-9].*/!! 오류/')"
+python3 -I summary_permit.py $W/golden > $W/sumpermit.log 2>&1; log "2-4 중금속·VOCs 허가배출기준 첫 장에서: $(grep -c '←' $W/sumpermit.log)/2 $(grep -c Traceback $W/sumpermit.log | sed 's/^0$//;s/^[1-9].*/!! 오류/')"
 python3 -I check_master.py $W/master.json > $W/check.log 2>&1; log "3 원문 대조: $(grep '판정 합계' $W/check.log)"
 python3 -I evidence.py work/ref_zip $W/master_checked.json $W/evidence.json > $W/evidence.log 2>&1
 python3 -I build_program.py $W/golden $W/master_checked.json $S/npm/package/dist/jszip.min.js "$W/시험기록부.html" $W/evidence.json > $W/build.log 2>&1; log "4 프로그램: $(tail -1 $W/build.log)"
