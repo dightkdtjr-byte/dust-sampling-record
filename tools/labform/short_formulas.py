@@ -341,9 +341,33 @@ def build(path, rows):
                 b.setv(sh, f'{L}{row0 + 1 + off + i}', f'{CIRCLED[i] if i < len(CIRCLED) else i + 1} {label(h_full(h, helpers), judge_col, final_col)}')
                 b.setf(sh, f'{V}{row0 + 1 + off + i}', expr)
             b.setf(sh, ref, sub(new))
+            hide_errors(b, sh, f'{V}{row0 + 1}:{V}{row0 + n}')
             report.append(f'{sh}!{ref} {len(f)}자 → {len(sub(new))}자 (중간 칸 {n}개, {L}{row0}:{V}{row0 + n})')
     b.finish(path)
     return report
+
+
+def hide_errors(b, sheet, rng):
+    """중간 칸이 오류면 글자를 흰색으로 (값은 그대로: 결과 칸이 그 값을 쓰지 않는 경우라 화면에서만 감춤)"""
+    st = b.text('xl/styles.xml')
+    dxf = '<dxf><font><color rgb="FFFFFFFF"/></font></dxf>'
+    m = re.search(r'<dxfs count="(\d+)">(.*?)</dxfs>', st, re.S)
+    if m:
+        idx = int(m.group(1)); st = st.replace(m.group(0), f'<dxfs count="{idx + 1}">{m.group(2)}{dxf}</dxfs>', 1)
+    else:
+        idx = 0
+        st = re.sub(r'<dxfs count="0"\s*/>', '', st)
+        st = st.replace('</cellStyles>', f'</cellStyles><dxfs count="1">{dxf}</dxfs>', 1)
+    b.put('xl/styles.xml', st)
+    x = b.sx(sheet)
+    pr = max([int(p_) for p_ in re.findall(r'priority="(\d+)"', x)] + [0]) + 1
+    cf = f'<conditionalFormatting sqref="{rng}"><cfRule type="expression" dxfId="{idx}" priority="{pr}"><formula>ISERROR({rng.split(":")[0]})</formula></cfRule></conditionalFormatting>'
+    for tag in ('<dataValidations', '<hyperlinks', '<printOptions', '<pageMargins', '<pageSetup', '<headerFooter', '<drawing', '<legacyDrawing', '<tableParts', '<extLst', '</worksheet>'):
+        i = x.find(tag)
+        if i >= 0:
+            x = x[:i] + cf + x[i:]
+            break
+    b.setsx(sheet, x)
 
 
 PASTE = {'CS2': 'S', '이황화메틸': 'Q', 'VOCs': 'S'}   # 기록부 시트 안 기기 자료 붙이는 칸 끝 열 (rawfind.py와 같음)

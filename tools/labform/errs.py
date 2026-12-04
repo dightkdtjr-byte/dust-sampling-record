@@ -7,7 +7,16 @@ def intended_na(lo_file):
     if not src:
         return set()
     w = openpyxl.load_workbook(src)
-    return {(ws.title, c.coordinate) for ws in w.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str) and 'NA()' in c.value}
+    out = {(ws.title, c.coordinate) for ws in w.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str) and 'NA()' in c.value}
+    # 결과 칸 중간 계산 칸 (short_formulas.py): 결과 칸이 쓰지 않는 쪽 값은 오류일 수 있음 (화면에선 흰 글자로 감춤)
+    for ws in w.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and c.value.endswith('결과 칸 중간 계산 (인쇄 안 됨)'):
+                    r = c.row + 1
+                    while ws.cell(r, c.column).value:
+                        out.add((ws.title, ws.cell(r, c.column + 1).coordinate, '중간')); r += 1
+    return out
 
 
 for f in sorted(glob.glob(sys.argv[1] + '/*.xlsx')):
@@ -17,7 +26,7 @@ for f in sorted(glob.glob(sys.argv[1] + '/*.xlsx')):
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for c in row:
-                if (ws.title, c.coordinate) in skip and c.value == '#N/A':
+                if ((ws.title, c.coordinate) in skip and c.value == '#N/A') or (ws.title, c.coordinate, '중간') in skip:
                     continue
                 if isinstance(c.value, str) and c.value.strip() in ('#REF!', '#DIV/0!', '#VALUE!', '#N/A', '#NAME?', '#NUM!', '#NULL!', '#SPILL!', '#CALC!'):
                     bad.append(f'{ws.title}!{c.coordinate}={c.value}')
