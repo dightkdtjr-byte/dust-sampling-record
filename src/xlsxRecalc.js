@@ -140,6 +140,35 @@ const numbersFrom = (params) => {
   return nums;
 };
 const scalar = (param) => argValues(param).values[0];
+
+// ROUND·TRUNC: 엑셀처럼 값의 유효 15자리로 본 뒤 자리를 맺는다.
+// (계산 도구의 ROUND는 1.005×100 = 100.49999…처럼 이진수 오차로 끝자리가 틀리고, TRUNC는 자리수 인자를 무시하고 정수로 잘랐다)
+const toNumberArg = (param) => {
+  const v = scalar(param);
+  if (isErr(v)) return v;
+  if (v === null || v === undefined) return 0;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number') return v;
+  const t = String(v).trim();
+  return t !== '' && Number.isFinite(Number(t)) ? Number(t) : FormulaError.VALUE;
+};
+const excelRoundDigits = (number, digitsParam, mode) => {
+  const num = toNumberArg(number);
+  if (isErr(num)) return num;
+  let digits = 0;
+  if (digitsParam !== undefined && digitsParam !== null && !digitsParam.omitted) {
+    const d = toNumberArg(digitsParam);
+    if (isErr(d)) return d;
+    digits = Math.trunc(d);
+  }
+  if (!Number.isFinite(num)) return FormulaError.NUM;
+  const cut = (x) => (mode === 'trunc' ? Math.trunc(x) : Math.round(x));
+  const text = String(Math.abs(Number(num.toPrecision(15))));
+  let out;
+  if (/e/i.test(text)) out = cut(Math.abs(num) * 10 ** digits) / 10 ** digits;
+  else out = Number(`${cut(Number(`${text}e${digits}`))}e${-digits}`);
+  return num < 0 && out !== 0 ? -out : out;
+};
 // 엑셀 비교: 숫자 < 문자 < 논리값, 문자는 대소문자 무시
 const compareCells = (a, b) => {
   const rank = (v) => (typeof v === 'number' ? 0 : typeof v === 'string' ? 1 : typeof v === 'boolean' ? 2 : 3);
@@ -430,6 +459,8 @@ export async function recalcWorkbookCaches(zip, { today = new Date() } = {}) {
       },
     },
     functions: {
+      ROUND: (number, digits) => excelRoundDigits(number, digits, 'round'),
+      TRUNC: (number, digits) => excelRoundDigits(number, digits, 'trunc'),
       // 계산 도구에 없는 글자 함수
       UPPER: (text) => { const v = scalar(text); return isErr(v) ? v : String(v ?? '').toUpperCase(); },
       VALUE: (text) => {
