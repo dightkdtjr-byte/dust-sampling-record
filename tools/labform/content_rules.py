@@ -35,7 +35,8 @@ EXAMPLE = {
 # OVERWRITE: 원본 기록을 양식으로 바꿀 때 True. 기본 정보 칸(의뢰기관·측정대상·날짜·시각·기간·서명)에 원본마다 다른 실제 값이
 # 들어 있으면 표준 예시로 바꿔 모든 양식을 같게 한다. 시료명·허가배출기준·측정값 같은 물질별 예시는 원본 값을 둔다.
 OVERWRITE = False
-OVERWRITE_KEYS = {'의뢰기관', '측정대상', '시료채취일', '시료인수일', '분석일자', '시료인수 시각', '시험검사기간'}
+OVERWRITE_KEYS = {'의뢰기관', '측정대상', '시료채취일', '시료인수일', '분석일자', '시료인수 시각'}
+# 시험검사기간은 물질마다 정해진 기간(먼지 2일, 염화수소 3일, VOCs 9일 …)이라 예시로 바꾸지 않고 원본 값을 숫자로만 고친다
 PERIOD_FMT = '0"일"'
 SIGN_NAMES = ('오 설 록 (인)', '오 설 록 (인)')   # 담당, 기술책임자 (예시 이름은 오설록으로 통일)
 _norm = lambda s: re.sub(r'\s', '', str(s or ''))
@@ -156,6 +157,20 @@ def examples(b, sheet, area, fill=True):
         if type(cell).__name__ == 'MergedCell':
             return
         cur = cell.value
+        if why == '시험검사기간' and cur not in (None, ''):
+            # 원본 기간 유지: 날짜로 적힌 값(1900-01-04 = 4일)·「4일」 글자 → 숫자 + 「0"일"」 표시
+            n = cur.day if isinstance(cur, (datetime.date, datetime.datetime)) and cur.year == 1900 and cur.month == 1 else None
+            if n is None and isinstance(cur, (int, float)) and not isinstance(cur, bool):
+                n = int(cur)
+            if n is None and isinstance(cur, str):
+                m = re.fullmatch(r'\s*(\d+)\s*일?\s*', cur)
+                n = int(m.group(1)) if m else None
+            if n is None:
+                return                                       # 「현장측정」 같은 글자는 그대로
+            ref = f'{CL(c)}{r}'
+            b.setv(sheet, ref, n, style=b.style_with_format(_cell_style(b.sx(sheet), ref, None, {}, c), PERIOD_FMT))
+            notes.append(f'{ref} {why} = {n} (원본 기간, 표시 형식 {PERIOD_FMT})')
+            return
         if cur not in (None, ''):
             if not (OVERWRITE and why in OVERWRITE_KEYS) or (isinstance(cur, str) and (cur.startswith('=') or '현장' in cur)):
                 return
