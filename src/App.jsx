@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
-import { replacePicturesWithEquations, replaceLegendPictures } from './xlsxEquations.js';
+import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures } from './xlsxEquations.js';
+import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather, simplifyWeatherText } from '../electron/weather.mjs';
 import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
 
@@ -104,7 +105,7 @@ const computeSamplingPoints = (data) => {
     return {
       rect: true, perRadius: n, lines, total: n * lines, isCenterOnly, coeffs: [], side, sideLimit: l,
       // 유속 분포가 대칭이면 수직 굴뚝은 1/4, 수평 덕트는 1/2로 줄일 수 있다
-      // 단면적이 20 m²를 넘으면 최대 20점 (ES 01301.1 표 2)
+      // 단면적이 20 m²를 넘으면 최대 20점 (ES 01114 2.4 표 2. ES 01301.1f부터 측정점 선정은 이 기준을 따른다)
       reduced: isCenterOnly ? 1 : Math.min(area > 20 ? 20 : Infinity, Math.max(1, Math.ceil((n * lines) / (data?.rectReduce === 'quarter' ? 4 : data?.rectReduce === 'half' ? 2 : 1)))),
       diameterLabel: `${D} × ${side} m`, area: area.toFixed(2),
       wallDistances: dist.map((d) => fix2(d * 100)),
@@ -1057,7 +1058,7 @@ const samplingLogUsesMeter = (substance) => ['particle', 'gas', 'box', 'plain'].
 // 시료채취기록부의 결과값(수분량·산소·등속흡인계수·먼지농도·유량) 최종값 자리수:
 // 소수 둘째 자리까지 구해 그 아래는 버리고(TRUNC), 첫째 자리로 4사5입(ROUND)
 //  - 먼지농도 ES 01301.1 8.1, 수분량 ES 01321.1~.5, 산소 ES 01314.1~.3: "소수점 둘째 자리까지 계산하고 첫째 자리로 표기"
-//  - 유량(ES 01114 3.5)·등속흡인계수(ES 01301.1 5.6.14)는 식만 있고 자리수 규정이 없다 → 총칙 1.6·2.14.2
+//  - 유량(ES 01114 3.5)·등속흡인계수(ES 01301.1f 5.2.12)는 식만 있고 자리수 규정이 없다 → 총칙 1.6·2.14.2
 //    (마지막 유효숫자 다음 단위까지 계산해 KS Q 5002 4사5입으로 기록). 표기 자리는 회사 양식의 결과 칸(소수 첫째 자리)
 //  - 국립환경과학원 「2026년 정기 숙련도 시험 세부지침(전분야)」·「2026년 대기분야 수시 숙련도 시험 세부지침」
 //    <붙임 4> 먼지측정 결과 보고서(산소·수분량·등속흡입계수·먼지농도·표준산소환산 농도·유량):
@@ -3430,7 +3431,7 @@ const roundFinal = (value, calcDigits, showDigits) => {
 };
 const finalFormula = (expr, calcDigits, showDigits) => `ROUND(TRUNC(${expr},${calcDigits}),${showDigits})`;
 // 등속흡인계수: 기록부에 적히는 값(소수 첫째 자리로 맺은 값)으로 보이고, 그 값이 90 이상 110 이하이면 적합으로 본다.
-// 근거: 대기오염공정시험기준 총칙 1.6·2.14.2(한 자리 더 계산해 4사5입으로 맺어 기록), 2.13.6("a ~ b"는 a 이상 b 이하), ES 01301.1 5.6.14(90 % ~ 110 %)
+// 근거: 대기오염공정시험기준 총칙 1.6·2.14.2(한 자리 더 계산해 4사5입으로 맺어 기록), 2.13.6("a ~ b"는 a 이상 b 이하), ES 01301.1f 5.2.12(90 % ~ 110 %)
 const showIsokinetic = (value) => (Number.isFinite(Number(value)) && value !== '' && value !== null ? roundFinal(Number(value), EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show) : '-');
 const isIsokineticInRange = (value) => { const shown = Number(showIsokinetic(value)); return Number.isFinite(shown) && shown >= 90 && shown <= 110; };
 
@@ -3441,6 +3442,12 @@ const formatFlowDisplay = (val) => {
   return roundFinal(num, EXPORT_RESULT_DIGITS.calc, EXPORT_RESULT_DIGITS.show);
 };
 
+// 오리피스 차압과 동압의 상관계수 Kf의 상수 (ES 01301.1f 5.2.7.2 식 4, 부록 10.1 단위 (mmH2O·mm⁴)⁻¹)
+//   Kf = 7.45×10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) / (Mw × Tg × Pa),  ΔH = Kf × Pv
+//   ΔH@는 0 ℃, 760 mmHg 기준 오리피스미터계수(주 6). 1e에는 이 식이 없었고, 그동안 회사 양식·프로그램이 쓰던
+//   8.001×10⁻⁵는 미국 EPA Method 5 식(ΔH@ 기준 68 °F)을 mm 단위로 옮긴 값이다 (두 값의 비 0.931 ≈ 273/293)
+const ORIFICE_KF_CONSTANT = 7.45e-5;
+const ORIFICE_KF_CONSTANT_EXCEL = '7.45*10^-5';
 const calcExpectedOrificeDH = (kVal, dpVal) => {
   const kNum = parseFloat(kVal);
   const dpNum = parseFloat(dpVal);
@@ -7073,7 +7080,7 @@ export default function App() {
 
     for (let n of configuredNozzles) {
         const Dn = n.d;
-        const tempK = 8.001e-5 * Math.pow(Dn, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
+        const tempK = ORIFICE_KF_CONSTANT * Math.pow(Dn, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
         const expectedDHRaw = tempK * dpAvg;
         if (!Number.isFinite(expectedDHRaw)) continue;
 
@@ -7101,7 +7108,7 @@ export default function App() {
     let fastestTime = Math.ceil(targetVol / Q_sl);
     if (fastestTime <= 0 || !isFinite(fastestTime)) fastestTime = 65;
 
-    const K = 8.001e-5 * Math.pow(Dn_best, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
+    const K = ORIFICE_KF_CONSTANT * Math.pow(Dn_best, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
 
     return { bestNozzleNum: bestNozzle.num, finalDn: Dn_best.toFixed(2), fastestTime, calculatedK: K, expectedDH: calcExpectedOrificeDH(K, dpAvg) };
   };
@@ -8678,7 +8685,7 @@ export default function App() {
         // 인쇄 범위 밖 보조 칸에도 이름과 표 서식을 준다 (이름 없는 숫자만 떠 있지 않게)
         L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, reduce, 'B14');
         const rectCount = `-INT(-${nCell}*${mCell}/MAX(1,N($J$${dimRow})))`;
-        // 단면적이 20 m²를 넘으면 측정점은 최대 20점 (ES 01301.1 표 2)
+        // 단면적이 20 m²를 넘으면 측정점은 최대 20점 (ES 01114 2.4. ES 01301.1f 5.2.1은 측정점을 ES 01114 2.0에 따라 정한다)
         L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
         r += 2;
         // 측정점 표: 번호 · 중심 거리 · Sampling Location · Lnw 포함 · 최종 샘플링 위치 · 반대편
@@ -8735,7 +8742,7 @@ export default function App() {
       {
         const subRuns = (parts) => ({ font: { sz: 11 }, runs: parts.map((x) => (Array.isArray(x) ? { t: x[0], sub: true } : { t: x })) });
         addUpdate('노즐산정', 'M21', '');
-        addUpdate('계산식', 'B43', 'Vic = (채취 전후의 실리카겔 무게차, g) + (임핀저 내 물부피 차(mL) 또는 임핀저 무게차(g))');
+        addUpdate('계산식', 'B43', 'Vlc = (채취 전후의 실리카겔 무게차, g) + (임핀저 내 물부피 차(mL) 또는 임핀저 무게차(g))');
         addUpdate('노즐산정', 'M24', '연소가스 밀도 계산식', 'A24');
         ['N', 'O', 'P', 'Q', 'R', 'S', 'T'].forEach((c) => addUpdate('노즐산정', `${c}24`, '', 'A24'));
         addUpdate('노즐산정', 'M25', subRuns(['γ', ['a'], ' = 1 / (22.4 × 100) × [ ( M', ['1'], 'x', ['1'], ' + M', ['2'], 'x', ['2'], ' + … + M', ['n'], 'x', ['n'], ' ) × (100 − X', ['w'], ') / 100 + 18 × X', ['w'], ' ]']), 'C26');
@@ -8861,7 +8868,7 @@ export default function App() {
       const nozzleStdFlow = (dia) => `${nozzleDryFlow(dia)}*(273/(273+$G$15))*(($B$8+$I$15/13.6)/760)*$G$8`;
       for (let i = 0; i < layout.nozzleRows; i++) {
         const row = 39 + i;
-        addUpdate('노즐산정', `D${row}`, { formula: `8.001*10^-5*C${row}^4*$F$8*$C$10^2*(1-$C$15/100)^2*($H$8/$I$8)*((AVERAGE($D$15,$F$15)+273)/($G$15+273))*(($B$8+$I$15/13.6)/$B$8)` });
+        addUpdate('노즐산정', `D${row}`, { formula: `${ORIFICE_KF_CONSTANT_EXCEL}*C${row}^4*$F$8*$C$10^2*(1-$C$15/100)^2*($H$8/$I$8)*((AVERAGE($D$15,$F$15)+273)/($G$15+273))*(($B$8+$I$15/13.6)/$B$8)` });
         if (exportSheetId !== 'flow') {
           addUpdate('노즐산정', `H${row}`, { formula: `${nozzleDryFlow(`C${row}`)}*$A$39*((AVERAGE($D$15,$F$15)+273)/($G$15+273))*(($B$8+$I$15/13.6)/($B$8+F${row}/13.6))` });
           addUpdate('노즐산정', `I${row}`, { formula: `${nozzleStdFlow(`C${row}`)}*$A$39` });
@@ -9033,6 +9040,25 @@ export default function App() {
       addUpdate(recordSheet, 'C6', { formula: '표지!D20' });
       addUpdate(recordSheet, 'C7', String(sourceData.sampler || '').trim() ? `${String(sourceData.sampler).trim()} (인)` : null);
       addUpdate(recordSheet, 'C8', { formula: '표지!D21' });
+      // ── ES 01301.1f(2026 개정) 표기 ──
+      // 기록지 머리칸: 표 1 '먼지시료채취 기록지 (예)'의 항목 이름을 따른다 (흡인 → 흡입, 피토우관 → 피토관 등)
+      //  - '오리피스미터 ΔH' 칸은 '오리피스미터계수(ΔH@)'로 바뀌었다 → 샘플러의 ΔH@(노즐산정 F8)를 적는다.
+      //    (평균 오리피스 압차는 아래 표의 평균 줄에 그대로 있다. 이 칸을 읽는 수식은 없다)
+      //  - 'K factor' → '오리피스상관계수(Kf)', '기압' → '건식가스미터 기압', '측정공 위치의 기압' → '측정공 기압'
+      [['A5', ' 사업장명 :'], ['H5', ' 피토관계수 (Cp) : '], ['H7', ' 건식가스미터 기압\n (mmHg) :'], ['H8', ' 측정공 기압 (mmHg) : '],
+        ['A10', ' 오리피스미터계수\n (ΔH@) :'], ['H10', ' 흡입관 길이 (m) :'], ['E11', '내경 (m)'], ['H11', ' 흡입노즐 직경 (cm) :'],
+        ['A12', ' 오리피스상관계수\n (Kf) :'], ['A13', ' 등속흡입계수 (%) :']].forEach(([ref, text]) => addUpdate(recordSheet, ref, text));
+      addUpdate(recordSheet, 'C10', { formula: 'IF(N(노즐산정!$F$8)>0,노즐산정!$F$8,"")' });
+      // 노즐산정: 피토관·오리피스상관계수·밀도 기호
+      [['C6', '피토관 선택/계수'], ['D37', 'Kf'], ['J7', 'ρo'], ['K7', 'ρ'], ['A33', '배출가스밀도 (ρo)'], ['C33', 'ρd']].forEach(([ref, text]) => addUpdate('노즐산정', ref, text));
+      // 계산식: 줄 머리 기호, 등속흡입계수 식(식 5)은 흡입노즐 단면적을 mm²로, 상수는 1.667×10⁶으로 적는다
+      //  (1e는 cm²와 1.667×10⁴. 값은 같다: 단면적이 100배가 되고 상수도 100배)
+      [['A24', 'ρ ='], ['A35', 'v ='], ['A46', 'Vlc ='], ['A49', ' 등속흡입계수 계산 (I factor) (%)'], ['R58', '1.667×10⁶']].forEach(([ref, text]) => addUpdate('계산식', ref, text));
+      if (exportSheetId !== 'flow') { // 유량 기록부는 등속흡입계수 묶음을 숨긴다
+        addUpdate('계산식', 'K59', { formula: 'IFERROR(PI()/4*(Dn*10)^2,"")' });
+        addUpdate('계산식', 'T58', { formula: '((B58*(0.00346*E58+G58*(K58+M58/13.6)/I58))/(E59*G59*I59*K59))*1667000' });
+      }
+      if (exportSheetId === 'dust') addUpdate('계산식', 'A97', 'Cd =');
       // 적용한 K factor: 프로그램에서 실제로 쓴 값을 적는다 (노즐산정 표의 K는 노즐별 계산값, 여기는 현장에서 적용한 값).
       // 프로그램에 K가 없으면 양식의 수식(노즐산정 표에서 사용노즐로 찾기)을 그대로 둔다
       if (toNumber(sourceData.kFactor) !== null) addUpdate(recordSheet, 'C12', toNumber(sourceData.kFactor));
@@ -9329,6 +9355,8 @@ export default function App() {
       if (sheetPathMap.has('계산식')) {
         // 기호 설명 그림은 먼저 글상자의 실제 글자로 바꾼다 (수식 그림의 이름으로 묶음을 찾으므로 수식 개체로 바꾸기 전에)
         try { await replaceLegendPictures(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 기호 설명 바꾸기 실패:', error); }
+        // 양식에 들어 있는 수식 그림은 개정 전(1e) 표기다 → 개정본(ES 01301.1f) 표기로 새로 그린 그림으로 바꿔 끼운다
+        try { await swapEquationPictures(zip, sheetPathMap.get('계산식'), EQUATION_FALLBACK_PNG_BASE64); } catch (error) { console.error('계산식 수식 그림 바꾸기 실패:', error); }
         try { await replacePicturesWithEquations(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 수식 개체 바꾸기 실패:', error); }
         // 제목 앞 띄어쓰기 통일, '등속흡인계수 계산' 제목 위 띄우기, 먼지농도 수식이 숫자 줄을 덮지 않게
         try { await tidyCalcSheetLayout(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 시트 다듬기 실패:', error); }
@@ -9643,7 +9671,7 @@ export default function App() {
               // 밀도는 모두 소수 셋째 자리, 샘플러 ΔH@·Yd는 넷째 자리
               numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'O39:P43', code: '0.0000' },
                 // 같은 값은 어느 시트에서나 같은 자리수로: 기압(B8)·스택온도 평균(G15)은 소수 첫째 자리,
-                // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1 5.6.5 '0.1 mmH2O의 단위까지 읽는다')
+                // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1f 5.2.4 '0.1 mmH2O의 단위까지 구한다')
                 { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: `H15:I${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }],
             },
             [recordSheet]: {
@@ -9686,7 +9714,7 @@ export default function App() {
               // 오리피스압차(M58)는 기록지와 같게 둘째 자리, 굴뚝 단면적(D75)은 기록지와 같게 셋째 자리
               { range: 'P10', code: '0.0' }, { range: 'T58', code: '0.0' }, { range: 'T75', code: '0.0' }, { range: 'E25', code: '0.0' }, { range: 'H76', code: '0.0' }, { range: 'B58', code: '0.0' }, { range: 'I58', code: '0.0' },
               { range: 'I11', code: '0.00' }, { range: 'M58', code: '0.00' }, { range: 'D75', code: '0.000' },
-              // 먼지 기록부: 여과지 무게는 0.1 mg까지(ES 01301.1 7.1·7.3) → 측정후 무게(E97)도 측정전(G97)·기록지와 같게 첫째 자리,
+              // 먼지 기록부: 여과지 무게는 0.1 mg까지(ES 01301.1f 7.3.2.1) → 측정후 무게(E97)도 측정전(G97)·기록지와 같게 첫째 자리,
               // 채취 가스량 V'm(B98, Sm3 아닌 m3)은 등속흡인계수 식(G58)·기록지와 같게 셋째 자리
               ...(exportSheetId === 'dust' ? [{ range: 'E97', code: '0.0' }, { range: 'B98', code: '0.000' }] : []),
               // 표준산소 환산 식에 옮겨 적는 값(유량 Qa, 표준·실측 산소농도)은 소수 둘째 자리까지 보인다. 환산 유량 결과(Q)는 첫째 자리(최종값).
@@ -10749,7 +10777,7 @@ export default function App() {
           const psRatio = preAbs / Pa;
           const nozzles = getConfiguredNozzles().map((n) => {
             const d = parseFloat(n.d);
-            const k = 8.001e-5 * Math.pow(d, 4) * dHAt * Math.pow(cp, 2) * Math.pow(1 - gas.Xw / 100, 2) * (gas.Md / gas.Ms) * ((tmPre + 273) / (tsPre + 273)) * psRatio;
+            const k = ORIFICE_KF_CONSTANT * Math.pow(d, 4) * dHAt * Math.pow(cp, 2) * Math.pow(1 - gas.Xw / 100, 2) * (gas.Md / gas.Ms) * ((tmPre + 273) / (tsPre + 273)) * psRatio;
             const an = Math.PI * Math.pow(d / 2000, 2);
             const qbase = vsPre * an * 60000 * (1 - gas.Xw / 100) * (273 / (tsPre + 273)) * (preAbs / 760);
             const qm = qbase * ((tmPre + 273) / 273) * (760 / (Pa + (k * dpPre) / 13.6));
@@ -13424,7 +13452,7 @@ export default function App() {
                              const dHAt = parseFloat(formData.deltaHAt);
 
                              if(!isNaN(nozzleNum) && !isNaN(Dn) && Dn > 0 && vs > 0 && Number.isFinite(ts) && Number.isFinite(tm) && Number.isFinite(ps) && Number.isFinite(pm) && pm > 0 && Number.isFinite(Md) && Number.isFinite(Ms) && Ms !== 0 && Number.isFinite(Xw)) {
-                                const k_val = 8.001e-5 * Math.pow(Dn, 4) * dHAt * Math.pow(cP, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((tm + 273) / (ts + 273)) * ps_ratio;
+                                const k_val = ORIFICE_KF_CONSTANT * Math.pow(Dn, 4) * dHAt * Math.pow(cP, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((tm + 273) / (ts + 273)) * ps_ratio;
                                 k = formatKFactorDisplay(k_val);
                                 dh = calcExpectedOrificeDH(k_val, getRawAvgDp());
                                 const an = Math.PI * Math.pow(Dn/2000, 2);
