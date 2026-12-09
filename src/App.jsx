@@ -5,7 +5,7 @@ import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures } from './xlsxEquations.js';
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
-import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames } from './xlsxRecordHeader.js';
+import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames, moveSheetComments } from './xlsxRecordHeader.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather, simplifyWeatherText } from '../electron/weather.mjs';
 import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
 
@@ -9503,6 +9503,8 @@ export default function App() {
           ];
           recXml = patchWorksheetXml(recXml, updates, { removeMerges: ['F13:G13'], addMerges: ['E13:F13', 'A14:B14', 'C14:D14', 'E14:G14'] });
           zip.file(recPath, recXml);
+          // 옮긴 칸의 메모(표준산소·여과지 무게·기압 설명)도 새 자리로
+          await moveSheetComments(zip, recPath, recordMoves);
           for (const path of new Set(sheetPathMap.values())) {
             if (path === recPath) continue;
             const file = zip.file(path);
@@ -9862,6 +9864,23 @@ export default function App() {
           },
         });
       } catch (error) { console.error('서식 정리 실패:', error); }
+      // 노즐산정의 '식 3 계산 노즐 직경' 작은 표: 병합한 칸의 오른쪽 끝 칸까지 테두리가 닫히도록 네 변을 다시 긋는다
+      // (옆의 배출가스 밀도 표와 같게 바깥은 굵은 선, 이름과 값 사이는 가는 선)
+      try {
+        if (exportSheetId !== 'flow' && sheetPathMap.get('노즐산정')) await boxSheetRanges(zip, [{ path: sheetPathMap.get('노즐산정'), range: 'H33:K34' }]);
+      } catch (error) { console.error('식 3 표 테두리 긋기 실패:', error); }
+      // 기록지의 인쇄 범위 밖 보조 칸(표 1에 없는 값 L5:M10, 줄별 등속흡입계수·유속·밀도·수분량·정압 L~P열)에도 가는 테두리를 둔다
+      try {
+        const recBoxPath = sheetPathMap.get(recordSheet);
+        if (recordHeaderRelaid && recBoxPath) {
+          const sumRowForBox = layout.meterStartRow + meterRowsForTemplate;
+          await boxSheetRanges(zip, [
+            { path: recBoxPath, range: 'L5:M10' },
+            { path: recBoxPath, range: `L${layout.meterStartRow - 2}:P${sumRowForBox - 1}` },
+            { path: recBoxPath, range: `O${sumRowForBox}:P${sumRowForBox + 1}` },
+          ], { outer: 'thin' });
+        }
+      } catch (error) { console.error('기록지 보조 칸 테두리 긋기 실패:', error); }
       // 기록지의 측정점 그림(ShowPic 연결 그림): 서식 정리로 열 너비가 정해진 뒤에, 그림 칸(E5:G10) 안에 가운데로 맞춘다.
       // '지점 사진' 시트의 원본 칸은 정사각형(199.5 × 199.5pt)이므로 그림도 정사각형으로 놓아 찌그러지지 않게 한다
       // 그림 틀은 칸 전체를 채우고, 원본 칸('지점 사진' 시트)을 틀과 같은 비율로 넓혀 그림이 찌그러지지 않게 한다
