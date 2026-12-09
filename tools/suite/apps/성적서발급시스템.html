@@ -2604,9 +2604,10 @@ const renderScene = (themeId, time, scope, opts) => {
         { const ak = sText.replace(/\s+/g, ''); if (stackAlias.has(ak)) code = stackAlias.get(ak); }
         let st = stacks.find((s) => s.code === code && s.code !== '(배출구 미확인)') || stacks.find((s) => s.code === code && s.pages && s.pages.includes(t.page));
         // 같은 번호가 두 번(「#A9 (VOC)」과 「#A9 (VOC)(예비용)」, 기준이 다름): 배출구 칸 글이 다르고 같은 물질이 이미 있으면 따로
-        if (st && r.stack && r.stack.trim() && st.items.some((it) => it.masterId === hit0.id) && sText.replace(/\s+/g, '') !== String(st.stackText || '').replace(/\s+/g, '')) {
-          const extra = (sText.match(/\([^()]{1,12}\)/g) || []).filter((x) => !String(st.stackText || '').includes(x)).map((x) => x.replace(/\s+/g, ''));
-          let code2 = `${code} ${extra.join('') || '(2)'}`; for (let n = 2; stacks.some((s) => s.code === code2 && s !== st && s.stackText !== sText.replace(/\s+/g, ' ').trim()); n++) code2 = `${code} (${n})`;
+        const extra = (sText.match(/\([^()]{1,12}\)/g) || []).filter((x) => st && !String(st.stackText || '').includes(x)).map((x) => x.replace(/\s+/g, ''));
+        // 칸에 그 번호가 직접 있고 괄호 덧말이 다를 때만 (번호 없는 이어진 칸·「<정제유 처리공정>」 같은 설명은 같은 배출구)
+        if (st && r.stack && r.stack.trim() && extra.length && stackCodes(sText).includes(code) && st.items.some((it) => it.masterId === hit0.id) && sText.replace(/\s+/g, '') !== String(st.stackText || '').replace(/\s+/g, '')) {
+          let code2 = `${code} ${extra.join('')}`; for (let n = 2; stacks.some((s) => s.code === code2 && s !== st && s.stackText !== sText.replace(/\s+/g, ' ').trim()); n++) code2 = `${code} (${n})`;
           stackAlias.set(sText.replace(/\s+/g, ''), code2); code = code2;
           st = stacks.find((s) => s.code === code2);
         }
