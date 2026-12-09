@@ -263,7 +263,7 @@ chk('A 서명 「(인)」 붙임·두 번 안 붙임', wa['I2'].value == '김 �
 wd = openpyxl.load_workbook(os.path.join(da, '시험기록부_먼지.xlsx'))['시험기록부']
 chk('A 먼지 7.5 (정수 서식 칸) 글자로 그대로', wd['I14'].value == '7.5' and wd['I14'].data_type == 's', repr(wd['I14'].value))
 ld = openpyxl.load_workbook(os.path.join(dd, 'lo', '시험기록부_CS2.xlsx'), data_only=True)['시험기록부-이황화탄소']
-chk('D 13시: 시험기한 = 인수일 + 근무일 2일', ld['I7'].value == workday(D('2026-12-04'), 2), f"{ld['I7'].value}")
+chk('D 13시: 시험기한 = 인수일 + 시험검사기간(근무일, 13시 이후라 그대로)', ld['E6'].value == 13 and ld['I7'].value == workday(D('2026-12-04'), int(ld['H7'].value)), f"{ld['I7'].value} 기간 {ld['H7'].value}")
 for x in fails[:40]:
     print('틀림:', x)
 print(f'기본정보 넣기 시험: {ok + bad}건 중 맞음 {ok}, 틀림 {bad}')
