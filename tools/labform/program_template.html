@@ -733,7 +733,7 @@ function infoPanel() {
           ${fld('client', 'text', '', '기본값: 수도권대기환경청 대기총량과 (고칠 수 있음)', 'wide')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비면 채취일과 같은 날')}
-          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="예: 17"', '0~23시, 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
+          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '0~23시, 비우면 17시 · 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
           ${fld('tester', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}
         </div>
         <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
@@ -966,7 +966,8 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
   const put = (sh, cell, v, text) => (out[sh] = out[sh] || []).push([cell, v, !!text]);
   const client = String(info.client).trim(), target = [String(info.site).trim(), String(info.stack).trim()].filter(Boolean).join(' ');
   const S = serial(info.sample) ?? serial(info.receipt), R = serial(info.receipt) ?? serial(info.sample), A = serial(info.analysis);
-  const hour = String(info.hour).trim() !== '' && Number.isInteger(Number(info.hour)) && Number(info.hour) >= 0 && Number(info.hour) <= 23 ? Number(info.hour) : null;
+  const DEFAULT_HOUR = 17;   // 인수 시각을 비워 두면 17시로 (사용자 결정)
+  const hour = String(info.hour ?? '').trim() === '' ? DEFAULT_HOUR : Number.isInteger(Number(info.hour)) && Number(info.hour) >= 0 && Number(info.hour) <= 23 ? Number(info.hour) : null;
   for (const [sh, c] of Object.entries(map.sheets)) {
     if (client && c.client && !c.client.formula) put(sh, c.client.cell, client, true);
     if (target && c.target && !c.target.formula) put(sh, c.target.cell, target, true);

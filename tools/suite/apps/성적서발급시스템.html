@@ -2363,7 +2363,7 @@ const renderScene = (themeId, time, scope, opts) => {
   }
   // OCR 배출구 번호의 글자 혼동: 「#스2」「#소2」→#A2, 「#Al」「#AL」→#A1, 「#AZ」→#A2, 「#AO1」→#A01
   function fixOcrStack(t) {
-    return String(t || '').replace(/#\s*[스소ㅅ시]\s*(?=\d)/g, '#A').replace(/#\s*A([lIL|!])(?![A-Za-z])/g, '#A1').replace(/#\s*AZ(?![A-Za-z])/g, '#A2').replace(/(#\s*[A-Z])O(?=\d)/g, '$10');
+    return String(t || '').replace(/#\s*[스소ㅅ시]\s*(?=\d)/g, '#A').replace(/#\s*A([lIL|!])(?![A-Za-z])/g, '#A1').replace(/#\s*AZ(?![A-Za-z])/g, '#A2').replace(/#\s*AS(?![A-Za-z])/g, '#A5').replace(/(#\s*[A-Z])O(?=\d)/g, '$10');
   }
   // OCR 결과 한 쪽 → 표 목록 (괘선 표 해석 우선, 안 되면 단위 열 기준 해석)
   function ocrPageTables(res, page) {
@@ -2423,7 +2423,8 @@ const renderScene = (themeId, time, scope, opts) => {
     m = v.match(/^(\d{1,3})\((\d{1,3})$/); if (m) v = `${m[1]}(${m[2]})`;          // 10(15 → 10(15)
     m = v.match(/^0(\d{1,4})(\(\d+\))?$/); if (m) v = `0.${m[1]}${m[2] || ''}`;   // 소수점 빠짐: 08 → 0.8, 005(12) → 0.05(12)
     v = v.replace(/^[—–_−~]$/, '-');
-    m = v.match(/^\/(\d+\.\d+(?:\(\d+\))?)$/); if (m) v = '7' + m[1];                 // 「/3.5」: 앞 7을 / 로 읽음 → 73.5
+    m = v.match(/^\/(\d+\.\d+(?:\(\d+\))?)$/); if (m) v = '7' + m[1];
+    if (v === '/') v = '7';                                                          // 칸에 「/」 하나: 7을 / 로 읽음                 // 「/3.5」: 앞 7을 / 로 읽음 → 73.5
     return v;
   }
   const VALUE_RE = /^(-|~|\d+(?:\.\d+)?(?:\(\d+(?:\.\d+)?\))?)$/;
@@ -2698,6 +2699,14 @@ const renderScene = (themeId, time, scope, opts) => {
     // 다른 물질은 기준이 있는데 이 물질만 비었음: 표 칸을 못 맞춘 것 → 확인 필요
     for (const st of stacks) { const some = st.items.some((it) => (it.limits || []).some((v) => /\d/.test(String(v || ''))));
       if (some) for (const it of st.items) if (it.matched && !(it.limits || []).some((v) => String(v || '').trim())) { it.needsCheck = true; it.checkReason = [it.checkReason, '기준값 비어 있음 (허가증과 대조)'].filter(Boolean).join(', '); } }
+    // 스캔에서 이름 앞 글자가 틀려 같은 물질이 두 번 잡힌 경우(「납화합물」→「리화합물」이 구리화합물로): 이름이 정확히 맞지 않은 쪽을
+    // 이 배출구에 아직 없는 물질 중 글자 수가 같고 한 글자만 다른 것으로 다시 맞춤
+    for (const st of stacks) { const used = new Set(st.items.map((it) => it.masterId));
+      for (const it of st.items) { if (!it.ocr || !it.masterId || st.items.filter((x) => x.masterId === it.masterId).length < 2) continue;
+        const raw = normName(String(it.rawName || '').replace(/\(.*$/, '')).replace(/[^가-힣A-Za-z0-9,]/g, ''); const keys = (m) => [m.name, ...(m.aliases || [])].map((k) => normName(k).replace(/\(.*$/, ''));
+        const cur = master.find((m) => m.id === it.masterId); if (!raw || raw.length < 3 || (cur && keys(cur).includes(raw))) continue;
+        const alt = master.filter((m) => m.active !== false && !used.has(m.id) && keys(m).some((k) => k.length === raw.length && levenshtein(raw, k) === 1));
+        if (alt.length === 1) { used.add(alt[0].id); it.masterId = alt[0].id; it.name = alt[0].name; it.needsCheck = true; it.checkReason = [it.checkReason, `스캔 글자 「${it.rawName}」: 같은 물질이 이미 있어 「${alt[0].name}」로 봄`].filter(Boolean).join(' · '); } } }
     // 같은 배출구에 같은 물질이 두 번(쪽 겹침·다른 표): 숫자 기준이 있는 첫 줄만
     for (const st of stacks) {
       const num = (it) => (it.limits || []).some((v) => /\d/.test(String(v || '')));
@@ -3897,12 +3906,15 @@ async function ocrCells(w, canvas, rul){
       // 깨져 읽힌 칸(확신도 낮음·한글 칸인데 잡글자 많음): 흑백 처리를 바꿔 다시 읽고 확신도가 가장 높은 것
       { const junk=(t)=>{ const z=String(t||'').replace(/\s/g,''); if(!z) return 1; const good=(z.match(/[가-힣0-9.()\-~,/A-Za-z]/g)||[]).length; return 1-good/z.length; };
         const score=(d)=>(d.confidence||0) - junk(d.text)*100;
-        if(junk(data.text) > 0.15){
+        // 한글 이름 칸이 영문 잡글자로(「JIE Estes」「SEEN」): 단위·코드 글자가 아니면 한글 인식기로
+        const latin=(t)=>{ const z=String(t||'').replace(/\s/g,''); return !/[가-힣0-9]/.test(z) && (z.match(/[A-Za-z]/g)||[]).length>=4 && !/mg|Sm|ppm|ppb|TEQ|TSP|TMS|kg|hr|Nm/i.test(z); };
+        const lat=latin(data.text);
+        if(junk(data.text) > 0.15 || lat){
           for(const mode of ['gray','dark','light']){ const cv2=makeCell(mode); const rr=await w.recognize(cv2); if(String(rr.data.text||'').trim() && score(rr.data) > score(data)+5){ data=rr.data; cv=cv2; } }
           // 그래도 잡글자: 한글만 아는 인식기로 (한 줄·여러 줄)
-          if(junk(data.text) > 0.15){
+          if(junk(data.text) > 0.15 || (lat && latin(data.text))){
             try{ const wk=await getOcrKor(); const big=document.createElement('canvas'); big.width=Math.round(ow*1.5); big.height=Math.round(oh*1.5); const bx=big.getContext('2d'); bx.fillStyle='#fff'; bx.fillRect(0,0,big.width,big.height); bx.drawImage(cv,0,0,big.width,big.height);
-              for(const [img,psm,k] of [[big,'7',1.5],[cv,'6',1]]){ await wk.setParameters({ tessedit_pageseg_mode: psm }); const rr=await wk.recognize(img); if((String(rr.data.text||'').match(/[가-힣]/g)||[]).length >= 2 && score(rr.data) > score(data)+5){
+              for(const [img,psm,k] of [[big,'7',1.5],[cv,'6',1]]){ await wk.setParameters({ tessedit_pageseg_mode: psm }); const rr=await wk.recognize(img); if((String(rr.data.text||'').match(/[가-힣]/g)||[]).length >= 2 && (score(rr.data) > score(data)+5 || (lat && latin(data.text) && junk(rr.data.text) < 0.3))){
                   // 좌표는 확대 전 칸 그림 기준으로
                   if(k!==1) (rr.data.lines||[]).forEach(l=>{ ['x0','x1','y0','y1'].forEach(q=>{ l.bbox[q]=l.bbox[q]/k; }); });
                   data=rr.data; } }

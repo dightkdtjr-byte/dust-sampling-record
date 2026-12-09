@@ -115,8 +115,9 @@ def check(tag, d, names, info, expect_files):
                     chk(f'{tag} {f} {sh} 서명 {gk}(계산값)', str(wl[c[gk]['cell']].value) == exp, repr(wl[c[gk]['cell']].value))
                     if not c[gk]['formula']:
                         t.add(c[gk]['cell'])
-            if info['hour'] != '' and 'hour' in c:
-                chk(f'{tag} {f} {sh} 인수 시각', ws[c['hour']['cell']].value == int(info['hour']) and ws[c['hour']['cell']].data_type == 'n', repr(ws[c['hour']['cell']].value)); t.add(c['hour']['cell'])
+            if 'hour' in c:   # 비우면 17시
+                hx = int(info['hour']) if str(info['hour']).strip() != '' else 17
+                chk(f'{tag} {f} {sh} 인수 시각', ws[c['hour']['cell']].value == hx and ws[c['hour']['cell']].data_type == 'n', repr(ws[c['hour']['cell']].value)); t.add(c['hour']['cell'])
             # 시험기한: WORKDAY(인수일, 13시 전이면 기간-1) — 다시 계산한 값
             for row in ws.iter_rows(min_row=6, max_row=8, max_col=12):
                 for cc in row:
