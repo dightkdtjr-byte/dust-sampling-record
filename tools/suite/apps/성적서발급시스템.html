@@ -2127,7 +2127,10 @@ const renderScene = (themeId, time, scope, opts) => {
     const headerText = (c) => c.cells.filter((cell) => cell.y2 <= headerBottom + 0.5).map((cell) => cell.text).join('\n');
     const headerAlt = (c) => c.cells.filter((cell) => cell.y2 <= headerBottom + 0.5).map((cell) => cell.alt || '').join('\n');
     const roles = cols.map((c) => {
-      let t = headerText(c).replace(/\s/g, ''); if (geo.ocr && !/물질|오염|단위|배출구|측정지점|방지|배출시설|비고|주기|허|기준/.test(t)) t += headerAlt(c).replace(/\s/g, '');
+      let t = headerText(c).replace(/\s/g, '');
+      // 머리글 아래 칸선이 없는 열(「TMS NO.」 칸이 본문과 한 칸): 머리글 높이 안의 글자로
+      if (!t) t = joinLines(items.filter((it) => it.x + it.w / 2 >= c.x1 && it.x + it.w / 2 < c.x2 && it.y > top + 0.5 && it.y <= headerBottom + 0.5)).replace(/\s/g, '');
+      if (geo.ocr && !/물질|오염|단위|배출구|측정지점|방지|배출시설|비고|주기|허|기준/.test(t)) t += headerAlt(c).replace(/\s/g, '');
       if (/물질명|오염물질|측정항목/.test(t) || (geo.ocr && /물질|오염물/.test(t))) return 'name';
       if (/^단위|단위$/.test(t) || t === '단위' || (geo.ocr && /^.?단.?위.?$|^위$/.test(t))) return 'unit';
       if (/배출구|측정지점|배출지점/.test(t) || (geo.ocr && /^.?배.?.?구.?$|출구|^배[가-힣]구/.test(t))) return 'stack';
@@ -2135,7 +2138,7 @@ const renderScene = (themeId, time, scope, opts) => {
       if (/배출시설/.test(t)) return 'other';
       if (/비고/.test(t)) return 'note';
       if (/주기/.test(t)) return 'freq';
-      if (/^TMS(NO\.?|번호|No\.?)?$/i.test(t)) return 'tmsno';   // 「TMS NO.」 열: 번호가 있으면 TMS 배출구
+      if (/TMS(NO\.?|번호)$/i.test(t)) return 'tmsno';   // 「TMS NO.」 열: 번호가 있으면 TMS 배출구
       return 'value';
     });
     let valueCols = [];
@@ -2225,7 +2228,7 @@ const renderScene = (themeId, time, scope, opts) => {
     const stackTms = roles.some((r, i) => r === 'stack' && /TMS/i.test(headerText(cols[i])));   // 머리글 「배출구(TMS)」
     const kind = valueCols.some((v) => v.role === 'freq') && unitCol < 0 ? 'freq' : 'limit';
     if (notAir && (kind === 'limit' || !/#\s*A\s*-?\d/.test(allTxt))) return null;
-    return { valueCols, rows, kind, region: { y1: top, y2: bottom }, limitUnsure, stackTms };
+    return { valueCols, rows, kind, region: { y1: top, y2: bottom }, limitUnsure, stackTms, roles };
   }
   function parsePageTables(geo) {
     if (geo.vs.length < 3 || geo.hs.length < 3) return [];
@@ -2489,6 +2492,9 @@ const renderScene = (themeId, time, scope, opts) => {
       let c = m[0].replace(/\s+/g, '');
       // 「#A1 ~ #A6⁶⁾」: 번호 뒤 위첨자 각주(「6)」)가 붙어 「#A66)」이 됨 → 여는 괄호 없이 닫는 괄호가 바로 오면 끝 숫자는 각주
       if (t[m.index + m[0].length] === ')' && !/\(/.test(t.slice(0, m.index + m[0].length)) && /\d\d$/.test(c)) c = c.slice(0, -1);
+      // 「#A405501/2」: 끝자리만 바꾼 두 번째 배출구 → 「#A405501, #A405502」
+      const sl = t.slice(m.index + m[0].length).match(/^\s*\/\s*(\d{1,2})(?!\d)/);
+      if (sl && !/[~∼～〜]/.test(c)) { const d = c.match(/\d+$/)[0]; if (sl[1].length < d.length) c += ', ' + c.slice(0, c.length - sl[1].length) + sl[1]; }
       return c;
     }
     const first = t.split('\n').map((s) => s.trim()).filter(Boolean)[0];
@@ -2534,7 +2540,7 @@ const renderScene = (themeId, time, scope, opts) => {
     const stacks = [];
     const skipped = [];
     let periods = [];
-    let lastStackText = '', lastLettered = '';
+    let lastStackText = '', lastLettered = ''; const stackAlias = new Map();
     for (const t of limitTables) {
       const cols = t.valueCols.filter((v) => v.role === 'value');
       if (!periods.length) { periods = cols.map((c) => ({ label: c.label, group: c.group, ...parsePeriodLabel(c.label) })); if (t.ocr) { periods = repairOcrPeriods(periods); if (periods.length === 1 && !/\d/.test(periods[0].label || '')) periods[0] = Object.assign({}, periods[0], { label: '허가배출기준', raw: periods[0].label }); } }
@@ -2557,7 +2563,15 @@ const renderScene = (themeId, time, scope, opts) => {
         // 「#1」처럼 글자 없는 번호(TMS 번호 등)가 글자 붙은 배출구(#A2) 다음에 오면 그 배출구의 이어지는 줄
         if (/^#\d/.test(code) && lastLettered) code = lastLettered;
         if (/^#[A-Za-z]/.test(code)) lastLettered = code;
+        { const ak = sText.replace(/\s+/g, ''); if (stackAlias.has(ak)) code = stackAlias.get(ak); }
         let st = stacks.find((s) => s.code === code && s.code !== '(배출구 미확인)') || stacks.find((s) => s.code === code && s.pages && s.pages.includes(t.page));
+        // 같은 번호가 두 번(「#A9 (VOC)」과 「#A9 (VOC)(예비용)」, 기준이 다름): 배출구 칸 글이 다르고 같은 물질이 이미 있으면 따로
+        if (st && r.stack && r.stack.trim() && st.items.some((it) => it.masterId === hit0.id) && sText.replace(/\s+/g, '') !== String(st.stackText || '').replace(/\s+/g, '')) {
+          const extra = (sText.match(/\([^()]{1,12}\)/g) || []).filter((x) => !String(st.stackText || '').includes(x)).map((x) => x.replace(/\s+/g, ''));
+          let code2 = `${code} ${extra.join('') || '(2)'}`; for (let n = 2; stacks.some((s) => s.code === code2 && s !== st && s.stackText !== sText.replace(/\s+/g, ' ').trim()); n++) code2 = `${code} (${n})`;
+          stackAlias.set(sText.replace(/\s+/g, ''), code2); code = code2;
+          st = stacks.find((s) => s.code === code2);
+        }
         if (!st) { st = { code, stackText: sText.replace(/\s+/g, ' ').trim(), control: (r.control || '').replace(/\s+/g, ' ').trim(), items: [], pages: [] }; stacks.push(st); }
         if (/TMS/i.test(sText) && !/TMS\s*[:：]?\s*(?:미|없|해당\s*없)/i.test(sText)) st.tmsMark = true;   // 배출구 칸 「TMS 번호 : 3」
         { const nmd = tmsNamed(sText); if (nmd) st.tmsOnly = nmd; }   // 「(TMS : NOx)」
