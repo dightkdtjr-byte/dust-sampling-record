@@ -85,6 +85,12 @@ if __name__ == '__main__':
                 r['digits'] = res[src_code]['digits']; r['from'] = src_code
                 if not r['mdl']:
                     r['mdl'] = res[src_code]['mdl']; r['range'] = r['range'] or res[src_code]['range']
+    # 개정으로 번호만 바뀐 원문: 옛 번호 규칙을 새 번호에도 (자릿수·검출한계 같음, revisions.py 대비표 확인)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import revisions as RV
+    for old, (new, why) in RV.REVISED.items():
+        if new and old in res and new not in res:
+            res[new] = dict(res[old], revised_from=old, revised=RV.REV_DATE, revision_note=why)
     json.dump(res, open(dst, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for code, r in res.items():
         if r['digits'] or r['mdl']:

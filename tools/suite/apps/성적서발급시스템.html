@@ -458,7 +458,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.6</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.7</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -648,6 +648,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div class="panel tablewrap"><table class="list" id="masterTable"><thead><tr>
     <th>순서</th><th>사용</th><th>측정항목</th><th>별칭(검토 결과서 표기, 쉼표 구분)</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
   <p class="help skyhead">자릿수는 소수점 아래 자리 수입니다(첫째 자리=1, 다섯째 자리=5). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 검토 결과서 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
+  <details class="panel" id="methodRevisions"><summary>공정시험기준 개정 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 개정(안) 전·후 대비표로 확인한 번호 변경입니다. 저장된 물질목록의 옛 번호는 프로그램을 열 때 자동으로 새 번호로 바뀝니다. 결과 자릿수(계산·표기)와 검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>개정</th><th>옛 번호</th><th>새 번호</th><th>개정 요지</th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></details>
 </section>
 
 <!-- ============ 설정 ============ -->
@@ -698,7 +699,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.6</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.7</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -1728,19 +1729,19 @@ const renderScene = (themeId, time, scope, opts) => {
     id: key, order, name, unit, dl: String(dl), method, instrument, digits, aliases: aliases || [], active: true, testDays: testDays === undefined ? '' : testDays,
   });
   const DEFAULT_MASTER = [
-    M(1, '황산화물(SO2)', 'ppm', 5, '대기오염공정시험기준 ES 01307.1b', '자동측정기', 1, ['황산화물', 'SO2', '아황산가스'], 'so2'),
-    M(2, '일산화탄소', 'ppm', 5, '대기오염공정시험기준 ES 01304.2c', '자동측정기', 1, ['CO'], 'co'),
-    M(3, '질소산화물(NOx)', 'ppm', 5, '대기오염공정시험기준 ES 01308.1b', '자동측정기', 1, ['질소산화물', 'NOx', 'NO2'], 'nox'),
+    M(1, '황산화물(SO2)', 'ppm', 5, '대기오염공정시험기준 ES 01307.1c', '자동측정기', 1, ['황산화물', 'SO2', '아황산가스'], 'so2'),
+    M(2, '일산화탄소', 'ppm', 5, '대기오염공정시험기준 ES 01304.2d', '자동측정기', 1, ['CO'], 'co'),
+    M(3, '질소산화물(NOx)', 'ppm', 5, '대기오염공정시험기준 ES 01308.1c', '자동측정기', 1, ['질소산화물', 'NOx', 'NO2'], 'nox'),
     M(4, '납화합물', 'mg/Sm³', 0.008, '대기오염공정시험기준 ES 01403.2d', 'ICP-OES', 3, ['납', 'Pb', '납및그화합물'], 'pb'),
     M(5, '벤젠', 'ppm', 0.03, '대기오염공정시험기준 ES 01506.1d', 'ATD-GC/MSD', 2, [], 'benzene'),
-    M(6, '먼지', 'mg/Sm³', '-', '대기오염공정시험기준 ES 01301.1e', '중량법', 1, ['총먼지', '입자상물질'], 'dust'),
+    M(6, '먼지', 'mg/Sm³', '-', '대기오염공정시험기준 ES 01301.1f', '중량법', 1, ['총먼지', '입자상물질'], 'dust'),
     M(7, '아연화합물', 'mg/Sm³', 0.016, '대기오염공정시험기준 ES 01407.2d', 'ICP-OES', 3, ['아연', 'Zn'], 'zn'),
     M(8, '암모니아', 'ppm', 0.4, '대기오염공정시험기준 ES 01303.1d', 'UV/VIS', 1, ['NH3', '암모니아-1', '암모니아-2'], 'nh3'),
     M(9, '이황화탄소', 'ppm', 0.2, '대기오염공정시험기준 ES 01510.1d', 'ATD-GC/MSD', 2, ['CS2'], 'cs2'),
     M(10, '크롬화합물', 'mg/Sm³', 0.016, '대기오염공정시험기준 ES 01404.2d', 'ICP-OES', 3, ['크롬', 'Cr', '크로뮴화합물'], 'cr'),
     M(11, '수은화합물', 'mg/Sm³', '0.000 20', '대기오염공정시험기준 ES 01408.1e', '수은분석기', 5, ['수은', 'Hg'], 'hg'),
     M(12, '구리화합물', 'mg/Sm³', 0.016, '대기오염공정시험기준 ES 01405.2d', 'ICP-OES', 3, ['구리', 'Cu'], 'cu'),
-    M(13, '황화수소', 'ppm', 0.5, '대기오염공정시험기준 ES 01310.1d', 'UV/VIS', 1, ['H2S'], 'h2s'),
+    M(13, '황화수소', 'ppm', 0.5, '대기오염공정시험기준 ES 01310.1e', 'UV/VIS', 1, ['H2S'], 'h2s'),
     M(14, '디클로로메탄', 'ppm', 0.17, '대기오염공정시험기준 ES 01513.1d', 'ATD-GC/MSD', 2, ['염화메틸렌'], 'dcm'),
     M(15, '트리클로로에틸렌', 'ppm', 0.03, '대기오염공정시험기준 ES 01511.1d', 'ATD-GC/MSD', 2, ['TCE'], 'tce'),
     M(16, '비소화합물', 'ppm', 0.001, '대기오염공정시험기준 ES 01401.3e', 'ICP-MS', 3, ['비소', 'As', '비소(입자상)', '비소(가스상)'], 'as'),
@@ -1753,7 +1754,7 @@ const renderScene = (themeId, time, scope, opts) => {
     M(23, '페놀화합물', 'ppm', 0.32, '대기오염공정시험기준 ES 01503.2c', 'UV/VIS', 2, ['페놀'], 'phenol'),
     M(24, '포름알데히드', 'ppm', 0.003, '대기오염공정시험기준 ES 01501.1d', 'LC', 3, ['포름알데하이드', 'HCHO', '폼알데하이드'], 'hcho'),
     M(25, '아세트알데히드', 'ppm', 0.003, '대기오염공정시험기준 ES 01501.1d', 'LC', 3, ['아세트알데하이드'], 'acetaldehyde'),
-    M(26, '총탄화수소', 'ppm', 3, '대기오염공정시험기준 ES 01507.1d', 'FID', 1, ['탄화수소', 'THC'], 'thc'),
+    M(26, '총탄화수소', 'ppm', 3, '대기오염공정시험기준 ES 01507.1e', 'FID', 1, ['탄화수소', 'THC'], 'thc'),
     M(27, '1,3 부타디엔', 'ppm', 0.01, '대기오염공정시험기준 ES 01512.1d', 'ATD-GC/MSD', 2, ['1,3-부타디엔', '부타디엔', '1,3-뷰타다이엔'], 'butadiene'),
     M(28, '아크릴로니트릴', 'ppm', 0.03, '대기오염공정시험기준 ES 01511.1d', 'ATD-GC/MSD', 2, [], 'acrylonitrile'),
     M(29, '1,2-디클로로에탄', 'ppm', 0.03, '대기오염공정시험기준 ES 01511.1d', 'ATD-GC/MSD', 2, ['1,2 디클로로에탄', '디클로로에탄'], 'dce'),
@@ -1765,8 +1766,8 @@ const renderScene = (themeId, time, scope, opts) => {
     M(35, '염화비닐', 'ppm', 0.03, '대기오염공정시험기준 ES 01509.1d', 'ATD-GC/MSD', 2, ['염화바이닐', '클로로에틸렌'], 'vcm'),
     M(36, '벤조(a)피렌', 'mg/Sm³', '0.000 003 2', '대기오염공정시험기준 ES 01525.1a', 'GC/MSD', 3, ['다환방향족탄화수소류', '다환방향족탄화수소', '벤조a피렌', 'PAHs'], 'bap'),
     M(37, '베릴륨', 'mg/Sm³', 0.008, '대기오염공정시험기준 ES 01409.2', 'ICP-OES', 3, ['베릴륨화합물', 'Be'], 'be'),
-    M(38, '에틸렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01515.1d', 'GC/FID', 2, ['산화에틸렌'], 'eo'),
-    M(39, '프로필렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01522.1b', 'GC/FID', 2, ['산화프로필렌'], 'po'),
+    M(38, '에틸렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01515.1e', 'GC/FID', 2, ['산화에틸렌'], 'eo'),
+    M(39, '프로필렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01522.1c', 'GC/FID', 2, ['산화프로필렌'], 'po'),
     M(40, '하이드라진', 'ppm', '', '대기오염공정시험기준 ES (확인 필요)', 'LC', 3, ['히드라진', '하이드라진화합물'], 'hydrazine'),
     M(41, '벤지딘', 'ppm', '', '대기오염공정시험기준 ES (확인 필요)', 'LC', 3, ['벤지딘화합물'], 'benzidine'),
     M(42, '아닐린', 'ppm', '', '대기오염공정시험기준 ES (확인 필요)', 'GC/MSD', 2, ['아닐린화합물'], 'aniline'),
@@ -1854,6 +1855,16 @@ const renderScene = (themeId, time, scope, opts) => {
       const d = TEST_DAYS_BY_ID[m.id]; if (d && d[0] > 0 && !m.testDaysUser && String(m.testDays) === '0' && /현장측정/.test(m.testDaysBasis || '')) return { ...m, testDays: d[0], testDaysBasis: d[1] };
       return m;
     });
+  }
+  // 대기오염공정시험기준 개정(2026-12): ES 번호 끝 알파벳이 바뀜 (자릿수·검출한계 같음). 저장된 물질목록의 옛 번호를 새 번호로.
+  const METHOD_REVISIONS = {"01112.d": "01112.e", "01113.c": "01113.d", "01114.c": "01114.d", "01204.a": "01204.b", "01301.a": "01301.b", "01301.1e": "01301.1f", "01301.3e": "01301.3f", "01304.1b": "01304.1c", "01304.2c": "01304.2d", "01307.1b": "01307.1c", "01308.1b": "01308.1c", "01310.1d": "01310.1e", "01314.1b": "01314.1c", "01314.2b": "01314.2c", "01314.3b": "01314.3c", "01507.1d": "01507.1e", "01507.2e": "01507.2f", "01515.1d": "01515.1e", "01522.1b": "01522.1c"};
+  const METHOD_REVISION_DATE = '2026-12';
+  const METHOD_REVISION_HISTORY = [["01112.d", "01112.e", "입자상 시료채취: 수동식 측정법 폐지, 먼지 계산식 기호 변경(건식가스미터 절대온도 K·절대압력), 시료채취절차·누출시험·표준상태 문구, 자릿수 같음"], ["01113.c", "01113.d", "VOCs 시료채취: 흡착관법 문구·참고문헌 최신화"], ["01114.c", "01114.d", "굴뚝 배출 시료채취: 측정위치·측정점 문구, 그림·표 번호, 시료채취자 안전, 수분량·밀도 측정 번호 수정"], ["01204.a", "01204.b", "비분산적외선분광분석법 → 적외선분광법(푸리에변환 적외선 추가), 8.2.2 자릿수 조항 삭제(8.2 단위만), 참고문헌 최신화"], ["01301.a", "01301.b", "먼지 총론: 불필요한 문구 삭제, 적용 가능한 시험방법(수동식 폐지)"], ["01301.1e", "01301.1f", "먼지 반자동식: 수동식 측정법 삭제, 시료채취장치 명칭, 누출시험, 먼지 계산식 기호 변경(값 같음), 자릿수 같음(둘째 자리 계산·첫째 자리 표기)"], ["01301.2d", "폐지", "먼지 수동식 측정법 폐지"], ["01301.3e", "01301.3f", "먼지 자동식: 측정위치 선정 삭제, 시료채취절차 ES 01114 참조, 건조방식, 기호 변경"], ["01304.1b", "01304.1c", "일산화탄소 비분산적외선: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화"], ["01304.2c", "01304.2d", "일산화탄소 전기화학식: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화, 자릿수 같음"], ["01307.1b", "01307.1c", "황산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01308.1b", "01308.1c", "질소산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01310.1d", "01310.1e", "황화수소 메틸렌블루법: 1.3·2.0 제목, 염화철(Ⅲ) 영문명, 시판 황화 이온 표준용액·황화소듐(무수·5수화물) 사용 가능, 자릿수 같음"], ["01314.1b", "01314.1c", "산소 전기화학식: 교정주기, 참고문헌 최신화"], ["01314.2b", "01314.2c", "산소 자기식(자기풍): 교정주기, 참고문헌 최신화"], ["01314.3b", "01314.3c", "산소 자기식(자기력): 교정주기, 참고문헌 최신화"], ["01507.1d", "01507.1e", "총탄화수소 FID: 교정가스·스팬가스·제로가스 정의(제로편차·교정편차 삭제), 검출기 110 ℃ 이상 가열 분석기, 메테인 교정 주석, 교정주기, 8시간 이상 지속 공정은 1시간 이상 간격 3회 30분 측정 가능, 탄소 등가 교정계수에서 메테인 삭제, 자릿수 같음"], ["01507.2e", "01507.2f", "총탄화수소 비분산적외선: 교정주기, 참고문헌 최신화"], ["01515.1d", "01515.1e", "에틸렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"], ["01522.1b", "01522.1c", "프로필렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"]];
+  function reviseMethodText(t) {
+    return String(t || '').replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => { let seen = 0; while (METHOD_REVISIONS[c] && seen++ < 5) c = METHOD_REVISIONS[c]; return 'ES ' + c; });
+  }
+  function applyMethodRevisions(list) {
+    return (list || []).map((m) => { const t = reviseMethodText(m.method); return t === m.method ? m : { ...m, method: t, methodRevised: METHOD_REVISION_DATE }; });
   }
   function testDaysText(d) { return +d === 0 ? '현장측정' : `${d}일`; }
 
@@ -3427,7 +3438,7 @@ const renderScene = (themeId, time, scope, opts) => {
 
   return {
     DEFAULT_MASTER, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
-    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
+    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, METHOD_REVISIONS, METHOD_REVISION_HISTORY, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
 });
@@ -3562,7 +3573,7 @@ const Store = {
     toast('다운로드 폴더에 저장했습니다: '+filename);
   }
 };
-function master(){ return (state.master && state.master.items && state.master.items.length) ? SGS.applyFieldMeasure(state.master.items) : SGS.DEFAULT_MASTER; }
+function master(){ return (state.master && state.master.items && state.master.items.length) ? SGS.applyMethodRevisions(SGS.applyFieldMeasure(state.master.items)) : SGS.DEFAULT_MASTER; }
 function settings(){ return Object.assign({}, DEFAULT_SETTINGS, state.settings||{}); }
 function activeMaster(){ return master().filter(m=>m.active!==false).slice().sort((a,b)=>a.order-b.order); }
 
@@ -4722,6 +4733,8 @@ $('#btnPermitSave').addEventListener('click',async()=>{ const p=state.permitDraf
 /* ---------------- 물질목록 ---------------- */
 let masterDraft=null;
 function renderMaster(){
+  const rb = document.getElementById('methodRevisionsBody');
+  if (rb && !rb.children.length) rb.innerHTML = SGS.METHOD_REVISION_HISTORY.map(([o, n, w]) => `<tr><td>${SGS.METHOD_REVISION_DATE}</td><td>ES ${o}</td><td>${n === '폐지' ? '폐지' : 'ES ' + n}</td><td>${w}</td></tr>`).join('');
   if(!masterDraft) masterDraft = JSON.parse(JSON.stringify(master()));
   const rows = masterDraft.slice().sort((a,b)=>a.order-b.order);
   $('#masterTable tbody').innerHTML = rows.map(m=>`<tr data-id="${esc(m.id)}">

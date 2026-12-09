@@ -493,6 +493,13 @@ def apply(path, items, dst):
             r['method'] = re.sub(r'ES\s*\d{5}\.\w+', f'ES {code}', r['method'], count=1)
             if r['method'] != old_m:
                 r['note'] = ' · '.join(filter(None, [r['note'], f'시험방법 ES {code} (사염화탄소·클로로폼·염화바이닐 전용 방법, 사용자 결정)']))
+    # 공정시험기준 개정(2026-12): 번호 끝 알파벳이 바뀐 시험방법은 새 번호로 (revisions.py, 자릿수 같음)
+    import revisions as RV
+    for r in rows:
+        nm, ch = RV.apply(r['method'])
+        if ch:
+            r['method'] = nm
+            r['note'] = ' · '.join(filter(None, [r['note'], RV.note(ch)]))
     # ES 번호 띄어쓰기 오타: "ES 01409. 2" → "ES 01409.2"
     for r in rows:
         fixed_m = re.sub(r'(ES\s*\d{5}\.)\s+(\w)', r'\1\2', r['method'])
@@ -601,6 +608,10 @@ if __name__ == '__main__':
     src, dst, master = sys.argv[1], sys.argv[2], sys.argv[3]
     import names as NM
     TITLES.update(NM.official_titles(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work', 'ref_zip')))
+    import revisions as RV
+    for old, (new, _w) in RV.REVISED.items():        # 개정 번호의 제목 = 옛 원문 제목 (대비표 제목 같음; ES 01204는 기록부에서 안 씀)
+        if new and old in TITLES and new not in TITLES:
+            TITLES[new] = TITLES[old]
     rp = os.path.join(os.path.dirname(os.path.abspath(master)), 'ref_rules.json')
     if not os.path.exists(rp):     # 없으면 원문 대조 수정(자릿수·단위·시험방법 버전)이 조용히 빠진다 (v2.3.2 재검증에서 발견)
         sys.exit(f'!! {rp} 없음: 원문 대조 규칙 파일을 master.json과 같은 폴더에 두세요 (verify_round.sh처럼 work/ref_rules.json 복사)')

@@ -237,6 +237,7 @@
 const DATA = "__DATA__";
 const FILES = "__FILES__";
 const RULES = "__RULES__";
+const REVISIONS = "__REVISIONS__";   // 공정시험기준 개정으로 바뀐 ES 번호 (revisions.py)
 const EV = "__EV__";
 const INFO = "__INFO__";   // 기록부별 기본정보 칸·허가배출기준 칸·탭색 지도 (prefill_map.py)
 const ISTORE = 'labform-info-v1';
@@ -288,6 +289,14 @@ const saveInfo = () => { try { localStorage.setItem(ISTORE, JSON.stringify(info)
 const infoFilled = () => IFIELDS.some(f => String(info[f]).trim() !== '' && !(f === 'client' && info[f] === DEFAULT_CLIENT)) || Object.keys(info.permit).length > 0 || Object.keys(info.sel).length > 0 || (info.files || []).length > 0;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 공정시험기준 개정 안내: 칸의 ES 번호가 개정으로 바뀐 번호면 옛 번호와 개정 요지를 보여준다
+function revisionHint(method) {
+  const hits = [];
+  for (const [o, n] of Object.entries(REVISIONS.map || {})) if (new RegExp('ES\\s*' + n.replace('.', '\\.') + '(?!\\w)').test(method || '')) hits.push([o, n]);
+  if (!hits.length) return '';
+  const why = (o) => (REVISIONS.history.find(h => h[0] === o) || [])[2] || '';
+  return `<span class="hint">공정시험기준 개정(${esc(REVISIONS.date)}): ${hits.map(([o, n]) => `ES ${esc(o)} → ES ${esc(n)}`).join(', ')} — 번호만 바뀜·자릿수 같음. ${esc(hits.map(([o]) => why(o)).join(' / '))}</span>`;
+}
 // 단위·화학식 위첨자·아래첨자 (화면 표시)
 const CHEM = ['H2SO4','HNO3','H2O2','H2S','NH3','CS2','SO2','NO2','CO2','CH4','O2','N2'];
 const CHEM_RE = new RegExp('(^|[^A-Za-z0-9])(' + CHEM.join('|') + ')(?![A-Za-z0-9])', 'g');
@@ -552,7 +561,7 @@ function itemCard(r) {
       <div>
         <div class="sec">기준</div>
         <div class="fields">
-          <div class="field wide"><label>공정시험기준</label>${follower ? `<textarea disabled>${esc(method)}</textarea>` : `<textarea data-f="method" class="${ch('method')}">${esc(method)}</textarea>`}<div class="ta-print">${esc(method)}</div>${follower ? `<span class="hint">${wa(owName)} 같은 칸 (${owName}에서 수정)</span>` : ''}</div>
+          <div class="field wide"><label>공정시험기준</label>${follower ? `<textarea disabled>${esc(method)}</textarea>` : `<textarea data-f="method" class="${ch('method')}">${esc(method)}</textarea>`}<div class="ta-print">${esc(method)}</div>${follower ? `<span class="hint">${wa(owName)} 같은 칸 (${owName}에서 수정)</span>` : ''}${revisionHint(method)}</div>
           <div class="field"><label>계산 자릿수</label><input inputmode="numeric" data-f="calc" class="${ch('calc')} ${bad('calc')}" value="${esc(c.calc)}"></div>
           <div class="field"><label>최종 자릿수</label><input inputmode="numeric" data-f="final" class="${ch('final')} ${bad('final')}" value="${esc(c.final)}"></div>
           <div class="field"><label>단위</label><input data-f="unit" class="${ch('unit')}" value="${esc(unitShow(c.unit))}"></div>
