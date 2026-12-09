@@ -34,11 +34,25 @@ NEW = {'01303.2': '암모니아 - 이온크로마토그래피 신설'}
 TMS = ['01902.1b', '01904.1b', '01905.1b', '01908.1b', '01910.1e', '01911.1c', '01915.1d']   # 굴뚝연속자동측정기기 (기록부에서 안 씀)
 
 
+# 판 이력 (이력제): 시행일 순. 새 개정이 나오면 맨 뒤에 판 하나를 더한다 — {'date': 시행일, 'name': 이름, 'changes': [[옛, 새(폐지면 None), 요지]]}.
+#   채취일에 시행 중이던 판(시행일 ≤ 채취일인 마지막 판)의 번호로 적는다. 첫 판보다 앞선 날은 첫 판 번호.
+EDITIONS = [
+    {'date': PREV_DATE, 'name': '2025-08-14 판', 'changes': []},
+    {'date': REV_DATE, 'name': '2026-12-07 개정', 'changes': [[o, n, why] for o, (n, why) in REVISED.items()],
+     'new': [[c, why] for c, why in NEW.items()]},
+]
+_STEP = {}   # 옛 번호 → 새 번호 (모든 판)
+for _e in EDITIONS:
+    for _o, _n, _w in _e['changes']:
+        if _n:
+            _STEP[_o] = _n
+
+
 def newest(code):
     """옛 번호를 지금 번호로 (여러 번 개정돼도 끝까지). 폐지면 그대로 돌려준다."""
     seen = set()
-    while code in REVISED and REVISED[code][0] and code not in seen:
-        seen.add(code); code = REVISED[code][0]
+    while code in _STEP and code not in seen:
+        seen.add(code); code = _STEP[code]
     return code
 
 

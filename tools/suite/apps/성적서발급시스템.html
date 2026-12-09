@@ -648,7 +648,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div class="panel tablewrap"><table class="list" id="masterTable"><thead><tr>
     <th>순서</th><th>사용</th><th>측정항목</th><th>별칭(검토 결과서 표기, 쉼표 구분)</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
   <p class="help skyhead">자릿수는 소수점 아래 자리 수입니다(첫째 자리=1, 다섯째 자리=5). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 검토 결과서 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
-  <details class="panel" id="methodRevisions"><summary>공정시험기준 개정 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 개정(안) 전·후 대비표로 확인한 번호 변경입니다. 이전 판은 2025-08-14, 이번 판은 2026-12-07 시행입니다. 성적서에는 <b>시료채취일 기준</b>으로 적습니다: 채취일이 2026-12-07 전이면 이전 판 번호, 그날부터는 새 번호. 회차의 「공정시험기준 판」에서 이전 판·개정판을 직접 고를 수도 있습니다. 물질목록에는 새 번호가 저장되고, 저장돼 있던 옛 번호는 열 때 새 번호로 바뀝니다. 결과 자릿수(계산·표기)와 검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>시행일</th><th>이전 판 번호 (2025-08-14)</th><th>새 번호 (2026-12-07)</th><th>개정 요지</th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></details>
+  <details class="panel" id="methodRevisions"><summary>공정시험기준 판 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 판을 시행일 순으로 쌓아 둔 이력입니다(이력제). 성적서에는 <b>시료채취일에 시행 중이던 판</b>의 번호를 적습니다 (예: 채취일이 2026-12-07 전이면 2025-08-14 판 번호, 그날부터 2026-12-07 개정 번호). 회차의 「공정시험기준 판」에서 판을 직접 고를 수도 있습니다. 물질목록에는 최신 판 번호가 저장됩니다. 새 개정이 나오면 아래에 시행일과 바뀐 번호를 넣어 판을 더하세요(설정에 저장, 백업에 포함). 2026-12-07 개정은 대비표로 확인했고 결과 자릿수·검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>시행일 · 판</th><th>옛 번호</th><th>바뀐 번호</th><th>개정 요지</th><th></th></tr></thead><tbody id="methodRevisionsBody"></tbody></table><div class="fields" style="margin-top:10px"><div class="field"><label>새 판 시행일</label><input type="date" id="edDate"></div><div class="field"><label>판 이름 (비우면 「시행일 개정」)</label><input type="text" id="edName" placeholder="예: 2027-06-01 개정"></div><div class="field" style="grid-column:1/-1"><label>바뀐 번호 (한 줄에 하나: 옛 → 새 요지, 없어진 방법은 「폐지」)</label><textarea id="edLines" rows="3" placeholder="ES 01301.1f → ES 01301.1g 시료채취 문구 수정&#10;ES 01303.1d → 폐지"></textarea></div></div><div class="row" style="margin-top:6px"><button class="small primary" id="btnAddEdition">판 추가</button></div></details>
 </section>
 
 <!-- ============ 설정 ============ -->
@@ -1856,29 +1856,43 @@ const renderScene = (themeId, time, scope, opts) => {
       return m;
     });
   }
-  // 대기오염공정시험기준 개정(2026-12-07 시행, 이전 판 2025-08-14): ES 번호 끝 알파벳이 바뀜 (자릿수·검출한계 같음). 저장된 물질목록의 옛 번호를 새 번호로.
-  const METHOD_REVISIONS = {"01112.d": "01112.e", "01113.c": "01113.d", "01114.c": "01114.d", "01204.a": "01204.b", "01301.a": "01301.b", "01301.1e": "01301.1f", "01301.3e": "01301.3f", "01304.1b": "01304.1c", "01304.2c": "01304.2d", "01307.1b": "01307.1c", "01308.1b": "01308.1c", "01310.1d": "01310.1e", "01314.1b": "01314.1c", "01314.2b": "01314.2c", "01314.3b": "01314.3c", "01507.1d": "01507.1e", "01507.2e": "01507.2f", "01515.1d": "01515.1e", "01522.1b": "01522.1c"};
-  const METHOD_REVISION_DATE = '2026-12-07';   // 개정 시행일 (이전 판 2025-08-14)
-  const METHOD_PREV_DATE = '2025-08-14';
-  const METHOD_REVISION_HISTORY = [["01112.d", "01112.e", "입자상 시료채취: 수동식 측정법 폐지, 먼지 계산식 기호 변경(건식가스미터 절대온도 K·절대압력), 시료채취절차·누출시험·표준상태 문구, 자릿수 같음"], ["01113.c", "01113.d", "VOCs 시료채취: 흡착관법 문구·참고문헌 최신화"], ["01114.c", "01114.d", "굴뚝 배출 시료채취: 측정위치·측정점 문구, 그림·표 번호, 시료채취자 안전, 수분량·밀도 측정 번호 수정"], ["01204.a", "01204.b", "비분산적외선분광분석법 → 적외선분광법(푸리에변환 적외선 추가), 8.2.2 자릿수 조항 삭제(8.2 단위만), 참고문헌 최신화"], ["01301.a", "01301.b", "먼지 총론: 불필요한 문구 삭제, 적용 가능한 시험방법(수동식 폐지)"], ["01301.1e", "01301.1f", "먼지 반자동식: 수동식 측정법 삭제, 시료채취장치 명칭, 누출시험, 먼지 계산식 기호 변경(값 같음), 자릿수 같음(둘째 자리 계산·첫째 자리 표기)"], ["01301.2d", "폐지", "먼지 수동식 측정법 폐지"], ["01301.3e", "01301.3f", "먼지 자동식: 측정위치 선정 삭제, 시료채취절차 ES 01114 참조, 건조방식, 기호 변경"], ["01304.1b", "01304.1c", "일산화탄소 비분산적외선: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화"], ["01304.2c", "01304.2d", "일산화탄소 전기화학식: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화, 자릿수 같음"], ["01307.1b", "01307.1c", "황산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01308.1b", "01308.1c", "질소산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01310.1d", "01310.1e", "황화수소 메틸렌블루법: 1.3·2.0 제목, 염화철(Ⅲ) 영문명, 시판 황화 이온 표준용액·황화소듐(무수·5수화물) 사용 가능, 자릿수 같음"], ["01314.1b", "01314.1c", "산소 전기화학식: 교정주기, 참고문헌 최신화"], ["01314.2b", "01314.2c", "산소 자기식(자기풍): 교정주기, 참고문헌 최신화"], ["01314.3b", "01314.3c", "산소 자기식(자기력): 교정주기, 참고문헌 최신화"], ["01507.1d", "01507.1e", "총탄화수소 FID: 교정가스·스팬가스·제로가스 정의(제로편차·교정편차 삭제), 검출기 110 ℃ 이상 가열 분석기, 메테인 교정 주석, 교정주기, 8시간 이상 지속 공정은 1시간 이상 간격 3회 30분 측정 가능, 탄소 등가 교정계수에서 메테인 삭제, 자릿수 같음"], ["01507.2e", "01507.2f", "총탄화수소 비분산적외선: 교정주기, 참고문헌 최신화"], ["01515.1d", "01515.1e", "에틸렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"], ["01522.1b", "01522.1c", "프로필렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"]];
-  function reviseMethodText(t) {
-    return String(t || '').replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => { let seen = 0; while (METHOD_REVISIONS[c] && seen++ < 5) c = METHOD_REVISIONS[c]; return 'ES ' + c; });
+  // 대기오염공정시험기준 판 이력 (이력제): 시행일 순 판 목록. 판마다 [옛 ES 번호, 새 번호(폐지면 null), 개정 요지].
+  //   2025-08-14 판 → 2026-12-07 개정(ES 번호 끝 알파벳만 바뀜, 자릿수·검출한계 같음). 새 개정은 물질목록 화면 「판 추가」로 더함(설정에 저장).
+  const METHOD_EDITIONS_BUILTIN = [{"date": "2025-08-14", "name": "2025-08-14 판", "changes": []}, {"date": "2026-12-07", "name": "2026-12-07 개정", "changes": [["01112.d", "01112.e", "입자상 시료채취: 수동식 측정법 폐지, 먼지 계산식 기호 변경(건식가스미터 절대온도 K·절대압력), 시료채취절차·누출시험·표준상태 문구, 자릿수 같음"], ["01113.c", "01113.d", "VOCs 시료채취: 흡착관법 문구·참고문헌 최신화"], ["01114.c", "01114.d", "굴뚝 배출 시료채취: 측정위치·측정점 문구, 그림·표 번호, 시료채취자 안전, 수분량·밀도 측정 번호 수정"], ["01204.a", "01204.b", "비분산적외선분광분석법 → 적외선분광법(푸리에변환 적외선 추가), 8.2.2 자릿수 조항 삭제(8.2 단위만), 참고문헌 최신화"], ["01301.a", "01301.b", "먼지 총론: 불필요한 문구 삭제, 적용 가능한 시험방법(수동식 폐지)"], ["01301.1e", "01301.1f", "먼지 반자동식: 수동식 측정법 삭제, 시료채취장치 명칭, 누출시험, 먼지 계산식 기호 변경(값 같음), 자릿수 같음(둘째 자리 계산·첫째 자리 표기)"], ["01301.2d", null, "먼지 수동식 측정법 폐지"], ["01301.3e", "01301.3f", "먼지 자동식: 측정위치 선정 삭제, 시료채취절차 ES 01114 참조, 건조방식, 기호 변경"], ["01304.1b", "01304.1c", "일산화탄소 비분산적외선: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화"], ["01304.2c", "01304.2d", "일산화탄소 전기화학식: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화, 자릿수 같음"], ["01307.1b", "01307.1c", "황산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01308.1b", "01308.1c", "질소산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01310.1d", "01310.1e", "황화수소 메틸렌블루법: 1.3·2.0 제목, 염화철(Ⅲ) 영문명, 시판 황화 이온 표준용액·황화소듐(무수·5수화물) 사용 가능, 자릿수 같음"], ["01314.1b", "01314.1c", "산소 전기화학식: 교정주기, 참고문헌 최신화"], ["01314.2b", "01314.2c", "산소 자기식(자기풍): 교정주기, 참고문헌 최신화"], ["01314.3b", "01314.3c", "산소 자기식(자기력): 교정주기, 참고문헌 최신화"], ["01507.1d", "01507.1e", "총탄화수소 FID: 교정가스·스팬가스·제로가스 정의(제로편차·교정편차 삭제), 검출기 110 ℃ 이상 가열 분석기, 메테인 교정 주석, 교정주기, 8시간 이상 지속 공정은 1시간 이상 간격 3회 30분 측정 가능, 탄소 등가 교정계수에서 메테인 삭제, 자릿수 같음"], ["01507.2e", "01507.2f", "총탄화수소 비분산적외선: 교정주기, 참고문헌 최신화"], ["01515.1d", "01515.1e", "에틸렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"], ["01522.1b", "01522.1c", "프로필렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"]]}];
+  let userEditions = [];
+  function setUserEditions(list) { userEditions = Array.isArray(list) ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Array.isArray(e.changes)) : []; }
+  // 내장 판 + 사용자가 더한 판 (같은 시행일이면 바뀐 번호를 합침), 시행일 순
+  function methodEditions() {
+    const by = new Map(); METHOD_EDITIONS_BUILTIN.forEach((e) => by.set(e.date, { ...e, changes: e.changes.slice(), builtin: true }));
+    userEditions.forEach((e) => { const x = by.get(e.date); if (x) x.changes = x.changes.concat(e.changes.map((c) => [...c, true])); else by.set(e.date, { date: e.date, name: e.name || `${e.date} 개정`, changes: e.changes.map((c) => [...c, true]), user: true }); });
+    return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
   }
-  // 시료채취일이 개정 시행일(2026-12-07) 전이면 이전 판(2025-08-14) 번호로 적음: 그날 시험은 이전 판으로 했으므로
-  const METHOD_REVISIONS_BACK = Object.fromEntries(Object.entries(METHOD_REVISIONS).map(([o, n]) => [n, o]));
-  // edition: '' 또는 'auto' = 채취일 기준, 'prev' = 이전 판(2025-08-14) 고정, 'new' = 개정판(2026-12-07) 고정 (사용자가 고름)
+  const isoDay = (d) => { const t = String(d || '').replace(/[./]/g, '-').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : ''; };
+  // 그 날 시행 중이던 판의 시행일 (날짜가 없으면 마지막 판, 첫 판보다 앞서면 첫 판). edition에 시행일을 주면 그 판
   function methodEditionFor(date, edition) {
-    if (edition === 'prev' || edition === 'new') return edition;
-    const d = String(date || '').replace(/[./]/g, '-').slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < METHOD_REVISION_DATE ? 'prev' : 'new';
+    const eds = methodEditions(); if (!eds.length) return '';
+    if (edition && eds.some((e) => e.date === edition)) return edition;
+    const d = isoDay(date); if (!d) return eds[eds.length - 1].date;
+    let cur = eds[0].date; for (const e of eds) if (e.date <= d) cur = e.date; return cur;
   }
+  // ES 번호 하나를 그 판의 번호로: 첫 번호까지 거슬러 간 뒤 판마다 앞으로
+  function methodCodeAt(code, edDate) {
+    const eds = methodEditions(), back = new Map();
+    eds.forEach((e) => e.changes.forEach(([o, n]) => { if (n && !back.has(n)) back.set(n, o); }));
+    let root = code, g = 0; while (back.has(root) && g++ < 30) root = back.get(root);
+    let cur = root;
+    for (const e of eds) { if (edDate && e.date > edDate) break; const hit = e.changes.find(([o, n]) => o === cur && n); if (hit) cur = hit[1]; }
+    return cur;
+  }
+  const METHOD_REVISION_DATE = METHOD_EDITIONS_BUILTIN[METHOD_EDITIONS_BUILTIN.length - 1].date;   // 내장 마지막 개정 시행일
+  function reviseMethodText(t) { return String(t || '').replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => 'ES ' + methodCodeAt(c, '')); }   // 최신 판 번호로
+  // 성적서에 적는 번호: 고른 판, 자동이면 시료채취일에 시행 중이던 판
   function methodForDate(text, date, edition) {
-    const t = reviseMethodText(text);
-    if (methodEditionFor(date, edition) === 'new') return t;
-    return t.replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => 'ES ' + (METHOD_REVISIONS_BACK[c] || c));
+    const ed = methodEditionFor(date, edition);
+    return String(text || '').replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => 'ES ' + methodCodeAt(c, ed));
   }
   function applyMethodRevisions(list) {
-    return (list || []).map((m) => { const t = reviseMethodText(m.method); return t === m.method ? m : { ...m, method: t, methodRevised: METHOD_REVISION_DATE }; });
+    return (list || []).map((m) => { const t = reviseMethodText(m.method); return t === m.method ? m : { ...m, method: t, methodRevised: methodEditionFor('', '') }; });
   }
   function testDaysText(d) { return +d === 0 ? '현장측정' : `${d}일`; }
 
@@ -3579,7 +3593,7 @@ const renderScene = (themeId, time, scope, opts) => {
 
   return {
     DEFAULT_MASTER, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
-    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, METHOD_REVISION_DATE, METHOD_PREV_DATE, METHOD_PREV_DATE, METHOD_REVISIONS, METHOD_REVISION_HISTORY, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
+    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
 });
@@ -3715,7 +3729,7 @@ const Store = {
   }
 };
 function master(){ return (state.master && state.master.items && state.master.items.length) ? SGS.applyMethodRevisions(SGS.applyFieldMeasure(state.master.items)) : SGS.DEFAULT_MASTER; }
-function settings(){ return Object.assign({}, DEFAULT_SETTINGS, state.settings||{}); }
+function settings(){ const s = Object.assign({}, DEFAULT_SETTINGS, state.settings||{}); SGS.setUserEditions(s.methodEditions||[]); return s; }   // 사용자가 더한 공정시험기준 판도 같이 반영
 function activeMaster(){ return master().filter(m=>m.active!==false).slice().sort((a,b)=>a.order-b.order); }
 
 /* ---------------- 라우팅 ---------------- */
@@ -4388,12 +4402,12 @@ function renderPagesBox(){
       <div class="field"><label>분석 종료일</label><input type="date" data-pk="analysisEnd" value="${esc(SGS.toISODate(p.analysisEnd))}"></div>
       <div class="field"><label>시료 접수일 (비우면 시료채취일)</label><input type="date" data-pk="receiptDate" value="${esc(SGS.toISODate(p.receiptDate))}"></div>
       <div class="field"><label>접수 시각</label><select data-pk="afternoon"><option value="1" ${p.afternoon!==false?'selected':''}>13시 이후 (접수일 제외)</option><option value="" ${p.afternoon===false?'selected':''}>13시 이전 (접수일 포함)</option></select></div>
-      <div class="field"><label>공정시험기준 판</label><select data-pk="methodEdition"><option value="" ${!p.methodEdition?'selected':''}>자동: 채취일 기준 (지금 ${SGS.methodEditionFor(p.sampleDate,'')==='prev'?'이전 판':'개정판'})</option><option value="prev" ${p.methodEdition==='prev'?'selected':''}>이전 판 (2025-08-14)</option><option value="new" ${p.methodEdition==='new'?'selected':''}>개정판 (2026-12-07 시행)</option></select></div>
+      <div class="field"><label>공정시험기준 판</label><select data-pk="methodEdition">${editionOptions(p)}</select></div>
     </div>${pageItemsHtml(r,p,i)}${flowBoxHtml(r,p)}</div>`).join('');
   $$('#pagesBox .pagecard').forEach(card=>{
     const p = r.pages.find(x=>x.id===card.dataset.pid);
     $$('[data-pk]',card).forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.pk; p[k]= k==='afternoon' ? !!el.value : el.value;
-      if(k==='sampleDate'||k==='methodEdition'){ const me=$('[data-pk=methodEdition] option[value=""]',card); if(me) me.textContent=`자동: 채취일 기준 (지금 ${SGS.methodEditionFor(p.sampleDate,'')==='prev'?'이전 판':'개정판'})`; if(k==='methodEdition') renderItems(); }
+      if(k==='sampleDate'||k==='methodEdition'){ const me=$('[data-pk=methodEdition]',card); if(me) me.innerHTML=editionOptions(p); if(k==='methodEdition') renderItems(); }
       if(k==='sampleDate'){ if(!p.analysisStart && el.value){ p.analysisStart=el.value; const a=$('[data-pk=analysisStart]',card); if(a) a.value=el.value; } refreshLimits(); renderItems(); renderCompare(); }
       if(k==='analysisStart'||k==='analysisEnd'||k==='sampleDate'){ if(p.analysisStart&&p.analysisEnd&&p.analysisEnd<p.analysisStart) toast('분석 종료일이 시작일보다 빠릅니다'); composeAnalysis(p); }
       renderDeadline(); markDirty(); renderPreview(); }));
@@ -4920,11 +4934,38 @@ $('#btnPermitSave').addEventListener('click',async()=>{ const p=state.permitDraf
     toast(added.length ? `검토 결과서를 저장했습니다. 물질목록에 없던 물질 ${added.length}종(${added.map(a=>a.name).join(', ')})을 자동 등록했습니다` : '검토 결과서를 저장했습니다. 이제 성적서에서 선택할 수 있습니다');
   }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
 
+// 공정시험기준 판 고르기: 자동(채취일에 시행 중이던 판) + 판 이력 전부 (최근 판 먼저)
+function editionName(d){ const e=SGS.methodEditions().find(x=>x.date===d); return e ? `${e.name}` : d; }
+function editionOptions(p){ settings(); const eds=SGS.methodEditions().slice().reverse(); const cur=p.methodEdition||'';
+  return `<option value="" ${!cur?'selected':''}>자동: 채취일 기준 (지금 ${esc(editionName(SGS.methodEditionFor(p.sampleDate,'')))})</option>`+eds.map(e=>`<option value="${esc(e.date)}" ${cur===e.date?'selected':''}>${esc(e.name)} (${esc(e.date)} 시행)</option>`).join(''); }
+// 판 이력 표 + 판 추가(설정에 저장)
+function renderEditions(){
+  const rb = document.getElementById('methodRevisionsBody'); if(!rb) return; settings();
+  const eds = SGS.methodEditions();
+  rb.innerHTML = eds.map(e=> (e.changes.length ? e.changes : [null]).map((c,ci)=>`<tr><td>${ci===0?`<b>${esc(e.date)}</b><br><span class="muted">${esc(e.name)}</span>`:''}</td><td>${c?'ES '+esc(c[0]):(e===eds[0]?'첫 판 (기준)':'')}</td><td>${c?(c[1]?'ES '+esc(c[1]):'폐지'):''}</td><td>${c?esc(c[2]||''):''}</td><td>${ci===0&&e.changes.some(x=>x[3])?`<button class="small danger" data-ed-del="${esc(e.date)}" title="이 시행일에 직접 더한 번호 변경 지우기">지우기</button>`:''}</td></tr>`).join('')).join('');
+  $$('[data-ed-del]',rb).forEach(b=>b.onclick=async()=>{ if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; } if(!confirm(`${b.dataset.edDel} 시행 판에 직접 더한 번호 변경을 지울까요?`)) return;
+    const s=Object.assign({}, settings()); s.methodEditions=(s.methodEditions||[]).filter(x=>x.date!==b.dataset.edDel); s.updatedAt=new Date().toISOString();
+    try{ await Store.set('settings','main',s); state.settings=s; renderEditions(); toast('지웠습니다'); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+}
+function parseEditionLines(t){   // 「ES 01301.1f → ES 01301.1g 요지」 한 줄에 하나. 새 번호 자리에 「폐지」
+  const out=[], bad=[];
+  String(t||'').split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(l=>{ const m=l.match(/^(?:ES\s*)?(\d{5}(?:\.\w+)?)\s*(?:→|->|=>|>)\s*(?:(?:ES\s*)?(\d{5}(?:\.\w+)?)|폐지)\s*(.*)$/); if(m) out.push([m[1], m[2]||null, m[3]||'']); else bad.push(l); });
+  return { out, bad };
+}
+document.addEventListener('click', async (ev)=>{ if(!ev.target.closest('#btnAddEdition')) return;
+  if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
+  const d=$('#edDate').value, nm=$('#edName').value.trim(), { out, bad }=parseEditionLines($('#edLines').value);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('시행일을 넣어 주세요'); return; }
+  if(bad.length){ toast(`알아볼 수 없는 줄: ${bad[0]} (예: ES 01301.1f → ES 01301.1g 요지)`); return; }
+  if(!out.length){ toast('바뀐 번호를 한 줄에 하나씩 넣어 주세요'); return; }
+  const s=Object.assign({}, settings()); const list=(s.methodEditions||[]).filter(x=>x.date!==d); const old=(s.methodEditions||[]).find(x=>x.date===d);
+  list.push({ date:d, name: nm || (old&&old.name) || `${d} 개정`, changes: [...((old&&old.changes)||[]), ...out] }); s.methodEditions=list.sort((a,b)=>a.date.localeCompare(b.date)); s.updatedAt=new Date().toISOString();
+  try{ await Store.set('settings','main',s); state.settings=s; $('#edLines').value=''; renderEditions(); toast(`${d} 시행 판에 번호 변경 ${out.length}건을 더했습니다`); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+
 /* ---------------- 물질목록 ---------------- */
 let masterDraft=null;
 function renderMaster(){
-  const rb = document.getElementById('methodRevisionsBody');
-  if (rb && !rb.children.length) rb.innerHTML = SGS.METHOD_REVISION_HISTORY.map(([o, n, w]) => `<tr><td>${SGS.METHOD_REVISION_DATE}</td><td>ES ${o}</td><td>${n === '폐지' ? '폐지' : 'ES ' + n}</td><td>${w}</td></tr>`).join('');
+  renderEditions();
   if(!masterDraft) masterDraft = JSON.parse(JSON.stringify(master()));
   const rows = masterDraft.slice().sort((a,b)=>a.order-b.order);
   $('#masterTable tbody').innerHTML = rows.map(m=>`<tr data-id="${esc(m.id)}">
