@@ -2029,8 +2029,16 @@ const renderScene = (themeId, time, scope, opts) => {
     }
     // 취소선이 가운데를 지나는 배출구 번호: 「#A406204」 → 「(삭제)A406204」 (번호로 잡히지 않게)
     // 빨간 글자로 쓴 배출구 번호(허가서에서 빨간 취소선 글자 = 삭제)도 같게
-    if (strikes.length || redTexts.size) items.forEach((it) => { if (!/#/.test(it.s)) return; const mid = it.y - it.h * 0.35;
-      if (redTexts.has(it.s.replace(/\s+/g, '')) || strikes.some((k) => Math.abs(k.y - mid) <= it.h * 0.45 && Math.min(k.x2, it.x + it.w) - Math.max(k.x1, it.x) >= Math.max(2, it.w * 0.5))) it.s = it.s.replace(/#\s*/g, '(삭제)'); });
+    // 빨간 글자 배출구 번호 + 글자 가운데를 가로지르는 선(취소선) = 허가에서 지운 배출구. 강조용 빨간 글자는 그대로.
+    // 그 취소선은 표 괘선이 아니므로 괘선 목록에서도 뺌
+    const redCands = items.filter((it) => /#/.test(it.s) && redTexts.has(it.s.replace(/\s+/g, '')));
+    const crossing = (k, it) => { const mid = it.y - it.h * 0.35; return Math.abs(k.y - mid) <= it.h * 0.3 && Math.min(k.x2, it.x + it.w) - Math.max(k.x1, it.x) >= it.w * 0.8 && (k.x2 - k.x1) <= it.w * 1.6; };
+    const used = new Set();
+    items.forEach((it) => { if (!/#/.test(it.s)) return;
+      const viaRed = redCands.includes(it) && hs.filter((k) => crossing(k, it));
+      const hit = (viaRed && viaRed.length) || strikes.some((k) => crossing(k, it));
+      if (hit) { if (viaRed) viaRed.forEach((k) => used.add(k)); it.s = it.s.replace(/#\s*/g, '(삭제)'); } });
+    if (used.size) { const keep = hs.filter((k) => !used.has(k)); hs.length = 0; hs.push(...keep); }
     return { W, H, items, hs, vs, strikes };
   }
 
