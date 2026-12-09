@@ -49,7 +49,7 @@ const build = (sc) => {
     sp: sc.sp === 'diff' ? r(-9, -2, 1) : sc.sp === 'same' ? p.sp : '', pressure: '', volume: vol.toFixed(2), tmIn: r(18, 30, 1), tmOut: r(16, 28, 1), vacuum: r(60, 120, 0), impingerTemp: r(8, 18, 1) }); } });
   const flow = sc.sheet === 'flow';
   const d = {
-    methodRev: sc.rev || '1f', date: '2026-11-20', company: '견본산업(주)', location: '소각로 1호기 배출구', sampler: '홍길동', weather: '맑음', atmTemp: '14.5', atmPressure: '758.3',
+    methodRev: sc.rev || '1f', date: '2026-11-20', company: '견본산업(주)', location: '소각로 1호기 배출구', sampler: '이상석', weather: '맑음', atmTemp: '14.5', atmPressure: '758.3',
     totalStackDepth: geo.total, flangeLength: geo.flange, stackDiameter: (Number(geo.total) - Number(geo.flange)).toFixed(2), stackShape: geo.shape, stackSide: geo.side || '', stackOrientation: geo.orient,
     pitotFactor: '0.837', standardO2: sc.o2 ? '12' : '',
     gasAnalyzer: [0, 1, 2].map((i) => ({ time: `10:${i}0`, o2: r(9, 13, 2), co2: r(6, 9, 2), co: r(5, 400, 0), nox: r(20, 60, 0), sox: r(1, 9, 0) })),
