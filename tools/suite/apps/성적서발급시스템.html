@@ -1955,7 +1955,9 @@ const renderScene = (themeId, time, scope, opts) => {
 
   async function pageGeometry(pdfjs, page) {
     const vp = page.getViewport({ scale: 1 });
-    const H = vp.height, W = vp.width;
+    // 돌린 쪽(/Rotate 90·270): 글자·선 좌표는 돌리기 전 공간 → 크기도 돌리기 전 것으로 (화면 크기를 쓰면 폭 밖 선이 잘림)
+    const vw = page.view && page.view.length === 4 ? [page.view[2] - page.view[0], page.view[3] - page.view[1]] : null;
+    const H = vw ? vw[1] : vp.height, W = vw ? vw[0] : vp.width;
     const tc = await page.getTextContent();
     const items = [];
     for (const it of tc.items) {
@@ -2133,6 +2135,7 @@ const renderScene = (themeId, time, scope, opts) => {
       if (/배출시설/.test(t)) return 'other';
       if (/비고/.test(t)) return 'note';
       if (/주기/.test(t)) return 'freq';
+      if (/^TMS(NO\.?|번호|No\.?)?$/i.test(t)) return 'tmsno';   // 「TMS NO.」 열: 번호가 있으면 TMS 배출구
       return 'value';
     });
     let valueCols = [];
@@ -2173,6 +2176,7 @@ const renderScene = (themeId, time, scope, opts) => {
     if (geo.ocr && !vals.some(isLimit)) { const nv = valueCols.filter((v) => v.role === 'value'); if (nv.length === 3 && nv[2].col - nv[0].col === 2) { valueCols = valueCols.filter((v) => v.role !== 'value' || v === nv[1]); posGuess = true; } }
     if (!valueCols.some((v) => v.role === 'value' || v.role === 'freq')) return null;
     const limitUnsure = geo.ocr && ((!vals.some(isLimit) && valueCols.filter((v) => v.role === 'value').length > 1) || posGuess);
+    const tmsCol = roles.indexOf('tmsno');
     const unitCol = roles.indexOf('unit'), stackCol = roles.indexOf('stack'), controlCol = roles.indexOf('control'), noteCol = roles.indexOf('note');
     const rows = [];
     if (geo.ocr && unitCol >= 0) {
@@ -2191,7 +2195,7 @@ const renderScene = (themeId, time, scope, opts) => {
         const getB = (ci) => (ci >= 0 ? joinLines(inCol(ci, b.y1, b.y2)) : '');
         const getC = (ci) => (ci >= 0 ? (cellAt(cols[ci], yc) || {}).text || '' : '');
         const confs = [unitCol, ...valueCols.filter((v) => v.role === 'value').map((v) => v.col)].flatMap((ci) => inCol(ci, b.y1, b.y2).map((it) => (it.c == null ? 100 : it.c)));
-        const row = { conf: confs.length ? Math.min(...confs) : 100, name, unit: getB(unitCol).replace(/\s+/g, ''), stack: getC(stackCol), control: getC(controlCol), note: getB(noteCol).replace(/\s+/g, ''),
+        const row = { conf: confs.length ? Math.min(...confs) : 100, name, unit: getB(unitCol).replace(/\s+/g, ''), stack: getC(stackCol), control: getC(controlCol), note: getB(noteCol).replace(/\s+/g, ''), tmsNo: getC(tmsCol),
           values: valueCols.map((vc) => getB(vc.col).replace(/\s+/g, '').replace(/이하$/, '')) };
         if (/^(물질명|오염물질|측정항목)$/.test(row.name.replace(/\s/g, ''))) continue;
         rows.push(row);
@@ -2207,10 +2211,10 @@ const renderScene = (themeId, time, scope, opts) => {
           // 기준 열이 일부 줄에서만 두 칸(1안·2안 표시)으로 갈라진 표: 칸선 없는 줄의 값이 왼쪽 칸에 걸림
           const j = ci - 1, wall = geo.vs.some((l) => Math.abs(l.x - cols[ci].x1) < 2.5 && l.y1 <= yc + 0.5 && l.y2 >= yc - 0.5);
           return (j > nameCol && !wall && !valueCols.some((x) => x.col === j && x.role === 'value') && j !== unitCol) ? get(j) : v; }
-        return subs.map((c) => { const lc = ci - 1 > nameCol ? cellAt(cols[ci - 1], (c.y1 + c.y2) / 2) : null; const lm = lc && String(lc.text || '').replace(/\s/g, '').match(/^\(?(\d안)\)?$/);
-          return (lm ? lm[1] + ' ' : '') + c.text.trim(); }).join(' / '); };
+        return subs.map((c) => { const lc = ci - 1 > nameCol ? cellAt(cols[ci - 1], (c.y1 + c.y2) / 2) : null; const lm = lc && String(lc.text || '').replace(/\s/g, '').match(/^\(?(\d안)\)?$|^([~∼～]?[’'‘]?\d{2}\.\d{1,2}\.?월?[~∼～]?)$/);   // 「1안」 또는 기간 「~’24.12월」「’25.6월~」
+          return (lm ? (lm[1] || lm[2]) + ' ' : '') + c.text.trim(); }).join(' / '); };
       const row = {
-        name: cell.text, unit: get(unitCol).replace(/\s+/g, ''), stack: get(stackCol), control: get(controlCol), note: get(noteCol).replace(/\s+/g, ''),
+        name: cell.text, unit: get(unitCol).replace(/\s+/g, ''), stack: get(stackCol), control: get(controlCol), note: get(noteCol).replace(/\s+/g, ''), tmsNo: get(tmsCol),
         values: valueCols.map((vc) => getV(vc.col).replace(/\s+/g, '').replace(/이하$/, '')),
       };
       if (/^(물질명|오염물질|측정항목)$/.test(row.name.replace(/\s/g, ''))) continue;
@@ -2466,8 +2470,8 @@ const renderScene = (themeId, time, scope, opts) => {
   }
   function extractSiteInfo(allText) {
     const info = {};
-    let m = allText.match(/제\s*([0-9]{2,}\s*[-‐－]\s*[0-9]+)\s*호/);
-    if (m) info.permitNo = m[1].replace(/\s/g, '').replace(/[‐－]/, '-');
+    let m = allText.match(/제\s*([0-9]{2,}\s*[-‐‑–－]\s*[0-9]+)\s*(?:\([^)\n]{1,12}\)\s*)?호/);   // 「제1271-02(반도체)호」: 표지에서 옆 줄 글자가 끼어듦
+    if (m) info.permitNo = m[1].replace(/\s/g, '').replace(/[‐‑–－]/, '-');
     info.site = siteNameFrom(allText);
     m = allText.match(/사업장\s*소재지\s*([^\n]+)/);
     if (m) info.address = m[1].trim();
@@ -2481,7 +2485,12 @@ const renderScene = (themeId, time, scope, opts) => {
     // 글자 붙은 번호(#A2) 먼저: 같은 칸의 「TMS #1」·「(#5)」 같은 다른 번호를 배출구로 잡지 않게
     // 「#A1-1」「#A1-2」처럼 같은 번호 아래 가지 번호가 붙은 배출구도 하나의 번호로 (「#A-1」의 줄표는 글자 뒤라 다름)
     const m = t.match(/#\s*[A-Za-z]{1,2}[\-\s]?\d+(?:-\d{1,2}(?![\d.]))?(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]{0,2}[\-\s]?)?\d+(?:-\d{1,2}(?![\d.]))?)?/) || t.match(/#\s*[A-Za-z]?[\-\s]?\d+(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]?[\-\s]?)?\d+)?/);
-    if (m) return m[0].replace(/\s+/g, '');
+    if (m) {
+      let c = m[0].replace(/\s+/g, '');
+      // 「#A1 ~ #A6⁶⁾」: 번호 뒤 위첨자 각주(「6)」)가 붙어 「#A66)」이 됨 → 여는 괄호 없이 닫는 괄호가 바로 오면 끝 숫자는 각주
+      if (t[m.index + m[0].length] === ')' && !/\(/.test(t.slice(0, m.index + m[0].length)) && /\d\d$/.test(c)) c = c.slice(0, -1);
+      return c;
+    }
     const first = t.split('\n').map((s) => s.trim()).filter(Boolean)[0];
     return first || '(배출구 미확인)';
   }
@@ -2540,6 +2549,9 @@ const renderScene = (themeId, time, scope, opts) => {
         // 대기환경기준·위해성 표의 줄(값이 「1시간」·「연평균」…)은 허가배출기준이 아님
         if (r.values.some((v) => /^\s*(?:\d+\s*)?(?:시간|연평균|일평균|년평균|월평균)|^\s*(?:미?통과)\s*$/.test(String(v || '')))) continue;
         let code = stackCode(sText);
+        // 한 칸에 배출구 여러 개(「#A101201 #A101202 …」「#A7 (ACID) #A19 (ACID)」): 모두 적음 → 「#A7, #A19」
+        { const all = [...new Set(stackCodes(sText))]; const pre = (c) => (c.match(/^#[A-Za-z]+/) || [''])[0];
+          if (all.length >= 2 && !/[~∼～〜]/.test(code) && all.every((c) => !/[~∼～〜]/.test(c) && pre(c) === pre(all[0])) && all[0] === code) code = all.join(', '); }
         // 쪽을 넘어간 표의 뒷부분: 배출구 칸에 번호 없이 「(가스터빈」 같은 글만 남음 → 바로 앞 배출구
         if (!/#/.test(code) && stacks.length && stacks[stacks.length - 1].code !== '(배출구 미확인)') code = stacks[stacks.length - 1].code;
         // 「#1」처럼 글자 없는 번호(TMS 번호 등)가 글자 붙은 배출구(#A2) 다음에 오면 그 배출구의 이어지는 줄
@@ -2549,6 +2561,7 @@ const renderScene = (themeId, time, scope, opts) => {
         if (!st) { st = { code, stackText: sText.replace(/\s+/g, ' ').trim(), control: (r.control || '').replace(/\s+/g, ' ').trim(), items: [], pages: [] }; stacks.push(st); }
         if (/TMS/i.test(sText) && !/TMS\s*[:：]?\s*(?:미|없|해당\s*없)/i.test(sText)) st.tmsMark = true;   // 배출구 칸 「TMS 번호 : 3」
         { const nmd = tmsNamed(sText); if (nmd) st.tmsOnly = nmd; }   // 「(TMS : NOx)」
+        if (/\d/.test(String(r.tmsNo || ''))) st.tmsMark = true;   // 「TMS NO.」 열에 번호
         if (t.stackTms && /\(\s*#?\s*[A-Za-z]{0,2}\s*-?\s*0*[1-9]\d*\s*\)/.test(sText)) st.tmsMark = true;   // 「(A00)」은 TMS 없음   // 머리글 「배출구(TMS)」 + 칸에 TMS 번호 「(#5)」「(A04)」
         if (!st.pages.includes(t.page)) st.pages.push(t.page);
         if (!st.control && r.control) st.control = r.control.replace(/\s+/g, ' ').trim();
@@ -2581,7 +2594,8 @@ const renderScene = (themeId, time, scope, opts) => {
     const TMS_RE = /TMS|연속\s*측정|굴뚝\s*자동\s*측정|자동측정기기|원격감시/;
     // 배출구 묶음(#A2～3)과 낱개(#A2·#A3)를 서로 찾게
     // 「#A11101~07」처럼 끝 번호를 줄여 쓴 묶음: 앞 번호의 앞자리를 붙여 #A11107로
-    const expand = (c) => { const m = String(c).match(/^#([A-Za-z]*-?)(\d+)[~∼～〜]#?[A-Za-z]*-?(\d+)$/); if (!m) return [String(c).replace(/-/g, '')]; let e = m[3]; if (e.length < m[2].length) e = m[2].slice(0, m[2].length - e.length) + e; const out = []; for (let n = +m[2]; n <= +e && out.length < 60; n++) out.push('#' + m[1].replace(/-/g, '') + n); return out; };
+    const expand = (c) => String(c).split(/\s*,\s*/).flatMap(expand1);
+    const expand1 = (c) => { const m = String(c).match(/^#([A-Za-z]*-?)(\d+)[~∼～〜]#?[A-Za-z]*-?(\d+)$/); if (!m) return [String(c).replace(/-/g, '')]; let e = m[3]; if (e.length < m[2].length) e = m[2].slice(0, m[2].length - e.length) + e; const out = []; for (let n = +m[2]; n <= +e && out.length < 60; n++) out.push('#' + m[1].replace(/-/g, '') + String(n).padStart(m[2].length, '0')); return out; };   // 앞 0 유지(#A002101)
     const stacksOf = (code) => { const want = expand(code); return stacks.filter((s) => s.code === code || expand(s.code).some((c) => want.includes(c))); };
     const TMS_ITEM0 = /^(dust|so2|nox|hcl|hf|f|nh3|co)$/;
     // 측정기기 목록표(「0∼500ppm / 굴뚝부착형 / 연속측정 / 위탁관리」)는 자가측정 표가 아님
@@ -2618,7 +2632,7 @@ const renderScene = (themeId, time, scope, opts) => {
       delete it.tmsNote;
     }
     // 기준이 두 가지(「1안 15(12) / 2안 10(12)」): 직접 고르게
-    for (const st of stacks) for (const it of st.items) if ((it.limits || []).some((v) => /\d안/.test(String(v || '')))) { it.needsCheck = true; it.checkReason = [it.checkReason, '기준이 두 가지(1안·2안): 맞는 값으로 고치기'].filter(Boolean).join(', '); }
+    for (const st of stacks) for (const it of st.items) if ((it.limits || []).some((v) => /\d안|\d\s*\/\s*\S*\d/.test(String(v || '')))) { it.needsCheck = true; it.checkReason = [it.checkReason, /\d안/.test((it.limits || []).join(' ')) ? '기준이 두 가지(1안·2안): 맞는 값으로 고치기' : '한 칸에 기준이 둘 이상(기간·조건별): 맞는 값으로 고치기'].filter(Boolean).join(', '); }
     // 다른 물질은 기준이 있는데 이 물질만 비었음: 표 칸을 못 맞춘 것 → 확인 필요
     for (const st of stacks) { const some = st.items.some((it) => (it.limits || []).some((v) => /\d/.test(String(v || ''))));
       if (some) for (const it of st.items) if (it.matched && !(it.limits || []).some((v) => String(v || '').trim())) { it.needsCheck = true; it.checkReason = [it.checkReason, '기준값 비어 있음 (허가증과 대조)'].filter(Boolean).join(', '); } }
