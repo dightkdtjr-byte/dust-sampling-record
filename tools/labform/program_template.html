@@ -694,7 +694,6 @@ function tabPanel(f) {
   const nm = row => { const r = DATA.find(x => x.file === f && String(x.row) === row); return r ? chem(itemLabel(r, cur(r))) : row; };
   return `<section class="panel tabsel" data-tabs="${esc(f)}">
     <div class="sec">분석 항목 ${sel ? '<span class="pill edit">선택함</span>' : '<span class="kicker">양식 그대로</span>'}</div>
-    <div class="hint">고른 물질 시트만 탭에 색이 들어가고, 첫 시트 요약표에 그 물질만 나옵니다.</div>
     <div class="boxes">${t.sheets.map(x => `<label><input type="checkbox" data-tab="${esc(x.row)}" ${on(x.row) ? 'checked' : ''}>${nm(x.row)}</label>`).join('')}</div>
     ${sel ? `<div style="margin-top:10px"><button class="btn sm" data-tab-reset="${esc(f)}">양식 그대로</button></div>` : ''}
   </section>`;
@@ -817,18 +816,17 @@ function infoPanel() {
   const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(itemLabel(r, cur(r)))}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
   return `<section class="panel info" id="infoPanel">
-    <div class="info-h"><h2>기본정보</h2><p>채운 칸만 내려받는 기록부에 들어갑니다. 빈칸은 양식 예시 값 그대로.</p><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
+    <div class="info-h"><h2>기본정보</h2><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
     <div class="cols">
       <div>
         <div class="fields">
-          ${fld('client', 'text', '', '기본값: 수도권대기환경청 대기총량과 (고칠 수 있음)', 'wide')}
+          ${fld('client', 'text', '', '', 'wide')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
-          ${fld('sample', 'date')}${fld('receipt', 'date', '', '비면 채취일과 같은 날')}
-          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '0~23시, 비우면 17시 · 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
-          <div class="field"><label for="ip-edition">공정시험기준 판</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select><span class="hint">자동: 채취일(없으면 인수일)에 시행 중이던 판 번호로 시험방법 칸에 적음</span></div>
-          ${fld('tester', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}
+          ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
+          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
+          <div class="field"><label for="ip-edition">공정시험기준 판</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
+          ${fld('tester', 'text', 'placeholder="예: 홍 길 동"')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"')}
         </div>
-        <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
         ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
       </div>
