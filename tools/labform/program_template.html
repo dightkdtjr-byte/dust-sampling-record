@@ -261,10 +261,10 @@ function cleanEdits(o) { // 저장·백업 값: 기준 줄 키와 고칠 수 있
 try { edits = cleanEdits(JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { edits = {}; }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(edits)); } catch (e) {} };
 // 기본정보 (의뢰기관·측정대상·날짜·허가배출기준·분석 항목): 채운 칸만 내려받는 기록부에 넣는다. 빈칸은 양식 예시 값 그대로
-const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis', 'tester', 'manager'];
-const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시각', analysis: '분석일자', tester: '담당', manager: '기술책임자' };
+const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis', 'edition', 'tester', 'manager'];
+const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시각', analysis: '분석일자', edition: '공정시험기준 판', tester: '담당', manager: '기술책임자' };
 const DEFAULT_CLIENT = '수도권대기환경청 대기총량과';   // 의뢰기관 기본값 (고칠 수 있음, 비우면 다시 기본값)
-const emptyInfo = () => ({ client: DEFAULT_CLIENT, site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', tester: '', manager: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
+const emptyInfo = () => ({ client: DEFAULT_CLIENT, site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', edition: '', tester: '', manager: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
 const FILE_NAMES = () => Object.keys(FILES);
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const cut = (v, n) => Array.from(String(v)).slice(0, n).join('');   // 글자 단위로 자름 (이모지 등 반쪽 글자가 남지 않게)
@@ -274,6 +274,7 @@ function cleanInfo(o) {
   const out = emptyInfo(); if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
   for (const f of IFIELDS) if (typeof o[f] === 'string' || typeof o[f] === 'number') out[f] = cut(o[f], 200);
   for (const f of ['sample', 'receipt', 'analysis']) if (out[f] && !dateOk(out[f])) out[f] = '';
+  if (!['', 'prev', 'new'].includes(out.edition)) out.edition = '';
   if (String(out.client).trim() === '') out.client = DEFAULT_CLIENT;
   if (typeof o.src === 'string') out.src = cut(o.src, 200);
   const keys = new Set(DATA.map(key));
@@ -289,6 +290,18 @@ const saveInfo = () => { try { localStorage.setItem(ISTORE, JSON.stringify(info)
 const infoFilled = () => IFIELDS.some(f => String(info[f]).trim() !== '' && !(f === 'client' && info[f] === DEFAULT_CLIENT)) || Object.keys(info.permit).length > 0 || Object.keys(info.sel).length > 0 || (info.files || []).length > 0;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 적용할 공정시험기준 판: 고른 판, 자동이면 채취일(없으면 인수일)이 개정 시행일 전이면 이전 판. 날짜가 없으면 개정판
+function methodEdition() {
+  if (info.edition === 'prev' || info.edition === 'new') return info.edition;
+  const d = dateOk(info.sample) ? info.sample : dateOk(info.receipt) ? info.receipt : '';
+  return d && d < REVISIONS.date ? 'prev' : 'new';
+}
+// 시험방법 글자의 ES 번호를 그 판의 번호로 (이전 판: 새 번호 → 옛 번호, 개정판: 옛 번호 → 새 번호)
+function methodForEdition(t, ed = methodEdition()) {
+  const fwd = REVISIONS.map || {}, back = Object.fromEntries(Object.entries(fwd).map(([o, n]) => [n, o]));
+  const mp = ed === 'prev' ? back : fwd;
+  return String(t ?? '').replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => (mp[c] ? m.replace(c, mp[c]) : m));
+}
 // 공정시험기준 개정 안내: 칸의 ES 번호가 개정으로 바뀐 번호면 옛 번호와 개정 요지를 보여준다
 function revisionHint(method) {
   const hits = [];
@@ -734,6 +747,7 @@ function infoPanel() {
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비면 채취일과 같은 날')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '0~23시, 비우면 17시 · 13시 전이면 시험기한 하루 당김')}${fld('analysis', 'date')}
+          <div class="field"><label for="ip-edition">공정시험기준 판</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}"><option value="" ${!info.edition ? 'selected' : ''}>자동: 채취일 기준</option><option value="prev" ${info.edition === 'prev' ? 'selected' : ''}>이전 판 (${esc(REVISIONS.prev)})</option><option value="new" ${info.edition === 'new' ? 'selected' : ''}>개정판 (${esc(REVISIONS.date)} 시행)</option></select><span class="hint">자동: 채취일(없으면 인수일)이 ${esc(REVISIONS.date)} 전이면 이전 판 번호, 그날부터 개정판 번호로 시험방법 칸에 적음</span></div>
           ${fld('tester', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"', '서명란에 「(인)」을 붙여 넣음')}
         </div>
         <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
@@ -946,7 +960,7 @@ async function buildFile(name) {
       let x = await zip.file(p).async('string');
       for (const r of rs) {
         const c = cur(r), i = r.row;
-        if (owner(r).row === r.row) x = setCell(x, 'D' + i, c.method);
+        if (owner(r).row === r.row) x = setCell(x, 'D' + i, methodForEdition(c.method));   // 채취일·고른 판에 맞는 ES 번호
         x = setCell(x, 'E' + i, Number(c.calc)); x = setCell(x, 'F' + i, Number(c.final));
         if (!r.linked) { x = setCell(x, 'G' + i, c.mdl); x = setCell(x, 'H' + i, c.loq); }
         x = setCell(x, 'I' + i, c.unit);
@@ -1095,7 +1109,7 @@ function changeLog() {
     for (const f of FIELDS) if (f in e && differs(f, e[f], r[f])) out.push(`${who} · ${FIELD_NAME[f]}: ${r[f]} → ${e[f]}`); }
   if (out.length === 2) out.push('수정 없음');
   if (infoFilled()) { out.push('', '기본정보 (채운 칸만 기록부에 넣음)');
-    for (const f of IFIELDS) if (String(info[f]).trim() !== '') out.push(`${IFIELD_NAME[f]}: ${info[f]}`);
+    for (const f of IFIELDS) if (String(info[f]).trim() !== '') out.push(`${IFIELD_NAME[f]}: ${f === 'edition' ? (info[f] === 'prev' ? '이전 판 ' + REVISIONS.prev : '개정판 ' + REVISIONS.date) : info[f]}`);
     for (const [k, v] of Object.entries(info.permit)) { const r = DATA.find(x => key(x) === k); if (r) out.push(`허가배출기준 · ${title(r.file)} · ${itemLabel(r, cur(r))}: ${v}`); }
     for (const [f, a] of Object.entries(info.sel)) out.push(`분석 항목 · ${title(f)}: ${a.map(row => { const r = DATA.find(x => x.file === f && String(x.row) === row); return r ? r.item : row; }).join(', ') || '없음'}`); }
   return out.join('\r\n');

@@ -10,7 +10,7 @@
       "desc": "성적서 발급 · 검토 결과서 · 물질목록",
       "color": "#9A4B36",
       "file": "apps/성적서발급시스템.html",
-      "version": "2.2.8"
+      "version": "2.2.9"
     },
     {
       "id": "labform",
@@ -19,7 +19,7 @@
       "desc": "공정시험기준 · 기록부 19종",
       "color": "#3F6B57",
       "file": "apps/시험기록부.html",
-      "version": "2.4.2"
+      "version": "2.4.3"
     }
   ]
 }

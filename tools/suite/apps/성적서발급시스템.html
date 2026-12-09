@@ -458,7 +458,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.8</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.9</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -648,7 +648,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div class="panel tablewrap"><table class="list" id="masterTable"><thead><tr>
     <th>순서</th><th>사용</th><th>측정항목</th><th>별칭(검토 결과서 표기, 쉼표 구분)</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
   <p class="help skyhead">자릿수는 소수점 아래 자리 수입니다(첫째 자리=1, 다섯째 자리=5). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 검토 결과서 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
-  <details class="panel" id="methodRevisions"><summary>공정시험기준 개정 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 개정(안) 전·후 대비표로 확인한 번호 변경입니다. 이전 판은 2025-08-14, 이번 판은 2026-12-07 시행입니다. 성적서에는 <b>시료채취일 기준</b>으로 적습니다: 채취일이 2026-12-07 전이면 이전 판 번호, 그날부터는 새 번호. 물질목록에는 새 번호가 저장되고, 저장돼 있던 옛 번호는 열 때 새 번호로 바뀝니다. 결과 자릿수(계산·표기)와 검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>시행일</th><th>이전 판 번호 (2025-08-14)</th><th>새 번호 (2026-12-07)</th><th>개정 요지</th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></details>
+  <details class="panel" id="methodRevisions"><summary>공정시험기준 개정 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 개정(안) 전·후 대비표로 확인한 번호 변경입니다. 이전 판은 2025-08-14, 이번 판은 2026-12-07 시행입니다. 성적서에는 <b>시료채취일 기준</b>으로 적습니다: 채취일이 2026-12-07 전이면 이전 판 번호, 그날부터는 새 번호. 회차의 「공정시험기준 판」에서 이전 판·개정판을 직접 고를 수도 있습니다. 물질목록에는 새 번호가 저장되고, 저장돼 있던 옛 번호는 열 때 새 번호로 바뀝니다. 결과 자릿수(계산·표기)와 검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>시행일</th><th>이전 판 번호 (2025-08-14)</th><th>새 번호 (2026-12-07)</th><th>개정 요지</th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></details>
 </section>
 
 <!-- ============ 설정 ============ -->
@@ -699,7 +699,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.8</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.9</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -1866,10 +1866,15 @@ const renderScene = (themeId, time, scope, opts) => {
   }
   // 시료채취일이 개정 시행일(2026-12-07) 전이면 이전 판(2025-08-14) 번호로 적음: 그날 시험은 이전 판으로 했으므로
   const METHOD_REVISIONS_BACK = Object.fromEntries(Object.entries(METHOD_REVISIONS).map(([o, n]) => [n, o]));
-  function methodForDate(text, date) {
+  // edition: '' 또는 'auto' = 채취일 기준, 'prev' = 이전 판(2025-08-14) 고정, 'new' = 개정판(2026-12-07) 고정 (사용자가 고름)
+  function methodEditionFor(date, edition) {
+    if (edition === 'prev' || edition === 'new') return edition;
     const d = String(date || '').replace(/[./]/g, '-').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < METHOD_REVISION_DATE ? 'prev' : 'new';
+  }
+  function methodForDate(text, date, edition) {
     const t = reviseMethodText(text);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= METHOD_REVISION_DATE) return t;
+    if (methodEditionFor(date, edition) === 'new') return t;
     return t.replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => 'ES ' + (METHOD_REVISIONS_BACK[c] || c));
   }
   function applyMethodRevisions(list) {
@@ -2931,7 +2936,7 @@ const renderScene = (themeId, time, scope, opts) => {
       const items = (report.items || []).filter((it) => (it.pageId || groups[0].id) === pg.id)
         .slice().sort((a, b) => orderOf(a) - orderOf(b) || a.name.localeCompare(b.name, 'ko'));
       for (let i = 0; i < Math.max(1, Math.ceil(items.length / ROWS_PER_PAGE)); i++) {
-        pages.push({ group: pg, groupIndex: gi, items: items.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE).map((it) => { const mt = methodForDate(it.method, pg.sampleDate); return mt === it.method ? it : { ...it, method: mt }; }) });   // 채취일 기준 공정시험기준 판
+        pages.push({ group: pg, groupIndex: gi, items: items.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE).map((it) => { const mt = methodForDate(it.method, pg.sampleDate, pg.methodEdition); return mt === it.method ? it : { ...it, method: mt }; }) });   // 채취일 기준 공정시험기준 판
       }
     });
     pages.forEach((p, i) => { p.no = i + 1; p.total = pages.length; });
@@ -3574,7 +3579,7 @@ const renderScene = (themeId, time, scope, opts) => {
 
   return {
     DEFAULT_MASTER, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
-    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, METHOD_PREV_DATE, METHOD_REVISIONS, METHOD_REVISION_HISTORY, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
+    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, METHOD_REVISION_DATE, METHOD_PREV_DATE, METHOD_PREV_DATE, METHOD_REVISIONS, METHOD_REVISION_HISTORY, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
 });
@@ -4383,10 +4388,12 @@ function renderPagesBox(){
       <div class="field"><label>분석 종료일</label><input type="date" data-pk="analysisEnd" value="${esc(SGS.toISODate(p.analysisEnd))}"></div>
       <div class="field"><label>시료 접수일 (비우면 시료채취일)</label><input type="date" data-pk="receiptDate" value="${esc(SGS.toISODate(p.receiptDate))}"></div>
       <div class="field"><label>접수 시각</label><select data-pk="afternoon"><option value="1" ${p.afternoon!==false?'selected':''}>13시 이후 (접수일 제외)</option><option value="" ${p.afternoon===false?'selected':''}>13시 이전 (접수일 포함)</option></select></div>
+      <div class="field"><label>공정시험기준 판</label><select data-pk="methodEdition"><option value="" ${!p.methodEdition?'selected':''}>자동: 채취일 기준 (지금 ${SGS.methodEditionFor(p.sampleDate,'')==='prev'?'이전 판':'개정판'})</option><option value="prev" ${p.methodEdition==='prev'?'selected':''}>이전 판 (2025-08-14)</option><option value="new" ${p.methodEdition==='new'?'selected':''}>개정판 (2026-12-07 시행)</option></select></div>
     </div>${pageItemsHtml(r,p,i)}${flowBoxHtml(r,p)}</div>`).join('');
   $$('#pagesBox .pagecard').forEach(card=>{
     const p = r.pages.find(x=>x.id===card.dataset.pid);
     $$('[data-pk]',card).forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.pk; p[k]= k==='afternoon' ? !!el.value : el.value;
+      if(k==='sampleDate'||k==='methodEdition'){ const me=$('[data-pk=methodEdition] option[value=""]',card); if(me) me.textContent=`자동: 채취일 기준 (지금 ${SGS.methodEditionFor(p.sampleDate,'')==='prev'?'이전 판':'개정판'})`; if(k==='methodEdition') renderItems(); }
       if(k==='sampleDate'){ if(!p.analysisStart && el.value){ p.analysisStart=el.value; const a=$('[data-pk=analysisStart]',card); if(a) a.value=el.value; } refreshLimits(); renderItems(); renderCompare(); }
       if(k==='analysisStart'||k==='analysisEnd'||k==='sampleDate'){ if(p.analysisStart&&p.analysisEnd&&p.analysisEnd<p.analysisStart) toast('분석 종료일이 시작일보다 빠릅니다'); composeAnalysis(p); }
       renderDeadline(); markDirty(); renderPreview(); }));
