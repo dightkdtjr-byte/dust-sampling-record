@@ -254,13 +254,15 @@ export async function swapEquationPictures(zip, sheetPath, pictures) {
     const drawing = await file.async('string');
     const next = drawing.replace(/<xdr:pic\b[\s\S]*?<\/xdr:pic>/g, (pic) => {
       const name = (/<xdr:cNvPr\b[^>]*\bname="([^"]*)"/.exec(pic) || [])[1];
-      if (!name || !Object.prototype.hasOwnProperty.call(pictures, name) || !/r:embed="[^"]+"/.test(pic)) return pic;
+      // pictures에 '*'가 있으면 이름과 상관없이 그 시트의 모든 그림에 쓴다 (기록지의 측정점 그림 하나)
+      const key = name && Object.prototype.hasOwnProperty.call(pictures, name) ? name : (Object.prototype.hasOwnProperty.call(pictures, '*') ? '*' : null);
+      if (!key || !/r:embed="[^"]+"/.test(pic)) return pic;
       const index = count + 1;
       let relId = `rIdEq${index}`;
       while (drawingRels.includes(`Id="${relId}"`)) relId += 'x';
       let mediaName = `equation1f_${index}.png`;
       while (zip.file(`xl/media/${mediaName}`)) mediaName = `n${mediaName}`;
-      zip.file(`xl/media/${mediaName}`, pictures[name], { base64: true });
+      zip.file(`xl/media/${mediaName}`, pictures[key], { base64: true });
       added.push(`<Relationship Id="${relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaName}"/>`);
       drawingRels = drawingRels.replace('</Relationships>', `${added[added.length - 1]}</Relationships>`);
       count += 1;
