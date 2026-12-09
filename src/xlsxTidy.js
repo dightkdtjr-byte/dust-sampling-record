@@ -1879,7 +1879,8 @@ export function equalizeColumns(xml, styles, sharedStrings, cols = null, { toler
 
 // ── 표 상자 테두리: 범위(예: 'A57:K58') 안 모든 칸에 가는 선, 범위 바깥 둘레는 outer 굵기 ──
 // boxes: [{ path: 시트 파일 경로, range }]. 한 파일의 서식(styles.xml)을 한 번만 읽고 쓴다
-export async function boxSheetRanges(zip, boxes, { outer = 'medium' } = {}) {
+// outerOnly: 바깥 둘레만 긋고 안쪽 선은 그대로 둔다
+export async function boxSheetRanges(zip, boxes, { outer = 'medium', outerOnly = false } = {}) {
   const stylesFile = zip.file('xl/styles.xml');
   if (!stylesFile) return 0;
   const styles = new StyleBook(await stylesFile.async('string'));
@@ -1892,10 +1893,13 @@ export async function boxSheetRanges(zip, boxes, { outer = 'medium' } = {}) {
       const ref = parseRef(attr(attrs, 'r') || '');
       if (!ref || ref.row < r.from.row || ref.row > r.to.row || ref.col < r.from.col || ref.col > r.to.col) return whole;
       const s0 = Number(attr(attrs, 's') || 0);
-      const next = styles.withBorderStyles(s0, {
+      const edges = {
         left: ref.col === r.from.col ? outer : 'thin', right: ref.col === r.to.col ? outer : 'thin',
         top: ref.row === r.from.row ? outer : 'thin', bottom: ref.row === r.to.row ? outer : 'thin',
-      });
+      };
+      if (outerOnly) Object.keys(edges).forEach((side) => { if (edges[side] !== outer) delete edges[side]; });
+      if (outerOnly && !Object.keys(edges).length) return whole;
+      const next = styles.withBorderStyles(s0, edges);
       count += 1;
       return next === s0 ? whole : `<c${attrs.replace(/\s*\bs="\d+"/, '')} s="${next}"${selfClose}>`;
     }));

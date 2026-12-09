@@ -8958,7 +8958,7 @@ export default function App() {
         const eq3Vr = `(${targetVolume}/1000*${eq3Tm}/273*760/${eq3Pm})`;
         // 자리: 노즐 표 위(배출가스 밀도 줄의 오른쪽)에 '이름 / 값' 두 줄짜리 작은 표로 따로 둔다.
         // 노즐 표 제목 줄에 붙여 두면 표의 굵은 바깥 테두리가 들쭉날쭉해진다
-        addUpdate('노즐산정', 'H33', '식 3 계산 노즐 직경 (mm)', 'A33');
+        addUpdate('노즐산정', 'H33', { font: { sz: 9, b: true }, runs: [{ t: '흡입노즐 직경 Dn (mm) · ES 01301.1f 5.2.7.1 식 3' }] }, 'A33');
         ['I33', 'J33', 'K33'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A33'));
         ['I34', 'J34', 'K34'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A34'));
         nozzleMerges.push('H33:K33', 'H34:K34');
@@ -9902,6 +9902,11 @@ export default function App() {
       try {
         if (is1f && exportSheetId !== 'flow' && sheetPathMap.get('노즐산정')) await boxSheetRanges(zip, [{ path: sheetPathMap.get('노즐산정'), range: 'H33:K34' }]);
       } catch (error) { console.error('식 3 표 테두리 긋기 실패:', error); }
+      // 기록지의 굵은 바깥 테두리: 인쇄 범위(A~K열)의 표 둘레 전체에 맞춘다. 양식은 오른쪽 끝(K열)이 곳곳에서 가는 선이었다
+      try {
+        const recFramePath = sheetPathMap.get(recordSheet);
+        if (exportSheetId !== 'flow' && recFramePath) await boxSheetRanges(zip, [{ path: recFramePath, range: `A5:K${layout.meterStartRow + meterRowsForTemplate + 1}` }], { outerOnly: true });
+      } catch (error) { console.error('기록지 바깥 테두리 긋기 실패:', error); }
       // 기록지의 인쇄 범위 밖 보조 칸(표 1에 없는 값 L5:M10, 줄별 등속흡입계수·유속·밀도·수분량·정압 L~P열)에도 가는 테두리를 둔다
       try {
         const recBoxPath = sheetPathMap.get(recordSheet);
@@ -13607,7 +13612,7 @@ export default function App() {
                  if (!eq3) return null;
                  return (
                    <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                     <span className="font-bold text-slate-800">공정시험기준 식 3 계산 직경: {eq3.dn.toFixed(2)} mm</span>
+                     <span className="font-bold text-slate-800">흡입노즐 직경 Dn (ES 01301.1f 5.2.7.1 식 3): {eq3.dn.toFixed(2)} mm</span>
                      <span className="ml-2">(목표 {eq3.targetSL} SL · {eq3.minutes}분 기준{eq3.nearest ? `, 가장 가까운 보유 노즐 No.${eq3.nearest.num} · ${parseFloat(eq3.nearest.d).toFixed(2)} mm` : ''})</span>
                      <div className="mt-0.5 text-[11px] text-slate-500">참고용 근거 값입니다. 노즐 추천은 위의 ΔH 목표 기준 그대로입니다 (ES 01301.1f 5.2.7.1: 가장 근접하거나 한 단계 높은 것, 또는 시험자 판단).</div>
                    </div>
