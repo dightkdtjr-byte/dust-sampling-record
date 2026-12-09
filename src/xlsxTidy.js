@@ -1508,7 +1508,7 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
       }
     }
     // 열 너비 고르기: 같은 머리말 아래 칸들(전·후·차, 입구·출구 …)은 같은 너비로, 거의 같은 이웃 열도 같은 너비로
-    if (rule && rule.equalCols !== false && rule.align !== false) xml = equalizeColumns(xml, styles, sharedStrings, printCols.get(sheetIndex) || null);
+    if (rule && rule.equalCols !== false && rule.align !== false) xml = equalizeColumns(xml, styles, sharedStrings, printCols.get(sheetIndex) || null, { skipRows: rule.equalSkipRows || null });
     if (rule?.borders !== false) xml = normalizeTableBorders(xml, styles, sharedStrings);
     if (rule?.cellStyles !== false) xml = normalizeCellStyles(xml, styles, { sharedStrings, cols: printCols.get(sheetIndex) || null, align: rule?.align !== false });
     const landscape = /<pageSetup\b[^>]*orientation="landscape"/.test(xml);
@@ -1796,7 +1796,7 @@ export async function tidyWorkbook(zip, { rules = {}, onePageSheets = [], equalW
 // 1) 가로로 병합된 머리말 바로 아래에 칸마다 작은 머리말이 있으면(가스미터지시값 → 전·후·차) 그 열들을 같은 너비로
 // 2) 이웃한 열들의 너비가 거의 같으면(가장 넓은 열 ÷ 가장 좁은 열 ≤ tolerance) 같은 너비로
 // 전체 너비(합)는 그대로이다. cols: 인쇄 범위의 [첫 열, 끝 열]
-export function equalizeColumns(xml, styles, sharedStrings, cols = null, { tolerance = 1.22 } = {}) {
+export function equalizeColumns(xml, styles, sharedStrings, cols = null, { tolerance = 1.22, skipRows = null } = {}) {
   const fmt = /<sheetFormatPr\b([^>]*)\/?>/.exec(xml);
   const baseCol = Number((fmt && attr(fmt[1], 'baseColWidth')) || 8);
   const defaultCol = Number((fmt && attr(fmt[1], 'defaultColWidth')) || baseCol + 0.71);
@@ -1821,6 +1821,8 @@ export function equalizeColumns(xml, styles, sharedStrings, cols = null, { toler
   const groups = [];
   for (const m of merges) {
     if (m.to.col <= m.from.col || m.from.col < first || m.to.col > last) continue;
+    // skipRows: 표 머리말이 아닌 병합 칸(기록지의 그림 이름 줄)은 아래 칸들의 너비를 같게 맞추는 근거로 쓰지 않는다
+    if (Array.isArray(skipRows) && skipRows.includes(m.from.row)) continue;
     if (!String(texts.get(K(m.from.row, m.from.col)) || '').trim()) continue;
     const below = m.to.row + 1;
     let ok = true;
@@ -2527,4 +2529,42 @@ export async function centerSheetPictures(zip, sheetPath, { firstCol = 1, lastCo
     if (next !== drawing) zip.file(path, next);
   }
   return count;
+}
+
+// ── 연결 그림(카메라 도구)을 보통 그림으로 바꾼다 ──
+// 엑셀은 연결 그림을 열 때마다 원본 칸을 다시 찍어 그리는데, 화면 배율·글꼴에 따라 원본 칸과 그림 틀의 비율이 어긋나
+// 그림이 찌그러지거나 한쪽으로 쏠려 보였다. 연결을 끊으면 파일에 넣어 둔 그림이 그대로 보인다.
+// 그림의 연결 정보(cameraTool)와, 같은 그림을 가리키는 옛 방식 도형(VML)을 지운다. 바꾼 그림 수를 돌려준다
+export async function unlinkCameraPictures(zip, sheetPath) {
+  const relsFile = zip.file(sheetPath.replace(/([^/]+)$/, '_rels/$1.rels'));
+  if (!relsFile) return 0;
+  const rels = await relsFile.async('string');
+  const targetOf = (type) => (new RegExp(`Type="[^"]*/relationships/${type}"[^>]*Target="([^"]+)"`).exec(rels) || new RegExp(`Target="([^"]+)"[^>]*Type="[^"]*/relationships/${type}"`).exec(rels) || [])[1];
+  const pathOf = (target) => (target ? `xl/${target.replace(/^(\.\.\/)+/, '')}` : '');
+  const drawingPath = pathOf(targetOf('drawing'));
+  const drawingFile = drawingPath ? zip.file(drawingPath) : null;
+  if (!drawingFile) return 0;
+  const spids = [];
+  const drawing = await drawingFile.async('string');
+  const next = drawing.replace(/<a:extLst>\s*<a:ext\b[^>]*>\s*<a14:cameraTool\b([^>]*)\/>\s*<\/a:ext>\s*<\/a:extLst>/g, (whole, attrs) => {
+    const spid = (/\bspid="([^"]+)"/.exec(attrs) || [])[1];
+    if (spid) spids.push(spid);
+    return '';
+  });
+  if (next === drawing) return 0;
+  // 연결 그림은 '새 엑셀 전용' 묶음(mc:AlternateContent) 안에 들어 있다. 보통 그림이 되었으니 묶음을 풀어
+  // 어느 프로그램에서나(휴대폰·미리보기 포함) 그림이 보이게 한다
+  // 묶음을 풀려면 그 안에 새 엑셀 전용 요소(a14:)가 없어야 한다: 그림 틀의 '숨은 채우기' 같은 확장 정보는 지운다
+  const plain = next.replace(/<a:extLst>(?:(?!<\/a:extLst>)[\s\S])*?<a14:(?:(?!<\/a:extLst>)[\s\S])*?<\/a:extLst>/g, '');
+  const unwrapped = plain.replace(/<mc:AlternateContent\b[^>]*>\s*<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>\s*(?:<mc:Fallback\s*\/>|<mc:Fallback>[\s\S]*?<\/mc:Fallback>)\s*<\/mc:AlternateContent>/g,
+    (whole, inner) => (/<a14:/.test(inner) ? whole : inner));
+  zip.file(drawingPath, unwrapped);
+  const vmlPath = pathOf(targetOf('vmlDrawing'));
+  const vmlFile = vmlPath ? zip.file(vmlPath) : null;
+  if (vmlFile && spids.length) {
+    const vml = await vmlFile.async('string');
+    const cleaned = vml.replace(/<v:shape\b[^>]*>[\s\S]*?<\/v:shape>/g, (shape) => (spids.some((spid) => new RegExp(`\\bo:spid="${spid}"`).test(shape)) ? '' : shape));
+    if (cleaned !== vml) zip.file(vmlPath, cleaned);
+  }
+  return spids.length || 1;
 }
