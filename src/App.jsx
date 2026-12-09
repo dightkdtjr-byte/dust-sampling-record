@@ -5,6 +5,7 @@ import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures } from './xlsxEquations.js';
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
+import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames } from './xlsxRecordHeader.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather, simplifyWeatherText } from '../electron/weather.mjs';
 import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
 
@@ -3448,6 +3449,18 @@ const formatFlowDisplay = (val) => {
 //   8.001×10⁻⁵는 미국 EPA Method 5 식(ΔH@ 기준 68 °F)을 mm 단위로 옮긴 값이다 (두 값의 비 0.931 ≈ 273/293)
 const ORIFICE_KF_CONSTANT = 7.45e-5;
 const ORIFICE_KF_CONSTANT_EXCEL = '7.45*10^-5';
+// ES 01301.1f 식 3: 등속흡입을 위한 흡입노즐 직경 (mm)
+//   Dn = √[ 606.98 × Vr × (P′a + ΔH@/13.6) ÷ (Tm × Cp × tr × (1 − Xw/100)) × √(Mw × Tg ÷ (Pg × Pv)) ]
+//   Vr: 채취하고자 하는 흡입량(m³, 건식가스미터 조건) → 목표 채취량(SL)을 가스미터 온도·압력으로 환산해 넣는다
+//   tr: 채취하고자 하는 시간(분), Tm·Tg: 절대온도(K), Pv: 평균 동압(mmH2O)
+// 노즐 추천(ΔH 목표 기준)은 그대로 두고, 이 값은 "공정시험기준 식으로 계산한 직경"으로 함께 보여 주는 근거 자료다
+const NOZZLE_EQ3_CONSTANT = 606.98;
+const calcEq3NozzleDiameter = ({ targetSL, minutes, tm, pa, dHAt, cp, xw, mw, ts, pg, dp }) => {
+  const Tm = tm + 273; const meterAbs = pa + dHAt / 13.6;
+  const vr = (targetSL / 1000) * (Tm / 273) * (760 / meterAbs);
+  const dn = Math.sqrt(((NOZZLE_EQ3_CONSTANT * vr * meterAbs) / (Tm * cp * minutes * (1 - xw / 100))) * Math.sqrt((mw * (ts + 273)) / (pg * dp)));
+  return Number.isFinite(dn) && dn > 0 ? dn : NaN;
+};
 const calcExpectedOrificeDH = (kVal, dpVal) => {
   const kNum = parseFloat(kVal);
   const dpNum = parseFloat(dpVal);
@@ -7050,6 +7063,21 @@ export default function App() {
     };
   };
 
+  // 공정시험기준 식 3으로 계산한 노즐 직경(mm)과 가장 가까운 보유 노즐
+  const getEq3Nozzle = () => {
+    const gasComp = getGasComposition();
+    const minutes = parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : 65;
+    const targetSL = parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet);
+    const dn = calcEq3NozzleDiameter({
+      targetSL, minutes, tm: getTraverseMeterTempAvg(), pa: parseFloat(formData.atmPressure), dHAt: parseFloat(formData.deltaHAt),
+      cp: parseFloat(formData.pitotFactor) || 0.84, xw: gasComp.Xw, mw: gasComp.Ms, ts: getRawAvgTs(), pg: getRawStackPressure(), dp: getRawAvgDp(),
+    });
+    if (!Number.isFinite(dn)) return null;
+    const nozzles = getConfiguredNozzles().filter((n) => Number.isFinite(parseFloat(n.d)));
+    const nearest = nozzles.length ? nozzles.reduce((best, n) => (Math.abs(parseFloat(n.d) - dn) < Math.abs(parseFloat(best.d) - dn) ? n : best)) : null;
+    return { dn, minutes, targetSL, nearest };
+  };
+
   const generateRecommendation = (mode) => {
     const Vs = getRawGasVelocity(), dpAvg = getRawAvgDp();
     const targetVol = parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet);
@@ -8719,7 +8747,7 @@ export default function App() {
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
         L(`A${r}`, { formula: `IF(${S}=3,"세로 방향 측정공: 깊이(D) 쪽 변에 "&${nCell}&"개, 간격 "&ROUND(${Dc}/${nCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Dc}/${nCell}*50,1)&" cm)","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
-        leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
+        leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
         leakFooterRow = r + 1;
       }
 
@@ -8878,6 +8906,13 @@ export default function App() {
         // 사용 노즐의 분당 유량(SL/min)과 순위 표의 예상시간도 같은 식으로 (예상시간의 목표량은 프로그램의 목표 채취량)
         const targetVolume = toNumber(sourceData.targetVolume) > 0 ? toNumber(sourceData.targetVolume) : getDefaultTargetVolume(exportSheetId);
         addUpdate('노즐산정', 'O46', { formula: nozzleStdFlow('M46') });
+        // ES 01301.1f 식 3으로 계산한 노즐 직경(mm): 목표 채취량(SL)을 가스미터 조건의 흡입량 Vr(m³)로 바꿔 넣는다. 채취시간은 A39
+        const eq3Tm = '(AVERAGE($D$15,$F$15)+273)'; const eq3Pm = '($B$8+$F$8/13.6)';
+        const eq3Vr = `(${targetVolume}/1000*${eq3Tm}/273*760/${eq3Pm})`;
+        addUpdate('노즐산정', 'F36', '식 3 계산 노즐 직경 (mm) :', 'F38');
+        ['G36', 'H36', 'I36', 'J36'].forEach((ref) => addUpdate('노즐산정', ref, '', 'F38'));
+        nozzleMerges.push('F36:J36');
+        addUpdate('노즐산정', 'K36', { formula: `IFERROR(SQRT(${NOZZLE_EQ3_CONSTANT}*${eq3Vr}*${eq3Pm}/(${eq3Tm}*$C$10*$A$39*(1-$C$15/100))*SQRT($I$8*($G$15+273)/(($B$8+$I$15/13.6)*$J$15))),"")` }, 'C39');
         for (let row = 51; row <= 58; row++) addUpdate('노즐산정', `Q${row}`, { formula: `IFERROR(CEILING(${targetVolume}/(${nozzleStdFlow(`O${row}`)}),1),"")` });
       }
       for (let i = 0; i < 5; i++) {
@@ -9395,6 +9430,61 @@ export default function App() {
           }));
         }
       }
+      // ── 기록지 머리말을 ES 01301.1f 표 1 '먼지시료채취 기록지 (예)'와 같은 배열로 ──
+      // 양식의 머리말은 예전 배열이라, 값을 다 채운 지금 칸을 옮기고 그 칸을 가리키던 수식(모든 시트)을 새 자리로 고친다 (이름 정의는 아래에서).
+      //  왼쪽: 사업장명·측정대상명·작성자명·측정일·측정번호·오리피스미터계수·오리피스상관계수·산소량·등속흡입계수·내경
+      //  가운데: 굴뚝단면 및 측정점 배열 그림, r1~r5 (원형 굴뚝의 측정점 반경)
+      //  오른쪽: 피토관계수·기온·측정공 기압·건식가스미터 기압·수분량·흡입관 길이·플랜지 길이·흡입노즐 직경·배출가스 정압·여과지 번호
+      let recordHeaderRelaid = false;
+      try {
+        const recPath = sheetPathMap.get(recordSheet);
+        const recFile = recPath && zip.file(recPath);
+        if (recFile) {
+          const before = await recFile.async('string');
+          let recXml = moveSheetCells(remapSheetFormulas(before, RECORD_HEADER_MOVES, { ownSheet: true }), RECORD_HEADER_MOVES);
+          const pos = leakPositionCells ? `'${positionSheetNameOf(layout)}'!` : null;
+          const sp = computeSamplingPoints(sourceData);
+          // r1~r5: 중심에서 측정점까지의 거리(m). 측정위치 시트의 '중심 거리 (cm)'(벽에서 가까운 순)를 안쪽부터 읽는다. 사각·중심 1점은 빈칸
+          const radius = (i) => {
+            const label = `r${i} (m) : `;
+            if (pos) {
+              const n = `${pos}$H$${leakPositionCells.dimRow}`; const first = leakPositionCells.pointFirstRow;
+              return { formula: `"${label}"&IF(OR(${pos}$C$${leakPositionCells.selRow}=3,${pos}$E$${leakPositionCells.dimRow}<=0.25,${i}>${n}),"",TEXT(INDEX(${pos}$B$${first}:$B$${first + 4},${n}+1-${i})/100,"0.000"))` };
+            }
+            const coeff = sp && !sp.rect && !sp.isCenterOnly ? sp.coeffs[i - 1] : undefined;
+            return coeff === undefined ? label : `${label}${((parseFloat(sourceData.stackDiameter) / 2) * coeff).toFixed(3)}`;
+          };
+          const flange = pos ? { formula: `IFERROR(${pos}$E$${leakPositionCells.selRow}/100,"")` } : toNumber(sourceData.flangeLength);
+          const updates = [
+            { ref: 'A11', value: ' 오리피스상관계수\n (Kf) :' }, { ref: 'A12', value: ' 산소량 (%) :' },
+            { ref: 'A14', value: ' 내경 (m) :', styleFrom: 'A13' }, { ref: 'B14', value: '', styleFrom: 'B13' }, { ref: 'D14', value: '', styleFrom: 'D13' },
+            { ref: 'E11', value: radius(1) }, { ref: 'G11', value: radius(4), styleFrom: 'E11' },
+            { ref: 'E12', value: radius(2) }, { ref: 'G12', value: radius(5), styleFrom: 'E11' },
+            { ref: 'E13', value: radius(3), styleFrom: 'E12' }, { ref: 'F13', value: '', styleFrom: 'F12' }, { ref: 'G13', value: '', styleFrom: 'E11' },
+            { ref: 'E14', value: '굴뚝단면 및 측정점 배열', styleFrom: 'E12' }, { ref: 'F14', value: '', styleFrom: 'F12' }, { ref: 'G14', value: '', styleFrom: 'E11' },
+            // 측정 표의 머리말도 표 1의 낱말로 (오리피스 압차 → 차압)
+            { ref: `F${layout.meterStartRow - 2}`, value: { font: { sz: 10 }, runs: [{ t: '오리피스\n차압(mmH' }, { t: '2', sub: true }, { t: 'O)' }] } },
+            { ref: 'H7', value: ' 측정공 기압 (mmHg) :' }, { ref: 'H8', value: ' 건식가스미터 기압\n (mmHg) :' },
+            { ref: 'H11', value: ' 플랜지 길이 (m) :' }, { ref: 'J11', value: flange, styleFrom: 'J10' },
+            { ref: 'H12', value: ' 흡입노즐 직경 (cm) :' }, { ref: 'H13', value: ' 배출가스 정압 (mmH2O) :' },
+            { ref: 'H14', value: ' 여과지 번호 :', styleFrom: 'H13' }, { ref: 'I14', value: '', styleFrom: 'I13' }, { ref: 'K14', value: '', styleFrom: 'K13' },
+            // 표 1에 없는 값: 계산에는 쓰이므로 인쇄 범위 밖에 이름표와 함께 둔다
+            ...[['L5', '면적 (m2)'], ['L6', 'CO2 (%)'], ['L7', '표준산소 Os (%)'], ['L8', '측정전무게 Ws (mg)'], ['L9', '측정후무게 We (mg)'], ['L10', '배출가스 정압 (mmHg)']]
+              .map(([ref, value]) => ({ ref, value, styleFrom: 'E12' })),
+          ];
+          recXml = patchWorksheetXml(recXml, updates, { removeMerges: ['F13:G13'], addMerges: ['E13:F13', 'A14:B14', 'C14:D14', 'E14:G14'] });
+          zip.file(recPath, recXml);
+          for (const path of new Set(sheetPathMap.values())) {
+            if (path === recPath) continue;
+            const file = zip.file(path);
+            if (!file) continue;
+            const xml = await file.async('string');
+            const next = remapSheetFormulas(xml, RECORD_HEADER_MOVES);
+            if (next !== xml) zip.file(path, next);
+          }
+          recordHeaderRelaid = true;
+        }
+      } catch (error) { console.error('기록지 머리말 배열 바꾸기 실패:', error); }
       // ── 최종값 맺음 (대기오염공정시험기준 자리수) ──
       // 결과로 적는 값만 ROUND(TRUNC(값, 계산 자리), 표기 자리)로 맺는다 (EXPORT_RESULT_DIGITS 참고).
       // 그 값을 다음 계산에 쓰는 곳은 맺지 않은 원래 값을 쓴다: 원래 계산식을 같은 줄의 인쇄 범위 밖 칸(숨긴 열)으로 옮기고,
@@ -9484,7 +9574,7 @@ export default function App() {
         const meterLastRow = layout.meterStartRow + meterRowsForTemplate;
         const meterLRefs = [];
         for (let r = layout.meterStartRow + 1; r < meterLastRow; r++) meterLRefs.push(`L${r}`);
-        await finalizeSheet(recordSheet, 'Z', ['C11', 'C13', 'J9', ...meterLRefs]);
+        await finalizeSheet(recordSheet, 'Z', [recordHeaderRelaid ? 'C12' : 'C11', 'C13', 'J9', ...meterLRefs]);
         // 4) 결과보고서: 이름(맺지 않은 원래 값)을 받아 적는 칸을 맺는다
         const reportPath = sheetPathMap.get('먼지측정결과보고서');
         if (reportPath && zip.file(reportPath)) {
@@ -9584,6 +9674,8 @@ export default function App() {
           wbXml = wbXml.replace(/(<sheet\b[^>]*\bname=")누출시험(")/, (w, a2, b2) => `${a2}${newName}${b2}`).replace(/>누출시험!/g, () => `>'${newName}'!`);
         }
         // 최종값으로 맺은 칸을 가리키던 이름(Qa·Q·Ca·DC·I·Xw·Oa)은 옮겨 둔 원래 계산식 칸(맺지 않은 값)을 보게 한다
+        // 기록지 머리말을 옮겼으면 그 칸을 가리키던 이름(Oa·Dn·Pa·Pas·Ps·A·COO·Os·Ws·We·ShowPic)도 새 자리로
+        if (recordHeaderRelaid) wbXml = remapDefinedNames(wbXml, RECORD_HEADER_MOVES);
         finalMovedCells.forEach(({ sheetName, ref, helper }) => {
           const { row, col } = parseCellRef(ref);
           const colText = ref.replace(/\d+$/, ''); const helperCol = helper.replace(/\d+$/, '');
@@ -9685,7 +9777,7 @@ export default function App() {
                 { range: `E${meterLast + 4}:F${meterLast + 4}`, fill: exportPalette.header },
                 { range: `G${meterLast + 4}`, fill: exportPalette.soft },
               ],
-              rowHeights: { [meterLast + 3]: 8.25, [meterLast + 4]: 24 },
+              rowHeights: { [meterLast + 3]: 8.25, [meterLast + 4]: 24, ...(recordHeaderRelaid ? { 14: 24 } : {}) },
               // '등속흡인계수 (%) :'처럼 ':'로 끝나는 한 줄 라벨은 줄 바꿈 없이 칸에 맞춘다
               shrinkText: /:\s*$|\((?:mmHg|mmH2O|cm|m|%|℃)\)\s*$/,
               // 위쪽 정보 칸에만 (측정 표의 머리말은 두 줄로 나눠 쓴다)
@@ -9696,7 +9788,7 @@ export default function App() {
                 { range: `D${meterFirst}:D${meterLast}`, code: '0.0' },
                 { range: `K${meterFirst}:K${meterLast}`, code: '0.0' },
                 // 수분량(%) 결과는 소수 첫째 자리로 표기 (ES 01321). 피토계수·기압은 다른 시트(노즐산정·계산식)와 같은 자리수로
-                { range: 'J9', code: '0.0' }, { range: 'J5', code: '0.000' }, { range: 'J7:J8', code: '0.0' },
+                { range: 'J9', code: '0.0' }, ...(recordHeaderRelaid ? [{ range: 'C14', code: '0.00' }, { range: 'J11', code: '0.00' }, { range: 'J13', code: '0.0' }] : []), { range: 'J5', code: '0.000' }, { range: 'J7:J8', code: '0.0' },
                 // 줄별 배출가스 밀도(인쇄 범위 밖의 보조 칸)도 다른 곳의 밀도와 같게 소수 셋째 자리
                 { range: `N${meterFirst}:N${meterLast}`, code: '0.000' },
               ],
@@ -10790,6 +10882,7 @@ export default function App() {
           return {
             pre: { avgTp: num(getRawAvgTp()), avgSp: num(getRawAvgSp()), avgDp: num(dpPre), avgTs: num(tsPre), absPressure: num(preAbs), density: num(gas.r0 * (273 / (273 + tsPre)) * (preAbs / 760)), velocity: num(vsPre), tm: num(tmPre) },
             nozzles,
+            nozzleEq3: num(calcEq3NozzleDiameter({ targetSL: parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet), minutes: parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : 65, tm: tmPre, pa: Pa, dHAt, cp, xw: gas.Xw, mw: gas.Ms, ts: tsPre, pg: preAbs, dp: dpPre })),
             meterAvg: {
               minutes: num(getSamplingMinutes()), vacuum: avg(sampling.map(({ row }) => row.vacuum)), ts: avg(sampling.map(({ row }) => row.stackTemp)), dp: avg(sampling.map(({ row }) => row.dp)),
               orifice: num(getRawAvgOrifice()), volumeM3: num((getRawGasMeterVolDiff() / 1000) * yd), tm: num(getRawAvgTm()), impingerTemp: avg(sampling.map(({ row }) => row.impingerTemp)),
@@ -13403,6 +13496,17 @@ export default function App() {
                
                
 
+               {(() => {
+                 const eq3 = getEq3Nozzle();
+                 if (!eq3) return null;
+                 return (
+                   <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                     <span className="font-bold text-slate-800">공정시험기준 식 3 계산 직경: {eq3.dn.toFixed(2)} mm</span>
+                     <span className="ml-2">(목표 {eq3.targetSL} SL · {eq3.minutes}분 기준{eq3.nearest ? `, 가장 가까운 보유 노즐 No.${eq3.nearest.num} · ${parseFloat(eq3.nearest.d).toFixed(2)} mm` : ''})</span>
+                     <div className="mt-0.5 text-[11px] text-slate-500">참고용 근거 값입니다. 노즐 추천은 위의 ΔH 목표 기준 그대로입니다 (ES 01301.1f 5.2.7.1: 가장 근접하거나 한 단계 높은 것, 또는 시험자 판단).</div>
+                   </div>
+                 );
+               })()}
                {/* 접기/펴기 엑셀 전체 리스트 */}
                <details className="mt-4 mb-4 bg-emerald-50 border border-emerald-200 rounded-lg p-2 shadow-sm">
                   <summary className="cursor-pointer text-xs font-bold text-emerald-700 hover:text-emerald-900 flex items-center justify-between gap-2">
