@@ -82,6 +82,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
             if n: cmp(tag, '노즐 순위표', f'{r}행 예상시간(분)', nz[f'Q{r}'].value, n['time'])
         used = byNum.get(float(nz['K39'].value)) if isinstance(nz['K39'].value, (int, float)) else None
         if used: cmp(tag, '노즐 순위표', '사용 노즐 유량(SL/min)', nz['O46'].value, used['qsl'])
+        cmp(tag, '노즐 순위표', '식 3 계산 노즐 직경(mm)', nz['K36'].value, F['nozzleEq3'])
     # ── 측정위치
     ps = [s for s in wv.sheetnames if '시료측정위치' in s][0]; pv = wv[ps]; dref = nm['D'].replace('$', '').split('!')[1]; dr = int(re.sub(r'\D', '', dref))
     pts = D['points']
@@ -108,14 +109,14 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
     # ── 기록지
     R = F['result']
     if not flow:
-        rv = wv['기록지']; ac = find('기록지', r'^=MAX\(B17:B'); ar = ac.row; A = F['meterAvg']; Pa = rv['J7'].value
+        rv = wv['기록지']; ac = find('기록지', r'^=MAX\(B17:B'); ar = ac.row; A = F['meterAvg']; Pa = rv['J8'].value
         for name, col, a in [('채취시간', 'B', A['minutes']), ('진공게이지압 평균', 'C', A['vacuum']), ('배출가스 온도 평균', 'D', A['ts']), ('동압 평균', 'E', A['dp']), ('오리피스압 평균', 'F', A['orifice']),
                              ('가스미터 채취량(m3)', 'G', A['volumeM3']), ('가스미터 온도 평균', 'H', A['tm']), ('임핀저 출구온도 평균', 'K', A['impingerTemp'])]:
-            cmp(tag, '기록지 평균', name, rv[f'{col}{ar}'].value, a)
-        cmp(tag, '기록지 평균', '본 측정 정압(절대)', Pa + rv['J12'].value, A['spAbs']); cmp(tag, '기록지 평균', '표준 채취량(Sm3)', rv[f'G{ar+4}'].value, A['vmStdM3'])
+            cmp(tag, '기록지 평균', name, rv[f'{col}{ar if col in "BG" else ar + 1}'].value, a)  # 합계 줄(시간·채취량) / 평균 줄
+        cmp(tag, '기록지 평균', '본 측정 정압(절대)', Pa + rv['M10'].value, A['spAbs']); cmp(tag, '기록지 평균', '표준 채취량(Sm3)', rv[f'G{ar+4}'].value, A['vmStdM3'])
         final_cell(tag, '최종값', '등속흡입계수(기록지 C13)', ('기록지', 'C13'), R['isokineticRaw'], S['isokinetic'])
         final_cell(tag, '최종값', '수분량(기록지 J9)', ('기록지', 'J9'), R['xwReport'], S['moisturePost'])
-        final_cell(tag, '최종값', '산소(기록지 C11)', ('기록지', 'C11'), R['o2'])
+        final_cell(tag, '최종값', '산소(기록지 C12)', ('기록지', 'C12'), R['o2'])
         rows = D['rows']
         for i in range(1, ar - 17):
             x = 17 + i
