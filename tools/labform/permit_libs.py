@@ -45,7 +45,7 @@ def extract(path):
     for i in NEED_IDS:
         out.append(f'<script type="text/plain" id="{i}">{plain[i]}</script>')
     # 도우미는 성적서 화면 코드 안의 함수들: 따로 묶어 전역 하나(PermitOCR)로만 내놓는다
-    out.append('<script>window.PermitOCR=(function(){\n' + js(app) + '\nreturn { ocrCanvas, renderPdfPage, imageToCanvas };\n})();</script>')
+    out.append('<script>window.PermitOCR=(function(){\n' + js(app) + '\nreturn { ocrCanvas, renderPdfPage, imageToCanvas, getOcr, prepTableImage };\n})();</script>')
     return '\n'.join(out)
 
 

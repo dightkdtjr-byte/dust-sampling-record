@@ -1903,7 +1903,7 @@ const renderScene = (themeId, time, scope, opts) => {
     hit = list.find((m) => keyOf(m).some((k) => k.length >= 2 && (n.includes(k) || k.includes(n))));
     // 「에틴벤젠」처럼 앞 글자가 OCR로 틀린 이름은 「벤젠」(부분 일치)보다 한 글자만 다른 「에틸벤젠」이 맞다
     if (hit && /^[가-힣]{4,}$/.test(n) && !keyOf(hit).includes(n)) {
-      const near = list.find((m) => m !== hit && keyOf(m).some((k) => k.length === n.length && levenshtein(n, k) === 1));
+      const near = list.find((m) => m !== hit && keyOf(m).some((k) => k.length === n.length && levenshtein(n, k) <= (n.length >= 4 ? 2 : 1) && keyOf(hit).some((hk) => k.endsWith(hk))));   // 「게틴벤젠」→에틸벤젠 (뒤 「벤젠」이 같고 앞 두 글자만 틀림)
       if (near) return near;
     }
     return hit || null;
@@ -2334,7 +2334,9 @@ const renderScene = (themeId, time, scope, opts) => {
     vs0.forEach((v) => { const p = vs.find((q) => Math.abs(q.x - v.x) < 3.2 && Math.min(q.y2, v.y2) - Math.max(q.y1, v.y1) > -2); if (p) { p.x = (p.x + v.x) / 2; p.y1 = Math.min(p.y1, v.y1); p.y2 = Math.max(p.y2, v.y2); } else vs.push({ ...v }); });
     const hsN = rul.hs.map((h) => ({ y: h.y * k, x1: h.x1 * k, x2: h.x2 * k }));
     // 바깥 테두리(맨 왼쪽·오른쪽 세로선)가 없는 표: 긴 가로선의 끝을 테두리로 봄
-    const longH = hsN.filter((h) => h.x2 - h.x1 > 120);
+    // (표 위 쪽머리 줄처럼 세로선 범위 밖의 가로선은 빼고: 종이 끝까지 가는 머리 줄이 오른쪽 끝을 잘못 잡음)
+    const vY1 = vs.length ? Math.min(...vs.map((v) => v.y1)) : 0, vY2 = vs.length ? Math.max(...vs.map((v) => v.y2)) : 0;
+    const longH = hsN.filter((h) => h.x2 - h.x1 > 120 && h.y >= vY1 - 4 && h.y <= vY2 + 4);
     if (longH.length >= 2 && vs.length) {
       const y1 = Math.min(...longH.map((h) => h.y)), y2 = Math.max(...longH.map((h) => h.y));
       const inV = vs.filter((v) => v.y2 > y1 && v.y1 < y2);
@@ -2359,11 +2361,15 @@ const renderScene = (themeId, time, scope, opts) => {
     }
     return out;
   }
+  // OCR 배출구 번호의 글자 혼동: 「#스2」「#소2」→#A2, 「#Al」「#AL」→#A1, 「#AZ」→#A2, 「#AO1」→#A01
+  function fixOcrStack(t) {
+    return String(t || '').replace(/#\s*[스소ㅅ시]\s*(?=\d)/g, '#A').replace(/#\s*A([lIL|!])(?![A-Za-z])/g, '#A1').replace(/#\s*AZ(?![A-Za-z])/g, '#A2').replace(/(#\s*[A-Z])O(?=\d)/g, '$10');
+  }
   // OCR 결과 한 쪽 → 표 목록 (괘선 표 해석 우선, 안 되면 단위 열 기준 해석)
   function ocrPageTables(res, page) {
     const out = [];
     if (res && res.rulings && res.rulings.hs && res.rulings.hs.length >= 3 && res.rulings.vs.length >= 3) {
-      try { const useCells = res.cellWords && res.cellWords.length; const geo = ocrGeometry(useCells ? res.cellWords : res.words, res.rulings); if (useCells) geo.altItems = ocrGeometry(res.words, res.rulings).items; parsePageTables(geo).forEach((tb, k) => { if (!tb.rows.length) return; tb.rows.forEach((r) => { const raw = String(r.unit || '').replace(/\s/g, ''); r.unit = /^(p\s*p|pp|m\s*g|mg|ng|ug|µ|㎍|㎎|%|S)/i.test(raw) || /m[3³]|㎥/.test(raw) ? canonUnit(raw) : ''; if (r.unit === 'ng/Sm³') { const hm = matchMasterFuzzy(String(r.name || '').replace(/\s/g, ''), DEFAULT_MASTER); if (!hm || !/^ng/.test(hm.unit || '')) r.unit = 'mg/Sm³'; } r.values = r.values.map((v) => fixValueToken(String(v || ''))); }); out.push({ page, tableNo: k + 1, ...tb, ocr: true, grid: true }); }); } catch (e) { /* 아래 방식으로 */ }
+      try { const useCells = res.cellWords && res.cellWords.length; const geo = ocrGeometry(useCells ? res.cellWords : res.words, res.rulings); if (useCells) geo.altItems = ocrGeometry(res.words, res.rulings).items; parsePageTables(geo).forEach((tb, k) => { if (!tb.rows.length) return; tb.rows.forEach((r) => { const raw = String(r.unit || '').replace(/\s/g, ''); r.unit = /^(p\s*p|pp|m\s*g|mg|ng|ug|µ|㎍|㎎|%|S)/i.test(raw) || /m[3³]|㎥/.test(raw) ? canonUnit(raw) : ''; if (r.unit === 'ng/Sm³') { const hm = matchMasterFuzzy(String(r.name || '').replace(/\s/g, ''), DEFAULT_MASTER); if (!hm || !/^ng/.test(hm.unit || '')) r.unit = 'mg/Sm³'; } r.values = r.values.map((v) => fixValueToken(String(v || ''))); r.stack = fixOcrStack(r.stack); }); out.push({ page, tableNo: k + 1, ...tb, ocr: true, grid: true }); }); } catch (e) { /* 아래 방식으로 */ }
     }
     const limitRows = out.filter((x) => x.kind === 'limit').reduce((s, x) => s + x.rows.length, 0);
     if (!limitRows) { const lt = parseWordsLoose((res && res.words) || []); if (lt && lt.rows.length) out.push({ page, ...lt }); }
@@ -3807,6 +3813,17 @@ async function getOcr(){
   await ocrWorker.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
   return ocrWorker;
 }
+// 한글만 아는 두 번째 인식기: 한글+영문 인식기가 맑은 한글 칸을 영문 잡글자로 읽을 때(「카드뮴화합물」→「FIEZ3}S」) 다시 읽기용
+let ocrWorkerKor = null;
+async function getOcrKor(){
+  if(ocrWorkerKor) return ocrWorkerKor;
+  let w;
+  if(window.SGS_HTML_OCR) w = await getOcrHtml();
+  else { const base = window.SGS_LOCAL_API ? '/vendor/tesseract/' : ''; w = await Tesseract.createWorker(['kor','eng'], 1, { workerPath: base+'worker.min.js', corePath: base+'core', langPath: base+'lang', gzip: true, logger: ()=>{} }); }
+  await w.reinitialize('kor');
+  await w.setParameters({ tessedit_pageseg_mode: '7', preserve_interword_spaces: '1' });
+  ocrWorkerKor = w; return w;
+}
 async function ocrCanvas(canvas){
   const w = await getOcr();
   let src = canvas, rul = null;
@@ -3837,7 +3854,8 @@ async function ocrCells(w, canvas, rul){
       // 「-」(해당 없음)만 있는 칸: 가로로 짧고 얇은 획 하나
       if(ink>=4 && maxx>=0 && ih <= Math.max(4, iw*0.4) && iw < cw*0.4 && ih < ch*0.15 && ink >= iw*ih*0.6){ out.push({ s:'-', x:x1+minx, y:y1+bot+Math.max(2,ih), w:iw, h:Math.max(ih,8), c:90 }); continue; }
       // 거의 비었거나(잡티)면 건너뜀
-      if(ink < Math.max(12, cw*ch*0.004)) continue;
+      //   (칸이 큰데 글자는 숫자 하나 「4」뿐인 표: 칸 넓이 비율만 보면 지워짐 → 상한을 둠)
+      if(ink < Math.max(12, Math.min(cw*ch*0.004, 120))) continue;
       const mean=sum/tot; if(mean - thr < 25 && ink > cw*ch*0.6) continue;
       // 글자 높이 추정(가장 굵은 줄) → 글자 높이 약 34px 되게 확대
       const lineH=Math.max(8, Math.min(bot-top+1, ch));
@@ -3845,29 +3863,52 @@ async function ocrCells(w, canvas, rul){
       const th = rows.length ? Math.max(...rows) : lineH;
       const sc = Math.max(1, Math.min(4, 34/Math.max(6,th)));
       const pad=12, ow=Math.round(cw*sc)+pad*2, oh=Math.round(ch*sc)+pad*2;
-      const cv=document.createElement('canvas'); cv.width=ow; cv.height=oh; const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,ow,oh);
-      cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality='high'; cx.drawImage(canvas, x1, y1, cw, ch, pad, pad, cw*sc, ch*sc);
       // 칸 바탕 밝기(밝은 쪽 60% 지점)
       let bgc=255; { let acc=0; for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>=tot*0.6){ bgc=v; break; } } }
-      if(bgc < 228){
-        // 회색 바탕(머리글): 대비만 키움 — 흑백으로 자르면 작은 굵은 글자가 덩어리로 뭉개짐
-        const id2=cx.getImageData(0,0,ow,oh), d2=id2.data; let lo=0; { let acc=0; for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>=tot*0.01){ lo=v; break; } } }
-        const span=Math.max(30, bgc-lo-4); for(let i=0;i<d2.length;i+=4){ const v=(d2[i]*299+d2[i+1]*587+d2[i+2]*114)/1000; const o=Math.max(0, Math.min(255, (v-lo)/span*255)); d2[i]=d2[i+1]=d2[i+2]=o; } cx.putImageData(id2,0,0);
-      } else {
-        // 흰 바탕: 칸 기준값으로 흑백 정리 (괘선 찌꺼기 제거)
-        const id2=cx.getImageData(0,0,ow,oh), d2=id2.data; const t2=Math.min(250, thr+18); for(let i=0;i<d2.length;i+=4){ const v=(d2[i]*299+d2[i+1]*587+d2[i+2]*114)/1000; const o=v<t2? Math.max(0, (v-(thr-40))*2) : 255; d2[i]=d2[i+1]=d2[i+2]=v<t2? Math.min(255,o) : 255; } cx.putImageData(id2,0,0);
-      }
-      // 한 줄 칸 맨 앞의 작은 위첨자 표시(「⑥63」의 ⑥, 각주 번호)는 지움: 숫자로 읽혀 「963」이 됨
-      //   왼쪽부터 세로줄마다 잉크 아래 끝을 보고, 아래 끝이 글자 줄 중간보다 위인 줄이 이어지는 앞부분 = 위첨자 (붙어 있어도 됨)
-      if(rows.length===1 && iw>0){
-        const colB=(x)=>{ let b0=-1; for(let y=top;y<=bot;y++) if(g[y*cw+x]<thr) b0=y; return b0; };
-        const mid=top+ih*0.6; let x=minx, e=-1;
-        while(x<=maxx){ const b0=colB(x); if(b0<0){ if(e>=0) break; x++; continue; } if(b0<mid){ e=x; x++; } else break; }
-        let full=0; for(let xx=Math.max(x,e+1); xx<=maxx; xx++){ const b0=colB(xx); if(b0>=top+ih*0.85) full++; }
-        if(e>=minx+1 && (e-minx+1) < iw*0.35 && full>=3){ cx.fillStyle='#fff'; cx.fillRect(pad+(minx-1)*sc, 0, (e-minx+2)*sc, oh); }
-      }
+      let lo=0; { let acc=0; for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>=tot*0.01){ lo=v; break; } } }
+      // mode: 'std' 기본 / 'gray' 대비만 키움 / 'dark' 기준값 올림(옅은 글자) / 'light' 기준값 내림(번진 글자)
+      const makeCell=(mode)=>{
+        const cv=document.createElement('canvas'); cv.width=ow; cv.height=oh; const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,ow,oh);
+        cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality='high'; cx.drawImage(canvas, x1, y1, cw, ch, pad, pad, cw*sc, ch*sc);
+        const id2=cx.getImageData(0,0,ow,oh), d2=id2.data;
+        if(mode==='gray' || (mode==='std' && bgc < 228)){
+          // 회색 바탕(머리글): 대비만 키움 — 흑백으로 자르면 작은 굵은 글자가 덩어리로 뭉개짐
+          const span=Math.max(30, bgc-lo-4); for(let i=0;i<d2.length;i+=4){ const v=(d2[i]*299+d2[i+1]*587+d2[i+2]*114)/1000; const o=Math.max(0, Math.min(255, (v-lo)/span*255)); d2[i]=d2[i+1]=d2[i+2]=o; }
+        } else {
+          // 흰 바탕: 칸 기준값으로 흑백 정리 (괘선 찌꺼기 제거)
+          const tt = mode==='dark' ? thr+40 : mode==='light' ? thr-25 : thr;
+          const t2=Math.min(250, tt+18); for(let i=0;i<d2.length;i+=4){ const v=(d2[i]*299+d2[i+1]*587+d2[i+2]*114)/1000; const o=v<t2? Math.max(0, (v-(tt-40))*2) : 255; d2[i]=d2[i+1]=d2[i+2]=v<t2? Math.min(255,o) : 255; }
+        }
+        cx.putImageData(id2,0,0);
+        // 한 줄 칸 맨 앞의 작은 위첨자 표시(「⑥63」의 ⑥, 각주 번호)는 지움: 숫자로 읽혀 「963」이 됨
+        //   왼쪽부터 세로줄마다 잉크 아래 끝을 보고, 아래 끝이 글자 줄 중간보다 위인 줄이 이어지는 앞부분 = 위첨자 (붙어 있어도 됨)
+        if(rows.length===1 && iw>0){
+          const colB=(x)=>{ let b0=-1; for(let y=top;y<=bot;y++) if(g[y*cw+x]<thr) b0=y; return b0; };
+          const mid=top+ih*0.6; let x=minx, e=-1;
+          while(x<=maxx){ const b0=colB(x); if(b0<0){ if(e>=0) break; x++; continue; } if(b0<mid){ e=x; x++; } else break; }
+          let full=0; for(let xx=Math.max(x,e+1); xx<=maxx; xx++){ const b0=colB(xx); if(b0>=top+ih*0.85) full++; }
+          if(e>=minx+1 && (e-minx+1) < iw*0.45 && full>=3){ cx.fillStyle='#fff'; cx.fillRect(pad+(minx-1)*sc, 0, (e-minx+2)*sc, oh); }
+        }
+        return cv;
+      };
+      let cv=makeCell('std');
       let { data } = await w.recognize(cv);
       if(!String(data.text||'').trim()){ for(const psm of ['7','10']){ await w.setParameters({ tessedit_pageseg_mode: psm }); const rr=await w.recognize(cv); if(String(rr.data.text||'').trim()){ data=rr.data; break; } } await w.setParameters({ tessedit_pageseg_mode: '6' }); }
+      // 깨져 읽힌 칸(확신도 낮음·한글 칸인데 잡글자 많음): 흑백 처리를 바꿔 다시 읽고 확신도가 가장 높은 것
+      { const junk=(t)=>{ const z=String(t||'').replace(/\s/g,''); if(!z) return 1; const good=(z.match(/[가-힣0-9.()\-~,/A-Za-z]/g)||[]).length; return 1-good/z.length; };
+        const score=(d)=>(d.confidence||0) - junk(d.text)*100;
+        if(junk(data.text) > 0.15){
+          for(const mode of ['gray','dark','light']){ const cv2=makeCell(mode); const rr=await w.recognize(cv2); if(String(rr.data.text||'').trim() && score(rr.data) > score(data)+5){ data=rr.data; cv=cv2; } }
+          // 그래도 잡글자: 한글만 아는 인식기로 (한 줄·여러 줄)
+          if(junk(data.text) > 0.15){
+            try{ const wk=await getOcrKor(); const big=document.createElement('canvas'); big.width=Math.round(ow*1.5); big.height=Math.round(oh*1.5); const bx=big.getContext('2d'); bx.fillStyle='#fff'; bx.fillRect(0,0,big.width,big.height); bx.drawImage(cv,0,0,big.width,big.height);
+              for(const [img,psm,k] of [[big,'7',1.5],[cv,'6',1]]){ await wk.setParameters({ tessedit_pageseg_mode: psm }); const rr=await wk.recognize(img); if((String(rr.data.text||'').match(/[가-힣]/g)||[]).length >= 2 && score(rr.data) > score(data)+5){
+                  // 좌표는 확대 전 칸 그림 기준으로
+                  if(k!==1) (rr.data.lines||[]).forEach(l=>{ ['x0','x1','y0','y1'].forEach(q=>{ l.bbox[q]=l.bbox[q]/k; }); });
+                  data=rr.data; } }
+            }catch(e){ console.warn('한글 인식기 실패', e); }
+          }
+        } }
       if(window.__ocrDbg) window.__ocrDbg.push({ cell:c, url:cv.toDataURL('image/png'), text:data.text, thr });
       if(!(data.lines||[]).length && String(data.text||'').trim()){ out.push({ s:String(data.text).trim().replace(/\s+/g,' '), x:x1+minx, y:y1+bot, w:Math.max(4,iw), h:Math.max(6,ih), c:Math.round(data.confidence||60) }); continue; }
       (data.lines||[]).forEach(l=>{ const txt=(l.text||'').replace(/\s+$/,'').trim(); if(!txt) return; const bx=l.bbox; out.push({ s:txt, x:x1+(bx.x0-pad)/sc, y:y1+(bx.y1-pad)/sc, w:(bx.x1-bx.x0)/sc, h:(bx.y1-bx.y0)/sc, c:Math.round(l.confidence) }); });
