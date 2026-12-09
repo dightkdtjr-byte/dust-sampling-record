@@ -1901,6 +1901,11 @@ const renderScene = (themeId, time, scope, opts) => {
     hit = list.find((m) => keyOf(m).some((k) => k.replace(/화합물$/, '') === nb && nb.length >= 2));
     if (hit) return hit;
     hit = list.find((m) => keyOf(m).some((k) => k.length >= 2 && (n.includes(k) || k.includes(n))));
+    // 「에틴벤젠」처럼 앞 글자가 OCR로 틀린 이름은 「벤젠」(부분 일치)보다 한 글자만 다른 「에틸벤젠」이 맞다
+    if (hit && /^[가-힣]{4,}$/.test(n) && !keyOf(hit).includes(n)) {
+      const near = list.find((m) => m !== hit && keyOf(m).some((k) => k.length === n.length && levenshtein(n, k) === 1));
+      if (near) return near;
+    }
     return hit || null;
   }
   // 성적서 표기용 물질명: 허가서 표기를 한 줄로 정리 ("황산화물\n(SO 로서)\n2" → "황산화물(SO2로서)")
@@ -2464,7 +2469,7 @@ const renderScene = (themeId, time, scope, opts) => {
   // 사업장명: 「상호(사업장)」·「상호(사업장명칭)」 칸 → 「검토 대상: ○○의 배출시설」 문장 → 표지 「- ○○ 주식회사 -」
   function siteNameFrom(text) {
     const L = String(text || '').split(/\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const ok = (v) => { v = String(v || '').split(/\s*(?:신청서|접수\s*번호|성\s*명|대\s*표\s*자|사업자\s*등록|소재지|전화)/)[0].replace(/^[\s:：\-–—]+|[\s\-–—]+$/g, '').trim(); return v.length >= 2 && v.length <= 60 && !/검토|결과서|허가|배출\s*시설|^\d|쪽|페이지/.test(v) && !/^(해당없음|없음|-|미기재)$/.test(v.replace(/\s/g, '')) ? v : ''; };
+    const ok = (v) => { v = String(v || '').split(/\s*(?:신청서|접수\s*번호|성\s*명|대\s*표\s*자|사업자\s*등록|소재지|전화)/)[0].replace(/^[\s:：\-–—]+|[\s\-–—]+$/g, '').trim(); const z = v.replace(/\s/g, ''); const good = (z.match(/[가-힣A-Za-z0-9()（）㈜&.]/g) || []).length; return v.length >= 2 && v.length <= 60 && good >= z.length * 0.8 && !/검토|결과서|허가|배출\s*시설|^\d|쪽|페이지/.test(v) && !/^(해당없음|없음|-|미기재)$/.test(v.replace(/\s/g, '')) ? v : ''; };
     const LBL = /^(?:상\s*호|업\s*체\s*명|사\s*업\s*장\s*명|회\s*사\s*명)\s*(?:\(\s*사\s*업\s*장\s*(?:명\s*칭)?\s*\))?\s*[:：]?\s*(.*)$/;
     for (let i = 0; i < L.length; i++) { const m = L[i].match(LBL); if (!m) continue; const v = ok(m[1]) || (m[1] === '' ? ok(L[i + 1]) : ''); if (v) return v; }   // 값이 다음 줄인 칸도
     const t = L.join(' ').match(/검토\s*대상\s*[:：]?\s*(.{2,60}?)\s*의\s*배출\s*시설/); if (t && ok(t[1])) return ok(t[1]);
