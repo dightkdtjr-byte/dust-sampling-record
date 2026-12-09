@@ -61,6 +61,17 @@ export const CALC_SHEET_EQUATIONS = {
 
 // 그림 하나(xdr:pic)를 수식 글상자로 바꾼 XML. 원래 그림은 Fallback으로 남긴다
 const BESIDE_NUMBERS = new Set(['_x86843880', '_x86845240']);
+// 개정 전(ES 01301.1e) 표기: 이전 기준으로 뽑는 기록부에 쓴다 (회사 양식의 그림과 같은 식)
+export const CALC_SHEET_EQUATIONS_1E = {
+  ...CALC_SHEET_EQUATIONS,
+  _x83201912: [v('r'), n(' = '), sub(v('r'), n('0')), X, tempRatio('s'), X, frac([sub(v('P'), v('a')), n(' + '), sub(v('P'), v('s'))], n('760'))],
+  _x134303384: [v('V'), n(' = '), v('C'), sqrt(frac([n('2'), v('gh')], v('r')))],
+  _x133882184: [v('I'), n('(%) = '), frac(
+    [sub(v('T'), v('s')), group([n('0.00346 '), sub(v('V'), v('ic')), n(' + '), frac(sub(sup(v('V'), n('′')), v('m')), sub(v('T'), v('m'))), group([sub(v('P'), v('bar')), n(' + '), frac([n('Δ'), v('H')], n('13.6'))])], '[', ']')],
+    [sub(v('P'), v('s')), n(' · '), v('t'), n(' · '), v('V'), n(' · '), sub(v('A'), v('n'))],
+  ), n(' × '), group([n('1.667 × '), sup(n('10'), n('4'))])],
+  '그림 5': [sub(v('C'), v('a')), n(' = '), frac(sub(v('m'), v('d')), [sub(sup(v('V'), n('′')), v('m')), X, tempRatio('m'), X, frac([sub(v('P'), v('a')), n(' + '), frac([n('Δ'), v('H')], n('13.6'))], n('760'))])],
+};
 const ONE_ROW_DOWN = new Set(['_x83189624', '_x83201912', '_x134303384', '_x83433656']);
 const equationShape = (picXml, nodes, sz, vAnchor = 'ctr') => {
   const id = (/<xdr:cNvPr\b[^>]*\bid="(\d+)"/.exec(picXml) || [])[1] || '1';
@@ -157,6 +168,26 @@ const LEGENDS = {
     right: [[[S('O', 's')], '표준산소농도 (%)'], [[S('O', 'a')], '실측산소농도 (%)']],
   },
 };
+// 개정 전(ES 01301.1e) 기호 설명
+const LEGENDS_1E = {
+  ...LEGENDS,
+  _x83201912: {
+    left: [[['r'], '굴뚝 내의 배출가스 밀도 (kg/m³)'], [[S('r', '0')], '온도 0 ℃ 기압 760 mmHg로 환산한 습한 배출가스 밀도 (kg/Sm³)'], [[S('θ', 's')], '각 측정점에서 배출가스 온도의 평균치 (℃)']],
+    right: [[[S('P', 'a')], '대기압 (mmHg)'], [[S('P', 's')], '각 측정점에서 배출가스 정압의 평균치 (mmHg)']],
+  },
+  _x134303384: {
+    left: [[['V'], '유속 (m/s)'], [['C'], '피토관 계수']],
+    right: [[['h'], '피토관에 의한 동압 측정치 (mmH₂O)'], [['g'], '중력가속도 (9.81 m/s²)'], [['r'], '굴뚝 내의 배출가스 밀도 (kg/m³)']],
+  },
+  _x133882184: {
+    left: [[['I'], '등속흡입계수 (%)'], [[S('P', 's')], '배출가스 압력 (mmHg: Pa + P′s)'], [[S('P′', 's')], '배출가스 정압'], [[S('T', 's')], '배출가스 평균 절대온도 (K: 273 + θs (℃))'], [[S('V', 'ic')], '임핀저와 실리카겔에 채취된 물의 총량 (mL)'], [[S('V′', 'm')], '건식가스미터에서 읽은 가스시료채취량 (m³)']],
+    right: [[[S('T', 'm')], '건식가스미터의 평균 절대온도 (K: 273 + θm (℃))'], [[S('P', 'bar')], '측정공 위치의 대기압 (mmHg)'], [['ΔH'], '오리피스 압차 (mmH₂O)'], [['t'], '총시료채취시간 (분)'], [['V'], '배출가스 유속 (m/s)'], [[S('A', 'n')], '노즐의 단면적 (cm²)']],
+  },
+  '그림 5': {
+    left: [[[S('C', 'a')], '먼지농도 (mg/Sm³)'], [[S('m', 'd')], '포집된 먼지량 (mg)'], [[S('V′', 'm')], '건식가스미터에서 읽은 가스시료채취량 (m³)']],
+    right: [[[S('θ', 'm')], '건식가스미터의 평균온도 (℃)'], [[S('P', 'a')], '측정공 위치의 대기압 (mmHg)'], [['ΔH'], '오리피스 압력차 (mmH₂O)']],
+  },
+};
 const legendParagraph = (line, sz) => {
   const sym = `<a:latin typeface="Cambria Math"/><a:ea typeface="Cambria Math"/>`;
   const kor = `<a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/>`;
@@ -179,7 +210,8 @@ const legendAnchor = (id, name, col, row, lines, fontPt) => {
     + `<xdr:txBody><a:bodyPr vertOverflow="overflow" horzOverflow="overflow" wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${lines.map((line) => legendParagraph(line, sz)).join('')}</xdr:txBody></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>`;
 };
 // 수식 그림(이름이 LEGENDS에 있는 것) 아래의 설명 그림들을 지우고, 같은 자리에 글상자를 넣는다. 바꾼 묶음 수를 돌려준다
-export async function replaceLegendPictures(zip, sheetPath, { fontPt = 11, leftCol = 1, rightCol = 9 } = {}) {
+export async function replaceLegendPictures(zip, sheetPath, { fontPt = 11, leftCol = 1, rightCol = 9, legacy = false } = {}) {
+  const LEGEND_SET = legacy ? LEGENDS_1E : LEGENDS;
   const dir = sheetPath.replace(/[^/]+$/, '');
   const relsFile = zip.file(`${dir}_rels/${sheetPath.split('/').pop()}.rels`);
   if (!relsFile) return 0;
@@ -197,7 +229,7 @@ export async function replaceLegendPictures(zip, sheetPath, { fontPt = 11, leftC
     const anchors = [...drawing.matchAll(/<xdr:(twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/xdr:\1>/g)].map((a) => {
       const row = Number((/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/.exec(a[0]) || [])[1]);
       const name = (/<xdr:cNvPr\b[^>]*\bname="([^"]*)"/.exec(a[0]) || [])[1] || '';
-      return { xml: a[0], row, name, formula: Object.prototype.hasOwnProperty.call(LEGENDS, name) };
+      return { xml: a[0], row, name, formula: Object.prototype.hasOwnProperty.call(LEGEND_SET, name) };
     });
     const formulas = anchors.filter((a) => a.formula).sort((a, b) => a.row - b.row);
     if (formulas.length === 0) continue;
@@ -214,7 +246,7 @@ export async function replaceLegendPictures(zip, sheetPath, { fontPt = 11, leftC
     let out = drawing;
     const added = [];
     for (const [owner, legends] of sections) {
-      const def = LEGENDS[owner.name];
+      const def = LEGEND_SET[owner.name];
       const row = Math.min(...legends.map((a) => a.row));
       for (const a of legends) out = out.replace(a.xml, () => '');
       added.push(legendAnchor(nextId++, `설명 ${owner.name} L`, leftCol, row, def.left, fontPt));
