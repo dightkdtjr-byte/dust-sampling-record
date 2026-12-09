@@ -2774,7 +2774,21 @@ const renderScene = (themeId, time, scope, opts) => {
     if (ocrSite.length) permit.sitePages = ocrSite;
     ocrWords.forEach((pg) => { const tx = (pg.words || []).map((w) => w.s).join(''); if (SELF_RE.test(tx)) permit.selfPagesRead = [...new Set([...(permit.selfPagesRead || []), pg.page])]; });
     if (ocrWords.length) applyOcrTms(permit, ocrWords, master);
+    // 사업장명: 쪽에 없거나 스캔 글자가 깨졌으면 파일 이름의 회사 이름으로 (「…결과서_신원금속.pdf」「허가배출기준_태우(변경신고).pdf」)
+    { const fn = siteFromFileName(opts && opts.fileName);
+      if (fn) { const cur = normName(String(permit.site || '').replace(/\(주\)|㈜|주식회사/g, ''));
+        const scanned = ocrSite.length || ocrWords.length;
+        if (!cur || (scanned && !cur.includes(fn) && bestWindowRatio(cur, fn) <= 0.5)) { permit.siteFromFile = { was: permit.site || '', file: opts.fileName }; permit.site = fn; } } }
     return permit;
+  }
+  // 파일 이름에서 회사 이름 하나 (서류 이름·날짜·업종 꼬리표는 뺌). 후보가 없거나 둘 이상이면 ''
+  function siteFromFileName(name) {
+    let t = String(name || '').replace(/\.[A-Za-z0-9]{2,4}$/, '');
+    t = t.replace(/\[([^\]]*)\]/g, (m, x) => (/\(주\)|㈜|주식회사/.test(x) ? ` ${x} ` : ' '));   // [비철금속] 같은 꼬리표는 빼고 [(주)회사]는 남김
+    t = t.replace(/\((?!주\))[^)]*\)?/g, ' ').replace(/\(주\)|㈜|주식회사/g, ' ');
+    const GEN = /배출시설|설치|운영|허가|검토|결과|기준|변경|신고|최종|수정|사본|스캔|문서|첨부|파일|금속제조|비철금속|자가측정|대기|오염|방지|시설|신규|서류|보고|복사|양식|원본|발송|송부|공문|회신|붙임|별첨/;
+    const c = [...new Set(t.split(/[\s_·,.\-()\[\]~'"]+/).filter((w) => /^[가-힣]{2,15}$/.test(w) && !GEN.test(w)))];
+    return c.length === 1 ? c[0] : '';
   }
   const SELF_RE = /측정주기|TM[S5]|연속측정|자동측정/; // 머리글 「허가배출기준 및 자가측정」만으로는 자가측정 표로 보지 않음
   function isSiteText(x) { const v = String(x || '').replace(/\s+/g, ''); return /(상호|사업장명)/.test(v) && /(소재지|대표자|사업자등록번호)/.test(v); }
@@ -3907,7 +3921,7 @@ async function ocrCells(w, canvas, rul){
       { const junk=(t)=>{ const z=String(t||'').replace(/\s/g,''); if(!z) return 1; const good=(z.match(/[가-힣0-9.()\-~,/A-Za-z]/g)||[]).length; return 1-good/z.length; };
         const score=(d)=>(d.confidence||0) - junk(d.text)*100;
         // 한글 이름 칸이 영문 잡글자로(「JIE Estes」「SEEN」): 단위·코드 글자가 아니면 한글 인식기로
-        const latin=(t)=>{ const z=String(t||'').replace(/\s/g,''); return !/[가-힣0-9]/.test(z) && (z.match(/[A-Za-z]/g)||[]).length>=4 && !/mg|Sm|ppm|ppb|TEQ|TSP|TMS|kg|hr|Nm/i.test(z); };
+        const latin=(t)=>{ const z=String(t||'').replace(/\s/g,''); const nL=(z.match(/[A-Za-z]/g)||[]).length; return !/[가-힣]/.test(z) && nL>=4 && nL > 2*(z.match(/[0-9]/g)||[]).length && !/mg|Sm|ppm|ppb|TEQ|TSP|TMS|kg|hr|Nm/i.test(z); };
         const lat=latin(data.text);
         if(junk(data.text) > 0.15 || lat){
           for(const mode of ['gray','dark','light']){ const cv2=makeCell(mode); const rr=await w.recognize(cv2); if(String(rr.data.text||'').trim() && score(rr.data) > score(data)+5){ data=rr.data; cv=cv2; } }
@@ -3975,7 +3989,7 @@ async function parsePermitFiles(files, progress, pages){
     const file = list.find(isPdf);
     const buf = await file.arrayBuffer();
     if(typeof pdfjsLib==='undefined') throw new Error('pdf.js를 불러오지 못했습니다');
-    const permit = await SGS.parsePermitPdf(pdfjsLib, new Uint8Array(buf.slice(0)), master(), (p,n,mode)=>progress(mode==='ocr'?`스캔 PDF 글자 인식 중… ${p}쪽 (수십 초 걸릴 수 있습니다)`:`검토 결과서 분석 중… ${p}/${n}쪽`), { pages,
+    const permit = await SGS.parsePermitPdf(pdfjsLib, new Uint8Array(buf.slice(0)), master(), (p,n,mode)=>progress(mode==='ocr'?`스캔 PDF 글자 인식 중… ${p}쪽 (수십 초 걸릴 수 있습니다)`:`검토 결과서 분석 중… ${p}/${n}쪽`), { pages, fileName: file.name,
       ocrPage: async (page, p, o)=>{ const c = await renderPdfPage(page, (o&&o.scale)||5.5); const res = await ocrCanvas(c); if(!(o&&o.siteOnly)) images.push({page:p, dataUrl: canvasToJpeg(c, 1600, 0.8)}); return res; } });
     // 텍스트 PDF: 허가배출기준이 있던 쪽을 캡처
     if(!images.length){ const doc = await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise; const sitePages=await findSitePages(doc); permit.sitePages=(permit.sitePages&&permit.sitePages.length)?permit.sitePages:sitePages;
