@@ -164,7 +164,7 @@
   figcaption { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
   figcaption b { font-size:14px; }
   figcaption span { color:var(--soft); font-size:12.5px; }
-  .info { padding:22px 26px; margin-top:18px; }
+  .panel.info { padding:22px 26px; margin-top:18px; }   /* .pill.info(참고)에는 안 걸리게 */
   .info-h { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; margin-bottom:14px; }
   .info-h h2 { font-size:18px; font-weight:800; margin:0; }
   .info-h p { margin:0; color:var(--soft); font-size:13px; }
@@ -172,12 +172,17 @@
   .info .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
   .info .fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
   .info .field.wide { grid-column:1 / -1; }
-  details.eds { margin-top:12px; border-top:1px solid var(--line, #ddd); padding-top:8px; }
-  details.eds summary { cursor:pointer; font-weight:600; }
-  details.eds .edtab { max-height:260px; overflow:auto; margin:6px 0; }
-  details.eds table { border-collapse:collapse; width:100%; font-size:12px; }
-  details.eds th, details.eds td { border-bottom:1px solid var(--line, #ddd); padding:3px 6px; text-align:left; vertical-align:top; }
-  details.eds textarea { width:100%; font:inherit; }
+  .edpage { padding:20px 24px; margin-top:16px; }
+  .edpage h1 { font-size:20px; margin:0 0 6px; } .edpage h2 { font-size:16px; margin:0 0 10px; } .edpage .sub { font-size:12px; font-weight:400; color:var(--soft); }
+  .edpage .edtab { overflow:auto; margin-top:8px; }
+  .edpage table { border-collapse:collapse; width:100%; font-size:13px; }
+  .edpage th, .edpage td { border:1px solid var(--line-2); padding:6px 10px; text-align:left; vertical-align:top; }
+  .edpage thead th { background:var(--paper-2); position:sticky; top:0; white-space:nowrap; }
+  .edpage .edm td:not(.nm):not(.fl) { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .edpage .edm td.chg { background:#fff4d6; font-weight:700; }
+  .edpage .edm td.fl { color:var(--ink-2); font-size:12px; } .edpage .edl td.why { font-size:12px; color:var(--ink-2); }
+  .edpage .edl td:not(.why) { white-space:nowrap; }
+  .edpage textarea { width:100%; font:inherit; }
   .cmp { border:1px solid var(--line); border-radius:12px; padding:12px 14px; min-width:0; }
   .cmp-h { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin-bottom:8px; }
   .info .cmp-h b { font-size:15px; margin:0; }
@@ -222,6 +227,7 @@
   <span class="ver">v__VERSION__ · __BUILT__</span>
   <span class="grow"></span>
   <div class="tools">
+    <button class="btn sm" id="btnEditions" title="공정시험기준 판(개정)별 ES 번호 표·새 판 추가">공정시험기준 판 이력</button>
     <button class="btn sm" id="btnCsv" title="모든 기록부의 기준을 표 하나로">기준표 내려받기 (CSV)</button>
     <button class="btn sm" id="btnExport" title="수정한 기준을 파일로 보관">백업 저장</button>
     <button class="btn sm" id="btnImport">백업 불러오기</button>
@@ -330,15 +336,37 @@ function editionOptions() {
   return `<option value="" ${!cur ? 'selected' : ''}>자동: 채취일 기준 (지금 ${esc(editionName(editionAt(dateOk(info.sample) ? info.sample : dateOk(info.receipt) ? info.receipt : '', '')))})</option>` +
     editions().slice().reverse().map(e => `<option value="${esc(e.date)}" ${cur === e.date ? 'selected' : ''}>${esc(e.name)} (${esc(e.date)} 시행)</option>`).join('');
 }
-function editionsPanel() {
-  const eds = editions();
-  const rows = eds.map(e => (e.changes.length ? e.changes : [null]).map((c, ci) => `<tr><td>${ci === 0 ? `<b>${esc(e.date)}</b> ${esc(e.name)}` : ''}</td><td>${c ? 'ES ' + esc(c[0]) : (e === eds[0] ? '첫 판 (기준)' : '')}</td><td>${c ? (c[1] ? 'ES ' + esc(c[1]) : '폐지') : ''}</td><td>${c ? esc(c[2] || '') : ''}</td><td>${ci === 0 && e.changes.some(x => x[3]) ? `<button class="btn sm" data-ed-del="${esc(e.date)}">지우기</button>` : ''}</td></tr>`).join('')).join('');
-  return `<details class="eds"><summary>공정시험기준 판 이력 (${eds.length}개 판 · 새 개정 추가)</summary>
-    <p class="hint">채취일(없으면 인수일)에 시행 중이던 판의 번호를 시험방법 칸에 적습니다. 새 개정이 나오면 시행일과 바뀐 번호를 넣어 판을 더하세요(이 브라우저에 저장, 백업 파일에 포함).</p>
-    <div class="edtab"><table><thead><tr><th>시행일 · 판</th><th>옛 번호</th><th>바뀐 번호</th><th>개정 요지</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="fields"><div class="field"><label for="ed-date">새 판 시행일</label><input id="ed-date" type="date"></div><div class="field"><label for="ed-name">판 이름 (비우면 「시행일 개정」)</label><input id="ed-name" type="text" placeholder="예: 2027-06-01 개정"></div>
-    <div class="field wide"><label for="ed-lines">바뀐 번호 (한 줄에 하나: 옛 → 새 요지, 없어진 방법은 「폐지」)</label><textarea id="ed-lines" rows="3" placeholder="ES 01301.1f → ES 01301.1g 시료채취 문구 수정"></textarea></div></div>
-    <button class="btn sm" id="btnAddEdition">판 추가</button></details>`;
+function methodRows() {   // 기록부 시험방법 칸의 ES 번호마다 한 줄 (번호가 같으면 기록부를 묶음)
+  const by = new Map();
+  for (const r of DATA) { if (owner(r).row !== r.row) continue; const m = String(cur(r).method || '');
+    for (const mm of m.matchAll(/ES\s*(\d{5}(?:\.\w+)?)\s*([^()\n]*)/g)) { const root = codeAt(mm[1], (editions()[0] || {}).date || '');
+      const x = by.get(root) || { root, name: mm[2].replace(/^배출가스\s*중\s*/, '').trim(), files: new Set() }; x.files.add(title(r.file)); by.set(root, x); } }
+  return [...by.values()].sort((a, b) => a.root.localeCompare(b.root));
+}
+function renderEditionsPage() {
+  const eds = editions(), rows = methodRows();
+  const head = eds.map(e => `<th>${esc(e.date)}<br><span class="sub">${esc(e.name)}</span></th>`).join('');
+  const body = rows.map(x => { let prev = null; const cells = eds.map(e => { const c = codeAt(x.root, e.date); const ch = prev !== null && c !== prev; prev = c; return `<td class="${ch ? 'chg' : ''}">ES ${esc(c)}</td>`; }).join('');
+    return `<tr><td class="nm">${esc(x.name)}</td><td class="fl">${[...x.files].map(chem).join(', ')}</td>${cells}</tr>`; }).join('');
+  const nChanged = rows.filter(x => eds.some((e, k) => k && codeAt(x.root, e.date) !== codeAt(x.root, eds[k - 1].date))).length;
+  const log = eds.filter(e => e.changes.length).map(e => e.changes.map((c, ci) => `<tr><td>${ci === 0 ? `<b>${esc(e.date)}</b>` : ''}</td><td>ES ${esc(c[0])}</td><td>${c[1] ? 'ES ' + esc(c[1]) : '폐지'}</td><td class="why">${esc(c[2] || '')}</td><td>${ci === 0 && e.changes.some(y => y[3]) ? `<button class="btn sm" data-ed-del="${esc(e.date)}">이 판 지우기</button>` : ''}</td></tr>`).join('')).join('');
+  $('#app').innerHTML = `
+  <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>공정시험기준 판 이력</span></nav>
+  <section class="panel edpage">
+    <h1>공정시험기준 판 이력</h1>
+    <p class="hint">판마다 기록부 시험방법 칸에 들어가는 ES 번호입니다. 내려받을 때 채취일(없으면 인수일)에 시행 중이던 판의 번호를 적고, 색 칸이 그 판에서 바뀐 번호입니다. 기록부 시험방법 ${rows.length}개 중 바뀐 것 ${nChanged}개.</p>
+    <div class="edtab"><table class="edm"><thead><tr><th>시험방법</th><th>기록부</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+  </section>
+  <section class="panel edpage">
+    <h2>판별 변경 내역 <span class="sub">(대비표 기준 · 기록부에 없는 방법 포함)</span></h2>
+    <div class="edtab"><table class="edl"><thead><tr><th>시행일</th><th>옛 번호</th><th>바뀐 번호</th><th>개정 요지</th><th></th></tr></thead><tbody>${log || '<tr><td colspan="5">변경 없음</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="panel edpage">
+    <h2>새 판 추가</h2>
+    <div class="fields"><div class="field"><label for="ed-date">시행일</label><input id="ed-date" type="date"></div><div class="field"><label for="ed-name">판 이름 (비우면 「시행일 개정」)</label><input id="ed-name" type="text" placeholder="예: 2027-06-01 개정"></div>
+    <div class="field wide"><label for="ed-lines">바뀐 번호 (한 줄에 하나: 옛 → 새 요지, 없어진 방법은 「폐지」)</label><textarea id="ed-lines" rows="4" placeholder="ES 01301.1f → ES 01301.1g 시료채취 문구 수정"></textarea></div></div>
+    <button class="btn fill" id="btnAddEdition">판 추가</button> <span class="hint">이 브라우저에 저장되고 백업 파일에 들어갑니다. 바뀐 번호만 넣으면 나머지 시험방법은 그대로 이어집니다.</span>
+  </section>`;
 }
 function parseEditionLines(t) {
   const out = [], bad = [];
@@ -347,9 +375,9 @@ function parseEditionLines(t) {
 }
 // 공정시험기준 개정 안내: 칸의 ES 번호가 개정으로 바뀐 번호면 옛 번호와 개정 요지를 보여준다
 function revisionHint(method) {
-  const hits = []; editions().forEach(e => e.changes.forEach(([o, n, w]) => { if (n && new RegExp('ES\\s*' + n.replace(/\./g, '\\.') + '(?!\\w)').test(method || '')) hits.push([o, n, w, e.date]); }));
-  if (!hits.length) return '';
-  return `<span class="hint">공정시험기준 판 이력: ${hits.map(([o, n, w, d]) => `ES ${esc(o)} → ES ${esc(n)} (${esc(d)} 시행${w ? ', ' + esc(w) : ''})`).join(' / ')} — 내려받을 때 채취일에 시행 중이던 판 번호로 적음</span>`;
+  const codes = [...String(method || '').matchAll(/ES\s*(\d{5}(?:\.\w+)?)/g)].map(m => m[1]);
+  const eds = editions(); const n = codes.filter(c => eds.some(e => e.changes.some(([o, nn]) => o === c || nn === c))).length;
+  return n ? `<span class="hint">개정 이력 있음 (${n}건) · 채취일에 시행 중이던 판 번호로 적음 · <a href="#editions">판 이력 보기</a></span>` : '';
 }
 // 단위·화학식 위첨자·아래첨자 (화면 표시)
 const CHEM = ['H2SO4','HNO3','H2O2','H2S','NH3','CS2','SO2','NO2','CO2','CH4','O2','N2'];
@@ -490,7 +518,7 @@ const CODE_SEP = ' · ';   // ES 번호 목록: 줄은 '· ' 뒤에서만 바�
 // 화면
 const view = { q: '', flt: 'all' };
 function route() { const m = location.hash.match(/^#f=(.+)$/); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return null; } }
-function render() { const f = route(); if (f && FILES[f]) renderFile(f); else renderHome(); }
+function render() { if (location.hash === '#editions') { renderEditionsPage(); return; } const f = route(); if (f && FILES[f]) renderFile(f); else renderHome(); }
 function renderHome() {
   const n = { ok: 0, warn: 0, bad: 0 }; let nCh = 0;
   DATA.forEach(r => { n[level(checks(cur(r)))]++; if (changed(r)) nCh++; });
@@ -794,7 +822,6 @@ function infoPanel() {
         <p class="hint" style="margin:10px 0 0">허가배출기준: 기록부마다 「기준 보기」의 물질 칸. 분석 항목(VOCs·중금속): 그 기록부 화면 맨 위.</p>
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
         ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
-        ${editionsPanel()}
       </div>
       ${comparePanel()}
     </div>
@@ -911,7 +938,7 @@ document.addEventListener('click', e => {   // 공정시험기준 판 추가·�
   if (!out.length) { toast('바뀐 번호를 한 줄에 하나씩 넣어 주세요'); return; }
   const old = userEditions.find(x => x.date === d); userEditions = userEditions.filter(x => x.date !== d);
   userEditions.push({ date: d, name: cut(nm || (old && old.name) || `${d} 개정`, 60), changes: [...((old && old.changes) || []), ...out] }); userEditions.sort((a, b) => a.date.localeCompare(b.date));
-  saveEditions(); render(); const dd = $('details.eds'); if (dd) dd.open = true; toast(`${d} 시행 판에 번호 변경 ${out.length}건을 더함`);
+  saveEditions(); render(); toast(`${d} 시행 판에 번호 변경 ${out.length}건을 더함`);
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -1171,6 +1198,7 @@ function changeLog() {
 }
 $('#btnCsv').onclick = () => download(`기준표_${stamp()}.csv`, new Blob([csvText()], { type: 'text/csv' }));
 $('#btnExport').onclick = () => download(`기준표백업_${stamp()}.json`, new Blob([JSON.stringify({ version: '__VERSION__', saved: new Date().toISOString(), edits, info, editions: userEditions }, null, 1)], { type: 'application/json' }));
+$('#btnEditions').onclick = () => { location.hash = '#editions'; };
 $('#btnImport').onclick = () => $('#fileImport').click();
 $('#fileImport').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); const e2 = cleanEdits(j && j.edits ? j.edits : j); if (!Object.keys(e2).length && !(j && j.edits && !Object.keys(j.edits).length)) { toast('백업 파일에 기준 수정 내용이 없음'); } else { edits = e2; save(); if (j && Array.isArray(j.editions)) { userEditions = cleanEditions(j.editions); saveEditions(); } if (j && j.info) { info = cleanInfo(j.info); saveInfo(); } render(); toast(`백업 불러옴 (${Object.keys(e2).length}항목)`); } } catch (x) { toast('백업 파일을 읽지 못함'); } e.target.value = ''; };
 $('#btnReset').onclick = () => { if (!confirm('모든 수정 내용을 지우고 처음 값으로 되돌릴까요?')) return; edits = {}; save(); render(); toast('처음 값으로 되돌림'); };
