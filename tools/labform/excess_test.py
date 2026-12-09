@@ -12,6 +12,7 @@ warnings.filterwarnings('ignore')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from apply_master import permit_cell
 import extract_master as EM
+import expand_formula as EF
 
 golden, master, work = sys.argv[1], sys.argv[2], sys.argv[3]
 rows = json.load(open(master, encoding='utf8'))
@@ -51,7 +52,7 @@ for case, (permit, k) in CASES.items():
         wb = openpyxl.load_workbook(path, keep_vba=f.endswith('m'))
         for it in items:
             ws = wb[it['sheet']]
-            fm = str(ws[it['result']].value)
+            fm = EF.expand(ws, it['result'])
             P = None
             m = re.search(r'TRIM\(SUBSTITUTE\((\$?[A-Z]{1,3}\$?\d+)&""', fm)
             if m:

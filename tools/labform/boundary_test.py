@@ -9,6 +9,7 @@ import openpyxl
 warnings.filterwarnings('ignore')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract_master as EM
+import expand_formula as EF
 
 golden, master, work = sys.argv[1], sys.argv[2], sys.argv[3]
 rows = json.load(open(master, encoding='utf8'))
@@ -54,7 +55,7 @@ for f, items in plan.items():
     wb0 = openpyxl.load_workbook(path, keep_vba=f.endswith('m'))
     cells = []
     for it in items:
-        fm = str(wb0[it['sheet']][it['result']].value)
+        fm = EF.expand(wb0[it['sheet']], it['result'])
         # 바뀐 수식에서 첫 번째 계산값: ROUND(ROUND(<R>,
         m = re.search(r"ROUND\((?:ROUND|TRUNC\(ROUND)\(IFERROR\(VALUE\(LEFT\((\$?[A-Z]{1,3}\$?\d+)&\"\"", fm)
         m2 = re.search(r"ROUND\((?:ROUND|TRUNC\(ROUND)\(IFERROR\(VALUE\(LEFT\(IF\(((?:'[^']+'|[^!(),\s]+)!)?(\$?[A-Z]{1,3}\$?\d+)=\"\"", fm)
