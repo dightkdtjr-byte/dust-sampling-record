@@ -3470,8 +3470,8 @@ const orificeKfConstantExcel = (rev) => (rev === '1e' ? '8.001*10^-5' : '7.45*10
 //  from: 그 개정본을 적용하기 시작하는 측정일(시행일). 개정본을 고르지 않은 기록부(이 기능 이전에 저장한 것 포함)는 측정일로 정한다.
 //        (1f 시행일 2026-12-07: 사용자 확인)
 const METHOD_REVISIONS = [
-  { id: '1e', label: 'ES 01301.1e (개정 전)', from: '', summary: '표 3 기록지 · 오리피스 상관계수 상수 8.001×10⁻⁵ · 개정 전 기호(V, r, Vic …)' },
-  { id: '1f', label: 'ES 01301.1f (2026 개정)', from: '2026-12-07', summary: '표 1 기록지(플랜지 길이·r1~r5·합계/평균) · Kf 상수 7.45×10⁻⁵(식 4) · 식 3 노즐 직경 · 개정 기호(v, ρ, Vlc …)' },
+  { id: '1e', label: 'ES 01301.1e (2026.12.6.까지)', from: '', summary: '표 3 기록지 · 오리피스 상관계수 상수 8.001×10⁻⁵ · 기호 V, r, Vic …' },
+  { id: '1f', label: 'ES 01301.1f (2026.12.7. 개정)', from: '2026-12-07', summary: '표 1 기록지(플랜지 길이·r1~r5·합계/평균) · Kf 상수 7.45×10⁻⁵(식 4) · 식 3 노즐 직경 · 기호 v, ρ, Vlc …' },
 ];
 const LATEST_METHOD_REV = METHOD_REVISIONS[METHOD_REVISIONS.length - 1].id;
 const resolveMethodRev = (data) => {
