@@ -9436,12 +9436,18 @@ export default function App() {
       //  가운데: 굴뚝단면 및 측정점 배열 그림, r1~r5 (원형 굴뚝의 측정점 반경)
       //  오른쪽: 피토관계수·기온·측정공 기압·건식가스미터 기압·수분량·흡입관 길이·플랜지 길이·흡입노즐 직경·배출가스 정압·여과지 번호
       let recordHeaderRelaid = false;
+      let recordMoves = RECORD_HEADER_MOVES;
       try {
         const recPath = sheetPathMap.get(recordSheet);
         const recFile = recPath && zip.file(recPath);
         if (recFile) {
           const before = await recFile.async('string');
-          let recXml = moveSheetCells(remapSheetFormulas(before, RECORD_HEADER_MOVES, { ownSheet: true }), RECORD_HEADER_MOVES);
+          // 측정 표의 맨 아래 두 줄도 표 1처럼 '합계'와 '평균'으로: 양식은 '평균' 한 줄(채취시간·채취량은 사실 합계)과 단위 줄이었다
+          //  합계 줄 = 채취시간(분)과 시료채취량(m³, 가스미터 지시값 차 × Yd), 평균 줄 = 나머지 평균. 평균 칸을 한 줄 내리고 참조도 따라 고친다
+          const sumRow = layout.meterStartRow + meterRowsForTemplate;
+          const avgCols = ['C', 'D', 'E', 'F', 'H', 'J', 'K'];
+          recordMoves = { ...RECORD_HEADER_MOVES, ...Object.fromEntries(avgCols.map((c) => [`${c}${sumRow}`, `${c}${sumRow + 1}`])) };
+          let recXml = moveSheetCells(remapSheetFormulas(before, recordMoves, { ownSheet: true }), recordMoves);
           const pos = leakPositionCells ? `'${positionSheetNameOf(layout)}'!` : null;
           const sp = computeSamplingPoints(sourceData);
           // r1~r5: 중심에서 측정점까지의 거리(m). 측정위치 시트의 '중심 거리 (cm)'(벽에서 가까운 순)를 안쪽부터 읽는다. 사각·중심 1점은 빈칸
@@ -9462,6 +9468,9 @@ export default function App() {
             { ref: 'E12', value: radius(2) }, { ref: 'G12', value: radius(5), styleFrom: 'E11' },
             { ref: 'E13', value: radius(3), styleFrom: 'E12' }, { ref: 'F13', value: '', styleFrom: 'F12' }, { ref: 'G13', value: '', styleFrom: 'E11' },
             { ref: 'E14', value: '굴뚝단면 및 측정점 배열', styleFrom: 'E12' }, { ref: 'F14', value: '', styleFrom: 'F12' }, { ref: 'G14', value: '', styleFrom: 'E11' },
+            { ref: `A${sumRow}`, value: '합계' }, { ref: `A${sumRow + 1}`, value: '평균', styleFrom: `A${sumRow}` },
+            ...avgCols.map((c) => ({ ref: `${c}${sumRow}`, value: '-' })),
+            { ref: `B${sumRow + 1}`, value: '-' }, { ref: `G${sumRow + 1}`, value: '-' },
             // 측정 표의 머리말도 표 1의 낱말로 (오리피스 압차 → 차압)
             { ref: `F${layout.meterStartRow - 2}`, value: { font: { sz: 10 }, runs: [{ t: '오리피스\n차압(mmH' }, { t: '2', sub: true }, { t: 'O)' }] } },
             { ref: 'H7', value: ' 측정공 기압 (mmHg) :' }, { ref: 'H8', value: ' 건식가스미터 기압\n (mmHg) :' },
@@ -9479,7 +9488,7 @@ export default function App() {
             const file = zip.file(path);
             if (!file) continue;
             const xml = await file.async('string');
-            const next = remapSheetFormulas(xml, RECORD_HEADER_MOVES);
+            const next = remapSheetFormulas(xml, recordMoves);
             if (next !== xml) zip.file(path, next);
           }
           recordHeaderRelaid = true;
@@ -9675,7 +9684,7 @@ export default function App() {
         }
         // 최종값으로 맺은 칸을 가리키던 이름(Qa·Q·Ca·DC·I·Xw·Oa)은 옮겨 둔 원래 계산식 칸(맺지 않은 값)을 보게 한다
         // 기록지 머리말을 옮겼으면 그 칸을 가리키던 이름(Oa·Dn·Pa·Pas·Ps·A·COO·Os·Ws·We·ShowPic)도 새 자리로
-        if (recordHeaderRelaid) wbXml = remapDefinedNames(wbXml, RECORD_HEADER_MOVES);
+        if (recordHeaderRelaid) wbXml = remapDefinedNames(wbXml, recordMoves);
         finalMovedCells.forEach(({ sheetName, ref, helper }) => {
           const { row, col } = parseCellRef(ref);
           const colText = ref.replace(/\d+$/, ''); const helperCol = helper.replace(/\d+$/, '');
@@ -9784,11 +9793,11 @@ export default function App() {
               shrinkRows: [1, layout.meterStartRow - 4],
               numberFormats: [
                 { range: 'C8', code: EXPORT_DATE_FORMAT },
-                { range: `B${meterFirst}:C${meterLast}`, code: '0' },
-                { range: `D${meterFirst}:D${meterLast}`, code: '0.0' },
-                { range: `K${meterFirst}:K${meterLast}`, code: '0.0' },
+                { range: `B${meterFirst}:C${meterLast + (recordHeaderRelaid ? 1 : 0)}`, code: '0' },
+                { range: `D${meterFirst}:D${meterLast + (recordHeaderRelaid ? 1 : 0)}`, code: '0.0' },
+                { range: `K${meterFirst}:K${meterLast + (recordHeaderRelaid ? 1 : 0)}`, code: '0.0' },
                 // 수분량(%) 결과는 소수 첫째 자리로 표기 (ES 01321). 피토계수·기압은 다른 시트(노즐산정·계산식)와 같은 자리수로
-                { range: 'J9', code: '0.0' }, ...(recordHeaderRelaid ? [{ range: 'C14', code: '0.00' }, { range: 'J11', code: '0.00' }, { range: 'J13', code: '0.0' }] : []), { range: 'J5', code: '0.000' }, { range: 'J7:J8', code: '0.0' },
+                { range: 'J9', code: '0.0' }, ...(recordHeaderRelaid ? [{ range: `G${meterLast}`, code: '0.000" m³"' }, { range: 'C14', code: '0.00' }, { range: 'J11', code: '0.00' }, { range: 'J13', code: '0.0' }] : []), { range: 'J5', code: '0.000' }, { range: 'J7:J8', code: '0.0' },
                 // 줄별 배출가스 밀도(인쇄 범위 밖의 보조 칸)도 다른 곳의 밀도와 같게 소수 셋째 자리
                 { range: `N${meterFirst}:N${meterLast}`, code: '0.000' },
               ],
