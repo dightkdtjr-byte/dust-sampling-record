@@ -2386,12 +2386,14 @@ const renderScene = (themeId, time, scope, opts) => {
     // 괄호가 깨져 뒤에 숫자·영문이 붙은 경우(예: 질소산화룰040,로서): 앞쪽 한글 이름만으로도 비교
     const lead = normName((cleaned.match(/^[가-힣\s]+/) || [''])[0]);
     const tries = [n]; if (lead.length >= 2 && lead !== n && !GENERIC_NAMES.has(lead)) tries.push(lead);
-    let best = null, bestD = 99;
+    let best = null, bestD = 99, bestJ0 = 99;
     master.filter((m) => m.active !== false).forEach((m) => {
       [m.name, ...(m.aliases || [])].map(normName).forEach((k) => {
         const kb = k.replace(/\(.*$/, '');
         tries.forEach((q) => { const d = levenshtein(q, kb); const lim = Math.max(q.length, kb.length) >= 4 ? 2 : 1;
-          if (d <= lim && d < bestD) { bestD = d; best = m; } });
+          // 글자 수로 비기면(「겸화수소」: 염화수소·황화수소 둘 다 한 글자 차이) 자모가 더 가까운 쪽
+          const jd = () => levenshtein(jamo(q), jamo(kb));
+          if (d <= lim && (d < bestD || (d === bestD && best && best !== m && jd() < bestJ0))) { bestD = d; best = m; bestJ0 = jd(); } });
       });
     });
     if (best) return best;
@@ -2415,6 +2417,7 @@ const renderScene = (themeId, time, scope, opts) => {
     m = v.match(/^(\d{1,3})\((\d{1,3})$/); if (m) v = `${m[1]}(${m[2]})`;          // 10(15 → 10(15)
     m = v.match(/^0(\d{1,4})(\(\d+\))?$/); if (m) v = `0.${m[1]}${m[2] || ''}`;   // 소수점 빠짐: 08 → 0.8, 005(12) → 0.05(12)
     v = v.replace(/^[—–_−~]$/, '-');
+    m = v.match(/^\/(\d+\.\d+(?:\(\d+\))?)$/); if (m) v = '7' + m[1];                 // 「/3.5」: 앞 7을 / 로 읽음 → 73.5
     return v;
   }
   const VALUE_RE = /^(-|~|\d+(?:\.\d+)?(?:\(\d+(?:\.\d+)?\))?)$/;
@@ -2699,6 +2702,10 @@ const renderScene = (themeId, time, scope, opts) => {
       st.items = st.items.filter((it) => best.get(key(it)) === it);
       delete st.tmsMark; delete st.tmsExplicit; delete st.tmsOnly;
     }
+    // OCR이 소수점을 놓친 값(「735」): 같은 허가증 다른 배출구의 같은 물질이 「73.5」처럼 점만 다르면 그 값으로 (확인 표시)
+    { const dec = new Map(); for (const st of stacks) for (const it of st.items) (it.limits || []).forEach((v) => { const t = String(v || ''); if (it.ocr && /^\d+\.\d+$/.test(t)) dec.set(`${it.masterId}|${t.replace('.', '')}`, t); else if (!it.ocr && /^\d+\.\d+$/.test(t)) dec.set(`${it.masterId}|${t.replace('.', '')}`, t); });
+      for (const st of stacks) for (const it of st.items) if (it.ocr) it.limits = (it.limits || []).map((v) => { const t = String(v || ''); const d = /^\d{3,}$/.test(t) && dec.get(`${it.masterId}|${t}`);
+        if (d) { it.needsCheck = true; it.checkReason = [it.checkReason, `스캔 글자 「${t}」를 다른 배출구 같은 물질 값 「${d}」로 (소수점 빠진 것으로 봄)`].filter(Boolean).join(' · '); return d; } return v; }); }
     const selfPagesRead = [...new Set(freqTables.map((x) => x.page))];
     return { ...info, periods, stacks, skipped, pageCount, selfPagesRead, parsedAt: new Date().toISOString() };
   }

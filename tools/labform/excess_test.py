@@ -69,6 +69,14 @@ for case, (permit, k) in CASES.items():
             v = round(10 + k * u, it['final'] + 3)
             if mr:
                 ws[mr.group(1).replace('$', '')].value = v; it['set'] = True
+            elif re.search(r'IF\(COUNT\((\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)\)=0,IF\(COUNT\((\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)\)=0,"",MAX\(', fm):
+                # 여러 시료 중 최댓값(보정값 범위가 비면 계산값 범위): 보정 범위를 비우고 계산값 범위 첫 칸에만 값
+                mm = re.search(r'IF\(COUNT\((\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)\)=0,IF\(COUNT\((\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)\)=0,"",MAX\(', fm)
+                for rg in (mm.group(1), mm.group(2)):
+                    for row_ in ws[rg.replace('$', '')]:
+                        for c_ in row_:
+                            if type(c_).__name__ != "MergedCell": c_.value = None
+                ws[mm.group(2).replace('$', '').split(':')[0]].value = v; it['set'] = True
             elif mr2:
                 sh = (mr2.group(1) or '').rstrip('!').strip("'") or it['sheet']
                 wb[sh][mr2.group(2).replace('$', '')].value = v; it['set'] = True

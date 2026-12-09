@@ -273,6 +273,36 @@ def print_last_col(ws):
     return max(CI(x) for x in m) if m else ws.max_column
 
 
+AGG = re.compile(r'IF\(COUNTIF\((?P<K>\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+),"(?P<msg>[^"]+)"\)>0,"(?P=msg)",IF\(COUNT\((?P=K)\)=0,IF\(COUNT\((?P<J>\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)\)=0,"",MAX\((?P=J)\)\),MAX\((?P=K)\)\)\)')
+
+
+def one_cell_result(b, ws, sh, ref, f, path, report):
+    """여러 시료 중 큰 값을 결과로 쓰는 칸(암모니아 「시험기록부 (전체)」): 다른 기록부처럼 결과가 칸 두 개
+    (보정 전 큰 값 · 보정 후 큰 값)만 읽게 → IF(보정후="",보정전,보정후). 값은 같다:
+    보정 후 칸 = 실측산소 알림 또는 보정값 큰 값(없으면 빈칸), 보정 전 칸 = 측정값 큰 값(없으면 빈칸)"""
+    m = AGG.search(f)
+    if not m:
+        return f
+    K, J, msg = m.group('K'), m.group('J'), m.group('msg')
+    row0 = int(re.sub(r'\D', '', ref))
+    min_col = max(print_last_col(ws), ws.max_column, paste_end(path, sh)) + 2
+    c0 = free_block(ws, 3, row0, min_col)
+    L, V = CL(c0), CL(c0 + 1)
+    q, r = f'${V}${row0 + 1}', f'${V}${row0 + 2}'
+    b.setv(sh, f'{L}{row0}', f'{ref} 결과가 읽는 값 (인쇄 안 됨)')
+    b.setv(sh, f'{V}{row0}', '여러 시료 중 큰 값')
+    b.setv(sh, f'{L}{row0 + 1}', '보정 전 측정값 중 큰 값 (없으면 빈칸)')
+    b.setf(sh, f'{V}{row0 + 1}', f'IF(COUNT({J})=0,"",MAX({J}))')
+    b.setv(sh, f'{L}{row0 + 2}', f'표준산소 보정값 중 큰 값 (실측산소가 비면 「{msg}」, 보정값이 없으면 빈칸)')
+    b.setf(sh, f'{V}{row0 + 2}', f'IF(COUNTIF({K},"{msg}")>0,"{msg}",IF(COUNT({K})=0,"",MAX({K})))')
+    for rr in range(row0, row0 + 3):
+        ws.cell(rr, c0).value = ws.cell(rr, c0 + 1).value = 'x'      # 자리 차지 (아래 중간 칸과 겹치지 않게)
+    new = AGG.sub(lambda _m: f'IF({r}="",{q},{r})', f)
+    b.setf(sh, ref, new)
+    report.append(f'{sh}!{ref} 여러 시료 중 큰 값을 칸 두 개로 ({L}{row0}:{V}{row0 + 2}) → 결과는 IF(보정후="",보정전,보정후)')
+    return new
+
+
 def build(path, rows):
     warnings.simplefilter('ignore')
     wb = openpyxl.load_workbook(path, keep_vba=path.endswith('m'))
@@ -295,6 +325,7 @@ def build(path, rows):
             if not m:
                 continue
             f = html.unescape(m.group(1))
+            f = one_cell_result(b, ws, sh, ref, f, path, report)
             new, helpers = shrink(f)
             if not helpers:
                 continue
