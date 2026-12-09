@@ -284,7 +284,7 @@ const COLS = 12;
 
 // ── 기록부(먼지·금속·수은·PAHs·유량) 공개 양식 ──
 // report: 저장된 기록부 한 건(화면에서 계산한 결과 포함), meta: { title, isFlow, moistureLabel, impingerLabels }
-// 작성자 이름: 띄어쓰기 없이 적은 한글 이름(2~4자)은 '이 상 석'처럼 한 글자씩 띄워 적는다. 그 밖(이미 띄운 이름, 영문, 여러 명)은 그대로
+// 작성자 이름: 띄어쓰기 없이 적은 한글 이름(2~4자)은 '오 설 록'처럼 한 글자씩 띄워 적는다. 그 밖(이미 띄운 이름, 영문, 여러 명)은 그대로
 export const spaceKoreanName = (name) => {
   const text = String(name ?? '').trim();
   return /^[가-힣]{2,4}$/.test(text) ? [...text].join(' ') : text;
