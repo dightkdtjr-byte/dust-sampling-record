@@ -8536,6 +8536,8 @@ export default function App() {
           pressureLabel: method.id === 'impinger' ? '오리피스압 ΔH ÷ 13.6\nPm (mmHg)' : '가스미터압 Pm (mmHg)',
         } : null,
         probeLengthM: Number.isFinite(pitotLength) && pitotLength > 0 ? Math.round(pitotLength) / 100 : null,
+        // 표 1의 r1~r5: 원형 굴뚝의 측정점 반경(m), 안쪽부터
+        radii: (() => { const sp = computeSamplingPoints(report); const R = parseFloat(report.stackDiameter) / 2; return sp && !sp.rect && !sp.isCenterOnly && Number.isFinite(R) ? sp.coeffs.map((c) => (R * c).toFixed(3)) : []; })(),
       });
       const buffer = await buildWorkbook(sheets);
       downloadExportFile(buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
