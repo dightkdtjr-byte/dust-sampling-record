@@ -7,7 +7,7 @@ import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictur
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
 import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames, moveSheetComments } from './xlsxRecordHeader.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather, simplifyWeatherText } from '../electron/weather.mjs';
-import { buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
+import { spaceKoreanName, buildRecordSheets, buildSamplingLogSheets, buildPresetSheets, buildWorkbook, buildStackSectionSvg, renderSvgToPng } from './openWorkbook.js';
 
 // 배포용(데스크톱 exe) 빌드 여부. `vite build --mode desktop` 에서 .env.desktop 으로 켜지며,
 // 빌드 시점 상수라서 아래 분기의 회사 장비 값은 배포용 번들에 포함되지 않습니다.
@@ -9124,7 +9124,7 @@ export default function App() {
       // 기록지: 머리글 (계산 셀은 양식 수식을 그대로 두고 입력 셀만 기록)
       addUpdate(recordSheet, 'C5', { formula: '표지!D19' });
       addUpdate(recordSheet, 'C6', { formula: '표지!D20' });
-      addUpdate(recordSheet, 'C7', String(sourceData.sampler || '').trim() ? `${String(sourceData.sampler).trim()} (인)` : null);
+      addUpdate(recordSheet, 'C7', String(sourceData.sampler || '').trim() ? `${spaceKoreanName(sourceData.sampler)} (인)` : null);
       addUpdate(recordSheet, 'C8', { formula: '표지!D21' });
       if (is1f) {
       // ── ES 01301.1f(2026 개정) 표기 ──
@@ -12627,8 +12627,8 @@ export default function App() {
                 <input type="text" name="company" value={formData.company} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
               <div><label className="block text-xs font-bold text-slate-600 mb-1">배출구명 (위치)</label>
                 <input type="text" name="location" value={formData.location} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
-              <div><label className="block text-xs font-bold text-slate-600 mb-1">측정자</label>
-                <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
+              <div><label className="block text-xs font-bold text-slate-600 mb-1">작성자</label>
+                <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} placeholder="예: 이상석" className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
             </div>
             <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 md:flex-row md:items-center">
               <label htmlFor="methodRev" className="shrink-0 text-xs font-bold text-slate-600">채취법 (먼지)</label>

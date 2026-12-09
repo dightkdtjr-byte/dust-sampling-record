@@ -284,7 +284,14 @@ const COLS = 12;
 
 // ── 기록부(먼지·금속·수은·PAHs·유량) 공개 양식 ──
 // report: 저장된 기록부 한 건(화면에서 계산한 결과 포함), meta: { title, isFlow, moistureLabel, impingerLabels }
-export const buildRecordSheets = (report, meta) => {
+// 작성자 이름: 띄어쓰기 없이 적은 한글 이름(2~4자)은 '이 상 석'처럼 한 글자씩 띄워 적는다. 그 밖(이미 띄운 이름, 영문, 여러 명)은 그대로
+export const spaceKoreanName = (name) => {
+  const text = String(name ?? '').trim();
+  return /^[가-힣]{2,4}$/.test(text) ? [...text].join(' ') : text;
+};
+
+export const buildRecordSheets = (reportInput, meta) => {
+  const report = { ...reportInput, sampler: spaceKoreanName(reportInput?.sampler) };
   // 개정 전(ES 01301.1e) 기준으로 뽑는 기록부인지
   const legacy = meta?.methodRev === '1e';
   const isFlow = Boolean(meta.isFlow);
@@ -312,7 +319,7 @@ export const buildRecordSheets = (report, meta) => {
   s.put(r, 0, `${meta.title} · 「대기오염공정시험기준」 ${legacy ? 'ES 01301.1e(배출가스 중 먼지 – 반자동식 측정법) 표 3 "먼지시료채취 기록지"' : 'ES 01301.1f(배출가스 중 먼지 – 반자동식 측정법) 표 1 "먼지시료채취 기록지 (예)"'}와 ES 01114.c(배출가스 유속 및 유량 측정방법)의 기록 항목을 따름`, 'subtitle', COLS); r += 1;
 
   section('1. 일반 사항 및 배출구 제원');
-  pairs([['측정 일자', report.date || ''], ['사업장명', report.company || ''], ['배출구명', report.location || ''], ['측정자', report.sampler || '']]);
+  pairs([['측정 일자', report.date || ''], ['사업장명', report.company || ''], ['배출구명', report.location || ''], ['작성자', report.sampler || '']]);
   // 날씨 칸은 기록부 화면에서 뺐다 → 예전 저장본에 값이 남아 있을 때만 적는다
   pairs([...(String(report.weather || '').trim() ? [['날씨', report.weather]] : []), ['대기 온도 (측정공 주변, ℃)', numOrText(report.atmTemp)], ['대기압 (측정공 주변, mmHg)', numOrText(report.atmPressure)], ['표준산소농도 Os (%)', numOrText(report.standardO2) === '' ? '해당 없음' : numOrText(report.standardO2)]]);
   const diameter = toNum(report.stackDiameter);
@@ -427,7 +434,7 @@ export const buildRecordSheets = (report, meta) => {
 
   section('8. 현장 특이사항 및 비고');
   s.put(r, 0, report.remarks || '', 'textLeft', COLS).height(r, 48); r += 2;
-  s.put(r, 0, '측정자', 'label', 2); s.put(r, 2, report.sampler ? `${report.sampler}  (서명)` : '(서명)', 'text', 4);
+  s.put(r, 0, '작성자', 'label', 2); s.put(r, 2, report.sampler ? `${report.sampler}  (서명)` : '(서명)', 'text', 4);
   s.put(r, 6, '확인자', 'label', 2); s.put(r, 8, '(서명)', 'text', 4); s.height(r, 30);
 
   return [isFlow ? buildFlowTableSheet(report, meta, meters) : (legacy ? buildTable3SheetLegacy : buildTable3Sheet)(report, meta, meters), s, buildFormulaSheet(isFlow, legacy)];
