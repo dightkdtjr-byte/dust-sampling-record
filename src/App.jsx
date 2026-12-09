@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
-import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures } from './xlsxEquations.js';
+import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures, CALC_SHEET_EQUATIONS_1E } from './xlsxEquations.js';
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
 import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames, moveSheetComments } from './xlsxRecordHeader.js';
 import { fetchCityObservations as webFetchCityObservations, searchPlaces as webSearchPlaces, fetchLocalWeather as webFetchLocalWeather, simplifyWeatherText } from '../electron/weather.mjs';
@@ -3462,8 +3462,27 @@ const formatFlowDisplay = (val) => {
 //   Kf = 7.45×10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) / (Mw × Tg × Pa),  ΔH = Kf × Pv
 //   ΔH@는 0 ℃, 760 mmHg 기준 오리피스미터계수(주 6). 1e에는 이 식이 없었고, 그동안 회사 양식·프로그램이 쓰던
 //   8.001×10⁻⁵는 미국 EPA Method 5 식(ΔH@ 기준 68 °F)을 mm 단위로 옮긴 값이다 (두 값의 비 0.931 ≈ 273/293)
-const ORIFICE_KF_CONSTANT = 7.45e-5;
-const ORIFICE_KF_CONSTANT_EXCEL = '7.45*10^-5';
+const orificeKfConstant = (rev) => (rev === '1e' ? 8.001e-5 : 7.45e-5);
+const orificeKfConstantExcel = (rev) => (rev === '1e' ? '8.001*10^-5' : '7.45*10^-5');
+// ── 공정시험기준 개정 이력 ──
+// 먼지·금속·수은·PAHs(벤조(a)피렌) 기록부는 모두 ES 01301.1(배출가스 중 먼지 – 반자동식 측정법)의 등속흡입 채취 방법과 기록지를 쓴다.
+// 기록부마다 적용한 개정본을 함께 저장해 두고, 예전 기록부를 다시 뽑을 때는 그때의 기준(식·상수·기록지 배열)으로 나오게 한다.
+//  from: 프로그램이 그 개정본을 기본으로 쓰기 시작한 측정일. 개정본을 고르지 않은 기록부(이 기능 이전에 저장한 것 포함)는 측정일로 정한다.
+//        (1f의 고시·시행일은 확인하지 못했다 → 프로그램에 반영한 날을 적어 둔다. 확인되면 이 날짜만 고치면 된다)
+const METHOD_REVISIONS = [
+  { id: '1e', label: 'ES 01301.1e (개정 전)', from: '', summary: '표 3 기록지 · 오리피스 상관계수 상수 8.001×10⁻⁵ · 개정 전 기호(V, r, Vic …)' },
+  { id: '1f', label: 'ES 01301.1f (2026 개정)', from: '2026-12-09', summary: '표 1 기록지(플랜지 길이·r1~r5·합계/평균) · Kf 상수 7.45×10⁻⁵(식 4) · 식 3 노즐 직경 · 개정 기호(v, ρ, Vlc …)' },
+];
+const LATEST_METHOD_REV = METHOD_REVISIONS[METHOD_REVISIONS.length - 1].id;
+const resolveMethodRev = (data) => {
+  const chosen = String(data?.methodRev || '').trim();
+  if (METHOD_REVISIONS.some((rev) => rev.id === chosen)) return chosen;
+  const date = String(data?.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return LATEST_METHOD_REV;
+  let found = METHOD_REVISIONS[0].id;
+  METHOD_REVISIONS.forEach((rev) => { if (!rev.from || date >= rev.from) found = rev.id; });
+  return found;
+};
 // ES 01301.1f 식 3: 등속흡입을 위한 흡입노즐 직경 (mm)
 //   Dn = √[ 606.98 × Vr × (P′a + ΔH@/13.6) ÷ (Tm × Cp × tr × (1 − Xw/100)) × √(Mw × Tg ÷ (Pg × Pv)) ]
 //   Vr: 채취하고자 하는 흡입량(m³, 건식가스미터 조건) → 목표 채취량(SL)을 가스미터 온도·압력으로 환산해 넣는다
@@ -3886,6 +3905,8 @@ export default function App() {
   // 빈 기록지 (처음 열 때·로그아웃·불러오기 전 초기화에 공통 사용)
   const createInitialFormData = () => ({
     date: '', company: '', location: '', sampler: '',
+    // 적용 공정시험기준 개정본 ('' = 측정일 기준 자동, '1e'·'1f' = 직접 고름)
+    methodRev: '',
     weather: '', atmTemp: '', atmPressure: '',
     // 기상청에서 받은 습도·풍향·풍속: 기록부에는 적는 칸이 없지만, 통합시료채취기록부의 그 일차 현장기상으로 넘긴다
     weatherHumidity: '', weatherWindDir: '', weatherWindSpeed: '',
@@ -3917,6 +3938,8 @@ export default function App() {
     filterId: '', filterInitial: '', filterFinal: '', remarks: ''
   });
   const [formData, setFormData] = useState(createInitialFormData);
+  // 이 기록부에 적용하는 공정시험기준 개정본 (고르지 않았으면 측정일로 정한다)
+  const methodRev = resolveMethodRev(formData);
 
   const [secureUsers, setSecureUsers] = useState({});
   const [samplingLogData, setSamplingLogData] = useState(createEmptySamplingLog);
@@ -7123,7 +7146,7 @@ export default function App() {
 
     for (let n of configuredNozzles) {
         const Dn = n.d;
-        const tempK = ORIFICE_KF_CONSTANT * Math.pow(Dn, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
+        const tempK = orificeKfConstant(methodRev) * Math.pow(Dn, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
         const expectedDHRaw = tempK * dpAvg;
         if (!Number.isFinite(expectedDHRaw)) continue;
 
@@ -7151,7 +7174,7 @@ export default function App() {
     let fastestTime = Math.ceil(targetVol / Q_sl);
     if (fastestTime <= 0 || !isFinite(fastestTime)) fastestTime = 65;
 
-    const K = ORIFICE_KF_CONSTANT * Math.pow(Dn_best, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
+    const K = orificeKfConstant(methodRev) * Math.pow(Dn_best, 4) * dHAt * Math.pow(Cp, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((Tm + 273) / (Ts + 273)) * Ps_ratio;
 
     return { bestNozzleNum: bestNozzle.num, finalDn: Dn_best.toFixed(2), fastestTime, calculatedK: K, expectedDH: calcExpectedOrificeDH(K, dpAvg) };
   };
@@ -7448,6 +7471,8 @@ export default function App() {
       sheetId: targetSheetId,
       sheetTitle: sheetMeta?.title || activeSheet?.title || '먼지시료채취기록부',
       ...formData,
+      // 저장할 때의 개정본을 못박아 둔다 (나중에 기준이 또 바뀌어도 이 기록부는 그대로 나오게)
+      methodRev: resolveMethodRev(formData),
       impingers: targetImpingers,
       gasMeters: normalizedGasMeters,
       sampler: formData.sampler || '',
@@ -8525,6 +8550,7 @@ export default function App() {
         console.error('측정점 그림 만들기 실패:', error);
       }
       const sheets = buildRecordSheets(report, {
+        methodRev: resolveMethodRev(report),
         title, isFlow: sheetId === 'flow', moistureLabel: method ? `${method.label.replace(/\s*\(.*\)$/, '')} (${method.standard})` : '', meterRows, sectionPng,
         // 사전 수분량을 흡습관법·임핀저법으로 잰 경우의 기록 (기준의 기구 이름으로)
         preMoisture: isImpingerMoistureMethod(method) ? {
@@ -8552,6 +8578,8 @@ export default function App() {
     if (IS_DESKTOP_BUILD) { await exportOpenRecordExcel(sourceReport); return; }
     try {
       const sourceData = sourceReport && typeof sourceReport === 'object' ? sourceReport : formData;
+      // 적용 개정본: 1f가 아니면(1e) 개정 전의 식·상수·기록지 배열 그대로 뽑는다
+      const exportRev = resolveMethodRev(sourceData); const is1f = exportRev !== '1e';
       const sourcePoints = Array.isArray(sourceData.points) ? sourceData.points : [];
       const sourceGasAnalyzer = Array.isArray(sourceData.gasAnalyzer) ? sourceData.gasAnalyzer : [];
       const sourceGasMeters = Array.isArray(sourceData.gasMeters) ? sourceData.gasMeters : [];
@@ -8787,7 +8815,7 @@ export default function App() {
       {
         const subRuns = (parts) => ({ font: { sz: 11 }, runs: parts.map((x) => (Array.isArray(x) ? { t: x[0], sub: true } : { t: x })) });
         addUpdate('노즐산정', 'M21', '');
-        addUpdate('계산식', 'B43', 'Vlc = (채취 전후의 실리카겔 무게차, g) + (임핀저 내 물부피 차(mL) 또는 임핀저 무게차(g))');
+        addUpdate('계산식', 'B43', (is1f ? 'Vlc' : 'Vic') + ' = (채취 전후의 실리카겔 무게차, g) + (임핀저 내 물부피 차(mL) 또는 임핀저 무게차(g))');
         addUpdate('노즐산정', 'M24', '연소가스 밀도 계산식', 'A24');
         ['N', 'O', 'P', 'Q', 'R', 'S', 'T'].forEach((c) => addUpdate('노즐산정', `${c}24`, '', 'A24'));
         addUpdate('노즐산정', 'M25', subRuns(['γ', ['a'], ' = 1 / (22.4 × 100) × [ ( M', ['1'], 'x', ['1'], ' + M', ['2'], 'x', ['2'], ' + … + M', ['n'], 'x', ['n'], ' ) × (100 − X', ['w'], ') / 100 + 18 × X', ['w'], ' ]']), 'C26');
@@ -8913,7 +8941,7 @@ export default function App() {
       const nozzleStdFlow = (dia) => `${nozzleDryFlow(dia)}*(273/(273+$G$15))*(($B$8+$I$15/13.6)/760)*$G$8`;
       for (let i = 0; i < layout.nozzleRows; i++) {
         const row = 39 + i;
-        addUpdate('노즐산정', `D${row}`, { formula: `${ORIFICE_KF_CONSTANT_EXCEL}*C${row}^4*$F$8*$C$10^2*(1-$C$15/100)^2*($H$8/$I$8)*((AVERAGE($D$15,$F$15)+273)/($G$15+273))*(($B$8+$I$15/13.6)/$B$8)` });
+        addUpdate('노즐산정', `D${row}`, { formula: `${orificeKfConstantExcel(exportRev)}*C${row}^4*$F$8*$C$10^2*(1-$C$15/100)^2*($H$8/$I$8)*((AVERAGE($D$15,$F$15)+273)/($G$15+273))*(($B$8+$I$15/13.6)/$B$8)` });
         if (exportSheetId !== 'flow') {
           addUpdate('노즐산정', `H${row}`, { formula: `${nozzleDryFlow(`C${row}`)}*$A$39*((AVERAGE($D$15,$F$15)+273)/($G$15+273))*(($B$8+$I$15/13.6)/($B$8+F${row}/13.6))` });
           addUpdate('노즐산정', `I${row}`, { formula: `${nozzleStdFlow(`C${row}`)}*$A$39` });
@@ -8923,6 +8951,7 @@ export default function App() {
         // 사용 노즐의 분당 유량(SL/min)과 순위 표의 예상시간도 같은 식으로 (예상시간의 목표량은 프로그램의 목표 채취량)
         const targetVolume = toNumber(sourceData.targetVolume) > 0 ? toNumber(sourceData.targetVolume) : getDefaultTargetVolume(exportSheetId);
         addUpdate('노즐산정', 'O46', { formula: nozzleStdFlow('M46') });
+        if (is1f) {
         // ES 01301.1f 식 3으로 계산한 노즐 직경(mm): 목표 채취량(SL)을 가스미터 조건의 흡입량 Vr(m³)로 바꿔 넣는다. 채취시간은 A39
         const eq3Tm = '(AVERAGE($D$15,$F$15)+273)'; const eq3Pm = '($B$8+$F$8/13.6)';
         const eq3Vr = `(${targetVolume}/1000*${eq3Tm}/273*760/${eq3Pm})`;
@@ -8933,6 +8962,7 @@ export default function App() {
         ['I34', 'J34', 'K34'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A34'));
         nozzleMerges.push('H33:K33', 'H34:K34');
         addUpdate('노즐산정', 'H34', { formula: `IFERROR(SQRT(${NOZZLE_EQ3_CONSTANT}*${eq3Vr}*${eq3Pm}/(${eq3Tm}*$C$10*$A$39*(1-$C$15/100))*SQRT($I$8*($G$15+273)/(($B$8+$I$15/13.6)*$J$15))),"")` }, 'A34');
+        }
         for (let row = 51; row <= 58; row++) addUpdate('노즐산정', `Q${row}`, { formula: `IFERROR(CEILING(${targetVolume}/(${nozzleStdFlow(`O${row}`)}),1),"")` });
       }
       for (let i = 0; i < 5; i++) {
@@ -9095,6 +9125,7 @@ export default function App() {
       addUpdate(recordSheet, 'C6', { formula: '표지!D20' });
       addUpdate(recordSheet, 'C7', String(sourceData.sampler || '').trim() ? `${String(sourceData.sampler).trim()} (인)` : null);
       addUpdate(recordSheet, 'C8', { formula: '표지!D21' });
+      if (is1f) {
       // ── ES 01301.1f(2026 개정) 표기 ──
       // 기록지 머리칸: 표 1 '먼지시료채취 기록지 (예)'의 항목 이름을 따른다 (흡인 → 흡입, 피토우관 → 피토관 등)
       //  - '오리피스미터 ΔH' 칸은 '오리피스미터계수(ΔH@)'로 바뀌었다 → 샘플러의 ΔH@(노즐산정 F8)를 적는다.
@@ -9114,6 +9145,7 @@ export default function App() {
         addUpdate('계산식', 'T58', { formula: '((B58*(0.00346*E58+G58*(K58+M58/13.6)/I58))/(E59*G59*I59*K59))*1667000' });
       }
       if (exportSheetId === 'dust') addUpdate('계산식', 'A97', 'Cd =');
+      }
       // 적용한 K factor: 프로그램에서 실제로 쓴 값을 적는다 (노즐산정 표의 K는 노즐별 계산값, 여기는 현장에서 적용한 값).
       // 프로그램에 K가 없으면 양식의 수식(노즐산정 표에서 사용노즐로 찾기)을 그대로 둔다
       if (toNumber(sourceData.kFactor) !== null) addUpdate(recordSheet, 'C12', toNumber(sourceData.kFactor));
@@ -9409,10 +9441,10 @@ export default function App() {
       // 계산식: 수식 그림(캡처)을 엑셀 수식 개체로 바꾼다 (엑셀에서 실제 수식으로 보이고, 다른 프로그램은 원래 그림을 보여 준다)
       if (sheetPathMap.has('계산식')) {
         // 기호 설명 그림은 먼저 글상자의 실제 글자로 바꾼다 (수식 그림의 이름으로 묶음을 찾으므로 수식 개체로 바꾸기 전에)
-        try { await replaceLegendPictures(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 기호 설명 바꾸기 실패:', error); }
+        try { await replaceLegendPictures(zip, sheetPathMap.get('계산식'), { legacy: !is1f }); } catch (error) { console.error('계산식 기호 설명 바꾸기 실패:', error); }
         // 양식에 들어 있는 수식 그림은 개정 전(1e) 표기다 → 개정본(ES 01301.1f) 표기로 새로 그린 그림으로 바꿔 끼운다
-        try { await swapEquationPictures(zip, sheetPathMap.get('계산식'), EQUATION_FALLBACK_PNG_BASE64); } catch (error) { console.error('계산식 수식 그림 바꾸기 실패:', error); }
-        try { await replacePicturesWithEquations(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 수식 개체 바꾸기 실패:', error); }
+        try { if (is1f) await swapEquationPictures(zip, sheetPathMap.get('계산식'), EQUATION_FALLBACK_PNG_BASE64); } catch (error) { console.error('계산식 수식 그림 바꾸기 실패:', error); }
+        try { await replacePicturesWithEquations(zip, sheetPathMap.get('계산식'), is1f ? undefined : CALC_SHEET_EQUATIONS_1E); } catch (error) { console.error('계산식 수식 개체 바꾸기 실패:', error); }
         // 제목 앞 띄어쓰기 통일, '등속흡인계수 계산' 제목 위 띄우기, 먼지농도 수식이 숫자 줄을 덮지 않게
         try { await tidyCalcSheetLayout(zip, sheetPathMap.get('계산식')); } catch (error) { console.error('계산식 시트 다듬기 실패:', error); }
       }
@@ -9460,7 +9492,7 @@ export default function App() {
       try {
         const recPath = sheetPathMap.get(recordSheet);
         const recFile = recPath && zip.file(recPath);
-        if (recFile) {
+        if (recFile && is1f) {
           const before = await recFile.async('string');
           // 측정 표의 맨 아래 두 줄도 표 1처럼 '합계'와 '평균'으로: 양식은 '평균' 한 줄(채취시간·채취량은 사실 합계)과 단위 줄이었다
           //  합계 줄 = 채취시간(분)과 시료채취량(m³, 가스미터 지시값 차 × Yd), 평균 줄 = 나머지 평균. 평균 칸을 한 줄 내리고 참조도 따라 고친다
@@ -9801,7 +9833,7 @@ export default function App() {
               // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
               multiPage: true, printTitleRows: [layout.meterStartRow - 2, layout.meterStartRow - 1],
               // 그림 이름 줄(E14:G14)은 표 머리말이 아니다: 그 아래 E·F·G열을 같은 너비로 만들지 않는다 (r1 | r4 칸이 반반이 되게 E+F = G 유지)
-              equalSkipRows: [14],
+              equalSkipRows: recordHeaderRelaid ? [14] : [],
               // 측정 표: 시간·진공은 정수, 온도는 모두 소수 첫째 자리 (측정 행과 평균 행을 같게)
               // 표 아래 Vmstd 두 칸은 위·아래 선만 있었다 → 네 변 모두 가는 선
               boxes: [`E${meterLast + 4}:G${meterLast + 4}`],
@@ -9867,7 +9899,7 @@ export default function App() {
       // 노즐산정의 '식 3 계산 노즐 직경' 작은 표: 병합한 칸의 오른쪽 끝 칸까지 테두리가 닫히도록 네 변을 다시 긋는다
       // (옆의 배출가스 밀도 표와 같게 바깥은 굵은 선, 이름과 값 사이는 가는 선)
       try {
-        if (exportSheetId !== 'flow' && sheetPathMap.get('노즐산정')) await boxSheetRanges(zip, [{ path: sheetPathMap.get('노즐산정'), range: 'H33:K34' }]);
+        if (is1f && exportSheetId !== 'flow' && sheetPathMap.get('노즐산정')) await boxSheetRanges(zip, [{ path: sheetPathMap.get('노즐산정'), range: 'H33:K34' }]);
       } catch (error) { console.error('식 3 표 테두리 긋기 실패:', error); }
       // 기록지의 인쇄 범위 밖 보조 칸(표 1에 없는 값 L5:M10, 줄별 등속흡입계수·유속·밀도·수분량·정압 L~P열)에도 가는 테두리를 둔다
       try {
@@ -10933,7 +10965,7 @@ export default function App() {
           const psRatio = preAbs / Pa;
           const nozzles = getConfiguredNozzles().map((n) => {
             const d = parseFloat(n.d);
-            const k = ORIFICE_KF_CONSTANT * Math.pow(d, 4) * dHAt * Math.pow(cp, 2) * Math.pow(1 - gas.Xw / 100, 2) * (gas.Md / gas.Ms) * ((tmPre + 273) / (tsPre + 273)) * psRatio;
+            const k = orificeKfConstant(methodRev) * Math.pow(d, 4) * dHAt * Math.pow(cp, 2) * Math.pow(1 - gas.Xw / 100, 2) * (gas.Md / gas.Ms) * ((tmPre + 273) / (tsPre + 273)) * psRatio;
             const an = Math.PI * Math.pow(d / 2000, 2);
             const qbase = vsPre * an * 60000 * (1 - gas.Xw / 100) * (273 / (tsPre + 273)) * (preAbs / 760);
             const qm = qbase * ((tmPre + 273) / 273) * (760 / (Pa + (k * dpPre) / 13.6));
@@ -10946,7 +10978,8 @@ export default function App() {
           return {
             pre: { avgTp: num(getRawAvgTp()), avgSp: num(getRawAvgSp()), avgDp: num(dpPre), avgTs: num(tsPre), absPressure: num(preAbs), density: num(gas.r0 * (273 / (273 + tsPre)) * (preAbs / 760)), velocity: num(vsPre), tm: num(tmPre) },
             nozzles,
-            nozzleEq3: num(calcEq3NozzleDiameter({ targetSL: parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet), minutes: parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : 65, tm: tmPre, pa: Pa, dHAt, cp, xw: gas.Xw, mw: gas.Ms, ts: tsPre, pg: preAbs, dp: dpPre })),
+            methodRev,
+            nozzleEq3: methodRev === '1e' ? null : num(calcEq3NozzleDiameter({ targetSL: parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet), minutes: parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : 65, tm: tmPre, pa: Pa, dHAt, cp, xw: gas.Xw, mw: gas.Ms, ts: tsPre, pg: preAbs, dp: dpPre })),
             meterAvg: {
               minutes: num(getSamplingMinutes()), vacuum: avg(sampling.map(({ row }) => row.vacuum)), ts: avg(sampling.map(({ row }) => row.stackTemp)), dp: avg(sampling.map(({ row }) => row.dp)),
               orifice: num(getRawAvgOrifice()), volumeM3: num((getRawGasMeterVolDiff() / 1000) * yd), tm: num(getRawAvgTm()), impingerTemp: avg(sampling.map(({ row }) => row.impingerTemp)),
@@ -12591,6 +12624,14 @@ export default function App() {
               <div><label className="block text-xs font-bold text-slate-600 mb-1">측정자</label>
                 <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
             </div>
+            <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 md:flex-row md:items-center">
+              <label htmlFor="methodRev" className="shrink-0 text-xs font-bold text-slate-600">적용 공정시험기준</label>
+              <select id="methodRev" name="methodRev" value={formData.methodRev || ''} onChange={handleChange} className="h-9 rounded border border-slate-300 bg-white px-2 text-sm md:w-72">
+                <option value="">측정일 기준 자동 → {METHOD_REVISIONS.find((rev) => rev.id === methodRev)?.label}</option>
+                {METHOD_REVISIONS.map((rev) => <option key={rev.id} value={rev.id}>{rev.label}</option>)}
+              </select>
+              <span className="text-[11px] leading-snug text-slate-500">{METHOD_REVISIONS.find((rev) => rev.id === methodRev)?.summary}. 화면 계산과 엑셀이 이 기준으로 나옵니다.</span>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-emerald-50/30 p-4 rounded-lg border border-emerald-100">
               <div className="md:col-span-2"><label className="block text-xs font-bold text-slate-600 mb-1">대기 온도 (측정공 주변, ℃)</label>
                 <input type="number" step="0.1" name="atmTemp" value={formData.atmTemp} onChange={handleChange} className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" /></div>
@@ -13561,7 +13602,7 @@ export default function App() {
                
 
                {(() => {
-                 const eq3 = getEq3Nozzle();
+                 const eq3 = methodRev === '1e' ? null : getEq3Nozzle();
                  if (!eq3) return null;
                  return (
                    <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -13620,7 +13661,7 @@ export default function App() {
                              const dHAt = parseFloat(formData.deltaHAt);
 
                              if(!isNaN(nozzleNum) && !isNaN(Dn) && Dn > 0 && vs > 0 && Number.isFinite(ts) && Number.isFinite(tm) && Number.isFinite(ps) && Number.isFinite(pm) && pm > 0 && Number.isFinite(Md) && Number.isFinite(Ms) && Ms !== 0 && Number.isFinite(Xw)) {
-                                const k_val = ORIFICE_KF_CONSTANT * Math.pow(Dn, 4) * dHAt * Math.pow(cP, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((tm + 273) / (ts + 273)) * ps_ratio;
+                                const k_val = orificeKfConstant(methodRev) * Math.pow(Dn, 4) * dHAt * Math.pow(cP, 2) * Math.pow(1 - Xw / 100, 2) * (Md / Ms) * ((tm + 273) / (ts + 273)) * ps_ratio;
                                 k = formatKFactorDisplay(k_val);
                                 dh = calcExpectedOrificeDH(k_val, getRawAvgDp());
                                 const an = Math.PI * Math.pow(Dn/2000, 2);

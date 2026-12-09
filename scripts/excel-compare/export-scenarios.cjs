@@ -27,6 +27,13 @@ const S = [
   { n: 'dust-auto-rectwide', sheet: 'dust', method: 'auto', shape: 'rectwide', sp: 'blank', o2: false, rowsPer: 2 },
   { n: 'flow-auto-rect6', sheet: 'flow', method: 'auto', shape: 'rect6', sp: 'same', o2: true, rowsPer: 1 },
   { n: 'flow-auto-rect8', sheet: 'flow', method: 'auto', shape: 'rect8', sp: 'same', o2: false, rowsPer: 1 },
+  // 개정 전 기준(ES 01301.1e)으로 뽑는 기록부: 상수 8.001×10⁻⁵, 예전 기록지 배열
+  { n: 'dust-auto-c2-1e', sheet: 'dust', method: 'auto', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2, rev: '1e' },
+  { n: 'dust-impinger-rect-1e', sheet: 'dust', method: 'impinger', shape: 'rect', sp: 'blank', o2: false, rowsPer: 1, rev: '1e' },
+  { n: 'metal-imp2-c5-1e', sheet: 'metal', method: 'imp2', shape: 'big', sp: 'blank', o2: false, rowsPer: 1, rev: '1e' },
+  { n: 'mercury-auto-c2-1e', sheet: 'mercury', method: 'auto', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2, rev: '1e' },
+  { n: 'pahs-auto-rect-1e', sheet: 'pahs', method: 'auto', shape: 'rect', sp: 'diff', o2: true, rowsPer: 1, rev: '1e' },
+  { n: 'flow-auto-c2-1e', sheet: 'flow', method: 'auto', shape: 'circle', sp: 'same', o2: true, rowsPer: 1, rev: '1e' },
 ];
 const build = (sc) => {
   const geo = { circle: { total: '1.45', flange: '0.25', shape: 'circle', orient: 'vertical', pts: 2 }, big: { total: '4.95', flange: '0.25', shape: 'circle', orient: 'vertical', pts: 5 },
@@ -42,7 +49,7 @@ const build = (sc) => {
     sp: sc.sp === 'diff' ? r(-9, -2, 1) : sc.sp === 'same' ? p.sp : '', pressure: '', volume: vol.toFixed(2), tmIn: r(18, 30, 1), tmOut: r(16, 28, 1), vacuum: r(60, 120, 0), impingerTemp: r(8, 18, 1) }); } });
   const flow = sc.sheet === 'flow';
   const d = {
-    date: '2026-11-20', company: '견본산업(주)', location: '소각로 1호기 배출구', sampler: '홍길동', weather: '맑음', atmTemp: '14.5', atmPressure: '758.3',
+    methodRev: sc.rev || '1f', date: '2026-11-20', company: '견본산업(주)', location: '소각로 1호기 배출구', sampler: '홍길동', weather: '맑음', atmTemp: '14.5', atmPressure: '758.3',
     totalStackDepth: geo.total, flangeLength: geo.flange, stackDiameter: (Number(geo.total) - Number(geo.flange)).toFixed(2), stackShape: geo.shape, stackSide: geo.side || '', stackOrientation: geo.orient,
     pitotFactor: '0.837', standardO2: sc.o2 ? '12' : '',
     gasAnalyzer: [0, 1, 2].map((i) => ({ time: `10:${i}0`, o2: r(9, 13, 2), co2: r(6, 9, 2), co: r(5, 400, 0), nox: r(20, 60, 0), sox: r(1, 9, 0) })),
