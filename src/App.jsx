@@ -9902,6 +9902,11 @@ export default function App() {
       try {
         if (is1f && exportSheetId !== 'flow' && sheetPathMap.get('노즐산정')) await boxSheetRanges(zip, [{ path: sheetPathMap.get('노즐산정'), range: 'H33:K34' }]);
       } catch (error) { console.error('식 3 표 테두리 긋기 실패:', error); }
+      // 기록지의 굵은 바깥 테두리: 인쇄 범위(A~K열)의 표 둘레 전체에 맞춘다. 양식은 오른쪽 끝(K열)이 곳곳에서 가는 선이었다
+      try {
+        const recFramePath = sheetPathMap.get(recordSheet);
+        if (exportSheetId !== 'flow' && recFramePath) await boxSheetRanges(zip, [{ path: recFramePath, range: `A5:K${layout.meterStartRow + meterRowsForTemplate + 1}` }], { outerOnly: true });
+      } catch (error) { console.error('기록지 바깥 테두리 긋기 실패:', error); }
       // 기록지의 인쇄 범위 밖 보조 칸(표 1에 없는 값 L5:M10, 줄별 등속흡입계수·유속·밀도·수분량·정압 L~P열)에도 가는 테두리를 둔다
       try {
         const recBoxPath = sheetPathMap.get(recordSheet);
