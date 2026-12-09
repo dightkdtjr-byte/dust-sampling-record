@@ -12628,7 +12628,7 @@ export default function App() {
               <div><label className="block text-xs font-bold text-slate-600 mb-1">배출구명 (위치)</label>
                 <input type="text" name="location" value={formData.location} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
               <div><label className="block text-xs font-bold text-slate-600 mb-1">작성자</label>
-                <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} placeholder="예: 이상석" className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
+                <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} placeholder="예: 오설록" className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
             </div>
             <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 md:flex-row md:items-center">
               <label htmlFor="methodRev" className="shrink-0 text-xs font-bold text-slate-600">채취법 (먼지)</label>
