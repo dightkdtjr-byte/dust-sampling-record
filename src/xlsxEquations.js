@@ -30,7 +30,9 @@ const render = (node, sz) => {
   }
 };
 
-// ── 계산식 시트의 수식들 (그림 이름 → 수식). 양식의 그림과 같은 식이다 ──
+// ── 계산식 시트의 수식들 (그림 이름 → 수식) ──
+// 밀도·유속·등속흡입계수·먼지농도는 ES 01301.1f(식 2·1·5·6)의 표기를 따른다 (회사 양식의 그림은 1e 표기).
+// 수분량(ES 01321)·유량·표준산소 환산(ES 01114)은 그 시험기준의 표기 그대로다
 const X = n(' × ');
 const tempRatio = (theta) => frac(n('273'), [n('273 + '), sub(v('θ'), v(theta))]);
 const o2Ratio = frac([n('21 − '), sub(v('O'), v('s'))], [n('21 − '), sub(v('O'), v('a'))]);
@@ -39,20 +41,20 @@ export const CALC_SHEET_EQUATIONS = {
   // 수분량 (%)
   _x83189624: [sub(v('X'), v('w')), n(' = '), frac(moistTerm, [sub(v('V'), v('m')), X, tempRatio('m'), X, frac([sub(v('P'), v('a')), n(' + '), sub(v('P'), v('m'))], n('760')), n(' + '), ...moistTerm]), n(' × 100')],
   // 배출가스 밀도
-  _x83201912: [v('r'), n(' = '), sub(v('r'), n('0')), X, tempRatio('s'), X, frac([sub(v('P'), v('a')), n(' + '), sub(v('P'), v('s'))], n('760'))],
+  _x83201912: [v('ρ'), n(' = '), sub(v('ρ'), v('o')), X, frac(n('273'), sub(v('T'), v('g'))), X, frac(sub(v('P'), v('g')), n('760'))],
   // 배출가스 유속
-  _x134303384: [v('V'), n(' = '), v('C'), sqrt(frac([n('2'), v('gh')], v('r')))],
+  _x134303384: [v('v'), n(' = '), sub(v('C'), v('p')), sqrt(frac([n('2'), v('g'), sub(v('P'), v('v'))], v('ρ')))],
   // 등속흡입계수
   _x133882184: [v('I'), n('(%) = '), frac(
-    [sub(v('T'), v('s')), group([n('0.00346 '), sub(v('V'), v('ic')), n(' + '), frac(sub(sup(v('V'), n('′')), v('m')), sub(v('T'), v('m'))), group([sub(v('P'), v('bar')), n(' + '), frac([n('Δ'), v('H')], n('13.6'))])], '[', ']')],
-    [sub(v('P'), v('s')), n(' · '), v('t'), n(' · '), v('V'), n(' · '), sub(v('A'), v('n'))],
-  ), n(' × '), group([n('1.667 × '), sup(n('10'), n('4'))])],
+    [sub(v('T'), v('g')), X, group([n('0.00346 × '), sub(v('V'), v('lc')), n(' + '), sub(v('V'), v('m')), X, frac(sub(v('P'), v('m')), sub(v('T'), v('m')))])],
+    [sub(v('P'), v('g')), X, v('t'), X, v('v'), X, sub(v('A'), v('n'))],
+  ), n(' × '), group([n('1.667 × '), sup(n('10'), n('6'))])],
   // 배출가스 유량
   _x83433656: [sub(v('Q'), v('a')), n(' = '), v('v'), X, v('A'), X, tempRatio('s'), X, frac([sub(v('P'), v('a')), n(' + '), sub(v('P'), v('s'))], n('760')), X, group([n('1 − '), frac(sub(v('X'), v('w')), n('100'))]), n(' × 3,600')],
   // 표준산소 환산 유량
   _x86843880: [v('Q'), n(' = '), sub(v('Q'), v('a')), n(' ÷ '), o2Ratio],
   // 먼지농도
-  '그림 5': [sub(v('C'), v('a')), n(' = '), frac(sub(v('m'), v('d')), [sub(sup(v('V'), n('′')), v('m')), X, tempRatio('m'), X, frac([sub(v('P'), v('a')), n(' + '), frac([n('Δ'), v('H')], n('13.6'))], n('760'))])],
+  '그림 5': [sub(v('C'), v('d')), n(' = '), frac(sub(v('m'), v('d')), [sub(v('V'), v('m')), X, frac(n('273'), sub(v('T'), v('m'))), X, frac(sub(v('P'), v('m')), n('760'))])],
   // 표준산소 환산 농도
   _x86845240: [v('C'), n(' = '), sub(v('C'), v('a')), X, o2Ratio],
 };
@@ -127,16 +129,16 @@ const LEGENDS = {
     right: [[[S('θ', 'm')], '가스미터에서의 흡입 가스온도 (℃)'], [[S('P', 'a')], '대기압 (mmHg)'], [[S('P', 'm')], '가스미터에서의 가스의 게이지압 (mmHg)']],
   },
   _x83201912: {
-    left: [[['r'], '굴뚝 내의 배출가스 밀도 (kg/m³)'], [[S('r', '0')], '온도 0 ℃ 기압 760 mmHg로 환산한 습한 배출가스 밀도 (kg/Sm³)'], [[S('θ', 's')], '각 측정점에서 배출가스 온도의 평균치 (℃)']],
-    right: [[[S('P', 'a')], '대기압 (mmHg)'], [[S('P', 's')], '각 측정점에서 배출가스 정압의 평균치 (mmHg)']],
+    left: [[['ρ'], '배출가스의 밀도 (kg/m³)'], [[S('ρ', 'o')], '표준상태(0 ℃, 760 mmHg)에서의 습윤 배출가스의 밀도 (kg/Sm³)'], [[S('T', 'g')], '배출가스의 절대온도 (K) (= 273 + 배출가스 온도(℃))']],
+    right: [[[S('P', 'g')], '배출가스의 절대압력 (mmHg) (= Pa + Ps/13.6)'], [[S('P', 'a')], '측정공 위치에서의 대기압 (mmHg)'], [[S('P', 's')], '배출가스의 정압 (mmH₂O)']],
   },
   _x134303384: {
-    left: [[['V'], '유속 (m/s)'], [['C'], '피토관 계수']],
-    right: [[['h'], '피토관에 의한 동압 측정치 (mmH₂O)'], [['g'], '중력가속도 (9.81 m/s²)'], [['r'], '굴뚝 내의 배출가스 밀도 (kg/m³)']],
+    left: [[['v'], '배출가스의 유속 (m/s)'], [[S('C', 'p')], '피토관계수']],
+    right: [[[S('P', 'v')], '배출가스의 동압 (mmH₂O)'], [['g'], '중력가속도 (9.81 m/s²)'], [['ρ'], '배출가스의 밀도 (kg/m³)']],
   },
   _x133882184: {
-    left: [[['I'], '등속흡입계수 (%)'], [[S('P', 's')], '배출가스 압력 (mmHg: Pa + P′s)'], [[S('P′', 's')], '배출가스 정압'], [[S('T', 's')], '배출가스 평균 절대온도 (K: 273 + θs (℃))'], [[S('V', 'ic')], '임핀저와 실리카겔에 채취된 물의 총량 (mL)'], [[S('V′', 'm')], '건식가스미터에서 읽은 가스시료채취량 (m³)']],
-    right: [[[S('T', 'm')], '건식가스미터의 평균 절대온도 (K: 273 + θm (℃))'], [[S('P', 'bar')], '측정공 위치의 대기압 (mmHg)'], [['ΔH'], '오리피스 압차 (mmH₂O)'], [['t'], '총시료채취시간 (분)'], [['V'], '배출가스 유속 (m/s)'], [[S('A', 'n')], '노즐의 단면적 (cm²)']],
+    left: [[['I'], '등속흡입계수 (%)'], [[S('T', 'g')], '배출가스의 절대온도 (K) (= 273 + 배출가스 온도(℃))'], [[S('V', 'lc')], '임핀저와 실리카겔에 채취된 물의 총량 (mL)'], [[S('V', 'm')], '건식가스미터에서 읽은 가스시료채취량 (m³)'], [[S('P', 'm')], '건식가스미터의 절대압력 (mmHg) (= P′a + ΔH/13.6)'], [[S('T', 'm')], '건식가스미터의 절대온도 (K) (= 273 + 가스미터 온도(℃))']],
+    right: [[[S('P', 'g')], '배출가스의 절대압력 (mmHg) (= Pa + Ps/13.6)'], [[S('P′', 'a')], '건식가스미터 위치에서의 대기압 (mmHg)'], [['ΔH'], '오리피스 차압 (mmH₂O)'], [['t'], '총시료채취시간 (min)'], [['v'], '배출가스의 유속 (m/s)'], [[S('A', 'n')], '흡입노즐의 단면적 (mm²)']],
   },
   _x83433656: {
     left: [[[S('Q', 'a')], '배출가스 유량 (Sm³/hr)'], [['v'], '배출가스 유속 (m/s)'], [['A'], '굴뚝 내부 면적 (m²)']],
@@ -147,8 +149,8 @@ const LEGENDS = {
     right: [[[S('O', 's')], '표준산소농도 (%)'], [[S('O', 'a')], '실측산소농도 (%)']],
   },
   '그림 5': {
-    left: [[[S('C', 'a')], '먼지농도 (mg/Sm³)'], [[S('m', 'd')], '포집된 먼지량 (mg)'], [[S('V′', 'm')], '건식가스미터에서 읽은 가스시료채취량 (m³)']],
-    right: [[[S('θ', 'm')], '건식가스미터의 평균온도 (℃)'], [[S('P', 'a')], '측정공 위치의 대기압 (mmHg)'], [['ΔH'], '오리피스 압력차 (mmH₂O)']],
+    left: [[[S('C', 'd')], '먼지농도 (mg/Sm³)'], [[S('m', 'd')], '채취된 먼지량 (mg)'], [[S('V', 'm')], '건식가스미터에서 읽은 가스시료채취량 (m³)']],
+    right: [[[S('T', 'm')], '건식가스미터의 절대온도 (K) (= 273 + 가스미터 온도(℃))'], [[S('P', 'm')], '건식가스미터의 절대압력 (mmHg) (= P′a + ΔH/13.6)'], [['ΔH'], '오리피스 차압 (mmH₂O)']],
   },
   _x86845240: {
     left: [[['C'], '오염물질 농도 (mg/Sm³ 또는 ppm)'], [[S('C', 'a')], '실측 오염물질 농도 (mg/Sm³ 또는 ppm)']],
@@ -222,6 +224,55 @@ export async function replaceLegendPictures(zip, sheetPath, { fontPt = 11, leftC
     if (added.length) {
       out = out.replace(/<\/xdr:wsDr>\s*$/, () => `${added.join('')}</xdr:wsDr>`);
       zip.file(path, out);
+    }
+  }
+  return count;
+}
+
+// 수식 그림(이름이 pictures에 있는 것)의 그림 파일을 새 PNG로 바꿔 끼운다. 바꾼 개수를 돌려준다.
+// 양식의 그림 파일은 다른 곳에서도 쓸 수 있으므로 덮어쓰지 않고, 새 파일을 넣어 그 그림만 새 파일을 가리키게 한다.
+// (수식 개체로 바꾸기 전에 부른다: 이 그림이 수식 개체를 못 그리는 프로그램에서 대신 보이는 그림이 된다)
+export async function swapEquationPictures(zip, sheetPath, pictures) {
+  const dir = sheetPath.replace(/[^/]+$/, '');
+  const relsFile = zip.file(`${dir}_rels/${sheetPath.split('/').pop()}.rels`);
+  if (!relsFile) return 0;
+  const rels = await relsFile.async('string');
+  let count = 0;
+  for (const m of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+    if (!/Type="[^"]*\/drawing"/.test(m[1])) continue;
+    const target = (/Target="([^"]*)"/.exec(m[1]) || [])[1] || '';
+    const stack = [];
+    for (const part of (dir + target).split('/')) { if (part === '..') stack.pop(); else if (part && part !== '.') stack.push(part); }
+    const drawingPath = stack.join('/');
+    const file = zip.file(drawingPath);
+    if (!file) continue;
+    const drawingRelsPath = `${drawingPath.replace(/[^/]+$/, '')}_rels/${drawingPath.split('/').pop()}.rels`;
+    const drawingRelsFile = zip.file(drawingRelsPath);
+    if (!drawingRelsFile) continue;
+    let drawingRels = await drawingRelsFile.async('string');
+    const added = [];
+    const drawing = await file.async('string');
+    const next = drawing.replace(/<xdr:pic\b[\s\S]*?<\/xdr:pic>/g, (pic) => {
+      const name = (/<xdr:cNvPr\b[^>]*\bname="([^"]*)"/.exec(pic) || [])[1];
+      if (!name || !Object.prototype.hasOwnProperty.call(pictures, name) || !/r:embed="[^"]+"/.test(pic)) return pic;
+      const index = count + 1;
+      let relId = `rIdEq${index}`;
+      while (drawingRels.includes(`Id="${relId}"`)) relId += 'x';
+      let mediaName = `equation1f_${index}.png`;
+      while (zip.file(`xl/media/${mediaName}`)) mediaName = `n${mediaName}`;
+      zip.file(`xl/media/${mediaName}`, pictures[name], { base64: true });
+      added.push(`<Relationship Id="${relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaName}"/>`);
+      drawingRels = drawingRels.replace('</Relationships>', `${added[added.length - 1]}</Relationships>`);
+      count += 1;
+      return pic.replace(/r:embed="[^"]+"/, `r:embed="${relId}"`);
+    });
+    if (next !== drawing) { zip.file(drawingPath, next); zip.file(drawingRelsPath, drawingRels); }
+  }
+  if (count > 0) {
+    const typesFile = zip.file('[Content_Types].xml');
+    if (typesFile) {
+      const types = await typesFile.async('string');
+      if (!/<Default\b[^>]*Extension="png"/i.test(types)) zip.file('[Content_Types].xml', types.replace(/<Types\b[^>]*>/, (open) => `${open}<Default Extension="png" ContentType="image/png"/>`));
     }
   }
   return count;
