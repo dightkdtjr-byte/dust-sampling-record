@@ -291,6 +291,21 @@ const svgToPngBytes = (svg, size = 798) => new Promise((resolve, reject) => {
   img.onerror = () => reject(new Error('그림을 읽지 못했습니다.'));
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 });
+// 정사각형 측정점 그림(SVG)을 가로로 넓은 흰 바탕(가로÷세로 = aspect)의 가운데에 놓아 PNG(base64)로 만든다.
+// 기록지의 그림 틀은 칸 전체(가로로 긴 칸)를 채우므로, 파일에 미리 넣어 두는 그림도 같은 비율이어야 찌그러져 보이지 않는다
+const svgToWidePngBase64 = (svg, aspect, height = 798) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const width = Math.max(height, Math.round(height * aspect));
+      const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+      const g = canvas.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, width, height); g.drawImage(img, Math.round((width - height) / 2), 0, height, height);
+      resolve(canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, ''));
+    } catch (error) { reject(error); }
+  };
+  img.onerror = () => reject(new Error('그림을 읽지 못했습니다.'));
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+});
 // 시트 이름 바꾸기: 통합 문서의 시트 목록, 이름 정의, 모든 시트의 수식에서 그 시트를 가리키는 곳을 함께 바꾼다.
 // pairs: [[옛 이름, 새 이름], …]. 새 이름은 따옴표가 필요 없는 이름(한글·영문·숫자)만 쓴다. 내보내기의 맨 마지막에 한다
 const renameWorkbookSheets = async (zip, pairs) => {
@@ -8521,6 +8536,8 @@ export default function App() {
           pressureLabel: method.id === 'impinger' ? '오리피스압 ΔH ÷ 13.6\nPm (mmHg)' : '가스미터압 Pm (mmHg)',
         } : null,
         probeLengthM: Number.isFinite(pitotLength) && pitotLength > 0 ? Math.round(pitotLength) / 100 : null,
+        // 표 1의 r1~r5: 원형 굴뚝의 측정점 반경(m), 안쪽부터
+        radii: (() => { const sp = computeSamplingPoints(report); const R = parseFloat(report.stackDiameter) / 2; return sp && !sp.rect && !sp.isCenterOnly && Number.isFinite(R) ? sp.coeffs.map((c) => (R * c).toFixed(3)) : []; })(),
       });
       const buffer = await buildWorkbook(sheets);
       downloadExportFile(buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -9846,6 +9863,17 @@ export default function App() {
       try {
         const fitted = await fitPictureInBox(zip, sheetPathMap.get(recordSheet), { box: 'E5:G10', pad: 2, fill: true });
         if (fitted && fitted.count && sheetPathMap.get('지점 사진')) await setPictureSourceAspect(zip, sheetPathMap.get('지점 사진'), { aspect: fitted.aspect });
+        // 파일에 미리 넣어 두는 그림(엑셀이 다시 그리기 전, 휴대폰·미리보기·제한된 보기에서 보이는 그림)을
+        // 이 측정의 측정점 그림으로, 틀과 같은 비율로 바꾼다. 양식의 그림은 정사각형이라 넓은 틀에 늘어나 찌그러져 보였다
+        if (fitted && fitted.count) {
+          const spPic = computeSamplingPoints(sourceData);
+          if (spPic) {
+            const picSvg = buildTraverseSvg(spPic.rect
+              ? { kind: 'rect', n: Math.max(1, spPic.perRadius), lines: Math.max(1, spPic.lines || 1), depth: toNumber(sourceData.stackDiameter), side: spPic.side }
+              : { kind: spPic.isCenterOnly ? 'center' : (sourceData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: spPic.perRadius });
+            await swapEquationPictures(zip, sheetPathMap.get(recordSheet), { '*': await svgToWidePngBase64(picSvg, fitted.aspect) });
+          }
+        }
       } catch (error) { console.error('측정점 그림 맞추기 실패:', error); }
       // 유량 양식의 중복 묶음(둘째 '표준산소 환산 유량', 비워 둔 줄)을 실제로 삭제하고 아래 줄을 당긴다.
       // 모든 처리가 끝난 뒤에 한다 (앞의 처리는 양식의 줄 번호로 찾는다)
