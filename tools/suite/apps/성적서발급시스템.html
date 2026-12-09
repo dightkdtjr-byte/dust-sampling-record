@@ -435,6 +435,12 @@ nav a.on{background:var(--sp-ink);color:#fff}
 .badge{background:#eef0f1;color:var(--sp-ink)}
 .drop{border:1.5px dashed rgba(42,57,68,.35);background:rgba(255,255,255,.94)}
 .drop:hover{border-color:var(--sp-ink)}
+.drop,html[data-sky=night] .drop{cursor:pointer;background:linear-gradient(160deg,#e6f5f6,#cde8eb);border:2px dashed rgba(23,107,116,.45);min-height:220px;justify-content:center;border-radius:18px}
+.drop:hover,.drop.over,html[data-sky=night] .drop:hover{background:linear-gradient(160deg,#d9f0f2,#bfe1e5);border-color:#176b74}
+.drop .dropicon{width:84px;height:84px;color:#176b74}
+.drop .droptitle,.homedrop .droptitle{font-size:24px;font-weight:800}
+.drop .dropsub{font-size:14px;color:#4b5a63}
+.drop input[type=file]{display:none}
 h1{font-weight:800;letter-spacing:-.02em}
 table.list tr.click:hover td{background:rgba(42,57,68,.05)}
 @media (prefers-reduced-motion:reduce){button{transition:none}#spSky *{animation:none!important}}
@@ -460,7 +466,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.10</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.11</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -486,7 +492,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
     <div id="homeDrop" class="drop homedrop">
       <svg class="dropicon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 34V22m0 0-5 5m5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div class="droptitle">새 성적서 만들기</div>
-      <div class="dropsub">검토 결과서 PDF나 허가배출기준 표 사진을 여기에 끌어다 놓으세요</div>
+      <div class="dropsub">검토 결과서 PDF·사진 — 누르거나 여기로 끌어 놓기</div>
       <input type="file" id="homePdf" accept="application/pdf,.pdf,image/*" multiple>
       <button class="small" id="homeBlank" type="button" style="margin-top:4px">빈 성적서로 시작</button>
     </div>
@@ -514,8 +520,8 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   </div>
   <div id="quickDrop" class="drop" style="margin-bottom:14px">
     <svg class="dropicon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 34V22m0 0-5 5m5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div class="droptitle">검토 결과서 PDF나 허가배출기준 표 사진을 여기에 끌어다 놓으세요</div>
-    <div class="dropsub">사진으로 올릴 때 자가측정 표도 함께 넣으면 TMS 항목까지 표시합니다</div>
+    <div class="droptitle">검토 결과서 PDF·사진</div>
+    <div class="dropsub">누르거나 여기로 끌어 놓기 · 사진으로 올릴 때 자가측정 표도 함께 넣으면 TMS 항목까지 표시합니다</div>
     <input type="file" id="quickPdf" accept="application/pdf,.pdf,image/*" multiple>
     <div id="quickProgress" class="help"></div>
     <div id="quickStacks" class="row" style="justify-content:center;margin-top:8px" hidden></div>
@@ -612,7 +618,8 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
     <div>
       <div id="drop" class="drop">
         <svg class="dropicon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 34V22m0 0-5 5m5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div class="droptitle">검토 결과서 PDF나 허가배출기준 표 사진을 여기에 끌어다 놓으세요</div>
+        <div class="droptitle">검토 결과서 PDF·사진</div>
+        <div class="dropsub">누르거나 여기로 끌어 놓기</div>
         <input type="file" id="pdfFile" accept="application/pdf,.pdf,image/*" multiple>
         <div id="parseProgress" class="help"></div>
         <div id="permitAsk" hidden style="margin-top:8px"></div>
@@ -714,7 +721,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.10</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.11</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -4198,6 +4205,7 @@ $('#homePdf').addEventListener('change',(e)=>{ const f=Array.from(e.target.files
 (function(){ const d=$('#homeDrop'); ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.add('over');})); ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.remove('over');})); d.addEventListener('drop',(e)=>homeUpload(Array.from(e.dataTransfer.files||[]))); })();
 $('#homeBlank').addEventListener('click',()=>$('#btnNewReport').click());
 (function(){ const d=$('#quickDrop'); ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.add('over');})); ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.remove('over');})); d.addEventListener('drop',(e)=>quickFromPdf(e.dataTransfer.files)); })();
+document.addEventListener('click',e=>{const d=e.target.closest('.drop');if(!d||e.target.closest('button,input,a,label,select,textarea,[data-act]'))return;const f=d.querySelector('input[type=file]');if(f)f.click();});
 $('#btnNewReport').addEventListener('click', ()=>{
   const s = settings();
   const r = { id:SGS.uid('rep'), issueNo:'', requestNo:'', requestDate:'', requestDoc:'', client:s.defaultClient||'', permitId:'', stackCode:'', stackName:'', memo:'',

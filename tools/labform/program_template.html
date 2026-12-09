@@ -188,10 +188,12 @@
   .cmp-h { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin-bottom:8px; }
   .pm-pick { font-weight:700; gap:8px; }
   .pm-pick small { display:none; }
-  .pm-pick.huge { order:9; flex:1 1 100%; flex-direction:column; gap:12px; min-height:220px; border-radius:18px; font-size:26px; letter-spacing:-.01em; margin-top:4px; }
+  .pm-pick.huge { order:9; flex:1 1 100%; flex-direction:column; gap:12px; min-height:220px; border-radius:18px; font-size:26px; letter-spacing:-.01em; margin-top:4px; background:linear-gradient(160deg,#e6f5f6,#cde8eb); color:#176b74; border:2px dashed rgba(23,107,116,.45); }
+  .pm-pick.huge:hover { background:linear-gradient(160deg,#d9f0f2,#bfe1e5); border-color:#176b74; }
+  .pm-pick.huge .pm-t { color:var(--ink); }
   .pm-pick.huge svg { width:84px; height:84px; }
   .pm-pick.huge .pm-t { display:flex; flex-direction:column; align-items:center; gap:6px; }
-  .pm-pick.huge small { display:block; font-size:14px; font-weight:500; opacity:.75; }
+  .pm-pick.huge small { display:block; font-size:14px; font-weight:500; color:#4b5a63; }
   .info .cmp-h b { font-size:15px; margin:0; }
   .cmp table { width:100%; border-collapse:collapse; font-size:13px; }
   .cmp th, .cmp td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
@@ -856,7 +858,7 @@ function compareRows(S, pidx) {
 }
 function comparePanel() {
   const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack);
-  const head = `<div class="cmp-h"><b>허가물질 대조</b><span class="grow"></span>${HAS_PARSER() ? `<button class="btn lg fill pm-pick${P ? '' : ' huge'}" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v5h5M12 11v7M9 15l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pm-t">허가증 PDF·사진 고르기<small>누르거나 여기로 끌어 놓기</small></span></button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>` : ''}${P ? `<button class="btn sm fill" id="pmChoose">배출구 고르기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : ''}</div>`;
+  const head = `<div class="cmp-h"><b>허가물질 대조</b><span class="grow"></span>${HAS_PARSER() ? `<button class="btn lg fill pm-pick${P ? '' : ' huge'}" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v5h5M12 18v-7M9 14l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pm-t">허가증 PDF·사진<small>누르거나 여기로 끌어 놓기</small></span></button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>` : ''}${P ? `<button class="btn sm fill" id="pmChoose">배출구 고르기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : ''}</div>`;
   const msg = pm.state === 'reading' ? esc(pm.msg) : !HAS_PARSER() ? '이 판에는 허가증 인식이 없음. 왼쪽 칸에 직접 입력'
     : !P ? '허가증(검토 결과서) PDF 또는 사진을 고르거나 여기로 끌어 놓기. 배출구를 고르면 사업장명·배출구·허가배출기준·분석 항목을 채우고, 여기서 기록부 값과 맞는지 봅니다.'
     : `${P.site ? esc(P.site) : '<span class="ng">사업장명 못 읽음 (왼쪽 칸에 직접 입력)</span>'}${P.permitNo ? ` · 제${esc(String(P.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}${P.ocr ? ' · 사진 인식' : ''} · 배출구 ${P.stacks.length}개${S ? '' : ' · 「배출구 고르기」로 고르세요'}`;
