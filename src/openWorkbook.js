@@ -285,6 +285,8 @@ const COLS = 12;
 // ── 기록부(먼지·금속·수은·PAHs·유량) 공개 양식 ──
 // report: 저장된 기록부 한 건(화면에서 계산한 결과 포함), meta: { title, isFlow, moistureLabel, impingerLabels }
 export const buildRecordSheets = (report, meta) => {
+  // 개정 전(ES 01301.1e) 기준으로 뽑는 기록부인지
+  const legacy = meta?.methodRev === '1e';
   const isFlow = Boolean(meta.isFlow);
   const s = createSheet('세부 기록', { columns: Array(COLS).fill(11.5), landscape: true });
   let r = 1;
@@ -307,7 +309,7 @@ export const buildRecordSheets = (report, meta) => {
   };
 
   s.put(r, 0, '배출가스 시료채취 세부 기록', 'title', COLS).height(r, 32); r += 1;
-  s.put(r, 0, `${meta.title} · 「대기오염공정시험기준」 ES 01301.1f(배출가스 중 먼지 – 반자동식 측정법) 표 1 "먼지시료채취 기록지 (예)"와 ES 01114.c(배출가스 유속 및 유량 측정방법)의 기록 항목을 따름`, 'subtitle', COLS); r += 1;
+  s.put(r, 0, `${meta.title} · 「대기오염공정시험기준」 ${legacy ? 'ES 01301.1e(배출가스 중 먼지 – 반자동식 측정법) 표 3 "먼지시료채취 기록지"' : 'ES 01301.1f(배출가스 중 먼지 – 반자동식 측정법) 표 1 "먼지시료채취 기록지 (예)"'}와 ES 01114.c(배출가스 유속 및 유량 측정방법)의 기록 항목을 따름`, 'subtitle', COLS); r += 1;
 
   section('1. 일반 사항 및 배출구 제원');
   pairs([['측정 일자', report.date || ''], ['사업장명', report.company || ''], ['배출구명', report.location || ''], ['측정자', report.sampler || '']]);
@@ -392,7 +394,7 @@ export const buildRecordSheets = (report, meta) => {
       meters.forEach((m, i) => { const t = toNum(m.time); if (i > 0 && t !== null) { running = Math.round((running + t) * 100) / 100; m.time = running; } });
     }
   }
-  section(isFlow ? '6. 측정점별 동압·온도 기록' : '6. 시료채취 기록 (ES 01301.1f 표 1의 열 순서)');
+  section(isFlow ? '6. 측정점별 동압·온도 기록' : (legacy ? '6. 시료채취 기록 (ES 01301.1e 표 3의 열 순서)' : '6. 시료채취 기록 (ES 01301.1f 표 1의 열 순서)'));
   const measured = meters.slice(1);
   if (isFlow) {
     const spans = [2, 2, 2, 3, 3];
@@ -418,7 +420,7 @@ export const buildRecordSheets = (report, meta) => {
   } else {
     pairs([['실측 산소농도 Oa (%)', round(average(gas.map((g) => g.o2)), 2)], ['표준산소농도 Os (%)', numOrText(report.standardO2) === '' ? '해당 없음' : numOrText(report.standardO2)], ['배출가스 정압 (mmH₂O)', round(average(points.map((p) => p.sp)), 2)], ['적용 수분량 Xw (%)', numOrText(report.moisturePercent)]]);
     pairs([['총 채취 시간 θ (분)', numOrText(report.totalSamplingMinutes)], ['가스미터 채취량 (L, Yd 적용)', numOrText(report.gasMeterVolume)], ['표준상태 건조가스량 (SL)', numOrText(report.vmStdSL)], ['표준상태 건조가스량 (Sm³)', numOrText(report.vmStdSm3)]]);
-    pairs([['평균 가스미터 온도 Tm (℃)', numOrText(report.avgTm)], ['평균 오리피스 차압 ΔH (mmH₂O)', numOrText(report.avgOrifice)], ['평균 유속 V (m/s)', numOrText(report.avgVelocity)], ['등속흡입계수 I (%)', numOrText(report.isokineticRate), 'result']]);
+    pairs([['평균 가스미터 온도 Tm (℃)', numOrText(report.avgTm)], [legacy ? '평균 오리피스 압차 ΔH (mmH₂O)' : '평균 오리피스 차압 ΔH (mmH₂O)', numOrText(report.avgOrifice)], ['평균 유속 V (m/s)', numOrText(report.avgVelocity)], ['등속흡입계수 I (%)', numOrText(report.isokineticRate), 'result']]);
     pairs([['채취 전 무게 (mg)', numOrText(report.filterInitial)], ['채취 후 무게 (mg)', numOrText(report.filterFinal)], ['포집량 (mg)', numOrText(report.dustWeight)], ['등속흡입 판정 (90 %~110 %)', report.isokineticStatus || '', 'result']]);
     pairs([['실측 농도 Ca (mg/Sm³)', numOrText(report.actualConcentration), 'result'], ['표준산소 환산 농도 C (mg/Sm³)', numOrText(report.correctedConcentration), 'result'], ['습배출가스 유량 (Sm³/hr)', numOrText(report.wetFlowRate)], ['건조배출가스 유량 (Sm³/hr)', numOrText(report.dryFlowRate)]]);
   }
@@ -428,7 +430,85 @@ export const buildRecordSheets = (report, meta) => {
   s.put(r, 0, '측정자', 'label', 2); s.put(r, 2, report.sampler ? `${report.sampler}  (서명)` : '(서명)', 'text', 4);
   s.put(r, 6, '확인자', 'label', 2); s.put(r, 8, '(서명)', 'text', 4); s.height(r, 30);
 
-  return [isFlow ? buildFlowTableSheet(report, meta, meters) : buildTable3Sheet(report, meta, meters), s, buildFormulaSheet(isFlow)];
+  return [isFlow ? buildFlowTableSheet(report, meta, meters) : (legacy ? buildTable3SheetLegacy : buildTable3Sheet)(report, meta, meters), s, buildFormulaSheet(isFlow, legacy)];
+};
+
+// (개정 전 기준으로 뽑는 기록부용)
+// ── 「대기오염공정시험기준」 ES 01301.1e "표 3. 먼지시료채취 기록지" 양식 그대로 ──
+// 원문에 있는 것만 둔다: 제목, 머리부(왼쪽 8칸·가운데 굴뚝단면 칸·오른쪽 8칸), 11열 표, 합계·평균 줄, 비고 1·2.
+const buildTable3SheetLegacy = (report, meta, meters) => {
+  const s = createSheet('표 3. 먼지시료채취 기록지', { columns: [7, 7.5, 8.5, 7.5, 9, 9, 9, 8, 8, 8, 8.5] });
+  const N = 11;
+  let r = 1;
+  s.put(r, 0, '표 3. 먼지시료채취 기록지', 'formTitle', N).height(r, 26); r += 1;
+
+  const gas = Array.isArray(report.gasAnalyzer) ? report.gasAnalyzer : [];
+  const points = Array.isArray(report.points) ? report.points : [];
+  const o2 = average(gas.map((g) => g.o2));
+  const staticMmH2O = average(points.map((p) => p.sp));
+  const nozzle = toNum(report.nozzleDiameterUsed !== undefined ? report.nozzleDiameterUsed : report.nozzleDiameter);
+  // 원문 배치: 왼쪽은 공장명~오리피스미터 △H, 한 줄 띄고 산소량·등속흡입계수 / 오른쪽은 피토관계수~배출가스정압, 한 줄 띄고 여과지 번호
+  const left = [
+    ['공장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', report.date || ''],
+    ['측정번호', meta.measureNo || ''], ['오리피스미터  △H', numOrText(report.deltaHAt)], null, null,
+    ['산소량 (%)', round(o2, 2)], ['등속흡입계수 (%)', numOrText(report.isokineticRate)],
+  ];
+  const right = [
+    ['피토관계수', numOrText(report.pitotFactor)], ['기온, ℃', numOrText(report.atmTemp)], ['기압, mmHg', numOrText(report.atmPressure)], ['수분량, %', numOrText(report.moisturePercent)],
+    ['흡입관 길이, m', meta.probeLengthM === null || meta.probeLengthM === undefined ? '' : meta.probeLengthM], ['흡입노즐 직경, cm', nozzle === null ? '' : round(nozzle / 10, 3)],
+    null, ['배출가스정압, mmHg', staticMmH2O === null ? '' : round(staticMmH2O / 13.6, 2)], null, ['여과지 번호', report.filterId || ''],
+  ];
+  const top = r;
+  left.forEach((item, i) => {
+    const row = top + i;
+    s.height(row, 21);
+    if (item) { s.put(row, 0, item[0], 'formLabel', 2); s.put(row, 2, item[1], 'formValue', 2); }
+    if (right[i]) { s.put(row, 7, right[i][0], 'formLabel', 2); s.put(row, 9, right[i][1], 'formValue', 2); }
+  });
+  // 가운데 네모: 굴뚝단면 및 측정점 배열 그림(굴뚝 안지름에 맞춰 그린 것). 그림이 없으면 빈 칸
+  s.put(top, 4, '', 'formBox', 3, 7);
+  if (meta.sectionPng) s.setImage(meta.sectionPng, 4, top - 1, 7, top - 1 + 7);
+  s.put(top + 8, 4, '굴뚝단면 및 측정점\n배열', 'formCaption', 3, 2);
+  r = top + left.length + 1;
+
+  // 본문 표 머리 (원문 줄바꿈 그대로)
+  s.height(r, 44); s.height(r + 1, 20);
+  const heads = ['채취\n점\n번호', '시료\n채취\n시간\n(분)', '진공\n게이\n지압\n(mmHg)', '배출\n가스\n온도\n(℃)', '배출\n가스\n동압\n(mmH₂O)', '오리\n피스\n압차\n(mmH₂O)', '시료\n채취량\n(m³)'];
+  heads.forEach((label, c) => s.put(r, c, label, 'formHead', 1, 2));
+  s.put(r, 7, '건식가스미터\n에서의\n온도(℃)', 'formHead', 2); s.put(r + 1, 7, '입구', 'formHead'); s.put(r + 1, 8, '출구', 'formHead');
+  s.put(r, 9, '여과지\n홀더\n온도\n(℃)', 'formHead', 1, 2); s.put(r, 10, '최종임\n핀저출\n구온도\n(℃)', 'formHead', 1, 2);
+  r += 2;
+  const m3 = (value) => { const n = toNum(value); return n === null ? '' : Math.round(n * 10) / 10000; };
+  const dataRows = Math.max(meters.length, 8);
+  for (let i = 0; i < dataRows; i++) {
+    const m = meters[i];
+    const values = m
+      ? [m.pointNum || (i === 0 ? '시작' : ''), numOrText(m.time), numOrText(m.vacuum), numOrText(m.stackTemp), numOrText(m.dp), numOrText(m.pressure), m3(m.volume), numOrText(m.tmIn), numOrText(m.tmOut), numOrText(m.filterTemp), numOrText(m.impingerTemp)]
+      : Array(N).fill('');
+    values.forEach((value, c) => s.put(r, c, value, c === 6 ? 'formCell4' : 'formCell'));
+    s.height(r, 20);
+    r += 1;
+  }
+  const measured = meters.slice(1);
+  const volumes = meters.map((m) => toNum(m.volume)).filter((v) => v !== null);
+  const times = measured.map((m) => toNum(m.time)).filter((v) => v !== null);
+  const avgIn = average(measured.map((m) => m.tmIn)); const avgOut = average(measured.map((m) => m.tmOut));
+  const bothTemps = [avgIn, avgOut].filter((v) => v !== null);
+  const withLabel = (label, value) => (value === '' || value === null ? label : `${label} ${value}`);
+  // 합계 줄: 원문처럼 입구·출구 칸에 "평균"이 적혀 있다
+  ['합계', times.length ? Math.max(...times) : '', '', '', '', '', volumes.length >= 2 ? Math.round((volumes[volumes.length - 1] - volumes[0]) * 10) / 10000 : '', withLabel('평균', round(avgIn, 1)), withLabel('평균', round(avgOut, 1)), '', '']
+    .forEach((value, c) => s.put(r, c, value, c === 6 ? 'formCell4' : 'formCell'));
+  s.height(r, 20); r += 1;
+  // 평균 줄: 원문처럼 앞 두 칸과 가스미터 온도 두 칸이 합쳐져 있다
+  s.put(r, 0, '평    균', 'formCell', 2);
+  [round(average(measured.map((m) => m.vacuum)), 1), round(average(measured.map((m) => m.stackTemp)), 1), round(average(measured.map((m) => m.dp)), 1), round(average(measured.map((m) => m.pressure)), 2), '']
+    .forEach((value, i) => s.put(r, 2 + i, value, 'formCell'));
+  s.put(r, 7, withLabel('평  균', bothTemps.length ? round(bothTemps.reduce((a, b) => a + b, 0) / bothTemps.length, 1) : ''), 'formCell', 2);
+  s.put(r, 9, round(average(measured.map((m) => m.filterTemp)), 1), 'formCell'); s.put(r, 10, round(average(measured.map((m) => m.impingerTemp)), 1), 'formCell');
+  s.height(r, 20); r += 1;
+  s.put(r, 0, '※비고: 1. 시료채취 중 임핀저 통과 후의 가스온도가 20 ℃가 넘을 경우엔 잘게 부순 얼음을 더 채우거나 소금을 첨가하도록 한다.', 'formNote', N).height(r, 30); r += 1;
+  s.put(r, 0, '         2. 먼지가 채취됨에 따라 여과지에 전후의 압력이 너무 높아져 등속흡입을 유지하기가 어려울 경우에 새 여과지로 교환 (여과지홀더도 같이 교환하는 것이 좋다)한 후 시료채취를 계속한다. 이때 총채취먼지량은 각 여과지에 채취된 먼지량의 합이 된다.', 'formNote', N).height(r, 44);
+  return s;
 };
 
 // ── 「대기오염공정시험기준」 ES 01301.1f "표 1. 먼지시료채취 기록지 (예)" 양식 그대로 ──
@@ -552,7 +632,7 @@ const buildFlowTableSheet = (report, meta, meters) => {
 };
 
 // 계산 근거 시트: 화면이 쓰는 계산식을 「대기오염공정시험기준」의 식과 기호로 적어 둔다
-const buildFormulaSheet = (isFlow) => {
+const buildFormulaSheet = (isFlow, legacy = false) => {
   const s = createSheet('계산 근거', { columns: [26, 66, 50, 22] });
   let r = 1;
   s.put(r, 0, '계산 근거', 'title', 4).height(r, 30); r += 1;
@@ -566,9 +646,14 @@ const buildFormulaSheet = (isFlow) => {
   ];
   if (!isFlow) {
     rows.push(
-      ['등속흡입계수 I (%)', 'I = Tg × [ 0.00346 × Vlc + Vm × Pm / Tm ] ÷ ( Pg × t × v × An ) × (1.667 × 10⁶)', 'Tg: 배출가스 평균 절대온도(K), Vlc: 임핀저와 실리카젤에 채취된 물의 총량(mL), Vm: 건식가스미터에서 읽은 가스시료채취량(m³, 보정계수 적용), Pm: 건식가스미터의 절대압(P′a + ΔH/13.6, mmHg), Tm: 건식가스미터 평균 절대온도(K), Pg: 배출가스 절대압(mmHg), t: 채취시간(분), v: 배출가스 유속(m/s), An: 흡입노즐 단면적(mm²)', 'ES 01301.1f 식 5\n(90 ~ 110 %)'],
-      ['먼지 농도 Cd (mg/Sm³)', 'Cd = md ÷ [ Vm × 273/Tm × Pm/760 ]', 'md: 채취된 먼지량(mg), 분모: 표준상태(0 ℃, 760 mmHg) 건조가스 채취량(Sm³)', 'ES 01301.1f 식 6'],
-      ['오리피스 차압 ΔH (mmH₂O)', 'ΔH = Kf × Pv,  Kf = 7.45 × 10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) ÷ (Mw × Tg × Pa)', 'Kf: 오리피스상관계수, Pv: 배출가스 동압(mmH₂O), ΔH@: 오리피스미터계수(0 ℃, 760 mmHg), Dn: 흡입노즐 직경(mm), Md·Mw: 건조·습윤 배출가스 분자량', 'ES 01301.1f 식 4'],
+      ...(legacy ? [
+        ['등속흡입계수 I (%)', 'I = Ts × [ 0.00346 × Vic + (V′m / Tm) × (Pa + ΔH/13.6) ] ÷ ( Ps × t × v × An ) × (1.667 × 10⁴)', 'Ts: 배출가스 평균 절대온도(K), Vic: 임핀저와 실리카젤에 채취된 물의 총량(mL), V′m: 건식가스미터에서 읽은 가스시료채취량(m³, 보정계수 적용), Tm: 건식가스미터 평균 절대온도(K), ΔH: 오리피스 압차(mmH₂O), Ps: 배출가스 압력(mmHg), t: 총 시료채취시간(분), v: 배출가스 유속(m/s), An: 노즐 단면적(cm²). 90 %~110 % 범위 밖이면 다시 채취', 'ES 01301.1e 식 8'],
+        ['먼지 농도 Cn (mg/Sm³)', 'Cn = md ÷ [ V′m × 273/(273+θm) × (Pa + ΔH/13.6)/760 ]', 'md: 채취된 먼지량(mg), 분모: 표준상태(0 ℃, 760 mmHg) 건조가스 채취량(Sm³)', 'ES 01301.1e 식 9'],
+      ] : [
+        ['등속흡입계수 I (%)', 'I = Tg × [ 0.00346 × Vlc + Vm × Pm / Tm ] ÷ ( Pg × t × v × An ) × (1.667 × 10⁶)', 'Tg: 배출가스 평균 절대온도(K), Vlc: 임핀저와 실리카젤에 채취된 물의 총량(mL), Vm: 건식가스미터에서 읽은 가스시료채취량(m³, 보정계수 적용), Pm: 건식가스미터의 절대압(P′a + ΔH/13.6, mmHg), Tm: 건식가스미터 평균 절대온도(K), Pg: 배출가스 절대압(mmHg), t: 채취시간(분), v: 배출가스 유속(m/s), An: 흡입노즐 단면적(mm²)', 'ES 01301.1f 식 5\n(90 ~ 110 %)'],
+        ['먼지 농도 Cd (mg/Sm³)', 'Cd = md ÷ [ Vm × 273/Tm × Pm/760 ]', 'md: 채취된 먼지량(mg), 분모: 표준상태(0 ℃, 760 mmHg) 건조가스 채취량(Sm³)', 'ES 01301.1f 식 6'],
+        ['오리피스 차압 ΔH (mmH₂O)', 'ΔH = Kf × Pv,  Kf = 7.45 × 10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) ÷ (Mw × Tg × Pa)', 'Kf: 오리피스상관계수, Pv: 배출가스 동압(mmH₂O), ΔH@: 오리피스미터계수(0 ℃, 760 mmHg), Dn: 흡입노즐 직경(mm), Md·Mw: 건조·습윤 배출가스 분자량', 'ES 01301.1f 식 4'],
+      ]),
       ['표준산소농도 환산 C (mg/Sm³)', 'C = Ca × (21 − Os) ÷ (21 − Oa)', 'Ca: 실측 농도, Os: 표준산소농도(%), Oa: 실측산소농도(%). 표준산소농도가 정해지지 않은 시설은 환산하지 않음', 'ES 01000.b 총칙 1.9'],
     );
   }
