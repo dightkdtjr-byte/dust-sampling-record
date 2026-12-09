@@ -295,7 +295,7 @@ function revisionHint(method) {
   for (const [o, n] of Object.entries(REVISIONS.map || {})) if (new RegExp('ES\\s*' + n.replace('.', '\\.') + '(?!\\w)').test(method || '')) hits.push([o, n]);
   if (!hits.length) return '';
   const why = (o) => (REVISIONS.history.find(h => h[0] === o) || [])[2] || '';
-  return `<span class="hint">공정시험기준 개정(${esc(REVISIONS.date)}): ${hits.map(([o, n]) => `ES ${esc(o)} → ES ${esc(n)}`).join(', ')} — 번호만 바뀜·자릿수 같음. ${esc(hits.map(([o]) => why(o)).join(' / '))}</span>`;
+  return `<span class="hint">공정시험기준 개정(${esc(REVISIONS.date)} 시행, 이전 판 ${esc(REVISIONS.prev || '')}; 그 전 채취 시료는 이전 판 번호): ${hits.map(([o, n]) => `ES ${esc(o)} → ES ${esc(n)}`).join(', ')} — 번호만 바뀜·자릿수 같음. ${esc(hits.map(([o]) => why(o)).join(' / '))}</span>`;
 }
 // 단위·화학식 위첨자·아래첨자 (화면 표시)
 const CHEM = ['H2SO4','HNO3','H2O2','H2S','NH3','CS2','SO2','NO2','CO2','CH4','O2','N2'];

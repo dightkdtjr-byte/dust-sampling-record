@@ -10,7 +10,7 @@
       "desc": "성적서 발급 · 검토 결과서 · 물질목록",
       "color": "#9A4B36",
       "file": "apps/성적서발급시스템.html",
-      "version": "2.2.7"
+      "version": "2.2.8"
     },
     {
       "id": "labform",

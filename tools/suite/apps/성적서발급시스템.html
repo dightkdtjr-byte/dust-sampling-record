@@ -458,7 +458,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.7</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.8</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -648,7 +648,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div class="panel tablewrap"><table class="list" id="masterTable"><thead><tr>
     <th>순서</th><th>사용</th><th>측정항목</th><th>별칭(검토 결과서 표기, 쉼표 구분)</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
   <p class="help skyhead">자릿수는 소수점 아래 자리 수입니다(첫째 자리=1, 다섯째 자리=5). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 검토 결과서 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
-  <details class="panel" id="methodRevisions"><summary>공정시험기준 개정 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 개정(안) 전·후 대비표로 확인한 번호 변경입니다. 저장된 물질목록의 옛 번호는 프로그램을 열 때 자동으로 새 번호로 바뀝니다. 결과 자릿수(계산·표기)와 검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>개정</th><th>옛 번호</th><th>새 번호</th><th>개정 요지</th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></details>
+  <details class="panel" id="methodRevisions"><summary>공정시험기준 개정 이력 (ES 번호 변경)</summary><p class="help">대기오염공정시험기준 개정(안) 전·후 대비표로 확인한 번호 변경입니다. 이전 판은 2025-08-14, 이번 판은 2026-12-07 시행입니다. 성적서에는 <b>시료채취일 기준</b>으로 적습니다: 채취일이 2026-12-07 전이면 이전 판 번호, 그날부터는 새 번호. 물질목록에는 새 번호가 저장되고, 저장돼 있던 옛 번호는 열 때 새 번호로 바뀝니다. 결과 자릿수(계산·표기)와 검출한계가 바뀐 시험방법은 없습니다.</p><table class="list"><thead><tr><th>시행일</th><th>이전 판 번호 (2025-08-14)</th><th>새 번호 (2026-12-07)</th><th>개정 요지</th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></details>
 </section>
 
 <!-- ============ 설정 ============ -->
@@ -699,7 +699,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.7</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.8</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -1856,12 +1856,21 @@ const renderScene = (themeId, time, scope, opts) => {
       return m;
     });
   }
-  // 대기오염공정시험기준 개정(2026-12): ES 번호 끝 알파벳이 바뀜 (자릿수·검출한계 같음). 저장된 물질목록의 옛 번호를 새 번호로.
+  // 대기오염공정시험기준 개정(2026-12-07 시행, 이전 판 2025-08-14): ES 번호 끝 알파벳이 바뀜 (자릿수·검출한계 같음). 저장된 물질목록의 옛 번호를 새 번호로.
   const METHOD_REVISIONS = {"01112.d": "01112.e", "01113.c": "01113.d", "01114.c": "01114.d", "01204.a": "01204.b", "01301.a": "01301.b", "01301.1e": "01301.1f", "01301.3e": "01301.3f", "01304.1b": "01304.1c", "01304.2c": "01304.2d", "01307.1b": "01307.1c", "01308.1b": "01308.1c", "01310.1d": "01310.1e", "01314.1b": "01314.1c", "01314.2b": "01314.2c", "01314.3b": "01314.3c", "01507.1d": "01507.1e", "01507.2e": "01507.2f", "01515.1d": "01515.1e", "01522.1b": "01522.1c"};
-  const METHOD_REVISION_DATE = '2026-12';
+  const METHOD_REVISION_DATE = '2026-12-07';   // 개정 시행일 (이전 판 2025-08-14)
+  const METHOD_PREV_DATE = '2025-08-14';
   const METHOD_REVISION_HISTORY = [["01112.d", "01112.e", "입자상 시료채취: 수동식 측정법 폐지, 먼지 계산식 기호 변경(건식가스미터 절대온도 K·절대압력), 시료채취절차·누출시험·표준상태 문구, 자릿수 같음"], ["01113.c", "01113.d", "VOCs 시료채취: 흡착관법 문구·참고문헌 최신화"], ["01114.c", "01114.d", "굴뚝 배출 시료채취: 측정위치·측정점 문구, 그림·표 번호, 시료채취자 안전, 수분량·밀도 측정 번호 수정"], ["01204.a", "01204.b", "비분산적외선분광분석법 → 적외선분광법(푸리에변환 적외선 추가), 8.2.2 자릿수 조항 삭제(8.2 단위만), 참고문헌 최신화"], ["01301.a", "01301.b", "먼지 총론: 불필요한 문구 삭제, 적용 가능한 시험방법(수동식 폐지)"], ["01301.1e", "01301.1f", "먼지 반자동식: 수동식 측정법 삭제, 시료채취장치 명칭, 누출시험, 먼지 계산식 기호 변경(값 같음), 자릿수 같음(둘째 자리 계산·첫째 자리 표기)"], ["01301.2d", "폐지", "먼지 수동식 측정법 폐지"], ["01301.3e", "01301.3f", "먼지 자동식: 측정위치 선정 삭제, 시료채취절차 ES 01114 참조, 건조방식, 기호 변경"], ["01304.1b", "01304.1c", "일산화탄소 비분산적외선: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화"], ["01304.2c", "01304.2d", "일산화탄소 전기화학식: 교정주기(주 1회 이상 또는 사용 전), 참고문헌 최신화, 자릿수 같음"], ["01307.1b", "01307.1c", "황산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01308.1b", "01308.1c", "질소산화물 자동측정법: ES 01204 적외선분광법 문구, 교정주기, 참고문헌 최신화, 자릿수 같음"], ["01310.1d", "01310.1e", "황화수소 메틸렌블루법: 1.3·2.0 제목, 염화철(Ⅲ) 영문명, 시판 황화 이온 표준용액·황화소듐(무수·5수화물) 사용 가능, 자릿수 같음"], ["01314.1b", "01314.1c", "산소 전기화학식: 교정주기, 참고문헌 최신화"], ["01314.2b", "01314.2c", "산소 자기식(자기풍): 교정주기, 참고문헌 최신화"], ["01314.3b", "01314.3c", "산소 자기식(자기력): 교정주기, 참고문헌 최신화"], ["01507.1d", "01507.1e", "총탄화수소 FID: 교정가스·스팬가스·제로가스 정의(제로편차·교정편차 삭제), 검출기 110 ℃ 이상 가열 분석기, 메테인 교정 주석, 교정주기, 8시간 이상 지속 공정은 1시간 이상 간격 3회 30분 측정 가능, 탄소 등가 교정계수에서 메테인 삭제, 자릿수 같음"], ["01507.2e", "01507.2f", "총탄화수소 비분산적외선: 교정주기, 참고문헌 최신화"], ["01515.1d", "01515.1e", "에틸렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"], ["01522.1b", "01522.1c", "프로필렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음"]];
   function reviseMethodText(t) {
     return String(t || '').replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => { let seen = 0; while (METHOD_REVISIONS[c] && seen++ < 5) c = METHOD_REVISIONS[c]; return 'ES ' + c; });
+  }
+  // 시료채취일이 개정 시행일(2026-12-07) 전이면 이전 판(2025-08-14) 번호로 적음: 그날 시험은 이전 판으로 했으므로
+  const METHOD_REVISIONS_BACK = Object.fromEntries(Object.entries(METHOD_REVISIONS).map(([o, n]) => [n, o]));
+  function methodForDate(text, date) {
+    const d = String(date || '').replace(/[./]/g, '-').slice(0, 10);
+    const t = reviseMethodText(text);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= METHOD_REVISION_DATE) return t;
+    return t.replace(/ES\s*(\d{5}(?:\.\w+)?)/g, (m, c) => 'ES ' + (METHOD_REVISIONS_BACK[c] || c));
   }
   function applyMethodRevisions(list) {
     return (list || []).map((m) => { const t = reviseMethodText(m.method); return t === m.method ? m : { ...m, method: t, methodRevised: METHOD_REVISION_DATE }; });
@@ -1896,7 +1905,8 @@ const renderScene = (themeId, time, scope, opts) => {
   }
   // 성적서 표기용 물질명: 허가서 표기를 한 줄로 정리 ("황산화물\n(SO 로서)\n2" → "황산화물(SO2로서)")
   function cleanDisplayName(s) {
-    return String(s || '').replace(/([A-Za-z])\s+(\d)(?=\s*로서|\s*\))/g, '$1$2').replace(/(\d)\s+(로서)/g, '$1$2').replace(/(?<!그)\s+(화합물)/g, '$1').replace(/\s+/g, ' ').replace(/\s*\(\s*/g, '(').replace(/\s*\)\s*/g, ')').replace(/\( /g, '(').trim();
+    // 「황산화물 2(SO 로서)」: 아래첨자 2가 괄호 앞으로 빠진 글자 → 「황산화물(SO2로서)」
+    return String(s || '').replace(/^([가-힣]+)\s+(\d)\s*\(\s*([A-Za-z]{1,3})\s*(로서|\))/, (m, a, d, el, t) => `${a}(${el}${d}${t === ')' ? ')' : '로서'}`).replace(/([A-Za-z])\s+(\d)(?=\s*로서|\s*\))/g, '$1$2').replace(/(\d)\s+(로서)/g, '$1$2').replace(/(?<!그)\s+(화합물)/g, '$1').replace(/\s+/g, ' ').replace(/\s*\(\s*/g, '(').replace(/\s*\)\s*/g, ')').replace(/\( /g, '(').trim();
   }
 
   /* ---------- 3. 허가 적용기간 라벨 해석 ---------- */
@@ -2094,7 +2104,7 @@ const renderScene = (themeId, time, scope, opts) => {
       }
     }
     const allTxt = cols.map((c) => c.cells.map((x) => x.text).join(' ')).join(' ');
-    if (NOT_AIR.test(allTxt.replace(/\s/g, ''))) return null;      // 악취·소음 표는 건너뜀
+    const notAir = NOT_AIR.test(allTxt.replace(/\s/g, ''));      // 악취·소음·수질 표는 건너뜀 (자가측정 표는 대기 배출구(#A)가 같이 있으면 읽음: 아래)
     if (/인입농도|제거율|저감효율|처리효율/.test(allTxt.replace(/\s/g, ''))) return null;   // 방지시설 저감효율 표
     const cellAt = (c, y) => c.cells.find((cell) => y > cell.y1 && y <= cell.y2);
     let nameCol = -1, headerBottom = null;
@@ -2209,7 +2219,9 @@ const renderScene = (themeId, time, scope, opts) => {
     if (!rows.length) return null;
     if (unitCol < 0 && !valueCols.some((v) => v.role === 'freq')) return null;   // 단위 열 없는 표는 허가배출기준 표가 아님
     const stackTms = roles.some((r, i) => r === 'stack' && /TMS/i.test(headerText(cols[i])));   // 머리글 「배출구(TMS)」
-    return { valueCols, rows, kind: valueCols.some((v) => v.role === 'freq') && unitCol < 0 ? 'freq' : 'limit', region: { y1: top, y2: bottom }, limitUnsure, stackTms };
+    const kind = valueCols.some((v) => v.role === 'freq') && unitCol < 0 ? 'freq' : 'limit';
+    if (notAir && (kind === 'limit' || !/#\s*A\s*-?\d/.test(allTxt))) return null;
+    return { valueCols, rows, kind, region: { y1: top, y2: bottom }, limitUnsure, stackTms };
   }
   function parsePageTables(geo) {
     if (geo.vs.length < 3 || geo.hs.length < 3) return [];
@@ -2467,10 +2479,26 @@ const renderScene = (themeId, time, scope, opts) => {
   function stackCode(text) {
     const t = String(text || '');
     // 글자 붙은 번호(#A2) 먼저: 같은 칸의 「TMS #1」·「(#5)」 같은 다른 번호를 배출구로 잡지 않게
-    const m = t.match(/#\s*[A-Za-z]{1,2}[\-\s]?\d+(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]{0,2}[\-\s]?)?\d+)?/) || t.match(/#\s*[A-Za-z]?[\-\s]?\d+(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]?[\-\s]?)?\d+)?/);
+    // 「#A1-1」「#A1-2」처럼 같은 번호 아래 가지 번호가 붙은 배출구도 하나의 번호로 (「#A-1」의 줄표는 글자 뒤라 다름)
+    const m = t.match(/#\s*[A-Za-z]{1,2}[\-\s]?\d+(?:-\d{1,2}(?![\d.]))?(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]{0,2}[\-\s]?)?\d+(?:-\d{1,2}(?![\d.]))?)?/) || t.match(/#\s*[A-Za-z]?[\-\s]?\d+(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]?[\-\s]?)?\d+)?/);
     if (m) return m[0].replace(/\s+/g, '');
     const first = t.split('\n').map((s) => s.trim()).filter(Boolean)[0];
     return first || '(배출구 미확인)';
+  }
+
+  // 한 칸에 쉼표로 나열한 배출구 번호 모두: 앞 번호의 글자(#A)를 뒤 번호(「, 11201~04」)에도
+  function stackCodes(text) {
+    const t = String(text || '').replace(/\s*([~∼～〜])\s*/g, '$1'); const out = [];
+    const re = /#\s*[A-Za-z]{1,2}-?\d+(?:-\d{1,2}(?![\d.]))?(?:[~∼～〜]#?\s*[A-Za-z]{0,2}-?\d+)?/g; let m;
+    while ((m = re.exec(t))) out.push(m[0].replace(/\s+/g, ''));
+    return out;
+  }
+  // 배출구 칸의 「(TMS : NOx)」「TMS(SOx, NOx)」: TMS로 재는 물질을 적어 둔 경우 그 물질만
+  const TMS_NAMED = [['nox', /NO\s*[xX2]|질소\s*산화물/], ['so2', /SO\s*[xX2]|황\s*산화물/], ['dust', /먼지|TSP|PM(?!\s*2)|분진|dust/i], ['hcl', /HCl|염화\s*수소/], ['hf', /HF|불화\s*수소|불소/], ['nh3', /NH\s*3|암모니아/], ['co', /(?<![A-Za-z])CO(?![A-Za-z2])|일산화\s*탄소/]];
+  function tmsNamed(text) {
+    const m = String(text || '').match(/TMS\s*[:：(（]?\s*([^)）#\n]{1,40})/i); if (!m) return null;
+    const ids = TMS_NAMED.filter(([, re]) => re.test(m[1])).map(([id]) => id);
+    return ids.length ? ids : null;
   }
 
   // 표 목록(+전체 텍스트) → 허가서 객체
@@ -2489,7 +2517,9 @@ const renderScene = (themeId, time, scope, opts) => {
     // 숫자 기준이 거의 없는 표(운전조건·측정기기 설치 표: 값이 「수위」·「온도」)는 허가배출기준 표가 아님
     const LIMV = /^\s*[<≤]?\s*\d[\d,]*(?:\.\d+)?\s*(?:\(\s*\d+(?:\.\d+)?\s*%?\s*\))?\s*$|^\s*(?:-|－|해당\s*없음)\s*$/;
     const numericOk = (t) => { if (t.ocr || !t.rows.length) return true; const vi = t.valueCols.map((v, i) => v.role === 'value' ? i : -1).filter((i) => i >= 0);
-      return t.rows.filter((r) => vi.some((i) => LIMV.test(String(r.values[i] || '')) && /\d/.test(String(r.values[i] || '')))).length >= Math.max(1, t.rows.length * 0.3); };
+      // 「-」(기준 없음, 우려항목) 줄도 기준표 줄로 셈 — 숫자 기준은 한 줄 이상 있어야 함 (먼지 30 + 「-」 세 줄씩인 쪽)
+      const isNum = (r) => vi.some((i) => LIMV.test(String(r.values[i] || '')) && /\d/.test(String(r.values[i] || '')));
+      return t.rows.some(isNum) && t.rows.filter((r) => vi.some((i) => LIMV.test(String(r.values[i] || '')))).length >= Math.max(1, t.rows.length * 0.3); };
     const limitTables = tables.filter((t) => t.kind === 'limit' && t.valueCols.length && numericOk(t));
     const freqTables = tables.filter((t) => t.kind === 'freq');
     const stacks = [];
@@ -2518,11 +2548,12 @@ const renderScene = (themeId, time, scope, opts) => {
         let st = stacks.find((s) => s.code === code && s.code !== '(배출구 미확인)') || stacks.find((s) => s.code === code && s.pages && s.pages.includes(t.page));
         if (!st) { st = { code, stackText: sText.replace(/\s+/g, ' ').trim(), control: (r.control || '').replace(/\s+/g, ' ').trim(), items: [], pages: [] }; stacks.push(st); }
         if (/TMS/i.test(sText) && !/TMS\s*[:：]?\s*(?:미|없|해당\s*없)/i.test(sText)) st.tmsMark = true;   // 배출구 칸 「TMS 번호 : 3」
+        { const nmd = tmsNamed(sText); if (nmd) st.tmsOnly = nmd; }   // 「(TMS : NOx)」
         if (t.stackTms && /\(\s*#?\s*[A-Za-z]{0,2}\s*-?\s*0*[1-9]\d*\s*\)/.test(sText)) st.tmsMark = true;   // 「(A00)」은 TMS 없음   // 머리글 「배출구(TMS)」 + 칸에 TMS 번호 「(#5)」「(A04)」
         if (!st.pages.includes(t.page)) st.pages.push(t.page);
         if (!st.control && r.control) st.control = r.control.replace(/\s+/g, ' ').trim();
         const vals = t.valueCols.map((vc, i) => ({ vc, v: r.values[i] })).filter((x) => x.vc.role === 'value').map((x) => x.v);
-        const limits = periods.map((p, i) => vals[i] || '');
+        const limits = periods.map((p, i) => String(vals[i] || '').replace(/주\s*\d{1,2}\)|[①-⑳]/g, '').trim());   // 각주 「34.3(4)주3)」「⑥63」
         const hit = hit0;
         const reasons = [];
         if (t.ocr) {
@@ -2537,8 +2568,9 @@ const renderScene = (themeId, time, scope, opts) => {
           limits.forEach((v) => { const m = String(v || '').match(/\((\d+(?:\.\d+)?)\)/); if (m && ![4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21].includes(+m[1]) && !reasons.includes('산소농도 ( ) 값 확인')) reasons.push('산소농도 ( ) 값 확인'); });
         }
         st.items.push({
-          name: (t.ocr ? restoreOcrName(r.name, hit) : cleanDisplayName(r.name)).replace(/^\s*주\s*\d+\)\s*/, '').replace(/\s*\*+\s*$/, ''), rawName: r.name,
-          unit: (r.unit || '').replace(/^3\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*S?\s*m$/i, '$1/Sm3').replace('S㎥', 'Sm³').replace('㎎', 'mg').replace('㎥', 'm³'),
+          // 각주 번호 「주3)」「1)아세트알데히드」「아세트알데히드1)」「THC3)」는 뺌
+          name: (t.ocr ? restoreOcrName(r.name, hit) : cleanDisplayName(r.name)).replace(/^\s*주\s*\d+\)\s*/, '').replace(/^\s*\d{1,2}\)\s*(?=[가-힣A-Za-z])/, '').replace(/(?<=[가-힣A-Za-z])\s*\d{1,2}\)\s*$/, (m, o, str) => (str.match(/\(/g) || []).length < (str.match(/\)/g) || []).length ? '' : m).replace(/\s*\*+\s*$/, ''), rawName: r.name,
+          unit: (r.unit || '').replace(/^3\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*S?\s*m$/i, '$1/Sm3').replace(/^\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*(S?)\s*m\s*$/i, '$1/$2m3')   /* 위첨자 3이 빠진 「mg/Sm」 */.replace('S㎥', 'Sm³').replace('㎎', 'mg').replace('㎥', 'm³'),
           tmsNote: /TMS|연속\s*측정/i.test(String(r.note || '')),
           limits, note: r.note, masterId: hit ? hit.id : null, matched: !!hit, page: t.page, ocr: !!t.ocr,
           needsCheck: reasons.length > 0, checkReason: reasons.join(', '),
@@ -2548,7 +2580,8 @@ const renderScene = (themeId, time, scope, opts) => {
     // 자가측정 표: 측정주기·비고에서 TMS(연속측정) 항목 파악. 한 칸에 여러 물질이 쉼표로 묶인 경우도 처리.
     const TMS_RE = /TMS|연속\s*측정|굴뚝\s*자동\s*측정|자동측정기기|원격감시/;
     // 배출구 묶음(#A2～3)과 낱개(#A2·#A3)를 서로 찾게
-    const expand = (c) => { const m = String(c).match(/^#([A-Za-z]*-?)(\d+)[~∼～〜]#?[A-Za-z]*-?(\d+)$/); if (!m) return [String(c).replace(/-/g, '')]; const out = []; for (let n = +m[2]; n <= +m[3] && out.length < 60; n++) out.push('#' + m[1].replace(/-/g, '') + n); return out; };
+    // 「#A11101~07」처럼 끝 번호를 줄여 쓴 묶음: 앞 번호의 앞자리를 붙여 #A11107로
+    const expand = (c) => { const m = String(c).match(/^#([A-Za-z]*-?)(\d+)[~∼～〜]#?[A-Za-z]*-?(\d+)$/); if (!m) return [String(c).replace(/-/g, '')]; let e = m[3]; if (e.length < m[2].length) e = m[2].slice(0, m[2].length - e.length) + e; const out = []; for (let n = +m[2]; n <= +e && out.length < 60; n++) out.push('#' + m[1].replace(/-/g, '') + n); return out; };
     const stacksOf = (code) => { const want = expand(code); return stacks.filter((s) => s.code === code || expand(s.code).some((c) => want.includes(c))); };
     const TMS_ITEM0 = /^(dust|so2|nox|hcl|hf|f|nh3|co)$/;
     // 측정기기 목록표(「0∼500ppm / 굴뚝부착형 / 연속측정 / 위탁관리」)는 자가측정 표가 아님
@@ -2557,14 +2590,14 @@ const renderScene = (themeId, time, scope, opts) => {
       if (t.rows.filter((r) => r.values.some((v) => EQUIP_RE.test(String(v || '')))).length >= Math.max(1, t.rows.length * 0.3)) continue;
       let lastStack = '';
       const rows = t.rows.map((r) => { const sText = r.stack && r.stack.trim() ? r.stack : lastStack; if (r.stack && r.stack.trim()) lastStack = r.stack;
-        const info = [...r.values, r.note || ''].join(' '); return { r, code: stackCode(sText), isTms: TMS_RE.test(info.replace(/\s+/g, ' ')), empty: !r.values.some((v) => String(v || '').trim()) && !/분기|반기|매월|월\s*\d|연\s*\d|\d\s*회|자가\s*측정/.test(String(r.name || '')) }; });
+        const info = [...r.values, r.note || ''].join(' '); return { r, code: stackCode(sText), codes: stackCodes(sText), isTms: TMS_RE.test(info.replace(/\s+/g, ' ')), empty: !r.values.some((v) => String(v || '').trim()) && !/분기|반기|매월|월\s*\d|연\s*\d|\d\s*회|자가\s*측정/.test(String(r.name || '')) }; });
       // 세로로 합친 「연속측정」 칸: 글자는 가운데 한 줄에만 → 같은 배출구에서 붙어 있는 빈 줄도 TMS (TMS로 재는 물질만)
       // 위아래 모두 빈 줄일 때만 (두 줄짜리는 위 줄 주기 글자가 빠진 것과 구별 안 됨)
       const same = (i, j) => j >= 0 && j < rows.length && rows[j].code === rows[i].code && rows[j].empty;
       for (let i = 0; i < rows.length; i++) { if (!rows[i].isTms || !same(i, i - 1) || !same(i, i + 1)) continue;
         for (const d of [-1, 1]) for (let j = i + d; same(i, j); j += d) rows[j].inherit = true; }
       for (const x of rows) {
-        const sts = stacksOf(x.code); if (!sts.length) continue;
+        const sts = [...new Set((x.codes.length > 1 ? x.codes : [x.code]).flatMap(stacksOf))]; if (!sts.length) continue;   // 한 칸에 「#A10101, #A11201~04, …」 여러 배출구
         const names = String(x.r.name).split(/[,，、\n]+/).map((y) => y.trim()).filter(Boolean);
         for (const st of sts) for (const nm of names) {
           const hit = matchMaster(nm, master);
@@ -2581,7 +2614,7 @@ const renderScene = (themeId, time, scope, opts) => {
     // 물질마다 TMS가 적혀 있으면(자가측정 표·비고 칸) 그것만 따르고, 배출구 칸 표시는 그런 게 없을 때만
     for (const st of stacks) for (const it of st.items) if (it.tmsNote) { if (!it.tms) it.tmsSrc = 'note'; it.tms = true; st.tms = true; st.tmsExplicit = true; }
     for (const st of stacks) for (const it of st.items) {
-      if (!it.tms && !st.tmsExplicit && st.tmsMark && TMS_ITEM.test(it.masterId || '')) { it.tms = true; st.tms = true; it.tmsSrc = 'mark'; }
+      if (!it.tms && !st.tmsExplicit && st.tmsMark && TMS_ITEM.test(it.masterId || '') && (!st.tmsOnly || st.tmsOnly.includes(it.masterId === 'f' ? 'hf' : it.masterId))) { it.tms = true; st.tms = true; it.tmsSrc = 'mark'; }
       delete it.tmsNote;
     }
     // 기준이 두 가지(「1안 15(12) / 2안 10(12)」): 직접 고르게
@@ -2597,7 +2630,7 @@ const renderScene = (themeId, time, scope, opts) => {
       // 남긴 줄에 단위가 비었으면 겹친 줄(다른 쪽 같은 표)의 단위로
       for (const it of st.items) { const b = best.get(key(it)); if (b !== it && !String(b.unit || '').trim() && String(it.unit || '').trim()) b.unit = it.unit; }
       st.items = st.items.filter((it) => best.get(key(it)) === it);
-      delete st.tmsMark; delete st.tmsExplicit;
+      delete st.tmsMark; delete st.tmsExplicit; delete st.tmsOnly;
     }
     const selfPagesRead = [...new Set(freqTables.map((x) => x.page))];
     return { ...info, periods, stacks, skipped, pageCount, selfPagesRead, parsedAt: new Date().toISOString() };
@@ -2795,7 +2828,7 @@ const renderScene = (themeId, time, scope, opts) => {
       const items = (report.items || []).filter((it) => (it.pageId || groups[0].id) === pg.id)
         .slice().sort((a, b) => orderOf(a) - orderOf(b) || a.name.localeCompare(b.name, 'ko'));
       for (let i = 0; i < Math.max(1, Math.ceil(items.length / ROWS_PER_PAGE)); i++) {
-        pages.push({ group: pg, groupIndex: gi, items: items.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE) });
+        pages.push({ group: pg, groupIndex: gi, items: items.slice(i * ROWS_PER_PAGE, (i + 1) * ROWS_PER_PAGE).map((it) => { const mt = methodForDate(it.method, pg.sampleDate); return mt === it.method ? it : { ...it, method: mt }; }) });   // 채취일 기준 공정시험기준 판
       }
     });
     pages.forEach((p, i) => { p.no = i + 1; p.total = pages.length; });
@@ -3438,7 +3471,7 @@ const renderScene = (themeId, time, scope, opts) => {
 
   return {
     DEFAULT_MASTER, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
-    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, METHOD_REVISIONS, METHOD_REVISION_HISTORY, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
+    parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, METHOD_PREV_DATE, METHOD_REVISIONS, METHOD_REVISION_HISTORY, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
 });
@@ -3749,6 +3782,15 @@ async function ocrCells(w, canvas, rul){
       } else {
         // 흰 바탕: 칸 기준값으로 흑백 정리 (괘선 찌꺼기 제거)
         const id2=cx.getImageData(0,0,ow,oh), d2=id2.data; const t2=Math.min(250, thr+18); for(let i=0;i<d2.length;i+=4){ const v=(d2[i]*299+d2[i+1]*587+d2[i+2]*114)/1000; const o=v<t2? Math.max(0, (v-(thr-40))*2) : 255; d2[i]=d2[i+1]=d2[i+2]=v<t2? Math.min(255,o) : 255; } cx.putImageData(id2,0,0);
+      }
+      // 한 줄 칸 맨 앞의 작은 위첨자 표시(「⑥63」의 ⑥, 각주 번호)는 지움: 숫자로 읽혀 「963」이 됨
+      //   왼쪽부터 세로줄마다 잉크 아래 끝을 보고, 아래 끝이 글자 줄 중간보다 위인 줄이 이어지는 앞부분 = 위첨자 (붙어 있어도 됨)
+      if(rows.length===1 && iw>0){
+        const colB=(x)=>{ let b0=-1; for(let y=top;y<=bot;y++) if(g[y*cw+x]<thr) b0=y; return b0; };
+        const mid=top+ih*0.6; let x=minx, e=-1;
+        while(x<=maxx){ const b0=colB(x); if(b0<0){ if(e>=0) break; x++; continue; } if(b0<mid){ e=x; x++; } else break; }
+        let full=0; for(let xx=Math.max(x,e+1); xx<=maxx; xx++){ const b0=colB(xx); if(b0>=top+ih*0.85) full++; }
+        if(e>=minx+1 && (e-minx+1) < iw*0.35 && full>=3){ cx.fillStyle='#fff'; cx.fillRect(pad+(minx-1)*sc, 0, (e-minx+2)*sc, oh); }
       }
       let { data } = await w.recognize(cv);
       if(!String(data.text||'').trim()){ for(const psm of ['7','10']){ await w.setParameters({ tessedit_pageseg_mode: psm }); const rr=await w.recognize(cv); if(String(rr.data.text||'').trim()){ data=rr.data; break; } } await w.setParameters({ tessedit_pageseg_mode: '6' }); }
