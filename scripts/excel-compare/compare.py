@@ -82,7 +82,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
             if n: cmp(tag, '노즐 순위표', f'{r}행 예상시간(분)', nz[f'Q{r}'].value, n['time'])
         used = byNum.get(float(nz['K39'].value)) if isinstance(nz['K39'].value, (int, float)) else None
         if used: cmp(tag, '노즐 순위표', '사용 노즐 유량(SL/min)', nz['O46'].value, used['qsl'])
-        cmp(tag, '노즐 순위표', '식 3 계산 노즐 직경(mm)', nz['K36'].value, F['nozzleEq3'])
+        cmp(tag, '노즐 순위표', '식 3 계산 노즐 직경(mm)', nz['H34'].value, F['nozzleEq3'])
     # ── 측정위치
     ps = [s for s in wv.sheetnames if '시료측정위치' in s][0]; pv = wv[ps]; dref = nm['D'].replace('$', '').split('!')[1]; dr = int(re.sub(r'\D', '', dref))
     pts = D['points']

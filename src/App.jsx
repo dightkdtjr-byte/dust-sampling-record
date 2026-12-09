@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
-import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
+import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures } from './xlsxEquations.js';
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
 import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames } from './xlsxRecordHeader.js';
@@ -8926,10 +8926,13 @@ export default function App() {
         // ES 01301.1f 식 3으로 계산한 노즐 직경(mm): 목표 채취량(SL)을 가스미터 조건의 흡입량 Vr(m³)로 바꿔 넣는다. 채취시간은 A39
         const eq3Tm = '(AVERAGE($D$15,$F$15)+273)'; const eq3Pm = '($B$8+$F$8/13.6)';
         const eq3Vr = `(${targetVolume}/1000*${eq3Tm}/273*760/${eq3Pm})`;
-        addUpdate('노즐산정', 'F36', '식 3 계산 노즐 직경 (mm) :', 'F38');
-        ['G36', 'H36', 'I36', 'J36'].forEach((ref) => addUpdate('노즐산정', ref, '', 'F38'));
-        nozzleMerges.push('F36:J36');
-        addUpdate('노즐산정', 'K36', { formula: `IFERROR(SQRT(${NOZZLE_EQ3_CONSTANT}*${eq3Vr}*${eq3Pm}/(${eq3Tm}*$C$10*$A$39*(1-$C$15/100))*SQRT($I$8*($G$15+273)/(($B$8+$I$15/13.6)*$J$15))),"")` }, 'C39');
+        // 자리: 노즐 표 위(배출가스 밀도 줄의 오른쪽)에 '이름 / 값' 두 줄짜리 작은 표로 따로 둔다.
+        // 노즐 표 제목 줄에 붙여 두면 표의 굵은 바깥 테두리가 들쭉날쭉해진다
+        addUpdate('노즐산정', 'H33', '식 3 계산 노즐 직경 (mm)', 'A33');
+        ['I33', 'J33', 'K33'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A33'));
+        ['I34', 'J34', 'K34'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A34'));
+        nozzleMerges.push('H33:K33', 'H34:K34');
+        addUpdate('노즐산정', 'H34', { formula: `IFERROR(SQRT(${NOZZLE_EQ3_CONSTANT}*${eq3Vr}*${eq3Pm}/(${eq3Tm}*$C$10*$A$39*(1-$C$15/100))*SQRT($I$8*($G$15+273)/(($B$8+$I$15/13.6)*$J$15))),"")` }, 'A34');
         for (let row = 51; row <= 58; row++) addUpdate('노즐산정', `Q${row}`, { formula: `IFERROR(CEILING(${targetVolume}/(${nozzleStdFlow(`O${row}`)}),1),"")` });
       }
       for (let i = 0; i < 5; i++) {
@@ -9787,7 +9790,7 @@ export default function App() {
                 { range: `F39:F${38 + layout.nozzleRows}`, fill: exportPalette.soft }, { range: `J39:J${38 + layout.nozzleRows}`, fill: exportPalette.soft },
               ],
               // 밀도는 모두 소수 셋째 자리, 샘플러 ΔH@·Yd는 넷째 자리
-              numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'O39:P43', code: '0.0000' },
+              numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'H34', code: '0.00' }, { range: 'O39:P43', code: '0.0000' },
                 // 같은 값은 어느 시트에서나 같은 자리수로: 기압(B8)·스택온도 평균(G15)은 소수 첫째 자리,
                 // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1f 5.2.4 '0.1 mmH2O의 단위까지 구한다')
                 { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: `H15:I${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }],
@@ -9795,6 +9798,8 @@ export default function App() {
             [recordSheet]: {
               // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
               multiPage: true, printTitleRows: [layout.meterStartRow - 2, layout.meterStartRow - 1],
+              // 그림 이름 줄(E14:G14)은 표 머리말이 아니다: 그 아래 E·F·G열을 같은 너비로 만들지 않는다 (r1 | r4 칸이 반반이 되게 E+F = G 유지)
+              equalSkipRows: [14],
               // 측정 표: 시간·진공은 정수, 온도는 모두 소수 첫째 자리 (측정 행과 평균 행을 같게)
               // 표 아래 Vmstd 두 칸은 위·아래 선만 있었다 → 네 변 모두 가는 선
               boxes: [`E${meterLast + 4}:G${meterLast + 4}`],
@@ -9871,7 +9876,10 @@ export default function App() {
             const picSvg = buildTraverseSvg(spPic.rect
               ? { kind: 'rect', n: Math.max(1, spPic.perRadius), lines: Math.max(1, spPic.lines || 1), depth: toNumber(sourceData.stackDiameter), side: spPic.side }
               : { kind: spPic.isCenterOnly ? 'center' : (sourceData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: spPic.perRadius });
-            await swapEquationPictures(zip, sheetPathMap.get(recordSheet), { '*': await svgToWidePngBase64(picSvg, fitted.aspect) });
+            const swapped = await swapEquationPictures(zip, sheetPathMap.get(recordSheet), { '*': await svgToWidePngBase64(picSvg, fitted.aspect) });
+            // 이 측정의 그림을 넣었으니 연결 그림(열 때마다 원본 칸을 다시 찍는 방식)은 끊어 고정 그림으로 둔다:
+            // 틀이 칸 모서리에 붙어 있어 항상 칸 가운데에 오고, 엑셀 화면 배율에 따라 찌그러지지 않는다
+            if (swapped) await unlinkCameraPictures(zip, sheetPathMap.get(recordSheet));
           }
         }
       } catch (error) { console.error('측정점 그림 맞추기 실패:', error); }
