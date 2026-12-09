@@ -825,7 +825,7 @@ function infoPanel() {
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 판</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
-          ${fld('tester', 'text', 'placeholder="예: 홍 길 동"')}${fld('manager', 'text', 'placeholder="예: 홍 길 동"')}
+          ${fld('tester', 'text', 'placeholder="예: 이상석"')}${fld('manager', 'text', 'placeholder="예: 이상석"')}
         </div>
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
         ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
@@ -1063,7 +1063,11 @@ async function buildFile(name) {
 }
 // 기본정보를 기록부 칸에 넣는다. 직접 입력하는 칸만 쓰고, 다른 칸을 따라가는 수식 칸은 그대로 둔다 (물질 시트는 첫 시트를 따라감)
 const serial = iso => { const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : null; };
-const SIGN = v => { const t = String(v).trim(); return /\(\s*인\s*\)$/.test(t) ? t : t + ' (인)'; };   // 서명란 꼴: "이름 (인)"
+const SIGN = v => {   // 서명란 꼴: "이 상 석 (인)" — 한글 이름은 붙여 써도 한 칸씩 띄움
+  let n = String(v).trim().replace(/\s*\(\s*인\s*\)$/, '').trim(); const c = n.replace(/\s+/g, '');
+  if (/^[가-힣]{2,5}$/.test(c)) n = [...c].join(' ');
+  return n + ' (인)';
+};
 function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
   const map = INFO[name], out = {}; if (!map) return out;
   const put = (sh, cell, v, text) => (out[sh] = out[sh] || []).push([cell, v, !!text]);

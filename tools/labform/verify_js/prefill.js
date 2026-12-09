@@ -52,7 +52,7 @@ const PDF_HTML = `<!doctype html><meta charset="utf-8"><style>body{font-size:11p
   await page.click('#pmForget'); await page.click('#btnInfoClear');
   out.E.forgot = await page.evaluate(() => !localStorage.getItem('labform-permit-v1') && !document.querySelector('#pmStack'));
   // A. 손으로 넣기
-  const A = { client: '0123', site: '다라마(주)', stack: '0330', sample: '2026-12-01', hour: '9', analysis: '2026-12-02', tester: '김 시 험', manager: '박 책 임 (인)' };
+  const A = { client: '0123', site: '다라마(주)', stack: '0330', sample: '2026-12-01', hour: '9', analysis: '2026-12-02', tester: '김시험', manager: '박 책 임 (인)' };
   for (const [k, v] of Object.entries(A)) await page.fill(`#infoPanel [data-i="${k}"]`, v);
   const cs2 = await page.evaluate(() => DATA.find(r => r.item === '이황화탄소').file);
   await go(cs2); await page.waitForSelector('[data-b="permit"]');

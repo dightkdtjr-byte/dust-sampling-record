@@ -111,7 +111,8 @@ def check(tag, d, names, info, expect_files):
                 chk(f'{tag} {f} {sh} 분석일자', wl[an['cell']].value == D(info['analysis']), f"{wl[an['cell']].value}"); t.add(an['cell'])
             for gk in ('tester', 'manager'):
                 if info.get(gk, '').strip() and gk in c:
-                    nm = info[gk].strip(); exp = nm if re.search(r'\(\s*인\s*\)$', nm) else nm + ' (인)'
+                    nm = re.sub(r'\s*\(\s*인\s*\)$', '', info[gk].strip()).strip(); cc = re.sub(r'\s+', '', nm)
+                    exp = (' '.join(cc) if re.fullmatch(r'[가-힣]{2,5}', cc) else nm) + ' (인)'
                     chk(f'{tag} {f} {sh} 서명 {gk}(계산값)', str(wl[c[gk]['cell']].value) == exp, repr(wl[c[gk]['cell']].value))
                     if not c[gk]['formula']:
                         t.add(c[gk]['cell'])
