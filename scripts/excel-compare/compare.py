@@ -112,7 +112,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
         rv = wv['기록지']; ac = find('기록지', r'^=MAX\(B17:B'); ar = ac.row; A = F['meterAvg']; Pa = rv['J8'].value
         for name, col, a in [('채취시간', 'B', A['minutes']), ('진공게이지압 평균', 'C', A['vacuum']), ('배출가스 온도 평균', 'D', A['ts']), ('동압 평균', 'E', A['dp']), ('오리피스압 평균', 'F', A['orifice']),
                              ('가스미터 채취량(m3)', 'G', A['volumeM3']), ('가스미터 온도 평균', 'H', A['tm']), ('임핀저 출구온도 평균', 'K', A['impingerTemp'])]:
-            cmp(tag, '기록지 평균', name, rv[f'{col}{ar}'].value, a)
+            cmp(tag, '기록지 평균', name, rv[f'{col}{ar if col in "BG" else ar + 1}'].value, a)  # 합계 줄(시간·채취량) / 평균 줄
         cmp(tag, '기록지 평균', '본 측정 정압(절대)', Pa + rv['M10'].value, A['spAbs']); cmp(tag, '기록지 평균', '표준 채취량(Sm3)', rv[f'G{ar+4}'].value, A['vmStdM3'])
         final_cell(tag, '최종값', '등속흡입계수(기록지 C13)', ('기록지', 'C13'), R['isokineticRaw'], S['isokinetic'])
         final_cell(tag, '최종값', '수분량(기록지 J9)', ('기록지', 'J9'), R['xwReport'], S['moisturePost'])
