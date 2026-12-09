@@ -12625,7 +12625,7 @@ export default function App() {
                 <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
             </div>
             <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 md:flex-row md:items-center">
-              <label htmlFor="methodRev" className="shrink-0 text-xs font-bold text-slate-600">적용 공정시험기준</label>
+              <label htmlFor="methodRev" className="shrink-0 text-xs font-bold text-slate-600">채취법 (먼지)</label>
               <select id="methodRev" name="methodRev" value={formData.methodRev || ''} onChange={handleChange} className="h-9 rounded border border-slate-300 bg-white px-2 text-sm md:w-72">
                 <option value="">측정일 기준 자동 → {METHOD_REVISIONS.find((rev) => rev.id === methodRev)?.label}</option>
                 {METHOD_REVISIONS.map((rev) => <option key={rev.id} value={rev.id}>{rev.label}</option>)}
