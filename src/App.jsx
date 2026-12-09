@@ -8958,7 +8958,7 @@ export default function App() {
         const eq3Vr = `(${targetVolume}/1000*${eq3Tm}/273*760/${eq3Pm})`;
         // 자리: 노즐 표 위(배출가스 밀도 줄의 오른쪽)에 '이름 / 값' 두 줄짜리 작은 표로 따로 둔다.
         // 노즐 표 제목 줄에 붙여 두면 표의 굵은 바깥 테두리가 들쭉날쭉해진다
-        addUpdate('노즐산정', 'H33', '식 3 계산 노즐 직경 (mm)', 'A33');
+        addUpdate('노즐산정', 'H33', { font: { sz: 9, b: true }, runs: [{ t: '흡입노즐 직경 Dn (mm) · ES 01301.1f 5.2.7.1 식 3' }] }, 'A33');
         ['I33', 'J33', 'K33'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A33'));
         ['I34', 'J34', 'K34'].forEach((ref) => addUpdate('노즐산정', ref, '', 'A34'));
         nozzleMerges.push('H33:K33', 'H34:K34');
@@ -13607,7 +13607,7 @@ export default function App() {
                  if (!eq3) return null;
                  return (
                    <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                     <span className="font-bold text-slate-800">공정시험기준 식 3 계산 직경: {eq3.dn.toFixed(2)} mm</span>
+                     <span className="font-bold text-slate-800">흡입노즐 직경 Dn (ES 01301.1f 5.2.7.1 식 3): {eq3.dn.toFixed(2)} mm</span>
                      <span className="ml-2">(목표 {eq3.targetSL} SL · {eq3.minutes}분 기준{eq3.nearest ? `, 가장 가까운 보유 노즐 No.${eq3.nearest.num} · ${parseFloat(eq3.nearest.d).toFixed(2)} mm` : ''})</span>
                      <div className="mt-0.5 text-[11px] text-slate-500">참고용 근거 값입니다. 노즐 추천은 위의 ΔH 목표 기준 그대로입니다 (ES 01301.1f 5.2.7.1: 가장 근접하거나 한 단계 높은 것, 또는 시험자 판단).</div>
                    </div>
