@@ -16,6 +16,7 @@ export const RECORD_HEADER_MOVES = {
 };
 
 const targetOf = (move) => (typeof move === 'string' ? move : move.to);
+const targetOf2 = targetOf;
 const colNumber = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
 const splitRef = (ref) => { const m = /^([A-Z]+)(\d+)$/.exec(ref); return { col: m[1], row: Number(m[2]) }; };
 const cellPattern = (ref) => new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)`);
@@ -101,3 +102,34 @@ export const moveSheetCells = (xml, moves) => {
   });
   return out;
 };
+
+// 옮긴 칸에 달린 메모(빨간 삼각형)도 새 자리로 옮긴다: 메모 목록(comments)의 칸 주소와, 메모 상자(VML)의 행·열 번호
+export async function moveSheetComments(zip, sheetPath, moves) {
+  const relsFile = zip.file(sheetPath.replace(/([^/]+)$/, '_rels/$1.rels'));
+  if (!relsFile) return 0;
+  const rels = await relsFile.async('string');
+  const targetOf = (type) => (new RegExp(`Type="[^"]*/relationships/${type}"[^>]*Target="([^"]+)"`).exec(rels) || new RegExp(`Target="([^"]+)"[^>]*Type="[^"]*/relationships/${type}"`).exec(rels) || [])[1];
+  const pathOf = (target) => (target ? `xl/${target.replace(/^(\.\.\/)+/, '').replace(/^\/?xl\//, '')}` : '');
+  const map = new Map(Object.entries(moves).map(([from, move]) => [from, targetOf2(move)]));
+  let count = 0;
+  const commentsFile = zip.file(pathOf(targetOf('comments')));
+  if (commentsFile) {
+    const xml = await commentsFile.async('string');
+    const next = xml.replace(/(<comment\b[^>]*\bref=")([A-Z]+\d+)(")/g, (whole, a, ref, b) => { if (!map.has(ref)) return whole; count += 1; return `${a}${map.get(ref)}${b}`; });
+    if (next !== xml) zip.file(pathOf(targetOf('comments')), next);
+  }
+  const vmlFile = zip.file(pathOf(targetOf('vmlDrawing')));
+  if (vmlFile && count) {
+    const vml = await vmlFile.async('string');
+    const next = vml.replace(/<x:Row>(\d+)<\/x:Row>(\s*)<x:Column>(\d+)<\/x:Column>/g, (whole, row, gap, col) => {
+      let letters = ''; let n = Number(col) + 1;
+      while (n > 0) { letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters; n = Math.floor((n - 1) / 26); }
+      const to = map.get(`${letters}${Number(row) + 1}`);
+      if (!to) return whole;
+      const t = splitRef(to);
+      return `<x:Row>${t.row - 1}</x:Row>${gap}<x:Column>${colNumber(t.col) - 1}</x:Column>`;
+    });
+    if (next !== vml) zip.file(pathOf(targetOf('vmlDrawing')), next);
+  }
+  return count;
+}
