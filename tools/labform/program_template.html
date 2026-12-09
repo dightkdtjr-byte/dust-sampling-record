@@ -825,7 +825,7 @@ function infoPanel() {
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 판</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
-          ${fld('tester', 'text', 'placeholder="예: 이상석"')}${fld('manager', 'text', 'placeholder="예: 이상석"')}
+          ${fld('tester', 'text', 'placeholder="예: 오설록"')}${fld('manager', 'text', 'placeholder="예: 오설록"')}
         </div>
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
         ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
