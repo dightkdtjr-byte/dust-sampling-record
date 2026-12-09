@@ -1980,9 +1980,14 @@ const renderScene = (themeId, time, scope, opts) => {
     const OPS = pdfjs.OPS;
     let ctm = [1, 0, 0, 1, 0, 0];
     const stack = [];
-    const hs = [], vs = [];
+    const hs = [], vs = [], strikes = [], redTexts = new Set();
+    // 빨간 선은 표 괘선이 아니라 삭제 표시(취소선): 따로 모아 그 밑 글자를 「삭제」로
+    let red = false, sR = false, fR = false;
+    const PAINT_S = new Set([OPS.stroke, OPS.closeStroke]), PAINT_F = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+    const isRed = (c) => { if (!c) return false; let r, g, b; if (typeof c === 'string') { const m = c.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return false; [r, g, b] = [1, 2, 3].map((i) => parseInt(m[i], 16)); } else { r = c[0]; g = c[1]; b = c[2]; } return r >= 180 && g <= 90 && b <= 90; };
     const pushSeg = (p, q) => {
       const y1 = H - p[1], y2 = H - q[1];
+      if (red) { if (Math.abs(y1 - y2) < 0.7 && Math.abs(p[0] - q[0]) > 3) strikes.push({ y: (y1 + y2) / 2, x1: Math.min(p[0], q[0]), x2: Math.max(p[0], q[0]) }); return; }
       if (Math.abs(y1 - y2) < 0.7 && Math.abs(p[0] - q[0]) > 3) {
         if (p[0] <= 0.5 && q[0] >= W - 0.5) return;   // 페이지 전체 폭(클립 사각형) 제외
         if (y1 < 1 || y1 > H - 1) return;
@@ -1995,11 +2000,15 @@ const renderScene = (themeId, time, scope, opts) => {
     };
     for (let i = 0; i < ops.fnArray.length; i++) {
       const fn = ops.fnArray[i], a = ops.argsArray[i];
-      if (fn === OPS.save) stack.push(ctm.slice());
-      else if (fn === OPS.restore) ctm = stack.pop() || ctm;
+      if (fn === OPS.save) stack.push([ctm.slice(), sR, fR]);
+      else if (fn === OPS.restore) { const st = stack.pop(); if (st) { ctm = st[0]; sR = st[1]; fR = st[2]; } }
+      else if (fn === OPS.setStrokeRGBColor) sR = isRed(a && a.length === 1 ? a[0] : a);
+      else if (fn === OPS.setFillRGBColor) fR = isRed(a && a.length === 1 ? a[0] : a);
+      else if (fR && (fn === OPS.showText || fn === OPS.showSpacedText)) { const g = a && a[0]; if (Array.isArray(g)) { const str = g.map((x) => (x && typeof x === 'object' ? x.unicode || '' : '')).join('').replace(/\s+/g, ''); if (str) redTexts.add(str); } }
       else if (fn === OPS.transform) ctm = mul(a, ctm);
       else if (fn === OPS.constructPath) {
         const pops = a[0], args = a[1];
+        red = false; for (let j = i + 1; j < Math.min(ops.fnArray.length, i + 6); j++) { const g = ops.fnArray[j]; if (PAINT_S.has(g)) { red = sR; break; } if (PAINT_F.has(g)) { red = fR; break; } if (g === OPS.endPath || g === OPS.constructPath) break; }
         let k = 0, cur = null, start = null;
         for (const op of pops) {
           if (op === OPS.moveTo) { cur = ap(ctm, args[k], args[k + 1]); start = cur; k += 2; }
@@ -2018,7 +2027,11 @@ const renderScene = (themeId, time, scope, opts) => {
         }
       }
     }
-    return { W, H, items, hs, vs };
+    // 취소선이 가운데를 지나는 배출구 번호: 「#A406204」 → 「(삭제)A406204」 (번호로 잡히지 않게)
+    // 빨간 글자로 쓴 배출구 번호(허가서에서 빨간 취소선 글자 = 삭제)도 같게
+    if (strikes.length || redTexts.size) items.forEach((it) => { if (!/#/.test(it.s)) return; const mid = it.y - it.h * 0.35;
+      if (redTexts.has(it.s.replace(/\s+/g, '')) || strikes.some((k) => Math.abs(k.y - mid) <= it.h * 0.45 && Math.min(k.x2, it.x + it.w) - Math.max(k.x1, it.x) >= Math.max(2, it.w * 0.5))) it.s = it.s.replace(/#\s*/g, '(삭제)'); });
+    return { W, H, items, hs, vs, strikes };
   }
 
   function cluster(values, tol) {
@@ -2495,6 +2508,8 @@ const renderScene = (themeId, time, scope, opts) => {
     const m = t.match(/#\s*[A-Za-z]{1,2}[\-\s]?\d+(?:-\d{1,2}(?![\d.]))?(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]{0,2}[\-\s]?)?\d+(?:-\d{1,2}(?![\d.]))?)?/) || t.match(/#\s*[A-Za-z]?[\-\s]?\d+(?:\s*[~∼～〜]\s*(?:#\s*[A-Za-z]?[\-\s]?)?\d+)?/);
     if (m) {
       let c = m[0].replace(/\s+/g, '');
+      // 「#A0811 01」: 긴 번호가 줄바꿈·빈칸으로 끊김 → 「#A081101」
+      { const sp = t.slice(m.index + m[0].length).match(/^\s+(\d{2})(?![\d.])/); if (sp && /^#[A-Za-z]{1,2}\d{4}$/.test(c)) c += sp[1]; }
       // 「#A1 ~ #A6⁶⁾」: 번호 뒤 위첨자 각주(「6)」)가 붙어 「#A66)」이 됨 → 여는 괄호 없이 닫는 괄호가 바로 오면 끝 숫자는 각주
       if (t[m.index + m[0].length] === ')' && !/\(/.test(t.slice(0, m.index + m[0].length)) && /\d\d$/.test(c)) c = c.slice(0, -1);
       // 「#A405501/2」: 끝자리만 바꾼 두 번째 배출구 → 「#A405501, #A405502」
@@ -2553,12 +2568,22 @@ const renderScene = (themeId, time, scope, opts) => {
       for (const r of t.rows) {
         const hit0 = normName(r.name).length > 40 ? null : (t.ocr ? matchMasterFuzzy(r.name, master) : matchMaster(r.name, master));
         if (!hit0) { const nm0 = cleanDisplayName(r.name); const junk = t.ocr && (!/[가-힣]{2,}/.test(nm0) || !r.values.some((v) => /\d/.test(String(v || '')))); if (!junk) skipped.push({ page: t.page, name: nm0, values: r.values.filter(Boolean).join(' / ') }); if (r.stack && r.stack.trim()) lastStackText = r.stack; continue; }
+        const DEL = (x) => /\(삭제\)/.test(x || '') && !/#/.test(x || '');
+        const curSt = () => stacks.find((s0) => s0.code === stackCode(lastStackText)) || stacks[stacks.length - 1];
+        const dupHere = () => { const c = curSt(); return !!(c && hit0 && c.items.some((it) => it.masterId === hit0.id)); };
+        // 빨간(삭제) 배출구 번호만 있는 칸: 앞 배출구에 이미 있는 물질이면 지운 배출구의 줄 → 버림, 아니면 같은 칸의 살아 있는 배출구 줄
+        if (DEL(r.stack)) { if (!lastStackText || DEL(lastStackText) || dupHere()) { lastStackText = r.stack; continue; } r.stack = ''; }
+        if (!(r.stack && r.stack.trim()) && DEL(lastStackText)) continue;
+        // 번호가 가운데 있는 지운 배출구의 윗줄(번호 칸 빈칸): 뒤이어 나오는 번호가 삭제이고 이 물질이 앞 배출구에 이미 있으면 버림
+        if (!(r.stack && r.stack.trim()) && dupHere()) { const nx = t.rows.slice(t.rows.indexOf(r) + 1).find((x) => x.stack && x.stack.trim()); if (nx && DEL(nx.stack)) continue; }
         const sText = r.stack && r.stack.trim() ? r.stack : lastStackText;
         if (r.stack && r.stack.trim()) lastStackText = r.stack;
         // 운영조건 표(물질 여러 개를 쉼표로 묶고 값이 「수위」·「온도」)는 허가배출기준 표가 아님
         if (/[,，]/.test(r.name) && !r.values.some((v) => /\d/.test(String(v || '')))) continue;
         // 대기환경기준·위해성 표의 줄(값이 「1시간」·「연평균」…)은 허가배출기준이 아님
         if (r.values.some((v) => /^\s*(?:\d+\s*)?(?:시간|연평균|일평균|년평균|월평균)|^\s*(?:미?통과)\s*$/.test(String(v || '')))) continue;
+        // 빨간 취소선으로 지운 배출구(번호가 모두 「(삭제)」): 허가에서 빠진 배출구라 넣지 않음
+        if (/\(삭제\)/.test(sText) && !/#/.test(sText)) continue;
         let code = stackCode(sText);
         // 한 칸에 배출구 여러 개(「#A101201 #A101202 …」「#A7 (ACID) #A19 (ACID)」): 모두 적음 → 「#A7, #A19」
         { const all = [...new Set(stackCodes(sText))]; const pre = (c) => (c.match(/^#[A-Za-z]+/) || [''])[0];
