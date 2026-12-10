@@ -6358,6 +6358,22 @@ export default function App() {
         const flange = parseFloat(newData.flangeLength) || 0; 
         if (!isNaN(total)) newData.stackDiameter = String(Math.max(0, total - flange));
       }
+      // 측정 일자를 적으면, 통합시료채취기록부에서 그 날짜인 일차의 현장기상(대기 온도·대기압, 날씨·습도·풍향·풍속)을 함께 채운다.
+      // 일차마다 값이 다를 수 있으므로 날짜로 찾는다. 직접 적어 둔 값은 건드리지 않는다
+      // (빈칸이거나, 바꾸기 전 날짜의 일차에서 넘어온 값 그대로일 때만 채운다). 사업장명이 서로 다르면 다른 측정 건으로 보고 넘기지 않는다
+      if (name === 'date' && value) {
+        const text = (v) => String(v ?? '').trim();
+        const days = Array.isArray(samplingLogData?.days) ? samplingLogData.days : [];
+        const sameSite = !text(samplingLogData?.company) || !text(prev.company) || normalizeSiteName(samplingLogData.company) === normalizeSiteName(prev.company);
+        const day = sameSite ? days.find((item) => text(item?.date) === value) : null;
+        if (day) {
+          const before = text(prev.date) ? days.find((item) => text(item?.date) === text(prev.date)) : null;
+          [['atmTemp', 'temp'], ['atmPressure', 'pressure'], ['weather', 'weather'], ['weatherHumidity', 'humidity'], ['weatherWindDir', 'windDir'], ['weatherWindSpeed', 'windSpeed']].forEach(([field, key]) => {
+            const current = text(prev[field]);
+            if (text(day[key]) && (current === '' || (before && current === text(before[key])))) newData[field] = text(day[key]);
+          });
+        }
+      }
       return newData;
     });
   };
