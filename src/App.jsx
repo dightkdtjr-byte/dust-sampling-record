@@ -12476,7 +12476,11 @@ export default function App() {
       substance ? `물질 줄: ${substance.species || substance.name}` : '물질 줄: 의뢰한 줄이 없어 시각은 옮기지 않았습니다',
       dayIndex >= 0 ? `${dayIndex + 1}일차의 날짜·현장기상` : '날짜를 적은 일차가 없어 날짜·현장기상은 옮기지 않았습니다',
     ];
-    alert(`통합시료채취기록부의 값을 옮겼습니다.\n${shown.join('\n')}\n\n(${source.join(' / ')})`);
+    // 그 일차의 기온·기압 칸이 통합시료채취기록부에서 비어 있으면 넘어오지 않는다 → 왜 안 넘어왔는지 알려 준다
+    const logDay = dayIndex >= 0 ? log.days[dayIndex] : null;
+    const missing = logDay ? [String(logDay.temp ?? '').trim() ? '' : '기온', String(logDay.pressure ?? '').trim() ? '' : '기압'].filter(Boolean) : [];
+    const missingNote = missing.length ? `\n\n※ 통합시료채취기록부 ${dayIndex + 1}일차의 ${missing.join('·')} 칸이 비어 있어 ${missing.join('·')}은(는) 옮기지 않았습니다. 통합시료채취기록부의 현장기상 표에 그 일차의 값을 적으면 넘어옵니다.` : '';
+    alert(`통합시료채취기록부의 값을 옮겼습니다.\n${shown.join('\n')}\n\n(${source.join(' / ')})${missingNote}`);
   };
 
   const importSheetInfoToSamplingLog = () => {
