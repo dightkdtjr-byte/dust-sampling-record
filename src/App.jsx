@@ -6358,22 +6358,6 @@ export default function App() {
         const flange = parseFloat(newData.flangeLength) || 0; 
         if (!isNaN(total)) newData.stackDiameter = String(Math.max(0, total - flange));
       }
-      // 측정 일자를 적으면, 통합시료채취기록부에서 그 날짜인 일차의 현장기상(대기 온도·대기압, 날씨·습도·풍향·풍속)을 함께 채운다.
-      // 일차마다 값이 다를 수 있으므로 날짜로 찾는다. 직접 적어 둔 값은 건드리지 않는다
-      // (빈칸이거나, 바꾸기 전 날짜의 일차에서 넘어온 값 그대로일 때만 채운다). 사업장명이 서로 다르면 다른 측정 건으로 보고 넘기지 않는다
-      if (name === 'date' && value) {
-        const text = (v) => String(v ?? '').trim();
-        const days = Array.isArray(samplingLogData?.days) ? samplingLogData.days : [];
-        const sameSite = !text(samplingLogData?.company) || !text(prev.company) || normalizeSiteName(samplingLogData.company) === normalizeSiteName(prev.company);
-        const day = sameSite ? days.find((item) => text(item?.date) === value) : null;
-        if (day) {
-          const before = text(prev.date) ? days.find((item) => text(item?.date) === text(prev.date)) : null;
-          [['atmTemp', 'temp'], ['atmPressure', 'pressure'], ['weather', 'weather'], ['weatherHumidity', 'humidity'], ['weatherWindDir', 'windDir'], ['weatherWindSpeed', 'windSpeed']].forEach(([field, key]) => {
-            const current = text(prev[field]);
-            if (text(day[key]) && (current === '' || (before && current === text(before[key])))) newData[field] = text(day[key]);
-          });
-        }
-      }
       return newData;
     });
   };
@@ -12461,6 +12445,28 @@ export default function App() {
     // 샘플러(장비 프리셋)는 프리셋에 있는 것만 (보정계수·오리피스 계수도 함께 바뀐다). 유량 기록부에도 장비 프리셋 칸이 있다
     const sampler = patch.samplerId ? samplers.find((item) => String(item.id) === String(patch.samplerId)) : null;
     if (!sampler) delete patch.samplerId;
+    // 대기 온도·대기압이 지금 적고 있는 통합시료채취기록부에 없으면, 저장해 둔 것에서 찾는다 (날짜별로 다를 수 있으므로 같은 날짜 것만):
+    //  ① 같은 사업장의 저장된 통합시료채취기록부에서 그 날짜의 일차  ② 같은 사업장·배출구·날짜로 저장한 다른 기록부(먼지·금속·수은·PAHs·유량)
+    const siteWeatherFrom = {};
+    {
+      const text = (v) => String(v ?? '').trim();
+      const date = text(patch.date || formData.date);
+      const company = normalizeSiteName(patch.company || formData.company);
+      const location = normalizeSiteName(patch.location || formData.location);
+      const fill = (field, value, from) => { if (!patch[field] && !text(formData[field]) && text(value)) { patch[field] = text(value); siteWeatherFrom[field] = from; } };
+      if (date && company && (!patch.atmTemp || !patch.atmPressure)) {
+        const recent = [...savedData].sort((x, y) => String(y?.savedAt || '').localeCompare(String(x?.savedAt || '')));
+        recent.filter((item) => item?.samplingLog && resolveReportSheetId(item) === 'samplinglog' && normalizeSiteName(item.samplingLog.company) === company).forEach((item) => {
+          const day = (item.samplingLog.days || []).find((d) => text(d?.date) === date);
+          if (day) { fill('atmTemp', day.temp, '저장된 통합시료채취기록부'); fill('atmPressure', day.pressure, '저장된 통합시료채취기록부'); }
+        });
+        recent.filter((item) => LOG_SOURCE_SHEETS.includes(resolveReportSheetId(item)) && text(item?.date) === date && normalizeSiteName(item?.company) === company
+          && (!location || !normalizeSiteName(item?.location) || normalizeSiteName(item.location) === location)).forEach((item) => {
+          const from = `저장된 ${item.sheetTitle || '기록부'}`;
+          fill('atmTemp', item.atmTemp, from); fill('atmPressure', item.atmPressure, from);
+        });
+      }
+    }
     const labels = {
       company: '사업장명', location: '배출구명', date: '측정 일자', samplingStartTime: '채취 시작', samplingEndTime: '채취 종료',
       atmTemp: '대기 온도', atmPressure: '대기압', samplerId: '장비 프리셋(샘플러)',
@@ -12494,8 +12500,10 @@ export default function App() {
     ];
     // 그 일차의 기온·기압 칸이 통합시료채취기록부에서 비어 있으면 넘어오지 않는다 → 왜 안 넘어왔는지 알려 준다
     const logDay = dayIndex >= 0 ? log.days[dayIndex] : null;
-    const missing = logDay ? [String(logDay.temp ?? '').trim() ? '' : '기온', String(logDay.pressure ?? '').trim() ? '' : '기압'].filter(Boolean) : [];
-    const missingNote = missing.length ? `\n\n※ 통합시료채취기록부 ${dayIndex + 1}일차의 ${missing.join('·')} 칸이 비어 있어 ${missing.join('·')}은(는) 옮기지 않았습니다. 통합시료채취기록부의 현장기상 표에 그 일차의 값을 적으면 넘어옵니다.` : '';
+    const missing = [patch.atmTemp || String(formData.atmTemp ?? '').trim() ? '' : '대기 온도', patch.atmPressure || String(formData.atmPressure ?? '').trim() ? '' : '대기압'].filter(Boolean);
+    const foundNote = Object.keys(siteWeatherFrom).length
+      ? `\n\n※ ${[...new Set(Object.values(siteWeatherFrom))].map((from) => `${Object.keys(siteWeatherFrom).filter((field) => siteWeatherFrom[field] === from).map((field) => labels[field]).join('·')}: ${from}`).join(', ')}에서 가져왔습니다 (같은 사업장·같은 날짜).` : '';
+    const missingNote = foundNote + (missing.length ? `\n\n※ ${missing.join('·')}은 옮기지 못했습니다. 통합시료채취기록부${logDay ? ` ${dayIndex + 1}일차` : ''}의 기온·기압 칸이 비어 있고, 같은 사업장·같은 날짜로 저장한 기록부에도 없습니다.` : '');
     alert(`통합시료채취기록부의 값을 옮겼습니다.\n${shown.join('\n')}\n\n(${source.join(' / ')})${missingNote}`);
   };
 
