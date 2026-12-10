@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { execSync } from 'node:child_process'
 
 // 아이콘 캐시 문제: 브라우저와 휴대폰은 아이콘을 주소 기준으로 오래 기억한다.
 // 아이콘 파일 내용으로 만든 값을 주소 뒤에 자동으로 붙여서(?v=…), 아이콘 그림을 바꾸면
@@ -33,8 +34,29 @@ function iconVersion() {
   }
 }
 
+// 버전: 1.0.<빌드 번호>. 빌드 번호는 고친 횟수(커밋 수)라서 고칠 때마다 1씩 올라가고,
+// 같은 소스로 만든 개인용·배포용·모바일이 모두 같은 번호가 된다.
+function appBuildInfo() {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const base = String(pkg.version).split('.').slice(0, 2).join('.')
+  try {
+    const git = (cmd) => execSync(`git ${cmd}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    const count = git('rev-list --count HEAD')
+    const date = new Date(git('log -1 --format=%cI'))
+    const kst = new Date(date.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10)
+    return { version: `${base}.${count}`, date: kst }
+  } catch {
+    return { version: pkg.version, date: '' }
+  }
+}
+const buildInfo = appBuildInfo()
+
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(buildInfo.version),
+    __APP_BUILD_DATE__: JSON.stringify(buildInfo.date),
+  },
   plugins: [react(), tailwindcss(), iconVersion()],
   server: {
     host: '0.0.0.0',
