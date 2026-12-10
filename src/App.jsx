@@ -667,13 +667,15 @@ const buildSamplingLogValuesFromReport = (report) => {
 //  - 그 기록부의 물질 줄(먼지 13행, 금속 25~32행 중 의뢰한 첫 줄, 수은 34행, 벤조(a)피렌 41행)의 일차·채취 시작·종료 시각
 //  - 그 일차의 날짜와 현장기상(대기 온도·대기압, 날씨·습도·풍향·풍속)
 // 물질 줄을 의뢰하지 않았으면(유량 기록부 포함) 기록부의 측정 일자와 같은 날짜의 일차, 없으면 날짜를 적은 첫 일차를 쓴다
-const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '') => {
+// forcedDayIndex: 사용자가 고른 일차(여러 날일 때). 그 일차의 날짜·현장기상을 쓰고, 시각은 물질 줄이 그 일차일 때만 옮긴다
+const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '', forcedDayIndex = null) => {
   const text = (v) => String(v ?? '').trim();
   const rowKeys = (SHEET_TO_LOG_ROWS[sheetId] || []).map(String);
   const rowKey = rowKeys.find((key) => log?.rows?.[key]?.requested) || '';
   const row = rowKey ? log.rows[rowKey] : null;
   const days = Array.isArray(log?.days) ? log.days : [];
-  let dayIndex = row ? Number(row.dayIndex) || 0 : -1;
+  const forced = Number.isInteger(forcedDayIndex) && forcedDayIndex >= 0 && forcedDayIndex < days.length;
+  let dayIndex = forced ? forcedDayIndex : (row ? Number(row.dayIndex) || 0 : -1);
   if (dayIndex < 0 && text(currentDate)) dayIndex = days.findIndex((day) => text(day?.date) === text(currentDate));
   if (dayIndex < 0) dayIndex = days.findIndex((day) => text(day?.date));
   const day = dayIndex >= 0 ? days[dayIndex] : null;
@@ -682,7 +684,7 @@ const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '') => {
   put('company', log?.company);
   put('location', log?.stackName);
   put('samplerId', log?.particleSamplerId);
-  if (row) { put('samplingStartTime', row.start); put('samplingEndTime', row.end); }
+  if (row && (!forced || (Number(row.dayIndex) || 0) === dayIndex)) { put('samplingStartTime', row.start); put('samplingEndTime', row.end); }
   if (day) {
     put('date', day.date);
     put('atmTemp', day.temp);
@@ -3939,6 +3941,8 @@ export default function App() {
     filterId: '', filterInitial: '', filterFinal: '', remarks: ''
   });
   const [formData, setFormData] = useState(createInitialFormData);
+  // '통합기록부 값 가져오기'에서 며칠차를 가져올지 고르는 창 (채취일이 이틀 이상일 때만 뜬다)
+  const [logDayPicker, setLogDayPicker] = useState(null);
   // 이 기록부에 적용하는 공정시험기준 개정본 (고르지 않았으면 측정일로 정한다)
   const methodRev = resolveMethodRev(formData);
 
@@ -12438,10 +12442,23 @@ export default function App() {
   };
 
   // 통합시료채취기록부(다른 창에서 적고 있는 것 포함)에 적어 둔 값을 지금 기록부로 옮긴다
-  const importSamplingLogToSheet = () => {
+  const importSamplingLogToSheet = (pickedDayIndex = null) => {
     const sheetId = selectedSheet || 'dust';
-    const log = sanitizeSamplingLog(samplingLogData);
-    const { patch, rowKey, dayIndex } = buildReportValuesFromSamplingLog(log, sheetId, formData.date);
+    const hasText = (v) => String(v ?? '').trim() !== '';
+    let log = sanitizeSamplingLog(samplingLogData);
+    // 지금 적고 있는 통합시료채취기록부에 날짜를 적은 일차가 없으면, 같은 사업장으로 저장해 둔 통합시료채취기록부(가장 최근 것)를 쓴다
+    if (!log.days.some((day) => hasText(day?.date)) && hasText(formData.company)) {
+      const saved = [...savedData].sort((x, y) => String(y?.savedAt || '').localeCompare(String(x?.savedAt || '')))
+        .find((item) => item?.samplingLog && resolveReportSheetId(item) === 'samplinglog' && normalizeSiteName(item.samplingLog.company) === normalizeSiteName(formData.company)
+          && (item.samplingLog.days || []).some((day) => hasText(day?.date)));
+      if (saved) log = sanitizeSamplingLog(saved.samplingLog);
+    }
+    // 채취일이 이틀 이상이면 며칠차 값을 가져올지 먼저 묻는다 (하루뿐이면 묻지 않고 그 일차)
+    const datedDays = log.days.map((day, index) => ({ ...day, index })).filter((day) => hasText(day.date));
+    const picked = Number.isInteger(pickedDayIndex) ? pickedDayIndex : null;
+    if (picked === null && datedDays.length >= 2) { setLogDayPicker({ days: datedDays }); return; }
+    const forcedDay = picked !== null ? picked : (datedDays.length === 1 ? datedDays[0].index : null);
+    const { patch, rowKey, dayIndex } = buildReportValuesFromSamplingLog(log, sheetId, formData.date, forcedDay);
     // 샘플러(장비 프리셋)는 프리셋에 있는 것만 (보정계수·오리피스 계수도 함께 바뀐다). 유량 기록부에도 장비 프리셋 칸이 있다
     const sampler = patch.samplerId ? samplers.find((item) => String(item.id) === String(patch.samplerId)) : null;
     if (!sampler) delete patch.samplerId;
@@ -12607,7 +12624,26 @@ export default function App() {
             </p>
           </div>
           <div className="mt-3 md:mt-0 md:absolute md:right-4 md:top-4 flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={importSamplingLogToSheet} className="px-3 py-2 text-xs font-bold rounded-lg border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100" title="통합시료채취기록부에 적어 둔 사업장명·배출구명·채취일·시작/종료 시각·대기 온도·대기압·입자 샘플러를 이 기록부로 옮깁니다">
+            {logDayPicker && typeof document !== 'undefined' && createPortal(
+              <div className="fixed inset-0 z-[9999] bg-black/40 p-4 flex items-center justify-center" onClick={() => setLogDayPicker(null)}>
+                <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl text-slate-800" onClick={(e) => e.stopPropagation()}>
+                  <h3 className="text-base font-bold text-slate-900">며칠차 값을 가져올까요?</h3>
+                  <p className="mt-1 text-xs text-slate-500">통합시료채취기록부에 채취일이 여러 날 적혀 있습니다. 이 기록부를 측정한 날을 고르세요.</p>
+                  <div className="mt-3 flex flex-col gap-2">
+                    {logDayPicker.days.map((day) => (
+                      <button key={`pick-log-day-${day.index}`} type="button" onClick={() => { setLogDayPicker(null); importSamplingLogToSheet(day.index); }}
+                        className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-left text-sm hover:bg-orange-100">
+                        <span className="font-bold text-orange-900">{day.index + 1}일차 · {day.date}</span>
+                        <span className="ml-2 text-xs text-slate-600">{[day.weather, String(day.temp ?? '').trim() ? `${day.temp} ℃` : '기온 없음', String(day.pressure ?? '').trim() ? `${day.pressure} mmHg` : '기압 없음'].filter(Boolean).join(' · ')}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-4 text-right"><button type="button" onClick={() => setLogDayPicker(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">취소</button></div>
+                </div>
+              </div>,
+              document.body,
+            )}
+            <button type="button" onClick={() => importSamplingLogToSheet()} className="px-3 py-2 text-xs font-bold rounded-lg border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100" title="통합시료채취기록부에 적어 둔 사업장명·배출구명·채취일·시작/종료 시각·대기 온도·대기압·입자 샘플러를 이 기록부로 옮깁니다">
               통합기록부 값 가져오기
             </button>
             <button
