@@ -3464,6 +3464,9 @@ const formatFlowDisplay = (val) => {
 //   Kf = 7.45×10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) / (Mw × Tg × Pa),  ΔH = Kf × Pv
 //   ΔH@는 0 ℃, 760 mmHg 기준 오리피스미터계수(주 6). 1e에는 이 식이 없었고, 그동안 회사 양식·프로그램이 쓰던
 //   8.001×10⁻⁵는 미국 EPA Method 5 식(ΔH@ 기준 68 °F)을 mm 단위로 옮긴 값이다 (두 값의 비 0.931 ≈ 273/293)
+/* global __APP_VERSION__, __APP_BUILD_DATE__ */
+// 화면에 보이는 버전 표시 (vite.config.js 에서 빌드할 때 넣어 준다)
+const APP_VERSION_LABEL = `버전 ${__APP_VERSION__}${__APP_BUILD_DATE__ ? ` (${__APP_BUILD_DATE__})` : ''}`;
 const orificeKfConstant = (rev) => (rev === '1e' ? 8.001e-5 : 7.45e-5);
 const orificeKfConstantExcel = (rev) => (rev === '1e' ? '8.001*10^-5' : '7.45*10^-5');
 // ── 공정시험기준 개정 이력 ──
@@ -11430,6 +11433,7 @@ export default function App() {
               <div className="sp-panel mx-auto max-w-xl p-8 text-center">
                 <p className="sp-title text-lg">굴뚝 시료채취 기록부</p>
                 <p className="sp-kicker mt-1">회원가입 없이 기본 계정(user)으로 바로 시작합니다.</p>
+                <p className="sp-kicker mt-1" data-app-version>{APP_VERSION_LABEL}</p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
@@ -12661,6 +12665,7 @@ export default function App() {
             <span className="ds-meta-user">{displayUserNameWithFallback}</span>
             <span className={isUserUnlocked ? 'ds-meta-ok' : 'ds-meta-warn'}>{isUserUnlocked ? '로그인됨' : '로그인 필요'}</span>
             <span className="ds-meta-dim">계정 설정은 첫 화면에서</span>
+            <span className="ds-meta-dim" data-app-version>{APP_VERSION_LABEL}</span>
           </p>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <span className="text-[11px] font-bold text-slate-500">장비 프리셋 (노즐/샘플러/피토관)</span>
