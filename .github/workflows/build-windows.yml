@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 버전 번호(커밋 수)를 세려면 전체 이력이 필요
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -47,6 +49,14 @@ jobs:
             Start-Sleep -Seconds (20 * $i)
           }
           if (-not $ok) { exit 1 }
+
+      # exe 파일 속성의 버전도 화면과 같게: 1.0.<커밋 수>
+      - name: Set version from build number
+        shell: pwsh
+        run: |
+          $n = git rev-list --count HEAD
+          npm version "1.0.$n" --no-git-tag-version --allow-same-version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Build distribution exe (no company data)
         run: npm run electron:build

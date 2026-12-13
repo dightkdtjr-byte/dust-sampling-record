@@ -667,13 +667,15 @@ const buildSamplingLogValuesFromReport = (report) => {
 //  - 그 기록부의 물질 줄(먼지 13행, 금속 25~32행 중 의뢰한 첫 줄, 수은 34행, 벤조(a)피렌 41행)의 일차·채취 시작·종료 시각
 //  - 그 일차의 날짜와 현장기상(대기 온도·대기압, 날씨·습도·풍향·풍속)
 // 물질 줄을 의뢰하지 않았으면(유량 기록부 포함) 기록부의 측정 일자와 같은 날짜의 일차, 없으면 날짜를 적은 첫 일차를 쓴다
-const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '') => {
+// forcedDayIndex: 사용자가 고른 일차(여러 날일 때). 그 일차의 날짜·현장기상을 쓰고, 시각은 물질 줄이 그 일차일 때만 옮긴다
+const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '', forcedDayIndex = null) => {
   const text = (v) => String(v ?? '').trim();
   const rowKeys = (SHEET_TO_LOG_ROWS[sheetId] || []).map(String);
   const rowKey = rowKeys.find((key) => log?.rows?.[key]?.requested) || '';
   const row = rowKey ? log.rows[rowKey] : null;
   const days = Array.isArray(log?.days) ? log.days : [];
-  let dayIndex = row ? Number(row.dayIndex) || 0 : -1;
+  const forced = Number.isInteger(forcedDayIndex) && forcedDayIndex >= 0 && forcedDayIndex < days.length;
+  let dayIndex = forced ? forcedDayIndex : (row ? Number(row.dayIndex) || 0 : -1);
   if (dayIndex < 0 && text(currentDate)) dayIndex = days.findIndex((day) => text(day?.date) === text(currentDate));
   if (dayIndex < 0) dayIndex = days.findIndex((day) => text(day?.date));
   const day = dayIndex >= 0 ? days[dayIndex] : null;
@@ -682,7 +684,7 @@ const buildReportValuesFromSamplingLog = (log, sheetId, currentDate = '') => {
   put('company', log?.company);
   put('location', log?.stackName);
   put('samplerId', log?.particleSamplerId);
-  if (row) { put('samplingStartTime', row.start); put('samplingEndTime', row.end); }
+  if (row && (!forced || (Number(row.dayIndex) || 0) === dayIndex)) { put('samplingStartTime', row.start); put('samplingEndTime', row.end); }
   if (day) {
     put('date', day.date);
     put('atmTemp', day.temp);
@@ -3462,6 +3464,43 @@ const formatFlowDisplay = (val) => {
 //   Kf = 7.45×10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) / (Mw × Tg × Pa),  ΔH = Kf × Pv
 //   ΔH@는 0 ℃, 760 mmHg 기준 오리피스미터계수(주 6). 1e에는 이 식이 없었고, 그동안 회사 양식·프로그램이 쓰던
 //   8.001×10⁻⁵는 미국 EPA Method 5 식(ΔH@ 기준 68 °F)을 mm 단위로 옮긴 값이다 (두 값의 비 0.931 ≈ 273/293)
+// 엑셀로 뽑기 전에 빠진 칸을 찾는다 (화면에서 '현재 내용 엑셀로 추출'을 누를 때 한 번 보여 준다).
+// 꼭 있어야 기록부가 완성되는 칸만 본다. 돌려주는 값: ['일반 사항: 측정 일자, 대기압', …]
+const findMissingForExport = (data, sheetId) => {
+  const blank = (v) => String(v ?? '').trim() === '';
+  const groups = [];
+  const add = (title, names) => { if (names.length) groups.push(`${title}: ${names.join(', ')}`); };
+  const pick = (pairs) => pairs.filter(([key]) => blank(data?.[key])).map(([, label]) => label);
+  const isFlow = sheetId === 'flow';
+  add('일반 사항', pick([['date', '측정 일자'], ['company', '사업장명'], ['location', '배출구명'], ['sampler', '작성자'], ['weather', '날씨'], ['atmTemp', '대기 온도'], ['atmPressure', '대기압']]));
+  const rect = data?.stackShape === 'rect';
+  add('배출구 제원', pick(rect ? [['stackDiameter', '굴뚝 깊이'], ['stackSide', '굴뚝 폭']] : [['stackDiameter', '굴뚝 내경']]));
+  const analyzer = Array.isArray(data?.gasAnalyzer) ? data.gasAnalyzer : [];
+  if (!analyzer.some((row) => !blank(row?.o2))) add('배출가스 조성', ['O₂ 측정값']);
+  const points = Array.isArray(data?.points) ? data.points : [];
+  const countBlank = (rows, key) => rows.filter((row) => blank(row?.[key])).length;
+  const pointNames = [['dp', '동압'], ['sp', '정압'], ['ts', '온도']]
+    .map(([key, label]) => [label, countBlank(points, key)])
+    // 정압은 한 점만 재서 적는 경우가 있으므로 전부 비었을 때만 알린다
+    .filter(([label, n]) => (label === '정압' ? n === points.length : n > 0))
+    .map(([label, n]) => `${label} (${points.length}점 중 ${n}점 빔)`);
+  add('측정점별 동압·온도', points.length ? pointNames : ['측정점이 없음']);
+  if (!isFlow) {
+    const names = pick([['samplingStartTime', '채취 시작 시각'], ['samplingEndTime', '채취 종료 시각'], ['nozzleDiameter', '노즐 직경'], ['gasMeterFactor', '가스미터 보정계수(Yd)']]);
+    const meters = Array.isArray(data?.gasMeters) ? data.gasMeters : [];
+    const emptyVolume = countBlank(meters, 'volume');
+    if (!meters.length) names.push('기록표가 없음');
+    // 기록표는 줄을 다 쓰지 않는 경우가 많으므로 전부 비었을 때만 알린다
+    else if (emptyVolume === meters.length) names.push('기록표 가스미터 값 (전부 빔)');
+    add('시료 채취 기록', names);
+  }
+  if (sheetId === 'dust') add('먼지 시료 무게', pick([['filterInitial', '여과지 채취 전 무게'], ['filterFinal', '여과지 채취 후 무게']]));
+  return groups;
+};
+
+/* global __APP_VERSION__, __APP_BUILD_DATE__ */
+// 화면에 보이는 버전 표시 (vite.config.js 에서 빌드할 때 넣어 준다)
+const APP_VERSION_LABEL = `버전 ${__APP_VERSION__}${__APP_BUILD_DATE__ ? ` (${__APP_BUILD_DATE__})` : ''}`;
 const orificeKfConstant = (rev) => (rev === '1e' ? 8.001e-5 : 7.45e-5);
 const orificeKfConstantExcel = (rev) => (rev === '1e' ? '8.001*10^-5' : '7.45*10^-5');
 // ── 공정시험기준 개정 이력 ──
@@ -3939,6 +3978,8 @@ export default function App() {
     filterId: '', filterInitial: '', filterFinal: '', remarks: ''
   });
   const [formData, setFormData] = useState(createInitialFormData);
+  // '통합기록부 값 가져오기'에서 며칠차를 가져올지 고르는 창 (채취일이 이틀 이상일 때만 뜬다)
+  const [logDayPicker, setLogDayPicker] = useState(null);
   // 이 기록부에 적용하는 공정시험기준 개정본 (고르지 않았으면 측정일로 정한다)
   const methodRev = resolveMethodRev(formData);
 
@@ -11031,6 +11072,13 @@ export default function App() {
     window.__stackpilotSamplingLogStatsForTest = () => getSamplingLogStats(sanitizeSamplingLog(samplingLogData));
   }
 
+  // 화면의 '현재 내용 엑셀로 추출': 빠진 칸이 있으면 먼저 알려 주고, 그래도 뽑을지 묻는다
+  const exportCurrentWithCheck = () => {
+    const missing = findMissingForExport(formData, selectedSheet || 'dust');
+    if (missing.length && !window.confirm(`비어 있는 칸이 있습니다.\n\n${missing.map((line) => `· ${line}`).join('\n')}\n\n[확인] 그대로 엑셀로 추출   [취소] 돌아가서 채우기`)) return;
+    exportToTemplateExcel(null);
+  };
+
   const handleExportSelectedTemplateExcel = async () => {
     if (!activeUser || !isUserUnlocked) {
       alert('로그인 후 추출할 수 있습니다.');
@@ -11426,6 +11474,7 @@ export default function App() {
               <div className="sp-panel mx-auto max-w-xl p-8 text-center">
                 <p className="sp-title text-lg">굴뚝 시료채취 기록부</p>
                 <p className="sp-kicker mt-1">회원가입 없이 기본 계정(user)으로 바로 시작합니다.</p>
+                <p className="sp-kicker mt-1" data-app-version>{APP_VERSION_LABEL}</p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
@@ -12438,13 +12487,48 @@ export default function App() {
   };
 
   // 통합시료채취기록부(다른 창에서 적고 있는 것 포함)에 적어 둔 값을 지금 기록부로 옮긴다
-  const importSamplingLogToSheet = () => {
+  const importSamplingLogToSheet = (pickedDayIndex = null) => {
     const sheetId = selectedSheet || 'dust';
-    const log = sanitizeSamplingLog(samplingLogData);
-    const { patch, rowKey, dayIndex } = buildReportValuesFromSamplingLog(log, sheetId, formData.date);
+    const hasText = (v) => String(v ?? '').trim() !== '';
+    let log = sanitizeSamplingLog(samplingLogData);
+    // 지금 적고 있는 통합시료채취기록부에 날짜를 적은 일차가 없으면, 같은 사업장으로 저장해 둔 통합시료채취기록부(가장 최근 것)를 쓴다
+    if (!log.days.some((day) => hasText(day?.date)) && hasText(formData.company)) {
+      const saved = [...savedData].sort((x, y) => String(y?.savedAt || '').localeCompare(String(x?.savedAt || '')))
+        .find((item) => item?.samplingLog && resolveReportSheetId(item) === 'samplinglog' && normalizeSiteName(item.samplingLog.company) === normalizeSiteName(formData.company)
+          && (item.samplingLog.days || []).some((day) => hasText(day?.date)));
+      if (saved) log = sanitizeSamplingLog(saved.samplingLog);
+    }
+    // 채취일이 이틀 이상이면 며칠차 값을 가져올지 먼저 묻는다 (하루뿐이면 묻지 않고 그 일차)
+    const datedDays = log.days.map((day, index) => ({ ...day, index })).filter((day) => hasText(day.date));
+    const picked = Number.isInteger(pickedDayIndex) ? pickedDayIndex : null;
+    if (picked === null && datedDays.length >= 2) { setLogDayPicker({ days: datedDays }); return; }
+    const forcedDay = picked !== null ? picked : (datedDays.length === 1 ? datedDays[0].index : null);
+    const { patch, rowKey, dayIndex } = buildReportValuesFromSamplingLog(log, sheetId, formData.date, forcedDay);
     // 샘플러(장비 프리셋)는 프리셋에 있는 것만 (보정계수·오리피스 계수도 함께 바뀐다). 유량 기록부에도 장비 프리셋 칸이 있다
     const sampler = patch.samplerId ? samplers.find((item) => String(item.id) === String(patch.samplerId)) : null;
     if (!sampler) delete patch.samplerId;
+    // 대기 온도·대기압이 지금 적고 있는 통합시료채취기록부에 없으면, 저장해 둔 것에서 찾는다 (날짜별로 다를 수 있으므로 같은 날짜 것만):
+    //  ① 같은 사업장의 저장된 통합시료채취기록부에서 그 날짜의 일차  ② 같은 사업장·배출구·날짜로 저장한 다른 기록부(먼지·금속·수은·PAHs·유량)
+    const siteWeatherFrom = {};
+    {
+      const text = (v) => String(v ?? '').trim();
+      const date = text(patch.date || formData.date);
+      const company = normalizeSiteName(patch.company || formData.company);
+      const location = normalizeSiteName(patch.location || formData.location);
+      const fill = (field, value, from) => { if (!patch[field] && !text(formData[field]) && text(value)) { patch[field] = text(value); siteWeatherFrom[field] = from; } };
+      if (date && company && (!patch.atmTemp || !patch.atmPressure)) {
+        const recent = [...savedData].sort((x, y) => String(y?.savedAt || '').localeCompare(String(x?.savedAt || '')));
+        recent.filter((item) => item?.samplingLog && resolveReportSheetId(item) === 'samplinglog' && normalizeSiteName(item.samplingLog.company) === company).forEach((item) => {
+          const day = (item.samplingLog.days || []).find((d) => text(d?.date) === date);
+          if (day) { fill('atmTemp', day.temp, '저장된 통합시료채취기록부'); fill('atmPressure', day.pressure, '저장된 통합시료채취기록부'); }
+        });
+        recent.filter((item) => LOG_SOURCE_SHEETS.includes(resolveReportSheetId(item)) && text(item?.date) === date && normalizeSiteName(item?.company) === company
+          && (!location || !normalizeSiteName(item?.location) || normalizeSiteName(item.location) === location)).forEach((item) => {
+          const from = `저장된 ${item.sheetTitle || '기록부'}`;
+          fill('atmTemp', item.atmTemp, from); fill('atmPressure', item.atmPressure, from);
+        });
+      }
+    }
     const labels = {
       company: '사업장명', location: '배출구명', date: '측정 일자', samplingStartTime: '채취 시작', samplingEndTime: '채취 종료',
       atmTemp: '대기 온도', atmPressure: '대기압', samplerId: '장비 프리셋(샘플러)',
@@ -12476,7 +12560,13 @@ export default function App() {
       substance ? `물질 줄: ${substance.species || substance.name}` : '물질 줄: 의뢰한 줄이 없어 시각은 옮기지 않았습니다',
       dayIndex >= 0 ? `${dayIndex + 1}일차의 날짜·현장기상` : '날짜를 적은 일차가 없어 날짜·현장기상은 옮기지 않았습니다',
     ];
-    alert(`통합시료채취기록부의 값을 옮겼습니다.\n${shown.join('\n')}\n\n(${source.join(' / ')})`);
+    // 그 일차의 기온·기압 칸이 통합시료채취기록부에서 비어 있으면 넘어오지 않는다 → 왜 안 넘어왔는지 알려 준다
+    const logDay = dayIndex >= 0 ? log.days[dayIndex] : null;
+    const missing = [patch.atmTemp || String(formData.atmTemp ?? '').trim() ? '' : '대기 온도', patch.atmPressure || String(formData.atmPressure ?? '').trim() ? '' : '대기압'].filter(Boolean);
+    const foundNote = Object.keys(siteWeatherFrom).length
+      ? `\n\n※ ${[...new Set(Object.values(siteWeatherFrom))].map((from) => `${Object.keys(siteWeatherFrom).filter((field) => siteWeatherFrom[field] === from).map((field) => labels[field]).join('·')}: ${from}`).join(', ')}에서 가져왔습니다 (같은 사업장·같은 날짜).` : '';
+    const missingNote = foundNote + (missing.length ? `\n\n※ ${missing.join('·')}은 옮기지 못했습니다. 통합시료채취기록부${logDay ? ` ${dayIndex + 1}일차` : ''}의 기온·기압 칸이 비어 있고, 같은 사업장·같은 날짜로 저장한 기록부에도 없습니다.` : '');
+    alert(`통합시료채취기록부의 값을 옮겼습니다.\n${shown.join('\n')}\n\n(${source.join(' / ')})${missingNote}`);
   };
 
   const importSheetInfoToSamplingLog = () => {
@@ -12579,7 +12669,26 @@ export default function App() {
             </p>
           </div>
           <div className="mt-3 md:mt-0 md:absolute md:right-4 md:top-4 flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={importSamplingLogToSheet} className="px-3 py-2 text-xs font-bold rounded-lg border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100" title="통합시료채취기록부에 적어 둔 사업장명·배출구명·채취일·시작/종료 시각·대기 온도·대기압·입자 샘플러를 이 기록부로 옮깁니다">
+            {logDayPicker && typeof document !== 'undefined' && createPortal(
+              <div className="fixed inset-0 z-[9999] bg-black/40 p-4 flex items-center justify-center" onClick={() => setLogDayPicker(null)}>
+                <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl text-slate-800" onClick={(e) => e.stopPropagation()}>
+                  <h3 className="text-base font-bold text-slate-900">며칠차 값을 가져올까요?</h3>
+                  <p className="mt-1 text-xs text-slate-500">통합시료채취기록부에 채취일이 여러 날 적혀 있습니다. 이 기록부를 측정한 날을 고르세요.</p>
+                  <div className="mt-3 flex flex-col gap-2">
+                    {logDayPicker.days.map((day) => (
+                      <button key={`pick-log-day-${day.index}`} type="button" onClick={() => { setLogDayPicker(null); importSamplingLogToSheet(day.index); }}
+                        className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-left text-sm hover:bg-orange-100">
+                        <span className="font-bold text-orange-900">{day.index + 1}일차 · {day.date}</span>
+                        <span className="ml-2 text-xs text-slate-600">{[day.weather, String(day.temp ?? '').trim() ? `${day.temp} ℃` : '기온 없음', String(day.pressure ?? '').trim() ? `${day.pressure} mmHg` : '기압 없음'].filter(Boolean).join(' · ')}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-4 text-right"><button type="button" onClick={() => setLogDayPicker(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">취소</button></div>
+                </div>
+              </div>,
+              document.body,
+            )}
+            <button type="button" onClick={() => importSamplingLogToSheet()} className="px-3 py-2 text-xs font-bold rounded-lg border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100" title="통합시료채취기록부에 적어 둔 사업장명·배출구명·채취일·시작/종료 시각·대기 온도·대기압·입자 샘플러를 이 기록부로 옮깁니다">
               통합기록부 값 가져오기
             </button>
             <button
@@ -12597,6 +12706,7 @@ export default function App() {
             <span className="ds-meta-user">{displayUserNameWithFallback}</span>
             <span className={isUserUnlocked ? 'ds-meta-ok' : 'ds-meta-warn'}>{isUserUnlocked ? '로그인됨' : '로그인 필요'}</span>
             <span className="ds-meta-dim">계정 설정은 첫 화면에서</span>
+            <span className="ds-meta-dim" data-app-version>{APP_VERSION_LABEL}</span>
           </p>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <span className="text-[11px] font-bold text-slate-500">장비 프리셋 (노즐/샘플러/피토관)</span>
@@ -14205,7 +14315,7 @@ export default function App() {
             <button type="button" onClick={startNewRecord} className="px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">
               새 기록지 작성
             </button>
-            <button type="button" onClick={() => exportToTemplateExcel(null)} className="px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">
+            <button type="button" onClick={exportCurrentWithCheck} className="px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">
               현재 내용 엑셀로 추출
             </button>
             <button type="submit" className={`px-8 py-3.5 text-white font-bold rounded-xl transition-colors shadow-md ${activeTheme.primaryButton}`}>
