@@ -3464,6 +3464,40 @@ const formatFlowDisplay = (val) => {
 //   Kf = 7.45×10⁻⁵ × Cp² × ΔH@ × Dn⁴ × (1 − Xw/100)² × (Md × Tm × Pg) / (Mw × Tg × Pa),  ΔH = Kf × Pv
 //   ΔH@는 0 ℃, 760 mmHg 기준 오리피스미터계수(주 6). 1e에는 이 식이 없었고, 그동안 회사 양식·프로그램이 쓰던
 //   8.001×10⁻⁵는 미국 EPA Method 5 식(ΔH@ 기준 68 °F)을 mm 단위로 옮긴 값이다 (두 값의 비 0.931 ≈ 273/293)
+// 엑셀로 뽑기 전에 빠진 칸을 찾는다 (화면에서 '현재 내용 엑셀로 추출'을 누를 때 한 번 보여 준다).
+// 꼭 있어야 기록부가 완성되는 칸만 본다. 돌려주는 값: ['일반 사항: 측정 일자, 대기압', …]
+const findMissingForExport = (data, sheetId) => {
+  const blank = (v) => String(v ?? '').trim() === '';
+  const groups = [];
+  const add = (title, names) => { if (names.length) groups.push(`${title}: ${names.join(', ')}`); };
+  const pick = (pairs) => pairs.filter(([key]) => blank(data?.[key])).map(([, label]) => label);
+  const isFlow = sheetId === 'flow';
+  add('일반 사항', pick([['date', '측정 일자'], ['company', '사업장명'], ['location', '배출구명'], ['sampler', '작성자'], ['weather', '날씨'], ['atmTemp', '대기 온도'], ['atmPressure', '대기압']]));
+  const rect = data?.stackShape === 'rect';
+  add('배출구 제원', pick(rect ? [['stackDiameter', '굴뚝 깊이'], ['stackSide', '굴뚝 폭']] : [['stackDiameter', '굴뚝 내경']]));
+  const analyzer = Array.isArray(data?.gasAnalyzer) ? data.gasAnalyzer : [];
+  if (!analyzer.some((row) => !blank(row?.o2))) add('배출가스 조성', ['O₂ 측정값']);
+  const points = Array.isArray(data?.points) ? data.points : [];
+  const countBlank = (rows, key) => rows.filter((row) => blank(row?.[key])).length;
+  const pointNames = [['dp', '동압'], ['sp', '정압'], ['ts', '온도']]
+    .map(([key, label]) => [label, countBlank(points, key)])
+    // 정압은 한 점만 재서 적는 경우가 있으므로 전부 비었을 때만 알린다
+    .filter(([label, n]) => (label === '정압' ? n === points.length : n > 0))
+    .map(([label, n]) => `${label} (${points.length}점 중 ${n}점 빔)`);
+  add('측정점별 동압·온도', points.length ? pointNames : ['측정점이 없음']);
+  if (!isFlow) {
+    const names = pick([['samplingStartTime', '채취 시작 시각'], ['samplingEndTime', '채취 종료 시각'], ['nozzleDiameter', '노즐 직경'], ['gasMeterFactor', '가스미터 보정계수(Yd)']]);
+    const meters = Array.isArray(data?.gasMeters) ? data.gasMeters : [];
+    const emptyVolume = countBlank(meters, 'volume');
+    if (!meters.length) names.push('기록표가 없음');
+    // 기록표는 줄을 다 쓰지 않는 경우가 많으므로 전부 비었을 때만 알린다
+    else if (emptyVolume === meters.length) names.push('기록표 가스미터 값 (전부 빔)');
+    add('시료 채취 기록', names);
+  }
+  if (sheetId === 'dust') add('먼지 시료 무게', pick([['filterInitial', '여과지 채취 전 무게'], ['filterFinal', '여과지 채취 후 무게']]));
+  return groups;
+};
+
 /* global __APP_VERSION__, __APP_BUILD_DATE__ */
 // 화면에 보이는 버전 표시 (vite.config.js 에서 빌드할 때 넣어 준다)
 const APP_VERSION_LABEL = `버전 ${__APP_VERSION__}${__APP_BUILD_DATE__ ? ` (${__APP_BUILD_DATE__})` : ''}`;
@@ -11038,6 +11072,13 @@ export default function App() {
     window.__stackpilotSamplingLogStatsForTest = () => getSamplingLogStats(sanitizeSamplingLog(samplingLogData));
   }
 
+  // 화면의 '현재 내용 엑셀로 추출': 빠진 칸이 있으면 먼저 알려 주고, 그래도 뽑을지 묻는다
+  const exportCurrentWithCheck = () => {
+    const missing = findMissingForExport(formData, selectedSheet || 'dust');
+    if (missing.length && !window.confirm(`비어 있는 칸이 있습니다.\n\n${missing.map((line) => `· ${line}`).join('\n')}\n\n[확인] 그대로 엑셀로 추출   [취소] 돌아가서 채우기`)) return;
+    exportToTemplateExcel(null);
+  };
+
   const handleExportSelectedTemplateExcel = async () => {
     if (!activeUser || !isUserUnlocked) {
       alert('로그인 후 추출할 수 있습니다.');
@@ -14274,7 +14315,7 @@ export default function App() {
             <button type="button" onClick={startNewRecord} className="px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">
               새 기록지 작성
             </button>
-            <button type="button" onClick={() => exportToTemplateExcel(null)} className="px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">
+            <button type="button" onClick={exportCurrentWithCheck} className="px-8 py-3.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm">
               현재 내용 엑셀로 추출
             </button>
             <button type="submit" className={`px-8 py-3.5 text-white font-bold rounded-xl transition-colors shadow-md ${activeTheme.primaryButton}`}>
