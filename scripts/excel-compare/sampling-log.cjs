@@ -30,7 +30,7 @@ log.rows[33] = { ...log.rows[32] };
   p.on('dialog', (d) => { console.log('DIALOG', d.message().slice(0, 120)); d.accept(); });
   p.on('pageerror', (e) => console.log('PAGEERR', e.message));
   await p.goto('http://localhost:4179/'); await p.waitForTimeout(3000);
-  await p.getByText('user 로그인', { exact: true }).click(); await p.waitForTimeout(1200);
+  await p.getByText('USER 로그인', { exact: true }).click(); await p.waitForTimeout(1200);
   await p.goto('http://localhost:4179/#sheet=samplinglog'); await p.waitForTimeout(2500);
   await p.evaluate((v) => window.__stackpilotSetSamplingLogForTest(v), log); await p.waitForTimeout(1000);
   const dl = p.waitForEvent('download', { timeout: 60000 }).catch(() => null);

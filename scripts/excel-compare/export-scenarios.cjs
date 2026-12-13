@@ -73,7 +73,7 @@ const build = (sc) => {
   p.on('dialog', (d) => { console.log('DIALOG', d.message().slice(0, 120)); d.accept(); });
   p.on('pageerror', (e) => console.log('PAGEERR', e.message));
   await p.goto('http://localhost:4179/'); await p.waitForTimeout(3000);
-  await p.getByText('user 로그인', { exact: true }).click(); await p.waitForTimeout(1200);
+  await p.getByText('USER 로그인', { exact: true }).click(); await p.waitForTimeout(1200);
   for (const sc of S) {
     if (only.length && !only.includes(sc.n)) { build(sc); continue; }
     await p.goto('http://localhost:4179/#sheet=' + sc.sheet); await p.waitForTimeout(2500);
