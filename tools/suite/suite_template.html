@@ -75,6 +75,27 @@
   .opt[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
   .sw { width:18px; height:18px; border-radius:50%; border:1px solid rgba(42,57,68,.25); flex:none; }
   .snote { margin:16px 0 0; color:var(--soft); font-size:12.5px; }
+  /* 공유 폴더 (브리티 드라이브 같은 동기화 폴더): 연결·연결 시험 */
+  .sharebtn { border:0; background:rgba(255,255,255,.12); color:#fff; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; flex:none; display:inline-flex; align-items:center; gap:6px; }
+  .sharebtn:hover { background:rgba(255,255,255,.2); }
+  .homeshare { position:fixed; top:14px; right:118px; z-index:5; border:1px solid var(--line); background:rgba(255,255,255,.9); color:var(--ink); padding:7px 14px; border-radius:999px;
+               font-size:13px; font-weight:700; box-shadow:var(--shadow); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); display:inline-flex; align-items:center; gap:6px; }
+  .homeshare:hover { background:#fff; }
+  body.app .homeshare { display:none; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#b9c2c8; flex:none; }
+  .dot.ok { background:#2e9d62; } .dot.warn { background:#d98a1f; } .dot.bad { background:#c4523a; }
+  .sharebtn:focus-visible, .homeshare:focus-visible, .sbtn:focus-visible, #shWho:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
+  .shstat { margin:12px 0 0; padding:10px 12px; border-radius:10px; background:var(--paper-2); font-size:13px; display:flex; align-items:center; gap:8px; }
+  .shrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+  .shrow label { font-size:13px; font-weight:700; }
+  #shWho { border:1px solid var(--line-2); border-radius:8px; padding:7px 10px; font:inherit; width:12rem; }
+  .sbtn { border:1px solid var(--line-2); background:var(--paper); border-radius:999px; padding:7px 14px; font-size:13px; font-weight:700; }
+  .sbtn.fill { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .sbtn:disabled { opacity:.5; cursor:default; }
+  .shtbl { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+  .shtbl th, .shtbl td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  .shtbl th { color:var(--soft); font-weight:700; font-size:12px; }
+  .shtbl tr.me td { font-weight:700; }
 </style>
 </head>
 <body>
@@ -83,9 +104,19 @@
   <button class="tab" data-go="" aria-current="true">처음 화면</button>
   <span id="tabs"></span>
   <span class="grow"></span>
+  <button class="sharebtn" type="button" data-share aria-haspopup="dialog"><span class="dot"></span><span class="shlabel">공유 폴더</span></button>
   <button class="setbtn" type="button" data-settings aria-haspopup="dialog">배경 설정</button>
 </nav>
+<button class="homeshare" type="button" data-share aria-haspopup="dialog"><span class="dot"></span><span class="shlabel">공유 폴더</span></button>
 <button class="homeset" type="button" data-settings aria-haspopup="dialog">배경 설정</button>
+<div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sheet">
+  <div class="sheet-h"><div><h2 id="shTitle">공유 폴더</h2><p>브리티 드라이브 같은 공유 폴더에 저장해 여러 PC가 같이 씀</p></div><button class="sheet-x" type="button" id="shClose">닫기</button></div>
+  <div class="shstat" id="shStat"></div>
+  <div class="shrow"><label for="shWho">내 이름</label><input id="shWho" placeholder="예: 오설록" maxlength="20"></div>
+  <div class="shrow"><button class="sbtn" type="button" id="shPick">공유 폴더 연결</button><button class="sbtn" type="button" id="shRe" hidden>다시 연결</button><button class="sbtn fill" type="button" id="shTest">연결 시험</button></div>
+  <table class="shtbl"><thead><tr><th>이름</th><th>마지막 연결 시험</th><th></th></tr></thead><tbody id="shList"></tbody></table>
+  <p class="snote">다른 PC에서 「연결 시험」을 누르면 몇 초~몇십 초 뒤 여기 목록에 나타납니다 (브리티 로그인 필요).</p>
+</div></div>
 <div class="modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="sheet">
   <div class="sheet-h"><div><h2 id="setTitle">배경 설정</h2><p>처음 화면·성적서·시험기록부에 같이 적용</p></div><button class="sheet-x" type="button" id="setClose">닫기</button></div>
   <div class="sgroup"><h3>시간대</h3><div class="opts" role="group" aria-label="시간대" data-k="sky"></div></div>
@@ -195,6 +226,90 @@ function setKeys(e) {
 document.addEventListener('keydown', setKeys);
 window.addEventListener('storage', e => { if (e.key === SKY_KEY) applyHomeSky(); });
 applyHomeSky();
+
+// ── 공유 폴더: 브라우저가 고른 폴더(브리티 드라이브 등 동기화 폴더)에 직접 읽고 쓴다. 폴더 연결은 IndexedDB에 기억
+const SH = { dir: null, state: 'none', last: null, rows: [] };   // state: none·ok·prompt·bad·nosupport
+const SH_WHO = 'suite-share-who', SH_TEST = '_연결시험';
+const shDB = () => new Promise((ok, no) => { const r = indexedDB.open('suite-share', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function shGet() { const db = await shDB(); return new Promise(ok => { const q = db.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); }
+async function shPut(h) { try { const db = await shDB(); return await new Promise(ok => { const tx = db.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = () => ok(); tx.onerror = () => ok(); }); } catch (e) {} }   // 못 기억해도 이번에는 씀
+const shWho = () => { try { return (localStorage.getItem(SH_WHO) || '').trim(); } catch (e) { return ''; } };
+const shAgo = d => { const s = Math.round((Date.now() - d) / 1000); return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
+const shTime = d => { const x = new Date(d), p = n => String(n).padStart(2, '0'); return `${x.getFullYear()}.${p(x.getMonth() + 1)}.${p(x.getDate())} ${p(x.getHours())}:${p(x.getMinutes())}:${p(x.getSeconds())}`; };
+function shPaint() {
+  const cls = { ok: 'ok', prompt: 'warn', bad: 'bad' }[SH.state] || '';
+  const label = { ok: '공유 폴더 연결됨', prompt: '공유 폴더 다시 연결', bad: '공유 폴더 연결 안 됨', nosupport: '공유 폴더 안 됨', none: '공유 폴더' }[SH.state];
+  document.querySelectorAll('[data-share] .dot').forEach(d => d.className = 'dot ' + cls);
+  document.querySelectorAll('[data-share] .shlabel').forEach(d => d.textContent = label);
+  const st = $('#shStat'); if (!st) return;
+  const nm = SH.dir ? `「${esc(SH.dir.name)}」` : '';
+  st.innerHTML = `<span class="dot ${cls}"></span>` + ({
+    ok: `${nm} 폴더에 연결됨${SH.last ? ` · 목록 갱신 ${shAgo(SH.last)}` : ''}`,
+    prompt: `${nm} 폴더 사용 허락이 필요함 — 「다시 연결」을 누르세요`,
+    bad: `${nm} 폴더를 읽을 수 없음 — 브리티 로그인·폴더 위치를 확인하세요`,
+    nosupport: '이 브라우저는 폴더 연결을 못 함 — Edge나 Chrome으로 여세요',
+    none: '아직 연결한 폴더가 없음 — 「공유 폴더 연결」로 브리티 드라이브 안의 폴더를 고르세요',
+  }[SH.state]);
+  $('#shRe').hidden = SH.state !== 'prompt';
+  $('#shTest').disabled = SH.state !== 'ok';
+  $('#shPick').textContent = SH.dir ? '다른 폴더로 바꾸기' : '공유 폴더 연결';
+  const me = shWho();
+  $('#shList').innerHTML = SH.rows.length ? SH.rows.map(r => `<tr class="${r.who === me ? 'me' : ''}"><td>${esc(r.who)}</td><td>${esc(shTime(r.at))}</td><td>${esc(shAgo(r.at))}</td></tr>`).join('')
+    : `<tr><td colspan="3" style="color:var(--soft)">${SH.state === 'ok' ? '아직 연결 시험 기록이 없음' : '—'}</td></tr>`;
+}
+async function shRead() {   // 연결 시험 기록 읽기 (사람마다 파일 하나)
+  if (!SH.dir || SH.state !== 'ok') { shPaint(); return; }
+  try {
+    const sub = await SH.dir.getDirectoryHandle(SH_TEST, { create: true }), rows = [];
+    for await (const [name, h] of sub.entries()) {
+      if (h.kind !== 'file' || !/\.json$/i.test(name)) continue;
+      try { const j = JSON.parse(await (await h.getFile()).text()); if (j && j.who && j.at) rows.push({ who: String(j.who), at: Date.parse(j.at) || 0 }); } catch (e) {}
+    }
+    SH.rows = rows.sort((a, b) => b.at - a.at); SH.last = Date.now();
+  } catch (e) { SH.state = 'bad'; }
+  shPaint();
+}
+async function shCheck(h) {   // 폴더 사용 허락 확인 (허락 창은 단추를 눌렀을 때만 띄울 수 있음)
+  SH.dir = h; if (!h) { SH.state = 'none'; return; }
+  try { const p = await h.queryPermission({ mode: 'readwrite' }); SH.state = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { SH.state = 'bad'; }
+}
+async function shInit() {
+  if (!window.showDirectoryPicker || !window.indexedDB) { SH.state = 'nosupport'; shPaint(); return; }
+  try { await shCheck(await shGet()); } catch (e) { SH.state = 'none'; }
+  await shRead();
+}
+async function shPick() {
+  try { const h = await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite' }); await shPut(h); await shCheck(h); }
+  catch (e) { if (e && e.name === 'AbortError') return; SH.state = 'bad'; }
+  await shRead();
+}
+async function shAgain() {
+  try { const p = await SH.dir.requestPermission({ mode: 'readwrite' }); SH.state = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { SH.state = 'bad'; }
+  await shRead();
+}
+async function shTest() {
+  let who = ($('#shWho').value || '').trim();
+  if (!who) { $('#shWho').focus(); $('#shStat').innerHTML = '<span class="dot warn"></span>「내 이름」을 먼저 적으세요'; return; }
+  try { localStorage.setItem(SH_WHO, who); } catch (e) {}
+  try {
+    const sub = await SH.dir.getDirectoryHandle(SH_TEST, { create: true });
+    const fname = who.replace(/[\\/:*?"<>|]/g, '_') + '.json';
+    const f = await sub.getFileHandle(fname, { create: true }), w = await f.createWritable();
+    await w.write(JSON.stringify({ who, at: new Date().toISOString(), app: TITLE }, null, 1)); await w.close();
+  } catch (e) { SH.state = 'bad'; }
+  await shRead();
+}
+let shTimer = null;
+function shOpen() { $('#shWho').value = shWho(); $('#shareModal').classList.add('on'); shPaint(); shRead(); clearInterval(shTimer); shTimer = setInterval(shRead, 15000); ($('#shRe').hidden ? $('#shPick') : $('#shRe')).focus(); }
+function shClose() { $('#shareModal').classList.remove('on'); clearInterval(shTimer); }
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-share]')) { shOpen(); return; }
+  if (e.target.id === 'shareModal' || e.target.id === 'shClose') { shClose(); return; }
+  if (e.target.id === 'shPick') shPick(); else if (e.target.id === 'shRe') shAgain(); else if (e.target.id === 'shTest') shTest();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#shareModal').classList.contains('on')) shClose(); });
+setInterval(() => { if (SH.state === 'ok') shRead(); }, 60000);
+shInit();
 </script>
 </body>
 </html>
