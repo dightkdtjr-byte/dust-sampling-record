@@ -5394,7 +5394,7 @@ export default function App() {
       setAuthModal('');
     } catch (error) {
       console.error(error);
-      alert('user 로그인 중 오류가 발생했습니다.');
+      alert('사용자 로그인 중 오류가 발생했습니다.');
     }
   };
 
@@ -11481,7 +11481,7 @@ export default function App() {
                     onClick={handleBetaQuickLogin}
                     className="sp-btn sp-btn-fill sp-btn-lg"
                   >
-                    user 로그인
+                    사용자 로그인
                   </button>
                   <button
                     type="button"
