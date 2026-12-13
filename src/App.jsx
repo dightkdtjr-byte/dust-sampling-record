@@ -5394,7 +5394,7 @@ export default function App() {
       setAuthModal('');
     } catch (error) {
       console.error(error);
-      alert('USER 로그인 중 오류가 발생했습니다.');
+      alert('사용자 로그인 중 오류가 발생했습니다.');
     }
   };
 
@@ -11481,14 +11481,14 @@ export default function App() {
                     onClick={handleBetaQuickLogin}
                     className="sp-btn sp-btn-fill sp-btn-lg"
                   >
-                    USER 로그인
+                    사용자 로그인
                   </button>
                   <button
                     type="button"
                     onClick={openAdminLoginModal}
                     className="sp-btn sp-btn-lg"
                   >
-                    ADMIN 로그인
+                    관리자 로그인
                   </button>
                 </div>
 
@@ -11496,7 +11496,7 @@ export default function App() {
                   <div className="fixed inset-0 z-[9999] bg-black/40 p-4 flex items-center justify-center" onClick={() => setAuthModal('')}>
                     <div className="w-full max-w-md max-h-[85vh] overflow-y-auto sp-modal bg-white rounded-2xl border border-slate-200 shadow-xl p-5" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-base font-black text-slate-900">ADMIN 로그인</h3>
+                        <h3 className="text-base font-black text-slate-900">관리자 로그인</h3>
                         <button type="button" onClick={() => setAuthModal('')} className="px-2 py-1 rounded hover:bg-slate-100 text-slate-600 text-xs font-bold">
                           닫기
                         </button>
