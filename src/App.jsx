@@ -12864,7 +12864,7 @@ export default function App() {
                       <tbody>
                         <tr>
                           <td className="border-r border-b border-slate-200 p-2 font-bold text-slate-800 whitespace-nowrap bg-slate-50/50">
-                            {samplingPointsData.rect ? '삽입 깊이' : '가까운 쪽 (정방향)'}<br/><span className="text-[9px] font-normal text-slate-600">{samplingPointsData.rect ? (samplingPointsData.keepDepth < samplingPointsData.perRadius ? `줄여서 1~${samplingPointsData.keepDepth}번만` : '옆면 측정공에서') : '기본 측정'}</span>
+                            {samplingPointsData.rect ? '삽입 깊이' : '가까운 쪽 (정방향)'}<br/><span className="text-[9px] font-normal text-slate-600">{samplingPointsData.rect ? (samplingPointsData.keepDepth < samplingPointsData.perRadius ? (samplingPointsData.keepDepth === 1 ? '줄여서 1번만' : `줄여서 1~${samplingPointsData.keepDepth}번만`) : '옆면 측정공에서') : '기본 측정'}</span>
                           </td>
                           {Array.from({ length: Math.max(samplingPointsData.nearInsertion.length, samplingPointsData.farInsertion.length, 1) }, (_, i) => (
                             <td key={i} className="border-l border-b border-slate-200 p-2 font-black text-emerald-700 bg-white">
@@ -12875,7 +12875,7 @@ export default function App() {
                         {!samplingPointsData.isCenterOnly && (
                           <tr>
                             <td className="border-r border-slate-200 p-2 font-bold text-red-700 whitespace-nowrap bg-red-50">
-                              {samplingPointsData.rect ? '측정공 위치' : '깊은 쪽 (역방향)'}<br/><span className="text-[9px] font-normal text-red-500">{samplingPointsData.rect ? (samplingPointsData.keepPorts < samplingPointsData.lines ? `모서리에서 · 줄여서 1~${samplingPointsData.keepPorts}번만` : '모서리에서 (플랜지 제외)') : '반대편 측정공 대신 쓸 때'}</span>
+                              {samplingPointsData.rect ? '측정공 위치' : '깊은 쪽 (역방향)'}<br/><span className="text-[9px] font-normal text-red-500">{samplingPointsData.rect ? (samplingPointsData.keepPorts < samplingPointsData.lines ? (samplingPointsData.keepPorts === 1 ? '모서리에서 · 줄여서 1번만' : `모서리에서 · 줄여서 1~${samplingPointsData.keepPorts}번만`) : '모서리에서 (플랜지 제외)') : '반대편 측정공 대신 쓸 때'}</span>
                             </td>
                             {Array.from({ length: Math.max(samplingPointsData.nearInsertion.length, samplingPointsData.farInsertion.length, 1) }, (_, i) => (
                               <td key={i} className="border-l border-slate-200 p-2 font-black text-red-600 bg-red-50/50">
