@@ -8,14 +8,14 @@ const r = (lo, hi, dec) => (lo + rnd() * (hi - lo)).toFixed(dec);
 const S = [
   { n: 'dust-auto-c2', sheet: 'dust', method: 'auto', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2 },
   { n: 'dust-imp2-c5', sheet: 'dust', method: 'imp2', shape: 'big', sp: 'diff', o2: true, rowsPer: 1 },
-  { n: 'dust-impinger-rect', sheet: 'dust', method: 'impinger', shape: 'rect', sp: 'blank', o2: false, rowsPer: 1 },
+  { n: 'dust-impinger-rect', sheet: 'dust', method: 'impinger', shape: 'rect', reduce: 'half', sp: 'blank', o2: false, rowsPer: 1 },
   { n: 'dust-auto-small', sheet: 'dust', method: 'auto', shape: 'small', sp: 'same', o2: true, rowsPer: 3 },
   { n: 'dust-auto-horiz', sheet: 'dust', method: 'auto', shape: 'horizontal', sp: 'diff', o2: false, rowsPer: 1 },
   { n: 'metal-auto-c2', sheet: 'metal', method: 'auto', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2 },
   { n: 'metal-imp2-c5', sheet: 'metal', method: 'imp2', shape: 'big', sp: 'blank', o2: false, rowsPer: 1 },
   { n: 'mercury-auto-c2', sheet: 'mercury', method: 'auto', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2 },
   { n: 'mercury-impinger-c5', sheet: 'mercury', method: 'impinger', shape: 'big', sp: 'same', o2: false, rowsPer: 1 },
-  { n: 'pahs-auto-rect', sheet: 'pahs', method: 'auto', shape: 'rect', sp: 'diff', o2: true, rowsPer: 1 },
+  { n: 'pahs-auto-rect', sheet: 'pahs', method: 'auto', shape: 'rect', reduce: 'quarter', sp: 'diff', o2: true, rowsPer: 1 },
   { n: 'pahs-imp2-c2', sheet: 'pahs', method: 'imp2', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2 },
   // 벤조(a)피렌은 5분마다 한 줄이라 줄이 많다: 5지점 × 10줄 = 50줄
   { n: 'pahs-auto-long', sheet: 'pahs', method: 'auto', shape: 'big', sp: 'diff', o2: true, rowsPer: 10 },
@@ -23,10 +23,10 @@ const S = [
   { n: 'flow-imp2-c5', sheet: 'flow', method: 'imp2', shape: 'big', sp: 'same', o2: false, rowsPer: 1 },
   { n: 'flow-impinger-rect', sheet: 'flow', method: 'impinger', shape: 'rect', sp: 'same', o2: true, rowsPer: 1 },
   // 측정점이 한 줄에 6개 이상인 큰 사각 굴뚝(가로 6칸 × 세로 4칸), 세로로 긴 사각 굴뚝(가로 2칸 × 세로 6칸)
-  { n: 'dust-auto-rect6', sheet: 'dust', method: 'auto', shape: 'rect6', sp: 'diff', o2: true, rowsPer: 1 },
+  { n: 'dust-auto-rect6', sheet: 'dust', method: 'auto', shape: 'rect6', reduce: 'quarter', sp: 'diff', o2: true, rowsPer: 1 },
   { n: 'dust-auto-rectwide', sheet: 'dust', method: 'auto', shape: 'rectwide', sp: 'blank', o2: false, rowsPer: 2 },
   { n: 'flow-auto-rect6', sheet: 'flow', method: 'auto', shape: 'rect6', sp: 'same', o2: true, rowsPer: 1 },
-  { n: 'flow-auto-rect8', sheet: 'flow', method: 'auto', shape: 'rect8', sp: 'same', o2: false, rowsPer: 1 },
+  { n: 'flow-auto-rect8', sheet: 'flow', method: 'auto', shape: 'rect8', reduce: 'half', sp: 'same', o2: false, rowsPer: 1 },
   // 개정 전 기준(ES 01301.1e)으로 뽑는 기록부: 상수 8.001×10⁻⁵, 예전 기록지 배열
   { n: 'dust-auto-c2-1e', sheet: 'dust', method: 'auto', shape: 'circle', sp: 'diff', o2: true, rowsPer: 2, rev: '1e' },
   { n: 'dust-impinger-rect-1e', sheet: 'dust', method: 'impinger', shape: 'rect', sp: 'blank', o2: false, rowsPer: 1, rev: '1e' },
@@ -50,7 +50,7 @@ const build = (sc) => {
   const flow = sc.sheet === 'flow';
   const d = {
     methodRev: sc.rev || '1f', date: '2026-11-20', company: '견본산업(주)', location: '소각로 1호기 배출구', sampler: '오설록', weather: '맑음', atmTemp: '14.5', atmPressure: '758.3',
-    totalStackDepth: geo.total, flangeLength: geo.flange, stackDiameter: (Number(geo.total) - Number(geo.flange)).toFixed(2), stackShape: geo.shape, stackSide: geo.side || '', stackOrientation: geo.orient,
+    totalStackDepth: geo.total, flangeLength: geo.flange, stackDiameter: (Number(geo.total) - Number(geo.flange)).toFixed(2), stackShape: geo.shape, stackSide: geo.side || '', stackOrientation: geo.orient, rectReduce: sc.reduce || 'all',
     pitotFactor: '0.837', standardO2: sc.o2 ? '12' : '',
     gasAnalyzer: [0, 1, 2].map((i) => ({ time: `10:${i}0`, o2: r(9, 13, 2), co2: r(6, 9, 2), co: r(5, 400, 0), nox: r(20, 60, 0), sox: r(1, 9, 0) })),
     moistureValues: sc.method === 'auto' ? [0, 1, 2, 3, 4].map(() => r(4, 9, 2)) : ['', '', '', '', ''], moistureMethod: sc.method,

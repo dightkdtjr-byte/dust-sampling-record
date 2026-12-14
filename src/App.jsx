@@ -103,15 +103,21 @@ const computeSamplingPoints = (data) => {
     const n = isCenterOnly ? 1 : Math.max(2, Math.ceil(D / l - 1e-9));
     const lines = isCenterOnly ? 1 : Math.max(2, Math.ceil(side / l - 1e-9));
     const dist = Array.from({ length: n }, (_, i) => ((i + 0.5) * D) / n);
+    // 유속 분포가 대칭이면 수평 덕트는 1/2, 수직 굴뚝은 1/4 단면만 잴 수 있다 (ES 01114 2.4.2.2).
+    // 숫자를 나누지 않고 "어느 점을 재는지"로 정한다: 측정공은 옆면 한쪽에 줄지어 있고,
+    //  - 1/2: 측정공마다 벽에서 가까운 절반(깊이 방향)까지만. 구분 수가 홀수면 중심선 위의 점도 잰다 → 올림(n ÷ 2)점
+    //  - 1/4: 거기에 더해 측정공도 절반만. 홀수면 가운데 측정공을 포함한다 → 올림(m ÷ 2)개
+    const reduceFactor = isCenterOnly ? 1 : (data?.rectReduce === 'quarter' ? 4 : data?.rectReduce === 'half' ? 2 : 1);
+    const keepDepth = reduceFactor > 1 ? Math.ceil(n / 2) : n;
+    const keepPorts = reduceFactor === 4 ? Math.ceil(lines / 2) : lines;
     return {
-      rect: true, perRadius: n, lines, total: n * lines, isCenterOnly, coeffs: [], side, sideLimit: l,
-      // 유속 분포가 대칭이면 수직 굴뚝은 1/4, 수평 덕트는 1/2로 줄일 수 있다
+      rect: true, perRadius: n, lines, total: n * lines, isCenterOnly, coeffs: [], side, sideLimit: l, reduceFactor, keepDepth, keepPorts,
       // 단면적이 20 m²를 넘으면 최대 20점 (ES 01114 2.4 표 2. ES 01301.1f부터 측정점 선정은 이 기준을 따른다)
-      reduced: isCenterOnly ? 1 : Math.min(area > 20 ? 20 : Infinity, Math.max(1, Math.ceil((n * lines) / (data?.rectReduce === 'quarter' ? 4 : data?.rectReduce === 'half' ? 2 : 1)))),
+      reduced: isCenterOnly ? 1 : Math.min(area > 20 ? 20 : Infinity, keepDepth * keepPorts),
       diameterLabel: `${D} × ${side} m`, area: area.toFixed(2),
       wallDistances: dist.map((d) => fix2(d * 100)),
       portPositions: Array.from({ length: lines }, (_, i) => ((((i + 0.5) * side) / lines) * 100).toFixed(1)),
-      nearInsertion: dist.map(cm), farInsertion: isCenterOnly ? [] : Array.from({ length: lines }, (_, j) => cm(((j + 0.5) * side) / lines)),
+      nearInsertion: dist.map(cm), farInsertion: isCenterOnly ? [] : Array.from({ length: lines }, (_, j) => fix2((((j + 0.5) * side) / lines) * 100)),
     };
   }
   const R = D / 2;
@@ -211,10 +217,10 @@ const removeWorkbookSheet = async (zip, wbXml, sheetName) => {
 };
 // ── 측정점 그림 (사각 굴뚝 · 수평 원형 굴뚝): 화면과 엑셀이 같은 그림을 쓴다 ──
 // 원형 수직 굴뚝은 양식의 그림(한 반경 위의 측정점)을 쓰고, 양식에 없는 두 경우를 여기서 그린다. 정사각형 SVG 글을 돌려준다
-//  - kind 'rect': 깊이 방향 n구분 × 측정공 m개의 격자와 각 칸 중심의 측정점
+//  - kind 'rect': 깊이 방향 n구분 × 측정공 m개(옆면 한쪽)의 격자와 각 칸 중심의 측정점. reduce 2·4면 잴 점만 진하게, 나머지는 빈 동그라미
 //  - kind 'horizontal': 반경 n구분의 원에서 두 지름(측정공 2개) 위 모든 측정점
 const TRAVERSE_COEFFS = [[0.707], [0.5, 0.866], [0.408, 0.707, 0.913], [0.354, 0.612, 0.791, 0.935], [0.316, 0.548, 0.707, 0.837, 0.949]];
-const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption = '' }) => {
+const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption = '', reduce = 1 }) => {
   const ink = '#1d1d1f'; const blue = '#0a84ff'; const grey = '#8e8e93';
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="266" height="266" viewBox="0 0 266 266" font-family="'Malgun Gothic','맑은 고딕',sans-serif">`, '<rect width="266" height="266" fill="#ffffff"/>'];
   const text = (x, y, t, { size = 10, anchor = 'middle', color = ink, bold = false } = {}) => parts.push(`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}"${bold ? ' font-weight="700"' : ''}>${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
@@ -225,27 +231,28 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
     const maxW = 170; const maxH = 150;
     const w = ratio >= maxW / maxH ? maxW : maxH * ratio; const h = ratio >= maxW / maxH ? maxW / ratio : maxH;
     const x0 = 70 + (maxW - w) / 2; const y0 = 46 + (maxH - h) / 2;
-    text(133, 22, `사각 굴뚝: ${nn} × ${mm} = ${nn * mm}점`, { size: 12, bold: true });
+    const keepN = reduce > 1 ? Math.ceil(nn / 2) : nn; const keepM = reduce === 4 ? Math.ceil(mm / 2) : mm;
+    const reducedNow = keepN * keepM < nn * mm;
+    text(133, 22, `사각 굴뚝: ${nn} × ${mm} = ${nn * mm}점${reducedNow ? ` → ${keepN * keepM}점 측정` : ''}`, { size: 12, bold: true });
     parts.push(`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="none" stroke="${ink}" stroke-width="1.4"/>`);
     for (let i = 1; i < nn; i++) parts.push(`<line x1="${x0 + (w * i) / nn}" y1="${y0}" x2="${x0 + (w * i) / nn}" y2="${y0 + h}" stroke="${grey}" stroke-width="0.7" stroke-dasharray="3 3"/>`);
     for (let j = 1; j < mm; j++) parts.push(`<line x1="${x0}" y1="${y0 + (h * j) / mm}" x2="${x0 + w}" y2="${y0 + (h * j) / mm}" stroke="${grey}" stroke-width="0.7" stroke-dasharray="3 3"/>`);
+    const dot = nn * mm > 36 ? 2.2 : 3.2;
+    // 측정공은 옆면 한쪽에 줄마다 하나: 측정공에서 안쪽(깊이 방향)으로 넣으며 각 칸의 중심에서 잰다
     for (let j = 0; j < mm; j++) {
-      const y = y0 + (h * (j + 0.5)) / mm;
-      parts.push(`<rect x="${x0 - 14}" y="${y - 3.5}" width="14" height="7" fill="#ffffff" stroke="${ink}" stroke-width="0.9"/>`);
-      parts.push(`<line x1="${x0}" y1="${y}" x2="${x0 + w}" y2="${y}" stroke="${ink}" stroke-width="0.5"/>`);
-      for (let i = 0; i < nn; i++) parts.push(`<circle cx="${x0 + (w * (i + 0.5)) / nn}" cy="${y}" r="${nn * mm > 36 ? 2.2 : 3.2}" fill="${blue}"/>`);
+      const y = y0 + (h * (j + 0.5)) / mm; const portUsed = j < keepM;
+      parts.push(`<rect x="${x0 - 14}" y="${y - 3.5}" width="14" height="7" fill="#ffffff" stroke="${portUsed ? ink : grey}" stroke-width="0.9"/>`);
+      if (portUsed) parts.push(`<line x1="${x0}" y1="${y}" x2="${x0 + (w * (keepN - 0.5)) / nn}" y2="${y}" stroke="${ink}" stroke-width="0.5"/>`);
+      for (let i = 0; i < nn; i++) {
+        const measured = portUsed && i < keepN;
+        parts.push(`<circle cx="${x0 + (w * (i + 0.5)) / nn}" cy="${y}" r="${dot}" fill="${measured ? blue : '#ffffff'}" stroke="${measured ? blue : grey}" stroke-width="0.9"/>`);
+      }
     }
-    // 측정공은 두 방향 모두 뚫는다: 왼쪽 변에 줄마다 하나(가로 방향), 위쪽 변에 칸마다 하나(세로 방향)
-    for (let i = 0; i < nn; i++) {
-      const x = x0 + (w * (i + 0.5)) / nn;
-      parts.push(`<rect x="${x - 3.5}" y="${y0 - 14}" width="7" height="14" fill="#ffffff" stroke="${ink}" stroke-width="0.9"/>`);
-      parts.push(`<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + h}" stroke="${ink}" stroke-width="0.5"/>`);
-    }
-    // 세로 선을 그은 뒤 측정점을 다시 찍어 점이 선 위에 오게 한다
-    for (let j = 0; j < mm; j++) for (let i = 0; i < nn; i++) parts.push(`<circle cx="${x0 + (w * (i + 0.5)) / nn}" cy="${y0 + (h * (j + 0.5)) / mm}" r="${nn * mm > 36 ? 2.2 : 3.2}" fill="${blue}"/>`);
     text(x0 - 18, y0 - 6, '측정공', { size: 9, anchor: 'end' });
-    for (let i = 0; i < nn && nn <= 8; i++) text(x0 + (w * (i + 0.5)) / nn, y0 + h + 13, String(i + 1), { size: 9, color: blue });
-    text(133, 238, caption || `측정공: 가로 방향 ${mm}개 · 세로 방향 ${nn}개 (각 칸의 중심에서 측정)`, { size: 9 });
+    for (let i = 0; i < nn && nn <= 8; i++) text(x0 + (w * (i + 0.5)) / nn, y0 + h + 13, String(i + 1), { size: 9, color: i < keepN ? blue : grey });
+    text(133, 238, caption || (reducedNow
+      ? `측정공 ${keepM}개 · 측정공마다 ${keepN}점 (● 잴 점, ○ 줄여서 안 재는 점)`
+      : `측정공 ${mm}개 · 측정공마다 ${nn}점 (각 칸의 중심에서 측정)`), { size: 9 });
   } else {
     // 원형: 'center'(중심 1점) · 'vertical'(측정공 1개, 한 지름) · 'horizontal'(측정공 2개, 두 지름)
     const red = '#d70015';
@@ -8799,16 +8806,17 @@ export default function App() {
         const reduce = sourceData.rectReduce === 'quarter' ? 4 : sourceData.rectReduce === 'half' ? 2 : 1;
         // 인쇄 범위 밖 보조 칸에도 이름과 표 서식을 준다 (이름 없는 숫자만 떠 있지 않게)
         L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, reduce, 'B14');
-        const rectCount = `-INT(-${nCell}*${mCell}/MAX(1,N($J$${dimRow})))`;
+        // 줄인 측정점 수: 1/2은 깊이 방향 올림(n÷2)점 × 측정공 m개, 1/4은 측정공도 올림(m÷2)개 (중심선 위의 점은 잰다)
+        const rectCount = `IF(N($J$${dimRow})=4,-INT(-${nCell}/2)*-INT(-${mCell}/2),IF(N($J$${dimRow})=2,-INT(-${nCell}/2)*${mCell},${nCell}*${mCell}))`;
         // 단면적이 20 m²를 넘으면 측정점은 최대 20점 (ES 01114 2.4. ES 01301.1f 5.2.1은 측정점을 ES 01114 2.0에 따라 정한다)
         L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
         r += 2;
         // 측정점 표: 번호 · 중심 거리 · Sampling Location · Lnw 포함 · 최종 샘플링 위치 · 반대편
-        // 사각 굴뚝은 측정공을 두 방향 모두 뚫는다: 가로 방향(왼쪽 변의 측정공에서 깊이 쪽으로)은 C~E열,
-        // 세로 방향(위쪽 변의 측정공에서 폭 쪽으로)은 F열에 최종 위치를 적는다 (원형일 때 F열은 반대편)
+        // 사각 굴뚝의 측정공은 옆면 한쪽에 줄지어 뚫는다 (시험법은 어느 면인지 정하지 않고 각 칸의 중심에서 재라고만 한다).
+        // D열은 측정공에서 넣는 깊이, E열은 그 측정공이 모서리에서 얼마나 떨어져 있는지다 (원형일 때 E열은 반대편)
         ['번호', '중심 거리 (cm)', 'Sampling Location (cm)'].forEach((text, i) => L(`${cols[i]}${r}`, text, 'A12'));
-        L(`D${r}`, { formula: `IF(${S}=3,"가로 방향 최종 위치","최종 샘플링 위치")` }, 'A12');
-        L(`E${r}`, { formula: `IF(${S}=3,"세로 방향 최종 위치","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
+        L(`D${r}`, '최종 샘플링 위치', 'A12');
+        L(`E${r}`, { formula: `IF(${S}=3,"측정공 위치 (모서리에서)","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
         const rowsCount = Math.max(5, sp && sp.rect ? Math.min(12, Math.max(sp.perRadius, sp.lines || 0)) : 0);
         const pointFirstRow = r;
         // 실제 측정점보다 남는 빈 줄은 숨긴다 (테두리만 있는 빈 줄이 표 아래에 늘어서지 않게. 수식은 그대로라 숨기기를 풀면 다시 쓸 수 있다)
@@ -8824,15 +8832,15 @@ export default function App() {
           L(`B${r}`, { formula: `IF(C${r}="","",ABS(${Dc}*50-C${r}))` }, 'B14');
           L(`C${r}`, { formula: wall }, 'B14');
           L(`D${r}`, { formula: `IF(C${r}="","",C${r}+${Lnw})` }, 'B14');
-          L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"",(${i}-0.5)*N(${Wc})/${mCell}*100+${Lnw}),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
+          L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"",(${i}-0.5)*N(${Wc})/${mCell}*100),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
           L(`F${r}`, null, 'B14'); leakMerges.push(`E${r}:F${r}`);
           r += 1;
         }
-        // 사각 굴뚝: 측정공(다른 변 방향)
+        // 사각 굴뚝: 측정공 안내와 줄여서 잴 때의 범위
         r += 1;
-        L(`A${r}`, { formula: `IF(${S}=3,"가로 방향 측정공: 폭(W) 쪽 변에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm)","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(${S}=3,"측정공: 폭(W) 쪽 옆면에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm) · 측정공마다 깊이 방향 "&${nCell}&"점","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
-        L(`A${r}`, { formula: `IF(${S}=3,"세로 방향 측정공: 깊이(D) 쪽 변에 "&${nCell}&"개, 간격 "&ROUND(${Dc}/${nCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Dc}/${nCell}*50,1)&" cm)","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(AND(${S}=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공마다 # 1 ~ # "&-INT(-${nCell}/2)&IF(N($J$${dimRow})=4,", 측정공은 모서리 쪽부터 "&-INT(-${mCell}/2)&"개","")&"만 측정 (중심선 위의 점 포함)","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
         leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
         leakFooterRow = r + 1;
@@ -9750,7 +9758,7 @@ export default function App() {
               const spNow = computeSamplingPoints(sourceData);
               const isRect = Boolean(spNow && spNow.rect && spNow.perRadius > 0);
               const rectPng = await svgToPngBytes(buildTraverseSvg(isRect
-                ? { kind: 'rect', n: spNow.perRadius, lines: spNow.lines, depth: toNumber(sourceData.stackDiameter), side: spNow.side }
+                ? { kind: 'rect', n: spNow.perRadius, lines: spNow.lines, depth: toNumber(sourceData.stackDiameter), side: spNow.side, reduce: spNow.reduceFactor }
                 : { kind: 'rect', n: 3, lines: 3, caption: '각 칸의 중심에서 측정 (구분 수는 측정위치 표 참조)' }));
               const horizontalPng = await svgToPngBytes(buildTraverseSvg({ kind: 'horizontal', n: spNow && !spNow.rect && spNow.perRadius > 0 ? spNow.perRadius : 3 }));
               // 양식의 원형 그림 여섯 장(중심 1점, 반경당 1~5점)도 프로그램 화면과 같은 그림으로 바꾼다
@@ -9972,7 +9980,7 @@ export default function App() {
           const spPic = computeSamplingPoints(sourceData);
           if (spPic) {
             const picSvg = buildTraverseSvg(spPic.rect
-              ? { kind: 'rect', n: Math.max(1, spPic.perRadius), lines: Math.max(1, spPic.lines || 1), depth: toNumber(sourceData.stackDiameter), side: spPic.side }
+              ? { kind: 'rect', n: Math.max(1, spPic.perRadius), lines: Math.max(1, spPic.lines || 1), depth: toNumber(sourceData.stackDiameter), side: spPic.side, reduce: spPic.reduceFactor }
               : { kind: spPic.isCenterOnly ? 'center' : (sourceData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: spPic.perRadius });
             const swapped = await swapEquationPictures(zip, sheetPathMap.get(recordSheet), { '*': await svgToWidePngBase64(picSvg, fitted.aspect) });
             // 이 측정의 그림을 넣었으니 연결 그림(열 때마다 원본 칸을 다시 찍는 방식)은 끊어 고정 그림으로 둔다:
@@ -12826,13 +12834,18 @@ export default function App() {
                     {/* 측정점 그림: 엑셀의 측정점 그림(ShowPic)과 같은 그림 */}
                     <img
                       src={traverseSvgDataUrl(samplingPointsData.rect
-                        ? { kind: 'rect', n: samplingPointsData.perRadius, lines: samplingPointsData.lines, depth: parseFloat(formData.stackDiameter), side: samplingPointsData.side }
+                        ? { kind: 'rect', n: samplingPointsData.perRadius, lines: samplingPointsData.lines, depth: parseFloat(formData.stackDiameter), side: samplingPointsData.side, reduce: samplingPointsData.reduceFactor }
                         : { kind: samplingPointsData.isCenterOnly ? 'center' : (formData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: samplingPointsData.perRadius })}
                       width="240" height="240" alt="측정점 위치 그림"
                     />
                     <figcaption className="mt-1 text-[11px] text-slate-700 text-center leading-snug">
-                      그림. 측정공 1개당 측정점 위치 (반경당 {samplingPointsData.perRadius}점)<br />
-                      <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 정방향 측정점 1~{samplingPointsData.perRadius} <span className="text-[#d70015]">○</span> 역방향(반대편) 1′~{samplingPointsData.perRadius}′</span>
+                      {samplingPointsData.rect ? (
+                        <>그림. 옆면 측정공 {samplingPointsData.lines}개 · 측정공마다 {samplingPointsData.perRadius}점<br />
+                          <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 잴 점 <span className="text-slate-400">○</span> 줄여서 안 재는 점</span></>
+                      ) : (
+                        <>그림. 측정공 1개당 측정점 위치 (반경당 {samplingPointsData.perRadius}점)<br />
+                          <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 정방향 측정점 1~{samplingPointsData.perRadius} <span className="text-[#d70015]">○</span> 역방향(반대편) 1′~{samplingPointsData.perRadius}′</span></>
+                      )}
                     </figcaption>
                   </figure>
                   <div className="flex-1 w-full overflow-x-auto bg-white rounded border border-slate-200">
@@ -12851,7 +12864,7 @@ export default function App() {
                       <tbody>
                         <tr>
                           <td className="border-r border-b border-slate-200 p-2 font-bold text-slate-800 whitespace-nowrap bg-slate-50/50">
-                            {samplingPointsData.rect ? '가로 방향 최종 위치' : '가까운 쪽 (정방향)'}<br/><span className="text-[9px] font-normal text-slate-600">{samplingPointsData.rect ? '폭 쪽 변의 측정공에서' : '기본 측정'}</span>
+                            {samplingPointsData.rect ? '삽입 깊이' : '가까운 쪽 (정방향)'}<br/><span className="text-[9px] font-normal text-slate-600">{samplingPointsData.rect ? (samplingPointsData.keepDepth < samplingPointsData.perRadius ? `줄여서 1~${samplingPointsData.keepDepth}번만` : '옆면 측정공에서') : '기본 측정'}</span>
                           </td>
                           {Array.from({ length: Math.max(samplingPointsData.nearInsertion.length, samplingPointsData.farInsertion.length, 1) }, (_, i) => (
                             <td key={i} className="border-l border-b border-slate-200 p-2 font-black text-emerald-700 bg-white">
@@ -12862,7 +12875,7 @@ export default function App() {
                         {!samplingPointsData.isCenterOnly && (
                           <tr>
                             <td className="border-r border-slate-200 p-2 font-bold text-red-700 whitespace-nowrap bg-red-50">
-                              {samplingPointsData.rect ? '세로 방향 최종 위치' : '깊은 쪽 (역방향)'}<br/><span className="text-[9px] font-normal text-red-500">{samplingPointsData.rect ? '깊이 쪽 변의 측정공에서' : '반대편 측정공 대신 쓸 때'}</span>
+                              {samplingPointsData.rect ? '측정공 위치' : '깊은 쪽 (역방향)'}<br/><span className="text-[9px] font-normal text-red-500">{samplingPointsData.rect ? (samplingPointsData.keepPorts < samplingPointsData.lines ? `모서리에서 · 줄여서 1~${samplingPointsData.keepPorts}번만` : '모서리에서 (플랜지 제외)') : '반대편 측정공 대신 쓸 때'}</span>
                             </td>
                             {Array.from({ length: Math.max(samplingPointsData.nearInsertion.length, samplingPointsData.farInsertion.length, 1) }, (_, i) => (
                               <td key={i} className="border-l border-slate-200 p-2 font-black text-red-600 bg-red-50/50">
