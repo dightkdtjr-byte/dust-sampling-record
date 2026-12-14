@@ -462,11 +462,30 @@ button.primary{box-shadow:none}
 html[data-sky=night] .topbar{background:rgba(255,255,255,.92);color:var(--sp-ink);border-bottom-color:var(--sp-line)}
 html[data-sky=night] nav a.on{background:var(--sp-ink);color:#fff}
 html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
+/* 시험기록부에서 온 결과 (브라우저 저장 suite-results-v1) */
+.inboxbar{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--panel);border:1px solid var(--sp-line);border-left:4px solid var(--sp-accent);border-radius:14px;box-shadow:var(--sp-shadow);font-size:14px}
+.inboxbar .inbox-meta{color:var(--muted);font-size:13px;min-width:0;overflow-wrap:anywhere}
+.inboxbar .inbox-btns{margin-left:auto;display:flex;gap:6px}
+.inbox-body{max-height:56vh;overflow:auto;padding:12px 16px}
+.inbox-pick{gap:8px 12px;margin-bottom:10px}
+.inbox-pick label{font-size:13px;gap:6px;min-width:0;max-width:100%;color:var(--muted)}
+.inbox-pick select{min-width:0;max-width:min(100%,430px)}
+.inbox-body table.list th,.inbox-body table.list td{white-space:normal;padding:7px 8px}
+.inbox-body table.list th{white-space:nowrap}
+.inbox-body table.list td.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.inbox-body table.list td.t{white-space:normal}
+.inbox-body table.list td.t .badge{margin:1px 2px 1px 0;white-space:normal;word-break:keep-all}
+.inbox-body table.list td.n{word-break:keep-all;overflow-wrap:break-word}   /* 좁은 화면에서 이름이 글자 중간에서 끊기지 않게 */
+.inbox-body table.list td.n .u{font-size:12px;white-space:nowrap}
+.inbox-body table.list tr.chg td{background:#fff3d6;color:#22313c}   /* 어두운 화면 설정에서도 밝게 (창 바탕이 흰색) */
+.inbox-body table.list tr.chg .badge.warn{background:#ffffff;color:#8a5200}
+.inbox-body table.list tr.off td{color:var(--muted)}
+.inbox-miss{margin-top:10px;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 </style>
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.11</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.12</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -480,6 +499,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 <div class="searchbox" id="searchBox" hidden><div class="sb-inner"><div class="sb-in"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="searchInput" placeholder="발급번호·사업장·배출구·의뢰기관으로 검색" autocomplete="off"><kbd>Esc</kbd></div><div id="searchResults" class="sb-res"></div></div></div>
 
 <main>
+<div id="inboxBar" class="inboxbar" role="status" aria-live="polite" hidden></div>
 <!-- ============ 성적서 목록 ============ -->
 <!-- ============ 홈 ============ -->
 <section id="v-home" class="view" hidden>
@@ -721,7 +741,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.11</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.12</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -3784,6 +3804,7 @@ function show(view){
   if(view==='editions') renderEditions();
   if(view==='settings') renderSettings();
   if(view==='edit') renderEditor();
+  inboxCheck();
 }
 function hashView(){ let h=(location.hash||'#home').slice(1); if(h==='config') h='settings'; return VIEWS.includes(h)?h:'home'; }
 function route(){ const h=hashView(); if(h==='edit' && !state.cur){ location.hash='#reports'; return; } show(h); }
@@ -5132,6 +5153,195 @@ $('#restoreFile').addEventListener('change',async(e)=>{ const f=e.target.files[0
   if(data.master){ await Store.set('settings','master',data.master); state.master=data.master; } if(data.settings){ await Store.set('settings','main',data.settings); state.settings=data.settings; }
   toast(`불러왔습니다 (성적서·검토 결과서 ${n}건)`); renderSettings(); renderReports(); }catch(err){ toast('복원 실패: 파일 형식을 확인하세요'); } e.target.value=''; });
 
+/* ---------------- 시험기록부에서 온 결과 넣기 (브라우저 저장 suite-results-v1, 읽기만) ---------------- */
+// 시험기록부가 「성적서로 보내기」로 남긴 결과를 알리고, 사용자가 고른 성적서의 측정결과 칸에 넣는다.
+//  · 받은 글자는 믿지 않는다: 필요한 칸만 길이를 잘라 새로 담고, 화면에는 esc()를 거쳐서만 쓴다
+//  · 넣는 값은 손으로 친 것과 같게 it.result 에 숫자 글자 그대로 (불검출·자릿수·(표준산소) 표기는 성적서가 스스로 정함). 저장은 「저장」 단추 그대로
+//  · 보낸 쪽 자료(suite-results-v1)는 고치지 않는다. 넣었거나 닫은 묶음의 id만 report-inbox-done-v1 에 적는다
+const INBOX_KEY='suite-results-v1', INBOX_DONE='report-inbox-done-v1', INBOX_MAX_RAW=400000, INBOX_MAX_ITEMS=200, INBOX_DONE_MAX=50;
+const inbox={ raw:undefined, cur:null, mine:[], html:null, ready:false, refresh:null, closeDlg:null };   // ready: 저장소에서 성적서 목록을 받음 · mine: 이 화면에서 넣었거나 닫은 id (브라우저 저장을 못 써도 다시 뜨지 않게)
+const inboxGet=(k)=>{ try{ return window.localStorage.getItem(k); }catch(e){ return null; } };
+const inboxSet=(k,v)=>{ try{ window.localStorage.setItem(k,v); }catch(e){} };
+const inboxCut=(v,n)=>(typeof v==='string'||typeof v==='number') ? String(v).replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n) : '';
+const inboxNum=(v)=>{ const t=inboxCut(v,40).replace(/[\s,]/g,''); return /^-?\d+(\.\d+)?$/.test(t) && !isNaN(SGS.parseNum(t)) ? t : ''; };   // 보통 소수만 (지수·글자는 버림)
+function inboxParse(raw){
+  if(typeof raw!=='string' || !raw || raw.length>INBOX_MAX_RAW) return null;
+  let o; try{ o=JSON.parse(raw); }catch(e){ return null; }
+  if(!o || typeof o!=='object' || Array.isArray(o) || o.v!==1 || o.from!=='labform' || !Array.isArray(o.items)) return null;
+  const id=inboxCut(o.id,120); if(!id) return null;
+  const items=[];
+  for(const x of o.items.slice(0,INBOX_MAX_ITEMS)){
+    if(!x || typeof x!=='object' || Array.isArray(x)) continue;
+    const it={ masterId:inboxCut(x.masterId,40), item:inboxCut(x.item,80), unit:inboxCut(x.unit,24), value:inboxNum(x.value), text:inboxCut(x.text,60), nd:x.nd===true, o2:null };
+    if(x.o2 && typeof x.o2==='object' && !Array.isArray(x.o2)) it.o2={ std:inboxNum(x.o2.std), meas:inboxNum(x.o2.meas) };
+    if(it.item || it.masterId) items.push(it);
+  }
+  if(!items.length) return null;
+  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), items };
+}
+function inboxDoneList(){ let a=[]; try{ const t=inboxGet(INBOX_DONE)||''; if(t && t.length<20000) a=JSON.parse(t); }catch(e){} a=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; return a.concat(inbox.mine.filter(x=>!a.includes(x))).slice(-INBOX_DONE_MAX); }
+function inboxMark(id, on){ inbox.mine=inbox.mine.filter(x=>x!==id); if(on) inbox.mine.push(id); inbox.mine=inbox.mine.slice(-INBOX_DONE_MAX); const a=inboxDoneList().filter(x=>x!==id); if(on) a.push(id); inboxSet(INBOX_DONE, JSON.stringify(a.slice(-INBOX_DONE_MAX))); }
+function inboxCheck(){ try{ const raw=inboxGet(INBOX_KEY); if(raw!==inbox.raw){ inbox.raw=raw; inbox.cur=inboxParse(raw); } inboxRender(); }catch(e){ console.warn(e); } }
+function inboxMeta(p){ return [p.site||p.client, p.stack, p.sampleDate?'채취일 '+p.sampleDate:''].filter(Boolean).join(' · '); }
+function inboxRender(){
+  const bar=$('#inboxBar'); if(!bar) return; const p=inbox.cur;
+  const on=!!p && !inboxDoneList().includes(p.id) && ['home','reports','edit'].includes(state.view);
+  const html=on ? `<b>시험기록부 결과 ${p.items.length}건</b><span class="inbox-meta">${esc(inboxMeta(p))}</span><span class="inbox-btns"><button type="button" class="small primary" data-inbox="open">넣기</button><button type="button" class="small" data-inbox="close" title="알림 닫기">닫기</button></span>` : '';
+  if(html!==inbox.html){ inbox.html=html; bar.innerHTML=html; }   // 같으면 다시 그리지 않음 (누르는 중인 단추가 바뀌지 않게)
+  bar.hidden=!on;
+}
+// 배출구 글자 맞춤: '#'·빈칸·대소문자·줄표 모양 무시
+const inboxKey=(s)=>String(s==null?'':s).normalize('NFKC').replace(/[#\s]/g,'').replace(/[‐‑‒–—−]/g,'-').toLowerCase();
+function inboxScore(p, r){
+  const st=inboxKey(p.stack), code=inboxKey(r.stackCode), name=inboxKey(r.stackName), pm=state.permits[r.permitId];
+  const re=st ? new RegExp('(^|[^a-z0-9-])'+st.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![a-z0-9-])') : null;   // A-3 이 A-31·A-3-1 에, 3 이 A-3·B-3 에 걸리지 않게
+  const stackHit=!!st && (code===st || re.test(name));
+  const pages=r.pages||[];
+  const dateHit=!!p.sampleDate && pages.some(pg=>SGS.toISODate(pg.sampleDate)===p.sampleDate);
+  const dateOpen=pages.some(pg=>!SGS.toISODate(pg.sampleDate));   // 채취일을 아직 안 적은 회차
+  const want=[inboxKey(p.site), inboxKey(p.client)].filter(x=>x.length>=2), hay=[name, inboxKey(pm&&pm.site), inboxKey(r.client)].filter(x=>x.length>=2);
+  const nameHit=want.some(w=>hay.some(h=>h.includes(w)||w.includes(h)));
+  // 먼저 고를 만한 성적서: 배출구가 맞고(받은 배출구가 있을 때) 채취일이 맞거나 아직 비어 있음
+  const fit=(stackHit||dateHit) && (!st||stackHit) && (!p.sampleDate||dateHit||dateOpen);
+  return { stackHit, dateHit, nameHit, fit, score:(stackHit?4:0)+(dateHit?3:0)+(nameHit?2:0)-(r.issued?1:0) };
+}
+// 지금 쓰는 성적서: 편집 화면에 열린 것, 또는 저장된 성적서를 고치다 나온 것. 목록에서 지운 성적서나 지난 사본(state.cur)은 아님
+function inboxLive(){ const c=state.cur; return c && (state.view==='edit' || (state.curDirty && state.reports[c.id])) ? c : null; }
+// 고를 수 있는 성적서: 저장된 것(작성 중이면 작성 중인 내용) + 편집 화면의 아직 저장 안 한 새 성적서
+function inboxCands(){ const c=inboxLive(); const out=reportList().map(r=>(c&&c.id===r.id)?c:r); if(c && !state.reports[c.id]) out.unshift(c); return out; }
+function inboxPickPage(p, r){ const pages=(r&&r.pages)||[]; const hit=p.sampleDate ? pages.find(pg=>SGS.toISODate(pg.sampleDate)===p.sampleDate) : null; return (hit||pages[0]||{}).id||''; }
+// 받은 항목 ↔ 성적서 항목 (고른 회차 안에서만, 성적서 항목 하나에 받은 값 하나)
+function inboxRows(p, r, pageId){
+  const ms=master(), first=((r.pages||[])[0]||{}).id, its=(r.items||[]).filter(it=>(it.pageId||first)===pageId), used=new Set(), rows=[], miss=[], dup=[];
+  const strict=(nm)=>{ const n=SGS.normName(nm); const m=n?SGS.matchMaster(nm, ms):null; if(!m) return null; const nb=n.replace(/화합물$/,'');
+    return [m.name].concat(m.aliases||[]).map(SGS.normName).some(k=>k===n || (nb.length>=2 && k.replace(/화합물$/,'')===nb)) ? m : null; };   // matchMaster 의 「부분 포함」 결과는 버림 (에틸벤젠 ↔ 벤젠)
+  const plain=(t)=>String(t||'').replace(/\([^()]*\)/g,'').replace(/[\s,]/g,'');
+  const find=(pi, free)=>{
+    let it=pi.masterId ? its.find(x=>free(x) && x.masterId===pi.masterId) : null;
+    if(!it && pi.item){ const n=SGS.normName(pi.item); if(n) it=its.find(x=>free(x) && SGS.normName(x.name)===n); }
+    if(!it && pi.item){ const m=strict(pi.item); if(m) it=its.find(x=>free(x) && x.masterId===m.id); }
+    return it||null; };
+  p.items.forEach((pi)=>{
+    const it=find(pi, (x)=>!used.has(x.id));
+    if(!it){ (find(pi, ()=>true) ? dup : miss).push(pi); return; }   // 이미 다른 받은 값이 차지한 항목이면 중복 (성적서에는 있음)
+    used.add(it.id);
+    const cur=String(it.result==null?'':it.result).trim(), val=pi.value!=='' ? pi.value : (pi.nd?'불검출':'');   // 숫자가 있으면 숫자 그대로, 숫자 없이 불검출이면 글자 「불검출」
+    const nc=SGS.parseNum(cur), nv=SGS.parseNum(val), same=val!=='' && (cur===val || (!isNaN(nc) && !isNaN(nv) && nc===nv));
+    const show=(v)=>v===''?'':SGS.resultWithO2(Object.assign({}, it, {result:v}), '');
+    const hard=[], soft=[];
+    if(val!=='' && !same){
+      const fr=SGS.formatResult(val, it.dl, it.digits), so=SGS.o2OfLimit(it.limit), lim=String(it.limit||'').trim();
+      if(pi.unit && it.unit && unitKey(pi.unit)!==unitKey(it.unit)) hard.push(['단위 다름', `기록부 ${pi.unit} ↔ 성적서 ${it.unit}`]);
+      if(pi.nd!==(fr==='불검출')) hard.push(['불검출 확인', `기록부 표시: ${pi.text||(pi.nd?'불검출':val)} ↔ 성적서 표시: ${fr} (검출한계 ${it.dl||'-'})`]);
+      if(fr==='불검출'){ /* 불검출은 (표준산소)를 붙이지 않음 */ }
+      else if(pi.o2 && pi.o2.std!=='' && so && +pi.o2.std!==+so) hard.push(['표준산소 다름', `기록부 ${pi.o2.std} ↔ 성적서 ${so}`]);
+      else if(!pi.o2 && so) hard.push(['산소보정 확인', `기록부 산소보정 없음 ↔ 성적서 표준산소 ${so}`]);
+      else if(pi.o2 && pi.o2.std!=='' && lim && !so) hard.push(['산소보정 확인', `기록부 표준산소 ${pi.o2.std} ↔ 성적서 산소보정 없음`]);
+      const pt=plain(pi.text); if(!hard.length && fr!=='불검출' && pt && !isNaN(SGS.parseNum(pt)) && pt!==plain(fr)) soft.push(['표시 다름', `기록부 표시: ${pi.text} ↔ 성적서 표시: ${show(val)}`]);
+    }
+    rows.push({ pi, it, cur, val, curDisp:show(cur), newDisp:show(val), kind: val===''?'none' : same?'same' : cur===''?'new':'chg', hard, soft, over: val!=='' && !same && SGS.exceedFlag(val, it.dl, it.limit)==='초과' });
+  });
+  return { rows, miss, dup };
+}
+// 실측산소농도: 받은 값이 하나로 같고, 고른 회차의 실측산소 칸이 모두 비어 있을 때만 권함
+function inboxO2(rows, r, pageId){
+  const ms=[...new Set(rows.filter(x=>x.pi.o2 && x.pi.o2.meas!=='').map(x=>x.pi.o2.meas))]; if(ms.length!==1) return '';
+  const v=+ms[0]; if(!(v>=0 && v<21)) return '';
+  const pg=(r.pages||[]).find(x=>x.id===pageId); if(!pg) return '';
+  const f=ensureRuns(JSON.parse(JSON.stringify(pg)));   // 복사본으로만 봄 (원본을 바꾸지 않게)
+  return f.days.every(d=>(d.o2s||[]).every(x=>String(x==null?'':x).trim()==='')) ? ms[0] : '';
+}
+function inboxOpen(p){
+  if(inbox.closeDlg) inbox.closeDlg(false); const old=$('#inboxDlg'); if(old) old.remove();
+  const pickRep=()=>{ let id=(state.view==='edit' && state.cur) ? state.cur.id : '';
+    if(!id){ let bs=-1e9; inboxCands().forEach(r=>{ const s=inboxScore(p,r); if(s.fit && s.score>bs){ bs=s.score; id=r.id; } }); } return id; };
+  let repId=pickRep(), waiting=!inbox.ready;   // waiting: 저장소를 읽기 전에 연 창
+  let pageId='', model=null, o2v='', busy=false; const on=new Set(); let o2on=false;
+  const ov=document.createElement('div'); ov.className='searchbox'; ov.id='inboxDlg'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','시험기록부 결과 넣기');
+  ov.innerHTML=`<div class="sb-inner" style="width:min(700px,100%)"><div class="sb-in" style="justify-content:space-between"><b style="color:var(--ink)">시험기록부 결과 넣기</b><button type="button" class="small" data-x>닫기</button></div>
+    <div class="inbox-body" data-body></div>
+    <div class="row" style="justify-content:space-between;padding:12px 16px;border-top:1px solid #eef1f5"><span class="muted" style="font-size:12.5px">넣은 뒤 「저장」</span><span class="row" style="gap:8px"><button type="button" data-x>취소</button><button type="button" class="primary" data-go>넣기</button></span></div></div>`;
+  const body=$('[data-body]',ov), go=$('[data-go]',ov);
+  const nm=(it)=>SGS.subscriptParts(SGS.cleanDisplayName(it.name||'')).map(t=>t.sub?`<sub>${esc(t.t)}</sub>`:esc(t.t)).join('');
+  const badge=(cls,w)=>`<span class="badge ${cls}" title="${esc(w[1]||'')}">${esc(w[0])}</span>`;
+  const count=()=>{ const n=on.size+(o2on?1:0); go.textContent = n ? `${n}건 넣기` : '넣기'; go.disabled = busy || !n; const all=$('[data-all]',ov); if(all){ const boxes=$$('[data-row]',ov); all.checked = boxes.length>0 && boxes.every(b=>b.checked); } };
+  const render=(reset)=>{
+    const cands=inboxCands(); const r=cands.find(x=>x.id===repId)||null; if(!r) repId='';
+    if(r && (reset || !(r.pages||[]).some(pg=>pg.id===pageId))) pageId=inboxPickPage(p, r);
+    model = r ? inboxRows(p, r, pageId) : null; o2v = r ? inboxO2(model.rows, r, pageId) : '';
+    on.clear(); o2on=false; if(model) model.rows.forEach((x,i)=>{ if((x.kind==='new'||x.kind==='chg') && !x.hard.length) on.add(i); });
+    let h=`<div class="muted" style="font-size:13px;margin-bottom:10px"><b style="color:var(--ink)">받은 결과 ${p.items.length}건</b>${inboxMeta(p)?' · '+esc(inboxMeta(p)):''}</div>`;
+    if(!cands.length){ body.innerHTML=h+(inbox.ready?'<div class="hempty">성적서 없음 · 성적서를 먼저 만드세요</div>':'<div class="hempty">성적서 불러오는 중</div>'); count(); return; }
+    const live=inboxLive(), label=(x)=>[x.issueNo||'(번호 미정)', x.stackName||'-', (x.pages||[]).map(pg=>ymd(pg.sampleDate)).filter(Boolean).join(', ')].filter(Boolean).join(' · ')+(live&&live.id===x.id?' · 작성 중':'')+(x.issued?' · 발급완료':'');
+    h+=`<div class="row inbox-pick"><label class="row">성적서 <select data-rep>${repId?'':'<option value="">성적서 고르기</option>'}${cands.map(x=>`<option value="${esc(x.id)}" ${x.id===repId?'selected':''}>${esc(label(x))}</option>`).join('')}</select></label>`;
+    if(r && (r.pages||[]).length>1) h+=`<label class="row">회차 <select data-pg>${r.pages.map((pg,i)=>`<option value="${esc(pg.id)}" ${pg.id===pageId?'selected':''}>${i+1}회차${pg.sampleDate?' '+esc(ymd(pg.sampleDate)):''}</option>`).join('')}</select></label>`;
+    if(r){ const s=inboxScore(p, r), pg=(r.pages||[]).find(x=>x.id===pageId), pd=pg?SGS.toISODate(pg.sampleDate):'';
+      if(p.stack && !s.stackHit) h+=badge('warn',['배출구 다름', `기록부 ${p.stack} ↔ 성적서 ${r.stackCode||r.stackName||'-'}`]);
+      if(p.sampleDate && pd && pd!==p.sampleDate) h+=badge('warn',['채취일 다름', `기록부 ${p.sampleDate} ↔ 성적서 ${pd}`]);
+      if(r.issued) h+=badge('gray',['발급완료','']); }
+    h+='</div>';
+    if(r && live && state.curDirty && live.id!==r.id) h+='<p class="help" style="margin:0 0 8px">작성 중인 성적서는 저장 후 닫힘</p>';
+    if(r){
+      if(!model.rows.length) h+='<div class="hempty">맞는 항목 없음</div>';
+      else h+=`<table class="list"><thead><tr><th style="width:28px"><input type="checkbox" data-all aria-label="모두 고르기"></th><th>항목</th><th style="text-align:right">지금 값</th><th style="text-align:right">받은 값</th><th></th></tr></thead><tbody>${model.rows.map((x,i)=>{
+          const can=x.kind==='new'||x.kind==='chg';
+          const tags=(x.kind==='same'?badge('gray',['같음','']):'')+(x.kind==='none'?badge('gray',['값 없음', x.pi.text?`기록부 표시: ${x.pi.text}`:'']):'')+(x.kind==='chg'?badge('warn',['바뀜','']):'')+(x.over?badge('bad',['초과', `허가배출기준 ${x.it.limit}`]):'')+x.hard.map(w=>badge('bad',w)).join('')+x.soft.map(w=>badge('warn',w)).join('');
+          return `<tr class="${x.kind==='chg'?'chg':can?'':'off'}"><td>${can?`<input type="checkbox" data-row="${i}" ${on.has(i)?'checked':''} aria-label="${esc(x.it.name)} 넣기">`:''}</td><td class="n">${nm(x.it)} <span class="muted u">${esc(x.it.unit||'')}</span></td><td class="v" title="${esc(x.cur)}">${esc(x.curDisp)||'-'}</td><td class="v" title="${esc(x.val)}">${x.val===''?'-':(x.kind==='same'?esc(x.newDisp):`<b>${esc(x.newDisp)}</b>`)}</td><td class="t">${tags}</td></tr>`; }).join('')}${o2v?`<tr><td><input type="checkbox" data-o2 aria-label="실측산소농도 넣기"></td><td class="n">실측산소농도 <span class="muted u">%</span></td><td class="v">-</td><td class="v"><b>${esc(o2v)}</b></td><td class="t"><span class="badge gray" title="유량·산소농도 칸의 실측산소농도 1회에 넣음">골라서 넣기</span></td></tr>`:''}</tbody></table>`;
+      if(model.dup.length) h+=`<div class="inbox-miss"><b>중복 항목 ${model.dup.length}건</b> · 넣지 않음 · ${model.dup.map(x=>esc(x.item||x.masterId)+(x.value!==''?' '+esc(x.value):x.nd?' 불검출':'')).join(', ')}</div>`;
+      if(model.miss.length) h+=`<div class="inbox-miss"><b>성적서에 없는 항목 ${model.miss.length}건</b> · ${model.miss.map(x=>esc(x.item||x.masterId)).join(', ')}</div>`;
+    }
+    body.innerHTML=h; count();
+  };
+  const onKey=(e)=>{ if(e.key==='Escape'){ e.stopPropagation(); close(true); } };
+  const refresh=()=>{ if(!waiting || busy) return; waiting=false; if(!repId) repId=pickRep(); render(true); };   // 성적서 목록이 늦게 오면 한 번 다시 그림
+  function close(back){ ov.remove(); if(inbox.refresh===refresh) inbox.refresh=null; if(inbox.closeDlg===close) inbox.closeDlg=null; document.removeEventListener('keydown', onKey, true); if(back){ const b=$('#inboxBar [data-inbox=open]'); if(b) b.focus(); } }
+  $$('[data-x]',ov).forEach(b=>b.onclick=()=>close(true));
+  ov.addEventListener('click',(e)=>{ if(e.target===ov) close(true); });
+  ov.addEventListener('change',(e)=>{ const t=e.target;
+    if(t.matches('[data-rep]')){ repId=t.value; render(true); const s=$('[data-rep]',ov); if(s) s.focus(); }
+    else if(t.matches('[data-pg]')){ pageId=t.value; render(false); const s=$('[data-pg]',ov); if(s) s.focus(); }
+    else if(t.matches('[data-all]')){ $$('[data-row]',ov).forEach(b=>{ b.checked=t.checked; if(t.checked) on.add(+b.dataset.row); else on.delete(+b.dataset.row); }); count(); }
+    else if(t.matches('[data-row]')){ if(t.checked) on.add(+t.dataset.row); else on.delete(+t.dataset.row); count(); }
+    else if(t.matches('[data-o2]')){ o2on=t.checked; count(); } });
+  go.onclick=async()=>{ if(busy || !model || !repId) return;
+    const picks=[...on].sort((a,b)=>a-b).map(i=>model.rows[i]).filter(Boolean).map(x=>({ itemId:x.it.id, val:x.val }));
+    const o2=o2on && o2v ? { pageId, meas:o2v } : null; if(!picks.length && !o2) return;
+    busy=true; count(); let ok=false; try{ ok=await inboxApply(p, repId, picks, o2); }catch(err){ console.warn(err); toast('결과 넣기 실패'); }
+    busy=false; if(ok) close(false); else if(ov.isConnected) render(true); };
+  document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); inbox.refresh=refresh; inbox.closeDlg=close;
+  render(true);
+  const f=go.disabled ? ($('[data-rep]',ov)||$('[data-x]',ov)) : go; if(f) f.focus();
+}
+// 넣기: 편집 중인 성적서(state.cur)의 측정결과 칸에 손으로 친 것과 같게 넣고 「저장되지 않음」으로 둔다
+async function inboxApply(p, repId, picks, o2){
+  const live=inboxLive();
+  if(!(live && live.id===repId)){
+    if(live && state.curDirty){ await saveReport(); if(state.curDirty){ toast('저장 실패 · 결과 넣지 않음'); return false; } }
+    if(!state.reports[repId]){ toast('성적서 없음'); return false; }
+    openReport(repId);
+  }
+  const r=state.cur; if(!r || r.id!==repId) return false;
+  const undo=[]; let o2Undo=null;
+  picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.itemId); if(!it) return; undo.push([it.id, it.result, x.val]); it.result=x.val; });
+  if(o2){ const pg=(r.pages||[]).find(k=>k.id===o2.pageId); if(pg){ const f=ensureRuns(pg); o2Undo=[pg.id, f.days[0].o2s[0]]; f.days[0].o2s[0]=o2.meas; } }
+  if(!undo.length && !o2Undo){ toast('맞는 항목 없음'); return false; }
+  const redraw=()=>{ state.curDirty=true; if(state.view==='edit') renderEditor(); else if(hashView()==='edit') route(); else location.hash='#edit'; };
+  redraw(); inboxMark(p.id,true); inboxRender();
+  const msg=(undo.length?`결과 ${undo.length}건 넣음`:'실측산소농도 넣음')+(undo.length&&o2Undo?' · 실측산소농도':'');
+  let t=$('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; document.body.appendChild(t); }
+  t.innerHTML=`${esc(msg)} <button class="small" id="btnUndoInbox" style="margin-left:8px">되돌리기</button>`; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.hidden=true; },8000);
+  $('#btnUndoInbox').onclick=()=>{ t.hidden=true; const c=state.cur; if(!c || c.id!==repId) return;
+    undo.forEach(u=>{ const it=(c.items||[]).find(k=>k.id===u[0]); if(it && it.result===u[2]) it.result=u[1]; });   // 그 뒤에 손으로 고친 칸은 그대로 둠
+    if(o2Undo){ const pg=(c.pages||[]).find(k=>k.id===o2Undo[0]); if(pg){ const f=ensureRuns(pg); if(f.days[0].o2s[0]===o2.meas) f.days[0].o2s[0]=o2Undo[1]; } }
+    redraw(); inboxMark(p.id,false); inboxRender(); };
+  return true;
+}
+$('#inboxBar').addEventListener('click',(e)=>{ const b=e.target.closest('[data-inbox]'); const p=inbox.cur; if(!b||!p) return; if(b.dataset.inbox==='close'){ inboxMark(p.id,true); inboxRender(); } else inboxOpen(p); });
+window.addEventListener('storage',(e)=>{ if(e.key===INBOX_KEY||e.key===INBOX_DONE||e.key===null) inboxCheck(); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) inboxCheck(); });
+window.addEventListener('focus',inboxCheck); window.addEventListener('pageshow',inboxCheck);
+setInterval(()=>{ if(!document.hidden) inboxCheck(); }, 2000);   // 숨은 틀에는 초점·보임 알림이 오지 않으므로, 알림(storage)을 놓쳐도 곧 보이게 가볍게 다시 봄
+
 /* ---------------- 시작 ---------------- */
 // 배경: 시료채취 기록부(StackPilot)의 「판화 포스터풍 공단 풍경」 — 테마(기본·안개·세피아·청사진) × 시간대(아침·낮·노을·밤)
 function mountSpSky(theme, mode, season){
@@ -5196,7 +5406,7 @@ async function boot(){
   await Store.init();
   const chip=$('#storeChip'); setStatus(Store.mode==='db' ? '공유 저장소 정상' : (Store.mode==='file' ? '데이터 저장 정상' : '저장 위치: 이 브라우저'), Store.mode==='local'?'warn':'ok');
   if(!Store.canWrite){ setStatus('읽기 전용','bad'); }
-  Store.subscribe('reports',(map,err)=>{ if(map){ state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
+  Store.subscribe('reports',(map,err)=>{ if(map){ state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); inbox.ready=true; if(inbox.refresh) inbox.refresh(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
   Store.subscribe('permits',(map)=>{ if(map){ const quiet = state.permitQuietUntil && Date.now()<state.permitQuietUntil; if(quiet){ Object.keys(map).forEach(k=>{ if(!state.permits[k]) state.permits[k]=map[k]; }); return; } state.permits=map; if(state.view==='permits') renderPermits(); if(state.view==='edit') renderEditor(); } });
   Store.subscribe('settings',(map)=>{ if(map){ state.master=map.master||null; state.settings=map.main||null; applySky(); masterDraft=null; if(state.view==='master') renderMaster(); if(state.view==='settings') renderSettings(); if(state.view==='reports') renderReports(); if(state.view==='edit') renderEditor(); } });
   window.addEventListener('beforeunload',(e)=>{ if(state.curDirty){ e.preventDefault(); e.returnValue=''; } });
