@@ -131,8 +131,8 @@ FILES = {
     '브로민화합물': dict(ion='Br', results=dict(
         fb=[(CALC, 'C8'), (CALC, 'F3')],
         smp=[(CALC, 'C11'), (CALC, 'E3'), (REC, 'F21')],
-        res=[(CALC, 'O3'), (REC, 'D17')],          # J21 = IFERROR(계산과정!O3,"") 이 글을 그대로 받음
-        p3=False)),
+        res=[(CALC, 'O3'), (REC, 'J21'), (REC, 'D17')],   # v2.5.1: 산소 보정 P3를 플루오린과 같게 넣음 (form_fixes._bromine_o2)
+        p3=True)),
 }
 
 

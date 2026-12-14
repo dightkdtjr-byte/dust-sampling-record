@@ -4,7 +4,7 @@
 # 기준을 고친 뒤 내려받으면 각 기록부의 숨김 '기준' 시트 칸(D·E·F·G·H·I)을 고쳐 준다 (기록부 하나 또는 전체 zip).
 import sys, os, json, base64, glob, datetime
 
-VERSION = '2.5.0'
+VERSION = '2.5.1'
 golden, master, jszip, out = sys.argv[1:5]
 evidence = sys.argv[5] if len(sys.argv) > 5 else None
 rows = json.load(open(master, encoding='utf8'))
@@ -17,6 +17,10 @@ import revisions as RV
 # 산소 보정을 하는 기록부 (결과 계산에 표준산소·실측산소 칸)
 o2 = lambda f: any(k in f for k in O2_FIX)
 data = [{k: r.get(k) for k in keep} | {'o2': o2(r['file'])} for r in rows]
+import qc_rules
+QC = qc_rules.build(golden, rows)   # 정확도·정밀도 값(기록부 기초자료)과 원문 기준
+for d_ in data:
+    d_['qc'] = QC.get(f"{d_['file']}|{d_['row']}")
 files = {}
 for p in sorted(glob.glob(os.path.join(golden, '*.xls*'))):
     files[os.path.basename(p)] = base64.b64encode(open(p, 'rb').read()).decode()
