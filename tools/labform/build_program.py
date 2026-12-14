@@ -4,7 +4,7 @@
 # 기준을 고친 뒤 내려받으면 각 기록부의 숨김 '기준' 시트 칸(D·E·F·G·H·I)을 고쳐 준다 (기록부 하나 또는 전체 zip).
 import sys, os, json, base64, glob, datetime
 
-VERSION = '2.4.4'
+VERSION = '2.5.0'
 golden, master, jszip, out = sys.argv[1:5]
 evidence = sys.argv[5] if len(sys.argv) > 5 else None
 rows = json.load(open(master, encoding='utf8'))
@@ -12,6 +12,7 @@ keep = ['file', 'row', 'item', 'sheet', 'result', 'method', 'calc', 'final', 'md
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from form_fixes import O2_FIX
 import prefill_map
+import entry_map
 import revisions as RV
 # 산소 보정을 하는 기록부 (결과 계산에 표준산소·실측산소 칸)
 o2 = lambda f: any(k in f for k in O2_FIX)
@@ -27,6 +28,21 @@ RULES = {
     'sig': '정도보증 4.3.4.4',
     'ratio': '정도보증 4.3.2·4.3.3',
 }
+HERE = os.path.dirname(os.path.abspath(__file__))
+INFO = prefill_map.build(golden, rows)
+# 값 넣기 칸 지도: work/maps (회사 양식 예시 값이 있어 저장소 밖) + entry_rules.json. 지도 폴더가 없으면 {} (값 넣기 '준비 중')
+MAPS = os.environ.get('LABFORM_MAPS') or os.path.join(HERE, 'work', 'maps')
+ENTRY = entry_map.build(golden, MAPS, os.path.join(HERE, 'entry_rules.json'), rows, INFO)
+# 스택파일럿 가져오기 규칙: 통합 기록부 줄 → 기록부 (SP_ROWS) + 현장 답을 기다리는 기본값 (open_questions). 지도 없이도 넣음
+_er = json.load(open(os.path.join(HERE, 'entry_rules.json'), encoding='utf8'))
+_sperr = entry_map.sp_check(_er, list(files))
+assert not _sperr, 'entry_rules.json SP_ROWS: ' + '; '.join(_sperr)
+SPRULES = {'rows': _er['SP_ROWS'], 'open': {k: v for k, v in _er.get('open_questions', {}).items() if not k.startswith('_')}}
+# 계산 엔진 (vendor/README.md: 만드는 법). 엑셀 수식을 브라우저에서 계산 → window.LabRecalc
+RECALC = ('/*! LabRecalc (tools/labform/vendor) · fast-formula-parser MIT (c) 2019 Dishu(Lester) Lyu · jstat MIT (c) 2013 jStat · '
+          'bahttext MIT (c) 2017 Nathachai Thongniran · regexp-to-ast MIT (c) 2018 Shahar Soel · bessel Apache-2.0 (c) SheetJS · '
+          'chevrotain Apache-2.0 · 전문 vendor/LICENSES.txt */\n' + open(os.path.join(HERE, 'vendor', 'recalc.bundle.js'), encoding='utf8').read())
+assert '</script' not in RECALC.lower(), 'recalc.bundle.js 안에 </script'
 js = lambda t: t.replace('</', '<\\/')      # <script> 안 JSON에 "</script>"가 있어도 끊기지 않게
 html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'program_template.html'), encoding='utf8').read()
 SCENE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'suite', 'vendor', 'stackpilot_scene.js')
@@ -35,7 +51,9 @@ html = (html.replace('/*__JSZIP__*/', open(jszip, encoding='utf8').read())
             .replace('/*__WORDMARK__*/', open(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js'), encoding='utf8').read().replace('</script', '<\\/script') if os.path.exists(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js')) else '')
             .replace('"__DATA__"', js(json.dumps(data, ensure_ascii=False, default=str)))
             .replace('"__FILES__"', json.dumps(files))
-            .replace('"__INFO__"', js(json.dumps(prefill_map.build(golden, rows), ensure_ascii=False)))
+            .replace('"__INFO__"', js(json.dumps(INFO, ensure_ascii=False)))
+            .replace('"__ENTRY__"', js(json.dumps(ENTRY, ensure_ascii=False, separators=(',', ':'))))
+            .replace('"__SPRULES__"', js(json.dumps(SPRULES, ensure_ascii=False, separators=(',', ':'))))
             .replace('"__RULES__"', js(json.dumps(RULES, ensure_ascii=False)))
             .replace('"__REVISIONS__"', js(json.dumps({'editions': [{'date': e['date'], 'name': e['name'], 'changes': e['changes']} for e in RV.EDITIONS]}, ensure_ascii=False)))
             .replace('"__EV__"', js(open(evidence, encoding='utf8').read()) if evidence else '{"codes":{},"rules":{},"img":{}}')
@@ -49,5 +67,8 @@ if os.path.exists(REPORT_APP):
 else:
     print('경고: 성적서 프로그램이 없어 허가증 인식 없이 만듦 (직접 입력만)', REPORT_APP)
     html = html.replace('/*__PERMIT_LIBS__*/', '', 1)
+# 엔진은 맨 나중에 (다른 자리 바꾸기가 엔진 글을 건드리지 않게)
+assert html.count('/*__RECALC__*/') == 1, '프로그램 틀에 /*__RECALC__*/ 자리가 하나가 아님'
+html = html.replace('/*__RECALC__*/', RECALC, 1)
 open(out, 'w', encoding='utf8').write(html)
 print(out, f'{os.path.getsize(out) / 1e6:.1f} MB', '기준', len(data), '항목', len(files), '파일')

@@ -236,15 +236,15 @@ def shrink(f):
         ok, bad = set(), set()
         for t in texts:
             o, b_ = candidates(t); ok |= o; bad |= b_
-        best = None
-        for e in ok - bad:
-            if sum(count(t, e) for t in texts) >= 2 and (best is None or len(e) > len(best)):
-                best = e
+        # 가장 긴 것 먼저, 길이가 같으면 글자 순(집합 순서는 python3 -I 에서 회차마다 바뀜 →
+        # ROUND(x,'기준'!$F$n) 과 ROUND(x,'기준'!$K$n) 의 줄 순서가 섞였음). F(최종)가 K(판정)보다 먼저
+        rep = [e for e in ok - bad if sum(count(t, e) for t in texts) >= 2]
+        best = min(rep, key=lambda e: (-len(e), e)) if rep else None
         if not best and len(main) > 160:
             # 한 번만 나오는 덩어리도 결과 칸에 길게 남으면 옮김 (가장 긴 것부터)
             o, b_ = candidates(main)
             big = [e for e in o - bad if len(e) >= 60 and whole_call(e) and whole_call(e)[2] in ('ROUND', 'TRUNC', 'TEXT', 'VALUE')]
-            best = max(big, key=len) if big else None
+            best = min(big, key=lambda e: (-len(e), e)) if big else None
         if not best:
             return main, helpers
         tag = f'⟦{len(helpers)}⟧'

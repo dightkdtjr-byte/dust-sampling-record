@@ -1,0 +1,112 @@
+{
+  "_doc": "값 넣기(ENTRY) 규칙. entry_map.py 가 work/maps 지도에서 만든 기본 칸을 여기서만 고친다. 칸 주소·묶음·이름 규칙만 두고 예시 값·사업장 이름은 두지 않는다.",
+  "on": ["시험기록부_먼지.xlsx", "시험기록부_SOx, CO, NOx.xlsx"],
+  "_on": "값 넣기 화면을 켠 기록부 (v2.5.0: 먼지·SOx, CO, NOx). 켜지 않은 기록부는 가져온 값만 남고 내려받기는 예전과 같음 (결과 칸 저장값만 새로 계산)",
+  "heavy": ["시험기록부_VOCs.xlsm", "시험기록부_PAHs.xlsx", "시험기록부_총탄화수소.xlsx", "시험기록부_CS2.xlsx"],
+  "_heavy": "브라우저에서 모든 수식 칸 다시 계산 또는 화면 계산(computeFile)이 300 ms 를 넘는 기록부. verify_js/heavy.cjs 로 잰다. CS2 는 모든 칸 다시 계산이 180~470 ms(대개 300 넘음)라 넣고, 이황화메틸·중금속은 한가한 컴퓨터에서 100~260 ms 라 넣지 않음 (바쁜 컴퓨터에서는 모두 2~3배 느려짐)",
+  "open_questions": {
+    "_doc": "현장 답 (spec §0-A, 2026-12-14). 바꿀 때는 이 칸 하나만 고친다. volume: Yd 적용 채취량 · gas_o2 auto: 흡수액 기록부 실측산소는 같은 날·같은 배출구 먼지·유량 기록지 값을 채움 (v2.6 흡수액 기록부부터; v2.5 는 제안으로 보임) · ammonia_send choose: 과수(H2O2)·붕산(BA) 중 고른 쪽만 성적서로 (v2.6) · qc_reuse: 정도관리 값은 한 곳에 두고 계속 씀 · calibration each_time: 검정곡선은 분석마다 새로 (v2.7) · send_needs_manager false: 담당자가 바로 보냄",
+    "volume": "yd",
+    "gas_o2": "auto",
+    "ammonia_send": "choose",
+    "ammonia_default": "H2O2",
+    "qc_reuse": "keep_editable",
+    "calibration": "each_time",
+    "send_needs_manager": false
+  },
+
+  "files": {
+    "시험기록부_비소화합물.xlsx": {"raw_merge_ok": ["rawdata(As)"], "_raw_merge_ok": "기기 내보내기 예시의 제목 줄 병합(A:K). 기기 자료 시트 모양은 그대로 두므로 병합도 그대로; 붙일 때는 칸 값만 바뀜"},
+    "시험기록부_먼지.xlsx": {"names": {"rule": "prefix", "cells": "계산과정!A3"},
+      "labels": {"계산과정!A11:A13": "시료 채취 전 무게", "계산과정!B11:B13": "시료 채취 후 무게", "계산과정!D11:D13": "현장바탕 채취 전 무게", "계산과정!E11:E13": "현장바탕 채취 후 무게"},
+      "table": {"where": "ana", "lab": "여지 무게 (g)", "rows": ["1회", "2회", "3회"], "cols": [
+        {"grp": "시료", "lab": "채취 전", "c": "계산과정!A11:A13"}, {"grp": "시료", "lab": "채취 후", "c": "계산과정!B11:B13"},
+        {"grp": "현장바탕", "lab": "채취 전", "c": "계산과정!D11:D13"}, {"grp": "현장바탕", "lab": "채취 후", "c": "계산과정!E11:E13"}]}},
+    "시험기록부_SOx, CO, NOx.xlsx": {"names": {"rule": "runs", "cells": "계산과정!C5:C7"},
+      "labels": {"계산과정!D5:D7": "황산화물 농도", "계산과정!D8:D10": "질소산화물 농도", "계산과정!D11:D13": "일산화탄소 농도", "계산과정!G5": "실측산소 1회", "계산과정!G6": "실측산소 2회", "계산과정!G7": "실측산소 3회"},
+      "table": {"where": "samp", "lab": "측정값", "rows": ["1회", "2회", "3회"], "cols": [
+        {"lab": "SO2 (ppm)", "c": "계산과정!D5:D7"}, {"lab": "NOx (ppm)", "c": "계산과정!D8:D10"}, {"lab": "CO (ppm)", "c": "계산과정!D11:D13"},
+        {"lab": "O2 (%)", "c": ["계산과정!G5", "계산과정!G6", "계산과정!G7"]}]}},
+    "시험기록부_수은화합물.xlsx": {"names": {"rule": "parts", "cells": "시험기록부!O3:O6"}},
+    "시험기록부_페놀화합물.xlsx": {"names": {"rule": "parts", "cells": "시험기록부!N3:N6"}},
+    "시험기록부_총탄화수소.xlsx": {"names": {"rule": "prefix", "cells": "시험기록부!A18"}},
+    "시험기록부_황화수소.xlsx": {"names": {"rule": "fb", "cells": "계산과정!A3, 계산과정!A6"}},
+    "시험기록부_사이안화수소.xlsx": {"names": {"rule": "fbrep", "cells": "계산과정!A3:A8"}},
+    "시험기록부_암모니아.xlsx": {
+      "slots": [
+        {"id": "BA", "label": "BA", "date": true, "cells": ["계산과정!J4", "계산과정!L4", "계산과정!M4", "계산과정!P4"]},
+        {"id": "H2O2", "label": "H2O2", "date": true, "cells": ["계산과정!J10", "계산과정!L10", "계산과정!M10", "계산과정!P10"]}
+      ],
+      "shared": ["계산과정!I4"],
+      "send_only_item": "(전체)",
+      "names": {"rule": "parts", "cells": "계산과정!V3:V6"}
+    },
+    "시험기록부_폼알데하이드.xlsx": {
+      "names": {"rule": "parts", "cells": "시험기록부!P1:P4"},
+      "slots": [
+        {"id": "r1", "label": "1회", "date": true, "cells": ["계산과정!G3", "계산과정!H3", "계산과정!J3"]},
+        {"id": "r2", "label": "2회", "date": true, "cells": ["계산과정!G4", "계산과정!H4", "계산과정!J4"]},
+        {"id": "r3", "label": "3회", "date": true, "cells": ["계산과정!G5", "계산과정!H5", "계산과정!J5"]}
+      ],
+      "shared": ["계산과정!I3"]
+    },
+    "시험기록부_아세트알데하이드.xlsx": {
+      "names": {"rule": "parts", "cells": "시험기록부!P1:P4"},
+      "slots": [
+        {"id": "r1", "label": "1회", "date": true, "cells": ["계산과정!G3:J3"]},
+        {"id": "r2", "label": "2회", "date": true, "cells": ["계산과정!G4:J4"]},
+        {"id": "r3", "label": "3회", "date": true, "cells": ["계산과정!G5:J5"]}
+      ]
+    }
+
+  },
+  "_SP_ROWS": "스택파일럿 통합시료채취기록부 줄(row = 엑셀 줄 13~58) → 기록부·묶음(slot, 없으면 main). src/App.jsx SAMPLING_LOG_SUBSTANCES·SHEET_TO_LOG_ROWS 에서 옮김 (verify_js/sp_import.cjs 시험 4 가 어긋나면 실패). kind: particle 입자(기록지 값) · gas 흡수액(가스미터) · analyzer 현장측정 · box/thc/plain 시료번호·날짜만. file null = 맞는 기록부 없음. report: 이 줄에 값을 주는 기록지 종류(dust·metal·mercury·pahs). group metals: 날짜·시료번호가 다른 금속 줄은 미리보기에서 하나 고름. same: 같은 채취 열(비소 가스상 = 입자상). absorb: 흡수액 채취면 맞는 기록부 없음(이황화탄소). forms: 스택파일럿이 고른 종에 따라 바뀌는 이름 → 기록부",
+  "SP_ROWS": [
+    {"row": 13, "name": "먼지", "kind": "particle", "file": "시험기록부_먼지.xlsx", "report": "dust"},
+    {"row": 14, "name": "황산화물", "kind": "analyzer", "file": "시험기록부_SOx, CO, NOx.xlsx"},
+    {"row": 15, "name": "질소산화물", "kind": "analyzer", "file": "시험기록부_SOx, CO, NOx.xlsx"},
+    {"row": 16, "name": "일산화탄소", "kind": "analyzer", "file": "시험기록부_SOx, CO, NOx.xlsx"},
+    {"row": 17, "name": "암모니아-1(BA)", "kind": "gas", "file": "시험기록부_암모니아.xlsx", "slot": "BA"},
+    {"row": 18, "name": "암모니아-2(H2O2)", "kind": "gas", "file": "시험기록부_암모니아.xlsx", "slot": "H2O2"},
+    {"row": 19, "name": "불소", "kind": "gas", "file": "시험기록부_플루오린화합물.xlsx"},
+    {"row": 20, "name": "염화수소", "kind": "gas", "file": "시험기록부_염화수소.xlsx"},
+    {"row": 21, "name": "황화수소", "kind": "gas", "file": "시험기록부_황화수소.xlsx"},
+    {"row": 22, "name": "시안화수소", "kind": "gas", "file": "시험기록부_사이안화수소.xlsx"},
+    {"row": 23, "name": "하이드라진", "kind": "gas", "file": null},
+    {"row": 24, "name": "이황화탄소", "kind": "box", "file": "시험기록부_CS2.xlsx", "absorb": true},
+    {"row": 25, "name": "구리", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 26, "name": "카드뮴", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 27, "name": "납", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 28, "name": "크롬", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 29, "name": "니켈", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 30, "name": "아연", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 31, "name": "베릴륨", "kind": "particle", "file": "시험기록부_중금속.xlsm", "report": "metal", "group": "metals"},
+    {"row": 32, "name": "비소(입자상)", "kind": "particle", "file": "시험기록부_비소화합물.xlsx", "report": "metal", "group": "metals"},
+    {"row": 33, "name": "비소(가스상)", "kind": "particle", "file": "시험기록부_비소화합물.xlsx", "same": 32},
+    {"row": 34, "name": "수은", "kind": "particle", "file": "시험기록부_수은화합물.xlsx", "report": "mercury"},
+    {"row": 35, "name": "알데히드-1", "kind": "gas", "file": null, "slot": "r1", "forms": {"포름알데하이드": ["시험기록부_폼알데하이드.xlsx"], "아세트알데하이드": ["시험기록부_아세트알데하이드.xlsx"], "알데히드": ["시험기록부_폼알데하이드.xlsx", "시험기록부_아세트알데하이드.xlsx"]}},
+    {"row": 36, "name": "알데히드-2", "kind": "gas", "file": null, "slot": "r2", "forms": {"포름알데하이드": ["시험기록부_폼알데하이드.xlsx"], "아세트알데하이드": ["시험기록부_아세트알데하이드.xlsx"], "알데히드": ["시험기록부_폼알데하이드.xlsx", "시험기록부_아세트알데하이드.xlsx"]}},
+    {"row": 37, "name": "알데히드-3", "kind": "gas", "file": null, "slot": "r3", "forms": {"포름알데하이드": ["시험기록부_폼알데하이드.xlsx"], "아세트알데하이드": ["시험기록부_아세트알데하이드.xlsx"], "알데히드": ["시험기록부_폼알데하이드.xlsx", "시험기록부_아세트알데하이드.xlsx"]}},
+    {"row": 38, "name": "페놀", "kind": "gas", "file": "시험기록부_페놀화합물.xlsx"},
+    {"row": 39, "name": "브롬", "kind": "gas", "file": "시험기록부_브로민화합물.xlsx"},
+    {"row": 40, "name": "총탄화수소", "kind": "thc", "file": "시험기록부_총탄화수소.xlsx"},
+    {"row": 41, "name": "벤조(a)피렌", "kind": "particle", "file": "시험기록부_PAHs.xlsx", "report": "pahs"},
+    {"row": 42, "name": "염화비닐", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 43, "name": "벤젠", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 44, "name": "디클로로메탄", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 45, "name": "트리클로로에틸렌", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 46, "name": "1,3-부타디엔", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 47, "name": "테트라클로로에틸렌", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 48, "name": "1,2-디클로로에탄", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 49, "name": "클로로포름", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 50, "name": "아크릴로니트릴", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 51, "name": "스틸렌", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 52, "name": "에틸벤젠", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 53, "name": "사염화탄소", "kind": "box", "file": "시험기록부_VOCs.xlsm"},
+    {"row": 54, "name": "벤지딘", "kind": "plain", "file": null},
+    {"row": 55, "name": "아닐린", "kind": "plain", "file": null},
+    {"row": 56, "name": "이황화메틸", "kind": "box", "file": "시험기록부_이황화메틸.xlsx"},
+    {"row": 57, "name": "에틸렌옥사이드", "kind": "box", "file": null},
+    {"row": 58, "name": "프로필렌옥사이드", "kind": "box", "file": null}
+  ]
+}

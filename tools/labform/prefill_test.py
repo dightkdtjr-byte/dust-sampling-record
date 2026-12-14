@@ -59,7 +59,13 @@ def sheet_xml(path, sheet):
 
 
 def cells(x):
-    return {m.group(1): m.group(0) for m in re.finditer(r'<c r="([A-Z]+\d+)"(?:\s[^>]*?)?(?:/>|>(?:(?!<c[\s>]).)*?</c>)', x, re.S)}
+    return {m.group(1): nocache(m.group(0)) for m in re.finditer(r'<c r="([A-Z]+\d+)"(?:\s[^>]*?)?(?:/>|>(?:(?!<c[\s>]).)*?</c>)', x, re.S)}
+
+
+def nocache(c):   # v2.5: 내려받기가 결과 칸 저장값(<v>)을 새로 계산해 씀 → 수식 칸은 수식·서식만 견줌 (저장값은 entry_lo 시험이 리브레오피스와 견줌)
+    if '<f' not in c:
+        return c
+    return re.sub(r'<v(?:\s[^>]*)?>[^<]*</v>|<v/>', '', re.sub(r'\st="(?:str|n|b|e)"', '', c))
 
 
 def check(tag, d, names, info, expect_files):

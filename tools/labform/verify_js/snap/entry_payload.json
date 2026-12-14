@@ -1,0 +1,67 @@
+{
+ "v": 1,
+ "from": "labform",
+ "client": "견본기관",
+ "site": "견본산업(주)",
+ "stack": "#A-1",
+ "sampleDate": "2026-11-20",
+ "receiptDate": "2026-11-20",
+ "analysisDate": "2026-11-21",
+ "items": [
+  {
+   "masterId": "so2",
+   "item": "황산화물",
+   "unit": "ppm",
+   "value": "42.23",
+   "text": "42.2",
+   "nd": false,
+   "limit": "100",
+   "o2": null,
+   "file": "시험기록부_SOx, CO, NOx.xlsx",
+   "row": 2,
+   "over": false
+  },
+  {
+   "masterId": "nox",
+   "item": "질소산화물",
+   "unit": "ppm",
+   "value": "61.2",
+   "text": "61.2",
+   "nd": false,
+   "limit": "200",
+   "o2": null,
+   "file": "시험기록부_SOx, CO, NOx.xlsx",
+   "row": 3,
+   "over": false
+  },
+  {
+   "masterId": "co",
+   "item": "일산화탄소",
+   "unit": "ppm",
+   "value": "12.8",
+   "text": "12.8",
+   "nd": false,
+   "limit": "300",
+   "o2": null,
+   "file": "시험기록부_SOx, CO, NOx.xlsx",
+   "row": 4,
+   "over": false
+  },
+  {
+   "masterId": "dust",
+   "item": "먼지",
+   "unit": "mg/Sm3",
+   "value": "11.89",
+   "text": "11.9",
+   "nd": false,
+   "limit": "30(12)",
+   "o2": {
+    "std": "12",
+    "meas": "9.8"
+   },
+   "file": "시험기록부_먼지.xlsx",
+   "row": 2,
+   "over": false
+  }
+ ]
+}

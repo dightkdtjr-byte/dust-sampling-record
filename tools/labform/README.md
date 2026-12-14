@@ -153,6 +153,18 @@ python3 -I tools/labform/compare.py $W/orig $W/fill/lo     # 고친 오류 칸 �
 - `boundary_test.py` — 불검출 경계값 시험 (검출한계와 같음 → 값, 반올림해 같아짐 → 값, 반올림해 작아짐 → 불검출)
 - `excess_test.py` — 초과(같음 → 아님, 1단위 큼 → 초과)·조건부 서식·표준산소 연동 시험
 - `build_program.py` + `program_template.html` — 시험기록부 프로그램(HTML 한 파일: 기록부·원문 그림·JSZip 내장)
+- `vendor/` — 프로그램 안 계산 엔진 `recalc.bundle.js` (`window.LabRecalc`, 엑셀 수식을 브라우저에서 계산, `compat:'excel'`)와 그 원본·사용 허가 글. 빌드가 그대로 넣는다 (인터넷 필요 없음). 다시 묶는 법은 `vendor/README.md` (v2.4.5)
+- `entry_rules.json` 의 `SP_ROWS` — 스택파일럿 통합시료채취기록부 13~58행 → 기록부·묶음(slot)·기록지 종류(report)·금속 묶음(group). `src/App.jsx` `SAMPLING_LOG_SUBSTANCES` 에서 옮김; 빌드 때 `entry_map.sp_check` 가 13~58행 한 번씩·19종 모두 덮는지 확인하고 `"__SPRULES__"` 로 넣음. `open_questions` 현장 답(채취량 Yd 적용 `volume:'yd'`, 가스 산소 `gas_o2:'auto'`(v2.5 는 같은 날·같은 배출구 기록지 산소를 제안으로 보임, 자동 채움은 v2.6) …)도 같이 들어감
+- `entry_map.py` + `entry_rules.json` — 값 넣기 칸 지도 `ENTRY`: 기록부별 채취·분석·이름 칸, 기록용 칸, 기기 자료 자리, 결과·상태·표준상태 채취량 칸. `work/maps/*.json`(기록부별 입력·결과 칸 지도, 회사 양식 예시 값이 있어 저장소 밖)에서 만들고 `entry_rules.json`(칸 주소·묶음·이름 규칙·열린 질문 기본값만)으로 고친다. 지도와 기록부가 안 맞으면 빌드가 멈춘다(NEED 1~10; 10은 값 넣기 칸이 그 줄 결과 계산에 쓰이는지, calc→final→표시 칸이 이어지는지, final 이 기준 시트 최종 자릿수로 반올림한 칸인지; 지도가 같은 식의 판정 자릿수 칸을 가리키면 최종 자릿수 칸으로 고쳐 쓰고 알림만). 수식 속 시트 없는 칸은 그 수식의 시트로, `INDIRECT("'"&칸&"'!B2")` 는 모든 시트의 B2 로 본다. `work/maps`가 없으면 `{}` (v2.4.5: 화면 변화 없음, 모든 기록부 `on:false`). `entry_rules.json` 의 `on` 은 값 넣기 화면을 켠 기록부(v2.5.0: 먼지, SOx·CO·NOx), `open_questions` 는 현장 답(채취량 Yd · 가스 산소 auto · 암모니아 choose/H2O2 · 정도관리 keep_editable · 검정곡선 each_time · 보내기에 기술책임자 필요 없음), `table` 은 값 넣기 화면의 표(행 × 열 칸)
+- `entry_map_test.py` — `entry_map` 검사가 틀린 지도(수식 칸을 입력으로, 결과 줄 빠짐, 최소 입력 칸 숨김, 예시 글·예시 숫자 이름표, 기기 자료 자리에 수식, 엑셀 끝 밖 주소, 빈칸으로 밀린 입력 칸, 판정 자릿수 칸을 final 로, 다른 시트 뒤 TODAY, `SP_ROWS` 줄 빠짐·겹침·없는 기록부)를 막는지
+- `recalc_lo.py` + `verify_js/recalc_lo.cjs` — 프로그램 안 계산 엔진으로 기록부 19종의 모든 수식 칸을 브라우저에서 계산해 리브레오피스 값과 견줌 (알려진 차이: PAHs `계산과정!D102:D108`)
+- `verify_js/heavy.cjs` — 기록부마다 화면 계산(computeFile) 시간을 재서 `entry_rules.json` 의 heavy(300 ms 넘음) 목록과 견줌 (바쁜 컴퓨터에서는 순서만 봄)
+- `verify_js/sp_import.cjs` — 스택파일럿 가져오기 시험 (v2.5): 견본 파일(작성용·공개용 통합시료채취기록부와 먼지·금속·수은·유량 기록지)을 `manifest.json` 정답과 대조, 모르는 파일·.xls 거절, 계산 안 된 K 칸, 합치기 12가지(고르기·알림·충돌·다른 배출구·PAHs 기록지·되돌리기), 단위(mmH₂O ÷ 13.6, L ÷ 1000), `SP_ROWS` ↔ `src/App.jsx` 어긋남, 미리보기 창 화면(375 px·44 px), LABVAULT 틀 안에서 읽기·넣기·되돌리기. `node verify_js/sp_import.cjs <시험기록부.html> <견본 폴더> [src/App.jsx] [LABVAULT.html]` (견본은 저장소 밖)
+- `verify_js/sp_write.cjs` — 스택파일럿 채취값을 값 넣기 화면이 없는 기록부에도 씀: 통합 기록부 4종 × (기록지 함께/통합만) → 채취 칸마다 값·단위, 시료번호 이름 규칙(parts·prefix·runs·fb·fbrep), 나머지 칸은 양식 그대로, 표준상태 채취량 다시 계산
+- `verify_js/entry_lo.cjs` + `entry_lo.py` — 값 넣기 시험 (v2.5 S1 시험 5·6): 값 넣기가 켜진 기록부마다 무작위 40세트(넷째마다 일부 칸만)와 경계 세트(산소 빈칸 + 30(12), 산소 20.99, 같은 무게, 현장바탕 > 시료, 온도 빈칸, 방법검출한계 = 판정값 ±1, 허가배출기준 = 최종값 ±1)를 화면 칸에 쳐 넣고 내려받음 → 리브레오피스 다시 계산 값·내려받은 파일 저장값 = 화면 결과, 넣은 칸 = 친 값 또는 빈칸(예시 값 없음), 양식 값·ENTRY 밖 칸 = 양식 그대로. `node verify_js/entry_lo.cjs <시험기록부.html> <출력 폴더> [40] [씨앗]` 뒤 `python3 -I entry_lo.py <출력 폴더> <golden 폴더>`
+- `verify_js/entry_send.cjs` — 성적서로 보내기·화면 시험 (v2.5 S1 시험 7·8): 한 브라우저 두 창(시험기록부·성적서)에서 보내기 → 같은 측정 합침 → 성적서 「넣기」, 불검출·초과·표준산소 다름·단위 다름 표시, 다른 측정이면 물어봄, 저장 막힘 → .json, 보낸 자료 꼴(inboxParse 규칙)·스냅숏(`verify_js/snap/entry_payload.json`), 다시 열기·새 측정·백업 왕복·375 px·Enter·44 px, LABVAULT 틀 안에서 보내기·넣기. `node verify_js/entry_send.cjs <시험기록부.html> <성적서발급시스템.html> [LABVAULT.html] [그림 폴더] [견본 폴더]`
+- `verify_js/s1_fixes.cjs` — v2.5.0 독립 점검 결함 되풀이 시험: 같은 날 기록지 여럿(파일 순서와 상관없음, 크게 다르면 미리 안 고름), 전각 괄호 허가 → 보내기 막음, SOx·CO·NOx 실측산소는 그 줄 허가에 (n) 있을 때만, 여지 무게 반복 1회로 충분·「현장바탕 필요」, 큰 숫자·40자 넘음 빨강, 내려받기 확인 창 글, 375 px 표 제목·44 px 체크 칸·「스택파일럿 파일 넣기」·「값 넣기 열기」, 「표준산소 다름」, 읽는 중 취소·닫는 태그 없는 시트·20 MB 넘는 파일, 백업 불러오기 뒤 되돌리기·`__proto__`. `node verify_js/s1_fixes.cjs <시험기록부.html> <견본 폴더>`
+- `verify_js/probe.cjs` — 브라우저 저장(IndexedDB, 막히면 localStorage)·Worker 계산이 file:// 와 LABVAULT 틀 안에서 되는지 (`#test` 일 때만 도는 시험)
 - `wrap_blank_errors.py` — 빈 양식 오류 막기: 입력 숫자를 지운 사본을 엑셀처럼 다시 계산해 오류 나는 수식을 IFERROR(…,"")로 (apply_master 다음)
 - `blank_scan.py` — 검증 방식 13: 엑셀 오류 찾기 (그대로·빈 양식)
 - `raw_layout.py` — 계산과정 시트 인쇄: 표·차트 묶음이 쪽 사이에서 갈라지지 않게 나누고(긴 표는 차트·병합 칸을 피해 나누고 머리 줄 반복), 열·줄을 늘려 쪽을 채움(그림·차트는 크기 고정). 기기 자료 붙이는 시트(수식 없는 시트)는 손대지 않음 (`is_raw_paste`)
@@ -190,5 +202,7 @@ python3 -I tools/labform/check_master.py work/master.json
 python3 -I tools/labform/evidence.py work/ref_zip work/master_checked.json work/evidence.json
 python3 -I tools/labform/build_program.py work/golden work/master_checked.json jszip.min.js 시험기록부.html work/evidence.json
 ```
+
+빌드 전에 `tools/labform/work/maps/` 에 기록부별 칸 지도(`시험기록부_<이름>.json` 19개)를 둔다 (없으면 값 넣기 칸 없이 빌드). 다른 폴더면 `LABFORM_MAPS=<폴더>`.
 
 프로그램: 브라우저로 열면 처음 화면(기록부 카드·원문 대조 요약·판정 기준) → 카드를 누르면 기록부 화면(기준·시험 기초자료 유효숫자 수정, 결과 계산(산소 보정 기록부는 표준산소·실측산소), 원문 대조와 원문 그림). 기록부 하나 또는 전체(zip: 기록부 + 기준표 CSV + 수정 내역)를 내려받는다. 고친 값은 브라우저에 저장되고 JSON으로 백업·불러오기.
