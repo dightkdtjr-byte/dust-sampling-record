@@ -105,11 +105,11 @@ const computeSamplingPoints = (data) => {
     const dist = Array.from({ length: n }, (_, i) => ((i + 0.5) * D) / n);
     // 유속 분포가 대칭이면 수평 덕트는 1/2, 수직 굴뚝은 1/4 단면만 잴 수 있다 (ES 01114 2.4.2.2).
     // 숫자를 나누지 않고 "어느 점을 재는지"로 정한다: 측정공은 옆면 한쪽에 줄지어 있고,
-    //  - 1/2: 측정공마다 벽에서 가까운 절반(깊이 방향)까지만. 구분 수가 홀수면 중심선 위의 점도 잰다 → 올림(n ÷ 2)점
-    //  - 1/4: 거기에 더해 측정공도 절반만. 홀수면 가운데 측정공을 포함한다 → 올림(m ÷ 2)개
+    //  - 1/2: 측정공은 모두 쓰고, 측정공마다 벽에서 가까운 절반(깊이 방향)까지만 → 올림(n ÷ 2)점 (3 × 3 이면 6점)
+    //  - 1/4: 측정공은 모두 쓰고, 측정공마다 벽에서 가까운 1/4까지만 → 올림(n ÷ 4)점 (3 × 3 이면 측정공마다 첫 점, 3점)
     const reduceFactor = isCenterOnly ? 1 : (data?.rectReduce === 'quarter' ? 4 : data?.rectReduce === 'half' ? 2 : 1);
-    const keepDepth = reduceFactor > 1 ? Math.ceil(n / 2) : n;
-    const keepPorts = reduceFactor === 4 ? Math.ceil(lines / 2) : lines;
+    const keepDepth = Math.ceil(n / reduceFactor);
+    const keepPorts = lines;
     return {
       rect: true, perRadius: n, lines, total: n * lines, isCenterOnly, coeffs: [], side, sideLimit: l, reduceFactor, keepDepth, keepPorts,
       // 단면적이 20 m²를 넘으면 최대 20점 (ES 01114 2.4 표 2. ES 01301.1f부터 측정점 선정은 이 기준을 따른다)
@@ -231,7 +231,7 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
     const maxW = 170; const maxH = 150;
     const w = ratio >= maxW / maxH ? maxW : maxH * ratio; const h = ratio >= maxW / maxH ? maxW / ratio : maxH;
     const x0 = 70 + (maxW - w) / 2; const y0 = 46 + (maxH - h) / 2;
-    const keepN = reduce > 1 ? Math.ceil(nn / 2) : nn; const keepM = reduce === 4 ? Math.ceil(mm / 2) : mm;
+    const keepN = Math.ceil(nn / (reduce === 4 ? 4 : reduce === 2 ? 2 : 1)); const keepM = mm;
     const reducedNow = keepN * keepM < nn * mm;
     text(133, 22, `사각 굴뚝: ${nn} × ${mm} = ${nn * mm}점${reducedNow ? ` → ${keepN * keepM}점 측정` : ''}`, { size: 12, bold: true });
     parts.push(`<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="none" stroke="${ink}" stroke-width="1.4"/>`);
@@ -8806,8 +8806,8 @@ export default function App() {
         const reduce = sourceData.rectReduce === 'quarter' ? 4 : sourceData.rectReduce === 'half' ? 2 : 1;
         // 인쇄 범위 밖 보조 칸에도 이름과 표 서식을 준다 (이름 없는 숫자만 떠 있지 않게)
         L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, reduce, 'B14');
-        // 줄인 측정점 수: 1/2은 깊이 방향 올림(n÷2)점 × 측정공 m개, 1/4은 측정공도 올림(m÷2)개 (중심선 위의 점은 잰다)
-        const rectCount = `IF(N($J$${dimRow})=4,-INT(-${nCell}/2)*-INT(-${mCell}/2),IF(N($J$${dimRow})=2,-INT(-${nCell}/2)*${mCell},${nCell}*${mCell}))`;
+        // 줄인 측정점 수: 측정공 m개는 모두 쓰고, 측정공마다 1/2은 올림(n÷2)점, 1/4은 올림(n÷4)점
+        const rectCount = `IF(N($J$${dimRow})=4,-INT(-${nCell}/4)*${mCell},IF(N($J$${dimRow})=2,-INT(-${nCell}/2)*${mCell},${nCell}*${mCell}))`;
         // 단면적이 20 m²를 넘으면 측정점은 최대 20점 (ES 01114 2.4. ES 01301.1f 5.2.1은 측정점을 ES 01114 2.0에 따라 정한다)
         L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
         r += 2;
@@ -8840,7 +8840,7 @@ export default function App() {
         r += 1;
         L(`A${r}`, { formula: `IF(${S}=3,"측정공: 폭(W) 쪽 옆면에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm) · 측정공마다 깊이 방향 "&${nCell}&"점","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
-        L(`A${r}`, { formula: `IF(AND(${S}=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공마다 # 1 ~ # "&-INT(-${nCell}/2)&IF(N($J$${dimRow})=4,", 측정공은 모서리 쪽부터 "&-INT(-${mCell}/2)&"개","")&"만 측정 (중심선 위의 점 포함)","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(AND(${S}=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공 "&${mCell}&"개 모두, 측정공마다 벽에서 가까운 "&-INT(-${nCell}/IF(N($J$${dimRow})=4,4,2))&"점만 측정","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
         leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
         leakFooterRow = r + 1;
