@@ -89,7 +89,8 @@ table.list td.num{text-align:right}
 .items.simple td input.name{width:220px}
 .items.simple td{padding:8px 10px}
 .items.simple .disp{font-size:15px}
-.items td input.limit{width:78px;text-align:center}
+.items td input.limit{width:78px;text-align:center} .items td input.limit.lu{width:112px}
+.items td.esin,.items td.esout,.items td .esu{white-space:nowrap} .items td .inu,.items td .du{margin-left:5px;font-size:12px;color:var(--muted);white-space:nowrap}
 .items td input.name{width:150px}
 .items td select{max-width:120px}
 .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -477,6 +478,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 .inbox-body table.list td.t .badge{margin:1px 2px 1px 0;white-space:normal;word-break:keep-all}
 .inbox-body table.list td.n{word-break:keep-all;overflow-wrap:break-word}   /* 좁은 화면에서 이름이 글자 중간에서 끊기지 않게 */
 .inbox-body table.list td.n .u{font-size:12px;white-space:nowrap}
+.inbox-body table.list td.v .vu{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
 .inbox-body table.list tr.chg td{background:#fff3d6;color:#22313c}   /* 어두운 화면 설정에서도 밝게 (창 바탕이 흰색) */
 .inbox-body table.list tr.chg .badge.warn{background:#ffffff;color:#8a5200}
 .inbox-body table.list tr.off td{color:var(--muted)}
@@ -485,7 +487,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.12</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.13</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -614,7 +616,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         </div>
         <div class="tablewrap"><table class="list items" id="itemTable"><thead><tr>
           <th class="adv">#</th><th>측정항목</th><th class="adv">검출한계</th><th>허가배출기준</th><th>측정결과 입력</th><th>표기값</th><th class="adv">자릿수</th><th class="adv">측정분석방법</th><th class="pg">회차</th><th>단위</th><th>삭제</th></tr></thead><tbody></tbody></table></div>
-        <p class="help">표기값은 입력값을 물질목록의 고정 자릿수로 맞춰 표시합니다(끝자리 0 유지). 입력 자릿수가 고정 자릿수와 다르면 노란색으로 표시됩니다. 검출한계 미만 값은 「불검출」로 표기됩니다. 순서는 검토 결과서(허가배출기준 표) 순서를 따릅니다. TMS로 빠진 항목을 다시 넣어도 검토 결과서 자리로 들어가고, 검토 결과서에 없는 물질은 물질목록 순서에 맞춰 사이에 들어갑니다.</p>
+        <p class="help">표기값은 입력값을 물질목록의 고정 자릿수로 맞춰 표시합니다(끝자리 0 유지). 입력 자릿수가 고정 자릿수와 다르면 노란색으로 표시됩니다. 검출한계 미만 값은 「불검출」로 표기됩니다. 벤조(a)피렌은 ng/Sm³로 입력하고, 계산값(소수점 둘째 자리)이 1 000 ng/Sm³ 이상이면 mg/Sm³ 소수점 셋째 자리로 표기됩니다(ES 01525.1a). 순서는 검토 결과서(허가배출기준 표) 순서를 따릅니다. TMS로 빠진 항목을 다시 넣어도 검토 결과서 자리로 들어가고, 검토 결과서에 없는 물질은 물질목록 순서에 맞춰 사이에 들어갑니다.</p>
         <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">검토 결과서에 없는 물질 추가 입력 (전체 <span id="entryCount"></span>)</summary>
           <div class="row" style="margin:8px 0"><label class="muted" style="font-size:12px" for="entryPage">입력 회차</label><select id="entryPage"></select></div>
           <div id="entryGrid" class="entry"></div>
@@ -741,7 +743,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.12</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.13</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -2947,7 +2949,8 @@ const renderScene = (themeId, time, scope, opts) => {
     else {
       keep = frac.slice(0, n);
       const rest = frac.slice(n), first = +rest[0], restNonZero = /[1-9]/.test(rest.slice(1));
-      if (first > 5 || (first === 5 && restNonZero)) up = true;
+      if (mode === 'trunc') up = false;   // 계산 자릿수에서 버림 (시험기록부 TRUNC 와 같게)
+      else if (first > 5 || (first === 5 && restNonZero)) up = true;
       else if (first === 5) up = mode === 'even' ? (+((keep + '').slice(-1) || int.slice(-1)) % 2 === 1) : true;
     }
     let digitsStr = int + keep;
@@ -3471,11 +3474,30 @@ const renderScene = (themeId, time, scope, opts) => {
 
   /* ---------- 8. 로우데이터 엑셀 ---------- */
   function firstNumber(v) { const m = String(v == null ? '' : v).replace(/\s+/g, '').match(/-?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
-  function exceedFlag(result, dl, limit) {
+  // 단위: 같은 종류(질량농도 ng·µg·mg/Sm³, 부피농도 ppb·ppm)끼리만 10의 거듭제곱으로 바꿈
+  function unitKey(u) { return String(u || '').replace(/\s/g, '').replace(/㎥/g, 'm³').replace(/m3$/i, 'm³').replace(/^(ug|μg|㎍)/i, 'µg').replace(/^㎎/, 'mg').replace(/^㎚g/, 'ng').toLowerCase().replace(/\/m³$/, '/sm³'); }
+  const UNIT_POW = { 'ng/sm³': [-6, 'm'], 'µg/sm³': [-3, 'm'], 'mg/sm³': [0, 'm'], 'ppb': [-3, 'v'], 'ppm': [0, 'v'] };
+  const UNIT_NAME = { 'ng/sm³': 'ng/Sm³', 'µg/sm³': 'µg/Sm³', 'mg/sm³': 'mg/Sm³', 'ppb': 'ppb', 'ppm': 'ppm' };
+  // from → to 로 곱할 10의 지수 (바꿀 수 없으면 null)
+  function unitShift(from, to) { const a = UNIT_POW[unitKey(from)], b = UNIT_POW[unitKey(to)]; return a && b && a[1] === b[1] ? a[0] - b[0] : null; }
+  // 소수 글자를 10^k 배 (부동소수 오차 없이, 자릿수 보존). 숫자가 아니면 그대로
+  function shiftDecimal(s, k) {
+    const t = String(s == null ? '' : s).replace(/[\s,]/g, ''); const m = t.match(/^[-+]?\d*(?:\.(\d*))?$/);
+    if (!k || !m || !/\d/.test(t)) return String(s == null ? '' : s).trim();
+    const out = roundDecimalStr(`${t}e${k}`, Math.max(0, (m[1] || '').length - k));
+    return out == null ? t : out;
+  }
+  // 허가배출기준 글자 안의 단위 (예: "0.05 mg/Sm³" → 'mg/sm³')
+  const LIMIT_UNIT_RE = /(?:ng|µg|μg|ug|㎍|mg|㎎)\s*\/\s*S?\s*(?:m³|m3)|㎎\/S?㎥|㎍\/S?㎥|ppm|ppb/i;
+  function limitUnitOf(limit) { const m = String(limit == null ? '' : limit).match(LIMIT_UNIT_RE); return m ? unitKey(m[0]) : ''; }
+  // unit: 측정결과의 단위. 허가배출기준에 다른 단위가 적혀 있으면(예: 결과 ng/Sm³, 기준 "0.05 mg/Sm³") 같은 단위로 바꿔 비교
+  function exceedFlag(result, dl, limit, unit) {
     const v = parseNum(result); if (isNaN(v)) return '';
     const d = parseNum(dl); if (!isNaN(d) && v < d) return '';
     const l = firstNumber(limit); if (isNaN(l)) return '';
-    return v > l ? '초과' : '';
+    const k = unit ? unitShift(unit, limitUnitOf(limit)) : null;
+    const x = k ? parseFloat(`${String(result).replace(/[\s,]/g, '')}e${k}`) : v;
+    return x > l ? '초과' : '';
   }
   async function buildRawWorkbook(ExcelJS, reports, master, settings) {
     const wb = new ExcelJS.Workbook();
@@ -3498,7 +3520,7 @@ const renderScene = (themeId, time, scope, opts) => {
           const rawNum = parseNum(it.result);
           const row = ws.addRow({ no: r.issueNo || '', stack: r.stackName || '', client: r.client || '', pg: pi + 1, sd: fmtDateDots(pg.sampleDate), ap: pg.analysisPeriod || '',
             name: it.name, unit: it.unit || '', dl: numIfExact(it.dlNote || it.dl), lim: numIfExact(it.limit), raw: isNaN(rawNum) ? (it.result || '') : rawNum,
-            disp: formatResult(it.result, it.dl, it.digits), ex: exceedFlag(it.result, it.dl, it.limit), dg: digitsWord(it.digits), method: String(it.method || '').replace(/\n/g, ' '), inst: it.instrument || '' });
+            disp: formatResult(it.result, it.dl, it.digits), ex: exceedFlag(it.result, it.dl, it.limit, it.unit), dg: digitsWord(it.digits), method: String(it.method || '').replace(/\n/g, ' '), inst: it.instrument || '' });
           if (row.getCell('ex').value === '초과') row.getCell('ex').font = { bold: true, color: { argb: 'FFB4232C' } };
         });
       });
@@ -3523,7 +3545,7 @@ const renderScene = (themeId, time, scope, opts) => {
           sd: fmtDateDots(pg.sampleDate), rd: fmtDateDots(pg.receiptDate || pg.sampleDate), ap: pg.analysisPeriod || '',
           f1: numOrText(fl.before, ''), f2: numOrText(fl.after, ''), o2: numOrText(fl.o2, ''), so2: numOrText(fl.stdO2, ''),
           n: its.length, filled: its.filter((it) => String(it.result || '').trim() !== '').length,
-          exs: its.filter((it) => exceedFlag(it.result, it.dl, it.limit)).map((it) => it.name).join(', '), dd: fmtDateDots(pdl), up: String(r.updatedAt || '').slice(0, 10) });
+          exs: its.filter((it) => exceedFlag(it.result, it.dl, it.limit, it.unit)).map((it) => it.name).join(', '), dd: fmtDateDots(pdl), up: String(r.updatedAt || '').slice(0, 10) });
       });
     });
     ws2.getRow(1).eachCell((cell) => Object.assign(cell, head)); ws2.getRow(1).height = 42;
@@ -3636,7 +3658,7 @@ const renderScene = (themeId, time, scope, opts) => {
   return {
     DEFAULT_MASTER, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
     parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
-    roundDecimalStr, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
+    roundDecimalStr, unitKey, UNIT_POW, UNIT_NAME, unitShift, shiftDecimal, limitUnitOf, LIMIT_UNIT_RE, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
 });
 
@@ -4288,13 +4310,13 @@ function applyStack(replace){
 }
 // 성적서 단위: 허가증(검토 결과서) 허가배출기준의 단위를 따르고, 허가증에 단위가 없으면 물질목록(공정시험기준) 단위.
 //   단위가 다르면 검출한계·자릿수도 그 단위로 (같은 종류끼리만: ng·µg·mg/Sm³, ppb·ppm). 바꿀 수 없는 단위면 물질목록 단위 + 확인 표시
-// ES 01525.1a 결과 표시: ng/Sm³ 소수점 첫째 자리, mg/Sm³로 쓸 때는 소수점 셋째 자리 (사용자 결정: 원문 그대로)
+// 벤조(a)피렌은 아래 ES_RULE 이 단위를 정함 (UNIT_ALT·DL_AS_ES 는 예전 성적서 그대로 열기·다시 불러오기용)
 const UNIT_ALT = { bap: { 'ng/sm³': { dl: '3.2', digits: 1 }, 'mg/sm³': { dl: '0.000 003 2', digits: 3 } } };
 // 검출한계는 원문 단위 그대로 보임 (사용자 결정): 벤조(a)피렌은 결과를 mg/Sm³로 써도 검출한계 칸은 "3.2 ng/Sm³" (불검출 판정은 같은 단위로 바꾼 값으로)
 const DL_AS_ES = { bap: { text: '3.2 ng/Sm³', unit: 'ng/sm³' } };
 function dlNoteFor(m, unit){ const e = m && DL_AS_ES[m.id]; return e && unitKey(unit) !== e.unit ? e.text : ''; }
 const UNIT_FACTOR = { 'ng/sm³': [1e-6, 'm'], 'µg/sm³': [1e-3, 'm'], 'mg/sm³': [1, 'm'], 'ppb': [1e-3, 'v'], 'ppm': [1, 'v'] };
-function unitKey(u){ return String(u||'').replace(/\s/g,'').replace(/㎥/g,'m³').replace(/m3$/i,'m³').replace(/^(ug|μg|㎍)/i,'µg').replace(/^㎎/,'mg').replace(/^㎚g/,'ng').toLowerCase().replace(/\/m³$/,'/sm³'); }
+function unitKey(u){ return SGS.unitKey(u); }
 function fmtDlNum(x){
   let t = Math.abs(x) < 1e-6 || /e/.test(String(x)) ? x.toFixed(12).replace(/0+$/,'').replace(/\.$/,'') : String(Number(x.toPrecision(8)));
   const [i, f] = t.split('.'); return f ? `${i}.${f.match(/.{1,3}/g).join(' ')}` : i;
@@ -4311,6 +4333,53 @@ function unitFor(m, pi){
   const digits = alt ? alt.digits : Math.max(0, (Number(m.digits) || 0) + Math.round(Math.log10(b[0] / a[0])));
   return { unit: pu, dl, digits, check: '', dlNote: dlNoteFor(m, pu) };
 }
+// ---- 벤조(a)피렌: ES 01525.1a 8.0 그대로 (사용자 결정 「공정시험법대로」) ----
+//  측정결과는 ng/Sm³ 소수점 둘째 자리까지 계산 → 첫째 자리 표기. 계산값이 1 000 ng/Sm³ 이상이면 mg/Sm³ 넷째 자리까지 계산 → 셋째 자리 표기
+//  · 입력은 언제나 ng/Sm³ (시험기록부 계산 단위, 칸 옆에 단위 표시). it.esNg 에 친 글자, it.result 에는 쓰는 단위의 계산값
+//  · 1 000 판정은 계산값(둘째 자리)으로: 999.96 → 「1000.0」 ng/Sm³, 999.995 → 1000.00 → 「0.001」 mg/Sm³
+//  · 계산 자릿수까지는 버림(시험기록부 TRUNC 와 같음), 표기 자릿수에서 4사5입 한 번 (총칙 2.14.2: 다음 단위까지 계산 → 4사5입). 1450 ng → 0.0014 → 「0.001」
+//  · 허가배출기준은 허가증 숫자 그대로 두고, 성적서 단위와 다르면 단위를 붙여 씀 (예: 0.05 mg/Sm³). 검출한계 칸(3.2 ng/Sm³)과 같은 방식. 초과 판정은 같은 단위로 바꿔서
+//  · 예전 성적서(it.esNg 없음)는 열거나 인쇄해도 그대로. 결과를 다시 칠 때만 이 규칙으로 바뀜
+const ES_RULE = { bap: { at: 1000, calc: 2, lo: { unit: 'ng/Sm³', dl: '3.2', dlNote: '', digits: 1 }, hi: { unit: 'mg/Sm³', dl: '0.000 003 2', dlNote: '3.2 ng/Sm³', digits: 3, calc: 4 } } };
+const esRuleOf = (it) => (it && ES_RULE[it.masterId]) || null;
+const esOn = (it) => !!esRuleOf(it) && typeof it.esNg === 'string';
+function esWritten(R, ng){
+  const raw = String(ng==null?'':ng).trim(), t = raw.replace(/[\s,]/g,''), mode = (settings()||{}).roundMode || 'half-up';
+  const w = (o, result) => ({ unit:o.unit, dl:o.dl, dlNote:o.dlNote, digits:o.digits, result });
+  if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return w(R.lo, raw);   // 빈칸·불검출·- 는 글자 그대로 (ng/Sm³ 줄)
+  const c = SGS.roundDecimalStr(t, R.calc, 'trunc');   // ng/Sm³ 계산값 (둘째 자리까지, 나머지 버림 = 시험기록부 TRUNC)
+  if(+c >= R.at) return w(R.hi, SGS.roundDecimalStr(`${t}e${SGS.unitShift(R.lo.unit, R.hi.unit)}`, R.hi.calc, 'trunc'));   // mg/Sm³ 계산값 (넷째 자리까지 버림) → 표기는 셋째 자리 4사5입 (총칙 2.14.2)
+  return w(R.lo, c);
+}
+// 입력 칸에 보일 ng/Sm³ 값: 이 규칙으로 친 글자, 예전 항목이면 저장된 결과를 ng/Sm³로 바꾼 값 (보기만, 저장값은 그대로)
+function esInputOf(it){
+  if(typeof it.esNg === 'string') return it.esNg;
+  const v = String(it.result==null?'':it.result).trim(), R = esRuleOf(it), k = R ? SGS.unitShift(it.unit, R.lo.unit) : null;
+  return k===null || isNaN(SGS.parseNum(v)) ? v : SGS.shiftDecimal(v, k);
+}
+// 허가배출기준 글자를 성적서 단위(to)에 맞춤: 같은 단위면 숫자만, 다르면 숫자 뒤에 원래 단위. from: 단위가 안 적힌 숫자의 단위
+function esLimit(s, from, to){
+  const src = s==null ? '' : String(s), t = src.trim();
+  const m = t.match(/^([-+]?(?:\d{1,3}(?:[ ,]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+))(.*)$/); if(!m) return src;   // -, 없음 은 그대로
+  const own = SGS.limitUnitOf(m[2]), u = own || unitKey(from);
+  if(!own && (!u || !to || u===unitKey(to))) return src;
+  const rest = own ? m[2].replace(SGS.LIMIT_UNIT_RE,'').trim() : m[2].trim();
+  if(!u || !to || u===unitKey(to)) return m[1]+rest;
+  if(SGS.unitShift(u, to)===null) return src;
+  return `${m[1]} ${SGS.UNIT_NAME[u]||u}${rest}`;
+}
+// 결과(ng/Sm³ 글자)를 넣고 단위·검출한계·자릿수·허가배출기준 표기를 맞춤
+function esSet(it, ng){
+  const R = esRuleOf(it); if(!R) return false;
+  const prev = it.unit || '';
+  if(typeof it.esNg !== 'string' && !it.limitUnit) it.limitUnit = prev;   // 예전 항목: 허가배출기준은 그때 성적서 단위로 적혀 있음
+  const w = esWritten(R, ng);
+  it.esNg = String(ng==null?'':ng); it.unit = w.unit; it.dl = w.dl; it.dlNote = w.dlNote; it.digits = w.digits; it.result = w.result;
+  it.limit = esLimit(it.limit, prev, it.unit);
+  return true;
+}
+// 결과 입력 칸 값 (벤조(a)피렌은 ng/Sm³)
+const resultInputOf = (it) => esRuleOf(it) ? esInputOf(it) : (it.result==null ? '' : String(it.result));
 function applyStackTo(r, permit, st){
   const prev = r.items||[];
   r.stackName = `${permit.site||''} ${st.code}`.trim();
@@ -4319,8 +4388,11 @@ function applyStackTo(r, permit, st){
     let m = master().find(x=>x.id===pi.masterId); if(!m){ m = SGS.matchMaster(pi.name, master()); if(m) pi.masterId=m.id; }
     const old = prev.find(o=>(pi.masterId && o.masterId===pi.masterId) || SGS.normName(o.name)===SGS.normName(pi.name));
     const u = unitFor(m, pi);
-    return { id:SGS.uid('it'), masterId:(m&&m.id)||pi.masterId||null, name:SGS.cleanDisplayName(pi.name), unit:u.unit, dl:u.dl, dlNote:u.dlNote||'', method:m?m.method:'', instrument:m?m.instrument:'', digits:u.digits,
+    const x = { id:SGS.uid('it'), masterId:(m&&m.id)||pi.masterId||null, name:SGS.cleanDisplayName(pi.name), unit:u.unit, dl:u.dl, dlNote:u.dlNote||'', method:m?m.method:'', instrument:m?m.instrument:'', digits:u.digits,
       limits:pi.limits||[], limit:'', limitAuto:true, note:pi.note||'', freq:pi.freq||'', tms: !!pi.tms, tmsGuess: !!pi.tmsGuess, pageId: old?old.pageId:firstPage, result: old?old.result:'', testDays: m?'':SGS.inferTestDays(pi.name)[0], needsCheck: !!pi.needsCheck || !!u.check, checkReason: [pi.checkReason, u.check].filter(Boolean).join(' · '), rawName: pi.rawName||'' };
+    // 벤조(a)피렌: 새 항목·이 규칙으로 친 항목은 ES 01525.1a 표기. 예전 방식으로 결과가 적힌 항목은 그대로 (다시 칠 때 바뀜)
+    if(esRuleOf(x) && !(old && !esOn(old) && String(old.result==null?'':old.result).trim()!=='')){ x.limitUnit = (pi&&pi.unit) || (m&&m.unit) || ''; esSet(x, old ? esInputOf(old) : ''); }
+    return x;
   });
   refreshLimitsFor(r, permit); assignSortKeys(r);
 }
@@ -4332,6 +4404,7 @@ function refreshLimitsFor(r, permit){
     const pg = (r.pages||[]).find(p=>p.id===it.pageId) || r.pages[0];
     const idx = SGS.pickPeriodIndex((permit&&permit.periods)||[], (pg&&pg.sampleDate) || todayIso());
     it.limit = idx>=0 ? (it.limits[idx]||'') : (it.limits[it.limits.length-1]||'');
+    if(esOn(it)) it.limit = esLimit(it.limit, it.limitUnit || it.unit, it.unit);   // 벤조(a)피렌: 허가증 단위 그대로 (성적서 단위와 다르면 단위를 붙여)
   });
 }
 // ---- 배출가스 유량: 3회 측정 → 평균. 허가배출기준에 ( )가 있으면 산소보정 ----
@@ -4515,7 +4588,7 @@ function renderCompareTable(r, permit, st, periods, idx){
     return `<tr data-ci="${ii}" class="${it.needsCheck?'cmpbad':''}"><td><input class="cmpin cmpname ${String(it.name||'').trim()?'':'miss'} ${it.editedName?'edited':''}" data-cf="name" value="${esc(it.name||'')}" placeholder="물질명" title="물질명 (잘못 읽혔으면 고치세요)">${it.tms?' <span class="badge tms" title="자가측정 표에 연속측정(TMS)으로 적힌 항목">TMS</span>':''}${it.ocr&&it.rawName?`<div class="muted" style="font-size:10px">읽힌 글자: ${esc(String(it.rawName).replace(/\n/g,' / '))}</div>`:''}${it.needsCheck?`<div class="cmpwhy">${reasons(it).map(x=>`<span class="badge bad">${esc(x)}</span>`).join('')}<button class="small" type="button" data-ok title="캡처와 대조해서 맞으면 누르세요">확인함</button></div>`:''}</td>
       <td><input class="cmpin ${u.trim()?'':'miss'} ${it.editedUnit?'edited':''}" data-cf="unit" value="${esc(u)}" placeholder="?" title="단위"></td>${periods.map((p,i)=>{ const v=String((it.limits||[])[i]??''); return `<td class="${i===idx?'curper':''}"><input class="cmpin ${v.trim()?'':'miss'} ${/^(-|－|—|없음|해당\s*없음)$/.test(v.trim())?'nolim':''} ${(it.editedLim||[]).includes(i)?'edited':''}" data-cf="limit" data-pi="${i}" value="${esc(v)}" placeholder="?" title="${esc(p.label||'허가배출기준')}"></td>`; }).join('')}<td class="muted">${esc(it.note||'')}</td></tr>`; }).join('')}</tbody></table>`;
   renderCompareBanner(st, idx);
-  const syncReport=(it)=>{ const ri=(r.items||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(SGS.cleanDisplayName(it.name||''))); if(!ri) return; ri.unit=it.unit||''; ri.limits=(it.limits||[]).slice(); ri.limitAuto=true; ri.needsCheck=!!it.needsCheck; ri.checkReason=it.checkReason||''; };
+  const syncReport=(it)=>{ const ri=(r.items||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(SGS.cleanDisplayName(it.name||''))); if(!ri) return; if(esOn(ri)) ri.limitUnit=it.unit||''; else ri.unit=it.unit||''; ri.limits=(it.limits||[]).slice(); ri.limitAuto=true; ri.needsCheck=!!it.needsCheck; ri.checkReason=it.checkReason||''; };
   let liveTimer=null;
   const findRi=(it)=>(r.items||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(SGS.cleanDisplayName(it.name||'')));
   $$('#compareTable tr[data-ci]').forEach(tr=>{ const it=st.items[+tr.dataset.ci];
@@ -4623,7 +4696,8 @@ function renderEntryGrid(){
   $('#entryGrid').innerHTML = list.map(m=>{
     const it = (r.items||[]).find(x=>x.masterId===m.id);
     const permit = it && it.limits && it.limits.length;
-    return `<div class="e ${it?'has':''}" data-mid="${esc(m.id)}"><span class="o">${esc(m.order)}</span><span class="n" title="${esc(m.name)} (${esc(m.unit)})">${esc(m.name)} <span class="u">${esc(m.unit)}</span>${permit?' <span class="badge">허가</span>':''}</span><input inputmode="decimal" value="${esc(it?it.result:'')}" placeholder="${esc(digitsLabel(m.digits))}" aria-label="${esc(m.name)} 측정결과"></div>`; }).join('');
+    const es = ES_RULE[m.id], iu = es ? es.lo.unit : m.unit;   // 벤조(a)피렌은 ng/Sm³로 입력
+    return `<div class="e ${it?'has':''}" data-mid="${esc(m.id)}"><span class="o">${esc(m.order)}</span><span class="n" title="${esc(m.name)} (${esc(iu)})">${esc(m.name)} <span class="u">${esc(iu)}</span>${permit?' <span class="badge">허가</span>':''}</span><input inputmode="decimal" value="${esc(it?resultInputOf(it):'')}" placeholder="${esc(es?'ng/Sm³':digitsLabel(m.digits))}" aria-label="${esc(m.name)} 측정결과${es?' (ng/Sm³)':''}"></div>`; }).join('');
   $$('#entryGrid .e').forEach(div=>{
     const m = list.find(x=>x.id===div.dataset.mid); const inp = $('input',div);
     inp.addEventListener('input',()=>{
@@ -4632,9 +4706,10 @@ function renderEntryGrid(){
       if(!it){
         if(v.trim()==='') return;
         it = { id:SGS.uid('it'), masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, dlNote:dlNoteFor(m, m.unit), method:m.method, instrument:m.instrument, digits:m.digits, limits:[], limit:'', limitAuto:false, pageId: $('#entryPage').value || r.pages[0].id, result:v };
+        esSet(it, v);
         r.items.push(it); div.classList.add('has');
       } else {
-        it.result = v;
+        if(!esSet(it, v)) it.result = v;
         if(v.trim()==='' && !(it.limits && it.limits.length)){ r.items = r.items.filter(x=>x.id!==it.id); div.classList.remove('has'); }
       }
       markDirty(); renderItems(); renderDeadline(); renderPreview();
@@ -4672,36 +4747,56 @@ function o2ForItem(r,it){ const pg=(r.pages||[]).find(p=>p.id===it.pageId)||(r.p
 function dispResult(it, r){ r=r||state.cur; return SGS.resultWithO2(it, r?o2ForItem(r,it):''); }
 function refreshDisps(){ const r=state.cur; if(!r) return; $$('#itemTable tbody tr').forEach(tr=>{ const it=(r.items||[]).find(x=>x.id===tr.dataset.iid); const sp=$('.disp',tr); if(it&&sp){ const d=dispResult(it,r); sp.textContent=d||' '; } }); }
 function sortedItems(r){ assignSortKeys(r); return (r.items||[]).slice().sort((a,b)=>(a.sortKey-b.sortKey) || a.name.localeCompare(b.name,'ko')); }
+// 입력 자릿수 확인: 보통은 고정(표기) 자릿수, 벤조(a)피렌은 ng/Sm³ 계산 자릿수(둘째 자리)와 비교
+function resultMismatch(it){
+  const es = esRuleOf(it), v = es ? esInputOf(it) : it.result, dec = decimalsOf(v), want = es ? es.calc : +it.digits;
+  const mismatch = dec!==null && String(v==null?'':v).trim()!=='' && dec!==want;
+  return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `입력 자릿수(${dec})가 고정 자릿수(${it.digits})와 다릅니다` };
+}
+function dispSync(tr, it, r){ const disp=dispResult(it, r), {mismatch, why}=resultMismatch(it), sp=$('.disp',tr); if(!sp) return; sp.textContent=disp||'\u00a0'; sp.className='disp'+(mismatch?' mismatch':'')+(disp==='불검출'?' nd':''); sp.title=why; }
+const ES_TIP = '벤조(a)피렌 (ES 01525.1a): ng/Sm³로 입력 · 1 000 ng/Sm³ 미만은 ng/Sm³ 소수점 첫째 자리, 이상은 mg/Sm³ 소수점 셋째 자리로 표기';
+const esUnitCell = (it) => `<span class="esu" title="${esc(ES_TIP)}">${esc(it.unit||'')}</span>`;
+// 벤조(a)피렌 결과를 친 뒤 그 줄(표기값·단위·검출한계·자릿수·허가배출기준)을 그 자리에서 맞춤 (입력 칸 초점 유지)
+function esRowSync(tr, it, r){
+  dispSync(tr, it, r);
+  const du=$('.du',tr); if(du) du.textContent=it.unit||'';
+  const uc=$('.ucell',tr); if(uc) uc.innerHTML=esUnitCell(it);
+  const dl=$('[data-ik=dl]',tr); if(dl){ dl.value=it.dl; dl.readOnly=true; dl.title=ES_TIP; }
+  const dg=$('[data-ik=digits]',tr); if(dg){ dg.value=it.digits; dg.readOnly=true; dg.title=ES_TIP; }
+  const le=$('[data-ik=limit]',tr); if(le && le.value!==String(it.limit||'')){ le.value=it.limit||''; le.classList.toggle('miss', !String(it.limit||'').trim()); le.classList.toggle('lu', !!SGS.limitUnitOf(it.limit)); }
+}
 function renderItems(){
   const r = state.cur; const ms = master();
   const ordered = sortedItems(r);
   $('#itemCount').textContent = `${ordered.length}개`;
   $('#itemTable tbody').innerHTML = ordered.map((it,i)=>{
-    const disp = dispResult(it, r);
-    const dec = decimalsOf(it.result); const mismatch = dec!==null && String(it.result).trim()!=='' && dec!==+it.digits;
+    const disp = dispResult(it, r), es = esRuleOf(it), on = esOn(it);
+    const {mismatch, why} = resultMismatch(it);
     const nd = disp==='불검출';
     const m = ms.find(x=>x.id===it.masterId);
     return `<tr data-iid="${esc(it.id)}"><td class="muted adv">${m?m.order:'-'}</td>
       <td><input class="name" data-ik="name" value="${esc(it.name)}">${it.tms&&it.tmsGuess?' <span class="badge tms" title="스캔본 글자 인식으로 찾은 TMS 항목입니다. 캡처와 대조하세요">TMS?</span>':''}${it.tms&&!it.tmsGuess?' <span class="badge tms" title="자가측정 표에 연속측정(TMS)으로 적힌 항목">TMS</span>':''}${it.needsCheck?` <span class="badge bad" title="${esc(it.checkReason||'')}">확인 필요</span>`:''}${it.masterId?'':' <span class="badge warn" title="물질목록과 연결되지 않음">미연결</span>'}</td>
-      <td class="adv"><input data-ik="dl" value="${esc(it.dl)}" style="width:80px;text-align:center"></td>
-      <td><input class="limit ${String(it.limit||'').trim()?'':'miss'} ${/^(-|－|—|없음|해당\s*없음)$/.test(String(it.limit||'').trim())?'nolim':''}" data-ik="limit" value="${esc(it.limit)}" placeholder="?" title="${esc((it.limits||[]).join(' / '))}">${it.limitAuto===false?' <span class="badge gray">수동</span>':''}</td>
-      <td><input class="result" data-ik="result" value="${esc(it.result)}" inputmode="decimal" placeholder="값 입력"></td>
-      <td><span class="disp ${mismatch?'mismatch':''} ${nd?'nd':''}" title="${mismatch?'입력 자릿수('+dec+')가 고정 자릿수('+it.digits+')와 다릅니다':''}">${esc(disp)||'&nbsp;'}</span></td>
-      <td class="adv"><input type="number" min="0" max="8" data-ik="digits" value="${esc(it.digits)}" style="width:56px" title="${esc(digitsLabel(it.digits))}"></td>
+      <td class="adv"><input data-ik="dl" value="${esc(it.dl)}" style="width:80px;text-align:center" ${on?`readonly title="${esc(ES_TIP)}"`:''}></td>
+      <td><input class="limit ${String(it.limit||'').trim()?'':'miss'} ${/^(-|－|—|없음|해당\s*없음)$/.test(String(it.limit||'').trim())?'nolim':''} ${SGS.limitUnitOf(it.limit)?'lu':''}" data-ik="limit" value="${esc(it.limit)}" placeholder="?" title="${esc((it.limits||[]).join(' / '))}">${it.limitAuto===false?' <span class="badge gray">수동</span>':''}</td>
+      <td class="${es?'esin':''}"><input class="result" data-ik="result" value="${esc(resultInputOf(it))}" inputmode="decimal" placeholder="값 입력"${es?` aria-label="${esc(it.name)} 측정결과 (ng/Sm³)" title="${esc(ES_TIP)}"`:''}>${es?`<span class="inu">${esc(es.lo.unit)}</span>`:''}</td>
+      <td class="${es?'esout':''}"><span class="disp ${mismatch?'mismatch':''} ${nd?'nd':''}" title="${esc(why)}">${esc(disp)||'&nbsp;'}</span>${es?`<span class="du">${esc(it.unit||'')}</span>`:''}</td>
+      <td class="adv"><input type="number" min="0" max="8" data-ik="digits" value="${esc(it.digits)}" style="width:56px" title="${esc(on?ES_TIP:digitsLabel(it.digits))}" ${on?'readonly':''}></td>
       <td class="adv">${methodCell(it, m)}</td>
       <td class="pg"><select data-ik="pageId">${r.pages.map((p,pi)=>`<option value="${esc(p.id)}" ${p.id===it.pageId?'selected':''}>${pi+1}회차${p.sampleDate?' '+esc(ymd(p.sampleDate)):''}</option>`).join('')}</select></td>
-      <td><input data-ik="unit" class="${String(it.unit||'').trim()?'':'miss'}" value="${esc(it.unit)}" placeholder="?" style="width:80px"></td>
+      <td class="ucell">${on?esUnitCell(it):`<input data-ik="unit" class="${String(it.unit||'').trim()?'':'miss'}" value="${esc(it.unit)}" placeholder="?" style="width:80px">`}</td>
       <td><button class="small danger" data-act="del" title="이 성적서에서 항목 삭제">✕</button></td></tr>`; }).join('');
   const tbl=$('#itemTable'); tbl.classList.toggle('simple', !$('#advToggle').checked); tbl.classList.toggle('onepage', r.pages.length<2);
   $$('#itemTable tbody tr').forEach(tr=>{
     const it = r.items.find(x=>x.id===tr.dataset.iid);
     $$('[data-ik]',tr).forEach(el=>el.addEventListener('input',()=>{
       const k=el.dataset.ik;
+      if(k==='result' && esSet(it, el.value)){ esRowSync(tr, it, r); const e=$(`#entryGrid .e[data-mid="${it.masterId}"] input`); if(e && e.value!==el.value) e.value=el.value; markDirty(); renderPreview(); return; }   // 벤조(a)피렌: ng/Sm³ 입력 → 단위·자릿수 자동
+      if((k==='dl'||k==='digits') && esOn(it)) return;
       if(k==='methodIdx'){ const o=methodOptions(m)[+el.value]; if(o){ it.method=o.method; it.instrument=o.instrument; it.dl=o.dl; it.digits=o.digits; } markDirty(); renderItems(); renderDeadline(); renderPreview(); return; }
       it[k] = k==='digits' ? (el.value===''?1:Math.max(0,Math.min(8,parseInt(el.value,10)||0))) : el.value;
-      if(k==='limit') it.limitAuto=false;
+      if(k==='limit'){ it.limitAuto=false; el.classList.toggle('lu', !!SGS.limitUnitOf(el.value)); }
       if(k==='pageId'){ refreshLimits(); renderItems(); renderDeadline(); }
-      else if(k==='result'||k==='digits'||k==='dl'||k==='limit'){ const disp=dispResult(it, r); const dec=decimalsOf(it.result); const mm=dec!==null&&String(it.result).trim()!==''&&dec!==+it.digits; const sp=$('.disp',tr); sp.textContent=disp||' '; sp.className='disp'+(mm?' mismatch':'')+(disp==='불검출'?' nd':''); sp.title=mm?`입력 자릿수(${dec})가 고정 자릿수(${it.digits})와 다릅니다`:''; }
+      else if(k==='result'||k==='digits'||k==='dl'||k==='limit') dispSync(tr, it, r);
       if(k==='result'){ const e=$(`#entryGrid .e[data-mid="${it.masterId}"] input`); if(e && e.value!==it.result) e.value=it.result; }
       markDirty(); renderPreview(); }));
     { const le=$('[data-ik=limit]',tr); if(le){ const key=()=>(r.pages||[]).map(pg=>{ const f=computeFlow(r,pg); return f.needO2+':'+f.stdO2; }).join('|'); let k0=key(); le.addEventListener('focus',()=>{ k0=key(); }); le.addEventListener('change',()=>{ if(key()!==k0) rerenderPagesKeepFocus(); }); } }  // 산소보정 ( )가 바뀌면 유량 칸(보정 후·표준산소)도 다시 그림
@@ -4713,6 +4808,7 @@ $('#btnAddItem').addEventListener('click',()=>{
   const m = master().find(x=>x.id===$('#addMasterSel').value); if(!m) return;
   const r = state.cur;
   r.items.push({ id:SGS.uid('it'), masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, dlNote:dlNoteFor(m, m.unit), method:m.method, instrument:m.instrument, digits:m.digits, limits:[], limit:'', limitAuto:false, pageId:r.pages[0].id, result:'' });
+  esSet(r.items[r.items.length-1], '');
   markDirty(); renderItems(); renderEntryGrid(); renderDeadline(); renderPreview();
 });
 function renderDeadline(){
@@ -4818,7 +4914,7 @@ $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefau
 ['f-issueNo','f-requestNo'].forEach(id=>{ const inp=$('#'+id); inp.addEventListener('keydown',(e)=>{ if((e.key==='Tab'&&!e.shiftKey)||e.key==='ArrowRight'){ if(fillSuggest(inp) && e.key==='ArrowRight') e.preventDefault(); } }); inp.addEventListener('dblclick',()=>fillSuggest(inp)); });
 $('#btnIssue').addEventListener('click', async()=>{ const r=state.cur; if(!r) return; if(state.curDirty || !state.reports[r.id]) await saveReport(); await toggleIssued(state.cur); });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
-$('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
+$('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
 let delArmed=false;
 $('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='정말 삭제(다시 클릭)'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ if(state.reports[id]) await Store.del('reports', id); delete state.reports[id]; state.cur=null; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제 실패'); } delArmed=false; $('#btnDel').textContent='삭제'; });
 let templateBuf = null;
@@ -4920,7 +5016,7 @@ $('#pdfFile').addEventListener('change', (e)=>handlePdf(e.target.files));
 const drop=$('#drop'); ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.add('over');})); ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.remove('over');})); drop.addEventListener('drop',(e)=>handlePdf(e.dataTransfer.files));
 $('#permitQ').addEventListener('input', ()=>renderPermits());
 $('#btnManualPermit').addEventListener('click',()=>{ state.permitDraft={ id:SGS.uid('pm'), site:'', permitNo:'', permitDate:'', address:'', periods:[{label:'전체 기간',start:null}], stacks:[{code:'#A-1',control:'',items:[]}], createdAt:new Date().toISOString() }; renderPermitEditor(); });
-function limWithUnit(lim, unit){ const l=String(lim??'').trim(); if(!l || l==='-' || !unit) return l; return `${l} ${unit}`; }
+function limWithUnit(lim, unit){ const l=String(lim??'').trim(); if(!l || l==='-' || !unit || SGS.limitUnitOf(l)) return l; return `${l} ${unit}`; }
 function copyToClipboard(text, msg){
   const ok=()=>toast(msg||'복사했습니다');
   const fb=()=>{ const t=document.createElement('textarea'); t.value=text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); ok(); }catch(e){ toast('복사하지 못했습니다'); } t.remove(); };
@@ -5157,6 +5253,7 @@ $('#restoreFile').addEventListener('change',async(e)=>{ const f=e.target.files[0
 // 시험기록부가 「성적서로 보내기」로 남긴 결과를 알리고, 사용자가 고른 성적서의 측정결과 칸에 넣는다.
 //  · 받은 글자는 믿지 않는다: 필요한 칸만 길이를 잘라 새로 담고, 화면에는 esc()를 거쳐서만 쓴다
 //  · 넣는 값은 손으로 친 것과 같게 it.result 에 숫자 글자 그대로 (불검출·자릿수·(표준산소) 표기는 성적서가 스스로 정함). 저장은 「저장」 단추 그대로
+//  · 단위가 같은 종류면 성적서 단위로 바꿔 넣음 (소수 글자를 10의 거듭제곱만큼 옮김). 벤조(a)피렌은 ng/Sm³ 칸에 넣고 ES 01525.1a 표기
 //  · 보낸 쪽 자료(suite-results-v1)는 고치지 않는다. 넣었거나 닫은 묶음의 id만 report-inbox-done-v1 에 적는다
 const INBOX_KEY='suite-results-v1', INBOX_DONE='report-inbox-done-v1', INBOX_MAX_RAW=400000, INBOX_MAX_ITEMS=200, INBOX_DONE_MAX=50;
 const inbox={ raw:undefined, cur:null, mine:[], html:null, ready:false, refresh:null, closeDlg:null };   // ready: 저장소에서 성적서 목록을 받음 · mine: 이 화면에서 넣었거나 닫은 id (브라우저 저장을 못 써도 다시 뜨지 않게)
@@ -5225,21 +5322,31 @@ function inboxRows(p, r, pageId){
     const it=find(pi, (x)=>!used.has(x.id));
     if(!it){ (find(pi, ()=>true) ? dup : miss).push(pi); return; }   // 이미 다른 받은 값이 차지한 항목이면 중복 (성적서에는 있음)
     used.add(it.id);
-    const cur=String(it.result==null?'':it.result).trim(), val=pi.value!=='' ? pi.value : (pi.nd?'불검출':'');   // 숫자가 있으면 숫자 그대로, 숫자 없이 불검출이면 글자 「불검출」
+    // 단위: 같은 종류(ng·µg·mg/Sm³, ppb·ppm)는 성적서 단위로 바꿔 넣음 (벤조(a)피렌은 ng/Sm³로 바꾼 뒤 ES 01525.1a 표기). 종류가 다르면 넣지 않음
+    const es=esRuleOf(it), to=es ? es.lo.unit : it.unit, k=(pi.unit && to && unitKey(pi.unit)!==unitKey(to)) ? SGS.unitShift(pi.unit, to) : 0;
+    const bad=k===null, conv=!bad && k!==0 && pi.value!=='';
+    const cur=String(resultInputOf(it)).trim();   // 벤조(a)피렌은 ng/Sm³ 값으로 견줌
+    const val=pi.value!=='' ? (conv ? SGS.shiftDecimal(pi.value, k) : pi.value) : (pi.nd?'불검출':'');   // 숫자가 있으면 숫자 그대로(단위만 바꿈), 숫자 없이 불검출이면 글자 「불검출」
     const nc=SGS.parseNum(cur), nv=SGS.parseNum(val), same=val!=='' && (cur===val || (!isNaN(nc) && !isNaN(nv) && nc===nv));
-    const show=(v)=>v===''?'':SGS.resultWithO2(Object.assign({}, it, {result:v}), '');
-    const hard=[], soft=[];
+    // 넣었을 때의 항목 (벤조(a)피렌은 값에 따라 단위·자릿수·허가배출기준 표기가 바뀜)
+    const after=(v)=>{ const x=Object.assign({}, it); if(es) esSet(x, v); else x.result=v; return x; };
+    const show=(v, x)=>v==='' ? '' : SGS.resultWithO2(x||after(v), '');
+    const unitOf=(v, x)=>es && /\d/.test(show(v, x)) ? (x||after(v)).unit||'' : '';   // 벤조(a)피렌은 값마다 단위가 바뀌므로 값 밑에 단위 (불검출은 글자만)
+    const nx=val!=='' ? after(val) : null;
+    const hard=[], soft=[], note=[];
     if(val!=='' && !same){
-      const fr=SGS.formatResult(val, it.dl, it.digits), so=SGS.o2OfLimit(it.limit), lim=String(it.limit||'').trim();
-      if(pi.unit && it.unit && unitKey(pi.unit)!==unitKey(it.unit)) hard.push(['단위 다름', `기록부 ${pi.unit} ↔ 성적서 ${it.unit}`]);
-      if(pi.nd!==(fr==='불검출')) hard.push(['불검출 확인', `기록부 표시: ${pi.text||(pi.nd?'불검출':val)} ↔ 성적서 표시: ${fr} (검출한계 ${it.dl||'-'})`]);
+      const fr=SGS.formatResult(nx.result, nx.dl, nx.digits), so=SGS.o2OfLimit(it.limit), lim=String(it.limit||'').trim();
+      if(bad) hard.push(['단위 다름', `기록부 ${pi.unit} ↔ 성적서 ${to}`]);
+      else if(conv) note.push(['단위 환산', `기록부 ${pi.value} ${pi.unit} → ${val} ${to}`]);
+      if(pi.nd!==(fr==='불검출')) hard.push(['불검출 확인', `기록부 표시: ${pi.text||(pi.nd?'불검출':val)} ↔ 성적서 표시: ${fr} (검출한계 ${nx.dlNote||nx.dl||'-'})`]);
       if(fr==='불검출'){ /* 불검출은 (표준산소)를 붙이지 않음 */ }
       else if(pi.o2 && pi.o2.std!=='' && so && +pi.o2.std!==+so) hard.push(['표준산소 다름', `기록부 ${pi.o2.std} ↔ 성적서 ${so}`]);
       else if(!pi.o2 && so) hard.push(['산소보정 확인', `기록부 산소보정 없음 ↔ 성적서 표준산소 ${so}`]);
       else if(pi.o2 && pi.o2.std!=='' && lim && !so) hard.push(['산소보정 확인', `기록부 표준산소 ${pi.o2.std} ↔ 성적서 산소보정 없음`]);
-      const pt=plain(pi.text); if(!hard.length && fr!=='불검출' && pt && !isNaN(SGS.parseNum(pt)) && pt!==plain(fr)) soft.push(['표시 다름', `기록부 표시: ${pi.text} ↔ 성적서 표시: ${show(val)}`]);
+      const pt=plain(pi.text), sameUnit=!pi.unit || unitKey(pi.unit)===unitKey(nx.unit);   // 기록부 표시는 기록부 단위 글자라 단위가 같을 때만 견줌
+      if(!hard.length && sameUnit && fr!=='불검출' && pt && !isNaN(SGS.parseNum(pt)) && pt!==plain(fr)) soft.push(['표시 다름', `기록부 표시: ${pi.text} ↔ 성적서 표시: ${show(val, nx)}${es?' '+nx.unit:''}`]);
     }
-    rows.push({ pi, it, cur, val, curDisp:show(cur), newDisp:show(val), kind: val===''?'none' : same?'same' : cur===''?'new':'chg', hard, soft, over: val!=='' && !same && SGS.exceedFlag(val, it.dl, it.limit)==='초과' });
+    rows.push({ pi, it, cur, val, curDisp:show(cur, es ? it : null), newDisp:show(val, nx), curUnit:unitOf(cur, es ? it : null), newUnit:unitOf(val, nx), kind: val===''?'none' : same?'same' : cur===''?'new':'chg', hard, soft, note, es:!!es, over: val!=='' && !same && SGS.exceedFlag(nx.result, nx.dl, nx.limit, nx.unit)==='초과' });
   });
   return { rows, miss, dup };
 }
@@ -5285,8 +5392,8 @@ function inboxOpen(p){
       if(!model.rows.length) h+='<div class="hempty">맞는 항목 없음</div>';
       else h+=`<table class="list"><thead><tr><th style="width:28px"><input type="checkbox" data-all aria-label="모두 고르기"></th><th>항목</th><th style="text-align:right">지금 값</th><th style="text-align:right">받은 값</th><th></th></tr></thead><tbody>${model.rows.map((x,i)=>{
           const can=x.kind==='new'||x.kind==='chg';
-          const tags=(x.kind==='same'?badge('gray',['같음','']):'')+(x.kind==='none'?badge('gray',['값 없음', x.pi.text?`기록부 표시: ${x.pi.text}`:'']):'')+(x.kind==='chg'?badge('warn',['바뀜','']):'')+(x.over?badge('bad',['초과', `허가배출기준 ${x.it.limit}`]):'')+x.hard.map(w=>badge('bad',w)).join('')+x.soft.map(w=>badge('warn',w)).join('');
-          return `<tr class="${x.kind==='chg'?'chg':can?'':'off'}"><td>${can?`<input type="checkbox" data-row="${i}" ${on.has(i)?'checked':''} aria-label="${esc(x.it.name)} 넣기">`:''}</td><td class="n">${nm(x.it)} <span class="muted u">${esc(x.it.unit||'')}</span></td><td class="v" title="${esc(x.cur)}">${esc(x.curDisp)||'-'}</td><td class="v" title="${esc(x.val)}">${x.val===''?'-':(x.kind==='same'?esc(x.newDisp):`<b>${esc(x.newDisp)}</b>`)}</td><td class="t">${tags}</td></tr>`; }).join('')}${o2v?`<tr><td><input type="checkbox" data-o2 aria-label="실측산소농도 넣기"></td><td class="n">실측산소농도 <span class="muted u">%</span></td><td class="v">-</td><td class="v"><b>${esc(o2v)}</b></td><td class="t"><span class="badge gray" title="유량·산소농도 칸의 실측산소농도 1회에 넣음">골라서 넣기</span></td></tr>`:''}</tbody></table>`;
+          const tags=(x.kind==='same'?badge('gray',['같음','']):'')+(x.kind==='none'?badge('gray',['값 없음', x.pi.text?`기록부 표시: ${x.pi.text}`:'']):'')+(x.kind==='chg'?badge('warn',['바뀜','']):'')+(x.over?badge('bad',['초과', `허가배출기준 ${limWithUnit(x.it.limit, x.it.unit)}`]):'')+x.hard.map(w=>badge('bad',w)).join('')+x.soft.map(w=>badge('warn',w)).join('')+(x.note||[]).map(w=>badge('gray',w)).join('');
+          return `<tr class="${x.kind==='chg'?'chg':can?'':'off'}"><td>${can?`<input type="checkbox" data-row="${i}" ${on.has(i)?'checked':''} aria-label="${esc(x.it.name)} 넣기">`:''}</td><td class="n">${nm(x.it)}${x.es?'':` <span class="muted u">${esc(x.it.unit||'')}</span>`}</td><td class="v" title="${esc(x.cur)}">${esc(x.curDisp)||'-'}${x.curUnit?`<span class="vu">${esc(x.curUnit)}</span>`:''}</td><td class="v" title="${esc(x.val)}">${x.val===''?'-':(x.kind==='same'?esc(x.newDisp):`<b>${esc(x.newDisp)}</b>`)}${x.newUnit?`<span class="vu">${esc(x.newUnit)}</span>`:''}</td><td class="t">${tags}</td></tr>`; }).join('')}${o2v?`<tr><td><input type="checkbox" data-o2 aria-label="실측산소농도 넣기"></td><td class="n">실측산소농도 <span class="muted u">%</span></td><td class="v">-</td><td class="v"><b>${esc(o2v)}</b></td><td class="t"><span class="badge gray" title="유량·산소농도 칸의 실측산소농도 1회에 넣음">골라서 넣기</span></td></tr>`:''}</tbody></table>`;
       if(model.dup.length) h+=`<div class="inbox-miss"><b>중복 항목 ${model.dup.length}건</b> · 넣지 않음 · ${model.dup.map(x=>esc(x.item||x.masterId)+(x.value!==''?' '+esc(x.value):x.nd?' 불검출':'')).join(', ')}</div>`;
       if(model.miss.length) h+=`<div class="inbox-miss"><b>성적서에 없는 항목 ${model.miss.length}건</b> · ${model.miss.map(x=>esc(x.item||x.masterId)).join(', ')}</div>`;
     }
@@ -5322,7 +5429,8 @@ async function inboxApply(p, repId, picks, o2){
   }
   const r=state.cur; if(!r || r.id!==repId) return false;
   const undo=[]; let o2Undo=null;
-  picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.itemId); if(!it) return; undo.push([it.id, it.result, x.val]); it.result=x.val; });
+  const KEYS=['result','esNg','unit','dl','dlNote','digits','limit','limitUnit'];   // 벤조(a)피렌은 넣을 때 단위·자릿수·기준 표기도 바뀌므로 통째로 되돌림
+  picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.itemId); if(!it) return; const before=KEYS.map(k=>[k, it[k]]); if(!esSet(it, x.val)) it.result=x.val; undo.push([it.id, before, it.result]); });
   if(o2){ const pg=(r.pages||[]).find(k=>k.id===o2.pageId); if(pg){ const f=ensureRuns(pg); o2Undo=[pg.id, f.days[0].o2s[0]]; f.days[0].o2s[0]=o2.meas; } }
   if(!undo.length && !o2Undo){ toast('맞는 항목 없음'); return false; }
   const redraw=()=>{ state.curDirty=true; if(state.view==='edit') renderEditor(); else if(hashView()==='edit') route(); else location.hash='#edit'; };
@@ -5331,7 +5439,7 @@ async function inboxApply(p, repId, picks, o2){
   let t=$('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; document.body.appendChild(t); }
   t.innerHTML=`${esc(msg)} <button class="small" id="btnUndoInbox" style="margin-left:8px">되돌리기</button>`; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.hidden=true; },8000);
   $('#btnUndoInbox').onclick=()=>{ t.hidden=true; const c=state.cur; if(!c || c.id!==repId) return;
-    undo.forEach(u=>{ const it=(c.items||[]).find(k=>k.id===u[0]); if(it && it.result===u[2]) it.result=u[1]; });   // 그 뒤에 손으로 고친 칸은 그대로 둠
+    undo.forEach(u=>{ const it=(c.items||[]).find(k=>k.id===u[0]); if(it && it.result===u[2]) u[1].forEach(([k,v])=>{ if(v===undefined) delete it[k]; else it[k]=v; }); });   // 그 뒤에 손으로 고친 칸은 그대로 둠
     if(o2Undo){ const pg=(c.pages||[]).find(k=>k.id===o2Undo[0]); if(pg){ const f=ensureRuns(pg); if(f.days[0].o2s[0]===o2.meas) f.days[0].o2s[0]=o2Undo[1]; } }
     redraw(); inboxMark(p.id,false); inboxRender(); };
   return true;
