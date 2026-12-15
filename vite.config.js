@@ -38,13 +38,13 @@ function iconVersion() {
 // 같은 소스로 만든 개인용·배포용·모바일이 모두 같은 번호가 된다.
 function appBuildInfo() {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-  const base = String(pkg.version).split('.').slice(0, 2).join('.')
   try {
     const git = (cmd) => execSync(`git ${cmd}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
-    const count = git('rev-list --count HEAD')
+    // 버전 = 커밋 수를 자릿수로 끊은 것: 551번째 → 5.5.1, 552번째 → 5.5.2, 600번째 → 6.0.0
+    const count = Number(git('rev-list --count HEAD'))
     const date = new Date(git('log -1 --format=%cI'))
     const kst = new Date(date.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10)
-    return { version: `${base}.${count}`, date: kst }
+    return { version: `${Math.floor(count / 100)}.${Math.floor(count / 10) % 10}.${count % 10}`, date: kst }
   } catch {
     return { version: pkg.version, date: '' }
   }
