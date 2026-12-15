@@ -42,6 +42,8 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   await A.bringToFront(); await A.evaluate(P => { location.hash = ''; window.__labTest.setPermit(P); }, P); await A.waitForTimeout(500);
   await A.click('[data-rd-stack="#1"]'); await A.waitForTimeout(800); await A.click('[data-rd-stack="#2"]'); await A.waitForTimeout(800);
   await A.evaluate(() => window.__labTest.setInfo(Object.assign(window.__labTest.info(), { client: '견본기관', sample: '2026-11-20', receipt: '2026-11-20', analysis: '2026-11-21' })));
+  // 스택파일럿 기록지에서 읽은 건조 배출가스 유량 (v2.9.0): 성적서 유량 칸으로 감
+  await A.evaluate(() => { ensureJob(); entry.job.files.push({ name: 'dust.xlsm', fmt: 'tpl-report', kind: 'dust', hash: 'abc123', at: '', flow: 24796.78, o2: 9.9 }); saveEntry(); });
   // ④ #1 먼지
   const r1 = await typeEntry(A, DUST, DUSTV); ok(r1.length === 1 && ['ok', 'over'].includes(r1[0].st), '#1 먼지 결과', r1);
   await A.waitForFunction(() => { const o = window.__labTest.outbox2(); return o.batches.some(b => b.stack === '#1'); }, null, { timeout: 15000 }).catch(() => {});
@@ -58,6 +60,8 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   const it1 = rep1 && rep1.items.find(i => i.masterId === 'dust');
   ok(it1 && it1.result === b1.items[0].value, '먼지 결과 = 시험기록부 값', [it1 && it1.result, b1.items[0].value]);
   ok(rep1 && rep1.pages[0].sampleDate === '2026-11-20', '채취일 넣음', rep1 && rep1.pages[0].sampleDate);
+  ok(b1 && b1.flows && b1.flows.length === 1 && b1.flows[0].kind === '먼지' && b1.flows[0].hr === 24796.8, '묶음에 배출가스 유량 (Sm³/hr)', b1 && b1.flows);
+  { const fl = rep1 && rep1.pages[0].flow; ok(fl && fl.before === '413.3' && fl.after !== '' && Number(fl.after) > 0 && fl.days[0].runs[0].kind === '먼지', '성적서: 배출가스 유량 산소보정 전·후가 나옴', fl && { b: fl.before, a: fl.after, o2: fl.o2, std: fl.stdO2, runs: fl.days[0].runs.slice(0, 2), o2s: fl.days[0].o2s }); }
   ok(rep1 && it1 && /30\s*\(12\)/.test(it1.limit), '허가배출기준 30(12)', it1 && it1.limit);
   const o2s = rep1 && rep1.pages[0].flow && rep1.pages[0].flow.days && rep1.pages[0].flow.days[0].o2s;
   ok(o2s && String(o2s[0]) === String(b1.items[0].o2 && b1.items[0].o2.meas), '실측산소 넣음', [o2s, b1.items[0].o2]);

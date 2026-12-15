@@ -119,7 +119,7 @@ const b64 = rel => fs.readFileSync(path.join(dir, rel)).toString('base64');
   const cap = await p.$eval('.etab caption', e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
   ok(cap[0] > 150 && cap[1] < 30, '표 제목 한 줄 (375 px)', cap);
   const link = await p.$eval('#entSp', e => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.width), Math.round(r.height)]; }).catch(() => null);
-  ok(link && link[0] === '스택파일럿 파일 넣기' && link[1] >= 44 && link[2] >= 44, '값 넣기 화면 「스택파일럿 파일 넣기」 44 px', link);
+  ok(link && link[0] === '엑셀 파일 넣기' && link[1] >= 44 && link[2] >= 44, '값 넣기 화면 「엑셀 파일 넣기」 44 px', link);
   const over = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   ok(!over, '375 px 가로 넘침 없음');
   await p.setViewportSize({ width: 1280, height: 900 });
