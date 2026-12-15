@@ -239,11 +239,11 @@ chk('좁은 화면 넘침 없음', J['overflow375'] <= 0); chk('지우기', J['c
 B, C = J['B'], J['C']
 P = lambda i, f, row: i['permit'].get(f'시험기록부_{f}|{row}')
 chk('B 성적서 값: 기간 2의 기준', P(B, '먼지.xlsx', 2) == '8(12)' and P(B, '암모니아.xlsx', 2) == '16(12)' and P(B, '수은화합물.xlsx', 2) == '0.04(12)')
-chk('B % 뺌', P(B, 'SOx, CO, NOx.xlsx', 2) == '20 (12)'); chk('B TMS 물질 뺌', P(B, 'SOx, CO, NOx.xlsx', 3) is None)
+chk('B % 뺌', P(B, 'SOx, CO, NOx.xlsx', 2) == '20 (12)'); chk('B TMS로 읽은 물질도 넣음 (v2.8)', P(B, 'SOx, CO, NOx.xlsx', 3) == '40(12)')
 chk('B 이름으로 맞춤 (납 및 그 화합물)', P(B, '중금속.xlsm', 3) == '0.4(12)'); chk('B 크롬 → 크로뮴', P(B, '중금속.xlsm', 5) == '0.1')
 chk('B 단위 바꿈 mg → ng', P(B, 'PAHs.xlsx', 2) == '50000'); chk('B 단위 바꿈 ppb → ppm (표준산소 괄호 유지)', P(B, 'CS2.xlsx', 2) == '8(12)')
 chk('B 먼저 넣은 의뢰기관 그대로', B['client'] == '시험용 의뢰기관 $1 & <과>')
-chk('C 허가증만: TMS 뺌', P(C, 'SOx, CO, NOx.xlsx', 3) is None)
+chk('C 허가증만: TMS로 읽은 물질도 넣음 (v2.8)', P(C, 'SOx, CO, NOx.xlsx', 3) == '40(12)')
 chk('B·C 담당·인수 시각 그대로', B['tester'] == C['tester'] == '' and B['hour'] == '9')
 chk('B 쉼표 숫자', P(B, '총탄화수소.xlsx', 2) == '1,000'); chk('B 해당없음 그대로', P(B, '황화수소.xlsx', 2) == '해당없음')
 chk('B 분석 항목', B['sel'] == {'시험기록부_중금속.xlsm': ['5', '3'], '시험기록부_VOCs.xlsm': ['2', '13']})

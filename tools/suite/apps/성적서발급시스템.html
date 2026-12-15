@@ -487,7 +487,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.3.0</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.3.1</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -743,7 +743,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.3.0</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.3.1</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -2710,14 +2710,14 @@ const renderScene = (themeId, time, scope, opts) => {
           // 각주 번호 「주3)」「1)아세트알데히드」「아세트알데히드1)」「THC3)」는 뺌
           name: (t.ocr ? restoreOcrName(r.name, hit) : cleanDisplayName(r.name)).replace(/^\s*주\s*\d+\)\s*/, '').replace(/^\s*\d{1,2}\)\s*(?=[가-힣A-Za-z])/, '').replace(/(?<=[가-힣A-Za-z])\s*\d{1,2}\)\s*$/, (m, o, str) => (str.match(/\(/g) || []).length < (str.match(/\)/g) || []).length ? '' : m).replace(/\s*\*+\s*$/, ''), rawName: r.name,
           unit: (r.unit || '').replace(/^3\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*S?\s*m$/i, '$1/Sm3').replace(/^\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*(S?)\s*m\s*$/i, '$1/$2m3')   /* 위첨자 3이 빠진 「mg/Sm」 */.replace('S㎥', 'Sm³').replace('㎎', 'mg').replace('㎥', 'm³'),
-          tmsNote: /TMS|연속\s*측정/i.test(String(r.note || '')),
+          tmsNote: /TMS/i.test(String(r.note || '')),
           limits, note: r.note, masterId: hit ? hit.id : null, matched: !!hit, page: t.page, ocr: !!t.ocr,
           needsCheck: reasons.length > 0, checkReason: reasons.join(', '),
         });
       }
     }
     // 자가측정 표: 측정주기·비고에서 TMS(연속측정) 항목 파악. 한 칸에 여러 물질이 쉼표로 묶인 경우도 처리.
-    const TMS_RE = /TMS|연속\s*측정|굴뚝\s*자동\s*측정|자동측정기기|원격감시/;
+    const TMS_RE = /TMS|굴뚝\s*자동\s*측정\s*기기|원격\s*감시/i;   // 「TMS」라고 적힌 것만 (예전: 연속측정·자동측정기기도 → TMS 없는 허가증의 먼지·황산화물이 TMS로 잡힘)
     // 배출구 묶음(#A2～3)과 낱개(#A2·#A3)를 서로 찾게
     // 「#A11101~07」처럼 끝 번호를 줄여 쓴 묶음: 앞 번호의 앞자리를 붙여 #A11107로
     const expand = (c) => String(c).split(/\s*,\s*/).flatMap(expand1);
@@ -2744,7 +2744,7 @@ const renderScene = (themeId, time, scope, opts) => {
           const it = st.items.find((y) => (hit && y.masterId === hit.id) || normName(y.name) === normName(nm));
           if (!it) continue;
           if (!x.empty) it.freq = x.r.values.filter(Boolean).join(' / ');
-          if (x.isTms || (x.inherit && TMS_ITEM0.test(it.masterId || ''))) { it.tms = true; st.tms = true; st.tmsExplicit = true; it.tmsSrc = x.isTms ? 'freq' : 'inherit'; }
+          if ((x.isTms || x.inherit) && TMS_ITEM0.test(it.masterId || '')) { it.tms = true; st.tms = true; st.tmsExplicit = true; it.tmsSrc = x.isTms ? 'freq' : 'inherit'; }
           it.selfPage = t.page;
         }
       }
@@ -2752,7 +2752,7 @@ const renderScene = (themeId, time, scope, opts) => {
     // TMS 표시가 배출구 칸(「TMS 번호」)·비고 칸(「(TMS)」)에만 있는 허가증: TMS로 재는 물질만 TMS
     const TMS_ITEM = /^(dust|so2|nox|hcl|hf|f|nh3|co)$/;
     // 물질마다 TMS가 적혀 있으면(자가측정 표·비고 칸) 그것만 따르고, 배출구 칸 표시는 그런 게 없을 때만
-    for (const st of stacks) for (const it of st.items) if (it.tmsNote) { if (!it.tms) it.tmsSrc = 'note'; it.tms = true; st.tms = true; st.tmsExplicit = true; }
+    for (const st of stacks) for (const it of st.items) if (it.tmsNote && TMS_ITEM.test(it.masterId || '')) { if (!it.tms) it.tmsSrc = 'note'; it.tms = true; st.tms = true; st.tmsExplicit = true; }
     for (const st of stacks) for (const it of st.items) {
       if (!it.tms && !st.tmsExplicit && st.tmsMark && TMS_ITEM.test(it.masterId || '') && (!st.tmsOnly || st.tmsOnly.includes(it.masterId === 'f' ? 'hf' : it.masterId))) { it.tms = true; st.tms = true; it.tmsSrc = 'mark'; }
       delete it.tmsNote;
@@ -2873,7 +2873,7 @@ const renderScene = (themeId, time, scope, opts) => {
   }
   // 스캔본·사진: 자가측정 표에서 '연속측정/TMS'가 적힌 줄의 물질을 TMS로 표시 (글자 인식 추정)
   function applyOcrTms(permit, pages, master) {
-    const KEY = /TM[S5$]|연속측정|자동측정|원격감시|굴뚝자동/i;
+    const KEY = /TMS|굴뚝자동측정기기|원격감시/i;   // 스캔 글자 인식: 「자가측정」을 「자동측정」으로 잘못 읽는 일이 있어 「TMS」 글자만
     const keys = master.filter((m) => m.active !== false).map((m) => ({ m, kk: [m.name, ...(m.aliases || [])].map((x) => normName(String(x).replace(/\(.*?\)/g, '')).replace(/[^가-힣]/g, '')).filter((x) => x.length >= 2) })).filter((k) => k.kk.length);
     const present = new Set((permit.stacks || []).flatMap((st) => st.items.map((it) => it.masterId)).filter(Boolean));
     const cand = keys.filter((k) => present.has(k.m.id));
@@ -2900,14 +2900,15 @@ const renderScene = (themeId, time, scope, opts) => {
         const hays = [n0, nb(li - 1) + n0, n0 + nb(li + 1)];
         let found = [], best = null;
         cand.forEach((k) => k.kk.forEach((kk) => { if (n0.includes(kk)) { found.push(k); return; } hays.forEach((h, hi) => { const d = bestWindowRatio(h, kk) + (hi ? 0.02 : 0) + (elsewhere.get(k.m.id) ? 0.15 : 0); if (!best || d < best.d) best = { k, d }; }); }));
-        found = [...new Set(found)];
+        found = [...new Set(found)]; const exact = found.length > 0;
         if (!found.length && best && best.d <= 0.34) found = [best.k];
         if (!found.length) { const n1 = kor(near(li)); found = cand.filter((k) => k.kk.some((x) => n1.includes(x))); }
         const code = (txt.match(/#\s*[A-Za-z]?-?\d+/) || [''])[0].replace(/\s+/g, '');
         found.forEach(({ m }) => {
           (permit.stacks || []).forEach((st) => {
             if (code && st.code !== code) return;
-            st.items.forEach((it) => { if (it.masterId === m.id) { it.tms = true; it.tmsGuess = true; it.selfPage = pg.page; st.tms = true; } });
+            st.items.forEach((it) => { if (it.masterId !== m.id || !/^(dust|so2|nox|hcl|hf|f|nh3|co)$/.test(m.id)) return; it.tmsGuess = true; it.selfPage = pg.page;
+              if (exact && (code || (permit.stacks || []).length === 1)) { it.tms = true; st.tms = true; } });   // TMS로 잴 수 있는 7물질만 · 흐릿하게 비슷한 글자나 배출구 번호 없는 줄은 「TMS?」 표시만 (먼지·황화수소가 다 TMS로 빠지던 것)
           });
         });
       });
@@ -5531,6 +5532,7 @@ async function inboxAuto(){
   const b=$('#btnInboxGo'); if(b) b.onclick=()=>{ t.hidden=true; if(state.reports[go.id]) openReport(go.id); };
   window.__inboxAuto=(window.__inboxAuto||[]).concat(out);
 }
+window.__lvOpenReport=(id)=>{ if(!state.reports[id]) return false; openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
 window.__inboxState=()=>JSON.parse(JSON.stringify({ ready:inbox.ready, batches:inbox.batches.map(b=>b.id), busy:inbox.busy, canWrite:Store.canWrite, mode:Store.mode, held:inboxHeld(), done:inboxDoneList(), reports:state.reports, permits:state.permits }));   // 시험용 (읽기만)
 $('#inboxBar').addEventListener('click',(e)=>{ const b=e.target.closest('[data-inbox]'); const p=inbox.show; if(!b||!p) return; if(b.dataset.inbox==='close'){ inboxMark(p.id,true); inboxRender(); } else inboxOpen(p); });
 window.addEventListener('storage',(e)=>{ if(e.key===INBOX_KEY||e.key===INBOX2_KEY||e.key===INBOX_DONE||e.key===INBOX_HOLD||e.key===null) inboxCheck(); });

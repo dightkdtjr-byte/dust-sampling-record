@@ -7,8 +7,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2E0YTVjIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMWQyNzMzIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxOCIgeT0iNiIgd2lkdGg9IjIyIiBoZWlnaHQ9IjI4IiByeD0iMiIgZmlsbD0iI2NmZDllMSIgdHJhbnNmb3JtPSJyb3RhdGUoLTEwIDI5IDIwKSIvPjxyZWN0IHg9IjIzIiB5PSI4IiB3aWR0aD0iMjIiIGhlaWdodD0iMjgiIHJ4PSIyIiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iMjciIHk9IjEzIiB3aWR0aD0iMTQiIGhlaWdodD0iMi40IiByeD0iMS4yIiBmaWxsPSIjMmE4YThmIi8+PHJlY3QgeD0iMjciIHk9IjE4IiB3aWR0aD0iMTEiIGhlaWdodD0iMi40IiByeD0iMS4yIiBmaWxsPSIjOWZiMGJmIi8+PHJlY3QgeD0iMjciIHk9IjIzIiB3aWR0aD0iMTIiIGhlaWdodD0iMi40IiByeD0iMS4yIiBmaWxsPSIjOWZiMGJmIi8+PHJlY3QgeD0iMTAiIHk9IjI4IiB3aWR0aD0iNDQiIGhlaWdodD0iMjYiIHJ4PSI1IiBmaWxsPSIjZTllZWYyIi8+PHJlY3QgeD0iMTAiIHk9IjI4IiB3aWR0aD0iNDQiIGhlaWdodD0iNSIgcng9IjIiIGZpbGw9IiNjM2NlZDgiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjQzIiByPSI2LjUiIGZpbGw9IiMyYThhOGYiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjQzIiByPSIyLjMiIGZpbGw9IiNlOWVlZjIiLz48ZyBzdHJva2U9IiNlOWVlZjIiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48cGF0aCBkPSJNMzIgMzYuOHYyTTMyIDQ3LjJ2Mk0yNS44IDQzaDJNMzYuMiA0M2gyIi8+PC9nPjwvc3ZnPg==">
 <style>
   :root {
-    --ink:#2a3944; --ink-2:#4b5a63; --soft:#66747c; --line:rgba(42,57,68,.16); --line-2:rgba(42,57,68,.28);
-    --paper:#fff; --paper-2:#f4f5f4; --bg:#eceeec;
+    --ink:#2a3944; --ink-2:#4b5a63; --soft:#5f6d75; --line:rgba(42,57,68,.16); --line-2:rgba(42,57,68,.28);
+    --paper:#fff; --paper-2:#f4f5f4; --bg:#eceeec; --ok:#2e9d62; --warn:#d98a1f; --bad:#c4523a; --acc:#2f6fb8;
     --shadow:0 1px 0 rgba(42,57,68,.08), 0 10px 24px -16px rgba(20,28,34,.5);
     --font:"IBM Plex Sans KR","Pretendard","맑은 고딕","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
   }
@@ -16,57 +16,95 @@
   html, body { margin:0; height:100%; }
   body { font-family:var(--font); color:var(--ink); background:var(--bg); font-size:14px; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; }
   button { font:inherit; color:inherit; cursor:pointer; }
-  .bar { position:fixed; top:0; left:0; right:0; height:44px; z-index:10; display:flex; align-items:center; gap:6px; padding:0 14px;
-         background:#22313c; color:#fff; }
-  .bar .mark { font-weight:800; letter-spacing:.06em; font-size:14px; margin-right:10px; white-space:nowrap; cursor:pointer; background:none; border:0; color:#fff; padding:0; display:flex; align-items:center; }
-  .bar .mark .sp-wordmark { height:23px; width:auto; display:block; }   /* 처음 화면 제목과 같은 글자 로고 (어두운 막대라 밝은 색) */
-  .bar .mark:focus-visible { outline:3px solid #c4523a; outline-offset:2px; border-radius:4px; }
-  .tab { border:0; background:transparent; color:rgba(255,255,255,.72); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; }
-  .tab:hover { color:#fff; background:rgba(255,255,255,.08); }
-  .tab[aria-current="true"] { background:#fff; color:#22313c; }
-  .tab:disabled { opacity:.4; cursor:default; }
-  #tabs { display:flex; gap:6px; flex:none; }
-  .tab { flex:none; }
+  /* 위 막대 (작업 화면): 로고 · 사업장 › 회차 · ①②③ 단계 · 저장 상태 · 배경 설정 */
+  .bar { position:fixed; top:0; left:0; right:0; height:48px; z-index:10; display:none; align-items:center; gap:8px; padding:0 14px; background:#22313c; color:#fff; }
+  body.app .bar { display:flex; }
+  .bar .mark { font-weight:800; letter-spacing:.06em; font-size:14px; white-space:nowrap; cursor:pointer; background:none; border:0; color:#fff; padding:0; display:flex; align-items:center; flex:none; }
+  .bar .mark .sp-wordmark { height:23px; width:auto; display:block; }
+  .crumb { display:flex; align-items:center; gap:4px; min-width:0; font-size:13px; color:rgba(255,255,255,.78); flex:0 1 auto; overflow:hidden; white-space:nowrap; }
+  .crumb button { border:0; background:none; color:#fff; font-weight:700; padding:4px 6px; border-radius:6px; overflow:hidden; text-overflow:ellipsis; max-width:16rem; }
+  .crumb button:hover { background:rgba(255,255,255,.1); }
+  .steps { display:flex; gap:4px; list-style:none; margin:0 0 0 6px; padding:0; flex:none; }
+  .step { border:0; background:transparent; color:rgba(255,255,255,.74); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
+  .step:hover { color:#fff; background:rgba(255,255,255,.08); }
+  .step .n { width:20px; height:20px; border-radius:50%; display:inline-grid; place-items:center; font-size:11.5px; background:rgba(255,255,255,.16); color:#fff; flex:none; }
+  .step.done .n { background:var(--ok); }
+  .step[aria-current="true"] { background:#fff; color:#22313c; }
+  .step[aria-current="true"] .n { background:#22313c; }
+  .step[aria-current="true"].done .n { background:var(--ok); }
+  .sep { color:rgba(255,255,255,.35); font-size:12px; align-self:center; }
   .grow { flex:1; }
-  .tab:focus-visible, .mark:focus-visible, .card:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
-  #spSky { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
-  #home { position:absolute; top:0; left:0; right:0; bottom:0; overflow-y:auto; z-index:1; }
-  body.app #home { top:44px; }
-  .bar { display:none !important; }
-  body.app .bar { display:flex !important; }
-  @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
-  #home main { max-width:72rem; margin:0 auto; padding:3.2rem 20px 60px; }
-  .brand { margin:0 auto 2.2rem; display:flex; justify-content:center; font-size:30px; font-weight:800; color:#fff; }
-  .brand .sp-wordmark { height:6.4rem; width:auto; max-width:100%; display:block; }
-  .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:1.25rem; max-width:46rem; margin:0 auto; }
-  .grid .sp-card { width:100%; cursor:pointer; font:inherit; }
-  .grid .sp-card .sp-title { font-size:1.15rem; margin:0; }
-  .grid .sp-card .sp-kicker { margin:0; }
-  .grid .sp-card.off { opacity:.6; cursor:default; }
-  .sp-menu { --sp-accent:#c4523a; }   /* 카드 초점 테두리 색 (풍경 스크립트는 이 값을 설정 창에만 둠) */
-  .grid .sp-card:focus-visible { outline:3px solid var(--sp-accent, #c4523a); outline-offset:2px; }
-  @media (max-width:640px) { .grid { grid-template-columns:1fr; } .brand .sp-wordmark { height:3.8rem; } #home main { padding-top:2.2rem; } }
-  .frame { position:absolute; top:44px; left:0; right:0; bottom:0; border:0; width:100%; height:calc(100% - 44px); background:var(--bg); display:none; z-index:2; }
-  .frame.on { display:block; }
-  /* 공유 폴더 화면: 풍경 위에 맥 Finder 모양 창 (LVShare.browse) */
-  #folderView { position:absolute; top:44px; left:0; right:0; bottom:0; overflow:auto; z-index:2; display:none; padding:28px 20px 40px; }
-  #folderView.on { display:block; }
-  #folderView .fwrap { max-width:1040px; margin:0 auto; }
-  #folderView .ftoast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:rgba(29,29,31,.9); color:#fff; padding:9px 16px; border-radius:10px; font-size:13px; z-index:20; max-width:calc(100% - 32px); }
-  @media (max-width:640px) { #folderView { padding:12px 10px 24px; } }
-  .grid .sp-card.fcard { grid-column:1 / -1; }
-  .loading { position:absolute; top:44px; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; color:var(--soft); }
-  .loading.on { display:flex; }
-  @media (max-width:560px) { .bar { padding:0 8px; gap:2px; overflow-x:auto; } .bar .mark { display:none; } .hero { padding:20px; } .hero h1 { font-size:26px; } }
-  @media (prefers-reduced-motion:reduce) { .card { transition:none; } }
-  /* 배경 설정 (시간대·테마·계절: 성적서·시험기록부·처음 화면이 같이 따름) */
+  .vstat { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:rgba(255,255,255,.82); white-space:nowrap; border:0; background:none; padding:4px 6px; border-radius:6px; flex:none; }
+  button.vstat:hover { background:rgba(255,255,255,.1); }
   .setbtn { border:0; background:rgba(255,255,255,.12); color:#fff; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; flex:none; }
   .setbtn:hover { background:rgba(255,255,255,.2); }
-  .homeset { position:fixed; top:14px; right:16px; z-index:5; border:1px solid var(--line); background:rgba(255,255,255,.9); color:var(--ink); padding:7px 14px; border-radius:999px;
-             font-size:13px; font-weight:700; box-shadow:var(--shadow); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .bar :focus-visible, .lv :focus-visible, .homeset:focus-visible, .opt:focus-visible, .sheet-x:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
+  @media (max-width:900px) { .step .t { display:none; } .crumb button { max-width:8rem; } }
+  @media (max-width:560px) { .bar { padding:0 8px; gap:4px; overflow-x:auto; } .bar .mark, .vstat .vt { display:none; } }
+  .dot { width:8px; height:8px; border-radius:50%; background:#b9c2c8; flex:none; }
+  .dot.ok { background:var(--ok); } .dot.warn { background:var(--warn); } .dot.bad { background:var(--bad); }
+  #spSky { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
+  #home { position:absolute; inset:0; overflow-y:auto; z-index:1; }
+  #home main { max-width:64rem; margin:0 auto; padding:2.6rem 20px 60px; }
+  .brand { margin:0 auto 1.6rem; display:flex; justify-content:center; font-size:30px; font-weight:800; color:#fff; }
+  .brand .sp-wordmark { height:5.6rem; width:auto; max-width:100%; display:block; }
+  @media (max-width:640px) { .brand .sp-wordmark { height:3.6rem; } #home main { padding-top:2rem; } }
+  /* 처음 화면 = LABVAULT 폴더: 사업장 → 회차 (그 안 폴더는 프로그램이 알아서 만듦) */
+  .lv { display:grid; gap:14px; }
+  .pane { background:rgba(255,255,255,.94); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); padding:16px 18px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  .vault { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13.5px; }
+  .vault .where { font-weight:800; }
+  .vault .hint { color:var(--soft); }
+  .btn { border:1px solid var(--line-2); background:var(--paper); border-radius:999px; padding:7px 15px; font-size:13px; font-weight:700; min-height:36px; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  .btn:hover { border-color:rgba(42,57,68,.5); }
+  .btn.fill { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .btn.sm { padding:4px 11px; min-height:30px; font-size:12.5px; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  @media (max-width:760px) { .top { grid-template-columns:1fr; } }
+  .new { display:flex; flex-direction:column; justify-content:center; gap:4px; min-height:120px; border:2px dashed rgba(47,111,184,.45); background:rgba(244,248,253,.95); cursor:pointer; text-align:left; }
+  .new:hover, .new.over { border-color:var(--acc); background:#eef4fb; }
+  .new b { font-size:18px; } .new span { color:var(--soft); font-size:13px; }
+  .new .k { font-size:12px; font-weight:800; color:var(--acc); letter-spacing:.02em; }
+  .cur { display:flex; flex-direction:column; gap:4px; text-align:left; min-height:120px; cursor:pointer; }
+  .cur:hover { border-color:rgba(42,57,68,.4); }
+  .cur .k { font-size:12px; font-weight:800; color:var(--ok); }
+  .cur b { font-size:18px; }
+  .cur .meta { color:var(--soft); font-size:13px; }
+  .prog { display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:2px 9px; font-size:12px; font-weight:700; background:var(--paper-2); color:var(--ink-2); border:1px solid var(--line); }
+  .chip.ok { background:#e7f4ec; color:#1f6d44; border-color:#bfe0cc; }
+  .h2 { display:flex; align-items:baseline; gap:10px; margin:6px 2px 0; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.35); }
+  .h2 h2 { margin:0; font-size:17px; }
+  .h2 .hint { font-size:12.5px; opacity:.9; }
+  .h2 .btn { color:var(--ink); text-shadow:none; }
+  .sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(13.5rem, 1fr)); gap:12px; }
+  .site { text-align:left; display:flex; gap:12px; align-items:flex-start; cursor:pointer; padding:14px 16px; }
+  .site:hover { border-color:rgba(42,57,68,.4); }
+  .site svg { flex:none; margin-top:2px; }
+  .site b { display:block; font-size:15px; }
+  .site small { color:var(--soft); font-size:12.5px; }
+  .empty { color:var(--soft); text-align:center; padding:18px 8px; }
+  .crumbs { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:15px; font-weight:800; }
+  .crumbs button { border:0; background:none; padding:2px 4px; border-radius:6px; font-weight:700; color:var(--acc); }
+  .rounds { width:100%; border-collapse:collapse; margin-top:10px; font-size:13.5px; }
+  .rounds th, .rounds td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .rounds th { color:var(--soft); font-size:12px; font-weight:700; }
+  .rounds td.act { text-align:right; white-space:nowrap; }
+  .rounds tr.cur td { background:#f2f8f4; }
+  @media (max-width:640px) { .rounds thead { display:none; } .rounds tr { display:block; border-bottom:1px solid var(--line); padding:6px 0; } .rounds td { display:block; border:0; padding:3px 4px; } .rounds td.act { text-align:left; } }
+  .permit { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:13.5px; }
+  .files { margin-top:12px; }
+  .frame { position:absolute; top:48px; left:0; right:0; bottom:0; border:0; width:100%; height:calc(100% - 48px); background:var(--bg); display:none; z-index:2; }
+  .frame.on { display:block; }
+  .loading { position:absolute; top:48px; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; color:var(--soft); z-index:3; }
+  .loading.on { display:flex; }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:rgba(29,29,31,.92); color:#fff; padding:9px 16px; border-radius:10px; font-size:13px; z-index:60; max-width:calc(100% - 32px); }
+  /* 배경 설정 */
+  .homeset { position:fixed; top:14px; right:16px; z-index:5; border:1px solid var(--line); background:rgba(255,255,255,.9); color:var(--ink); padding:7px 14px; border-radius:999px; font-size:13px; font-weight:700; box-shadow:var(--shadow); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
   .homeset:hover { background:#fff; }
   body.app .homeset { display:none; }
-  .setbtn:focus-visible, .homeset:focus-visible, .opt:focus-visible, .sheet-x:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
   .modal { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(20,28,34,.45); }
   .modal.on { display:flex; }
   .sheet { width:100%; max-width:540px; max-height:calc(100% - 32px); overflow:auto; background:var(--paper); color:var(--ink); border-radius:16px; box-shadow:0 24px 48px -20px rgba(20,28,34,.6); padding:20px 22px 22px; }
@@ -82,50 +120,26 @@
   .opt[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
   .sw { width:18px; height:18px; border-radius:50%; border:1px solid rgba(42,57,68,.25); flex:none; }
   .snote { margin:16px 0 0; color:var(--soft); font-size:12.5px; }
-  /* 공유 폴더 (브리티 드라이브 같은 동기화 폴더): 연결·연결 시험 */
-  .sharebtn { border:0; background:rgba(255,255,255,.12); color:#fff; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; flex:none; display:inline-flex; align-items:center; gap:6px; }
-  .sharebtn:hover { background:rgba(255,255,255,.2); }
-  .homeshare { position:fixed; top:14px; right:118px; z-index:5; border:1px solid var(--line); background:rgba(255,255,255,.9); color:var(--ink); padding:7px 14px; border-radius:999px;
-               font-size:13px; font-weight:700; box-shadow:var(--shadow); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); display:inline-flex; align-items:center; gap:6px; }
-  .homeshare:hover { background:#fff; }
-  body.app .homeshare { display:none; }
-  .dot { width:8px; height:8px; border-radius:50%; background:#b9c2c8; flex:none; }
-  .dot.ok { background:#2e9d62; } .dot.warn { background:#d98a1f; } .dot.bad { background:#c4523a; }
-  .sharebtn:focus-visible, .homeshare:focus-visible, .sbtn:focus-visible, #shWho:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
-  .shstat { margin:12px 0 0; padding:10px 12px; border-radius:10px; background:var(--paper-2); font-size:13px; display:flex; align-items:center; gap:8px; }
-  .shrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
-  .shrow label { font-size:13px; font-weight:700; }
-  #shWho { border:1px solid var(--line-2); border-radius:8px; padding:7px 10px; font:inherit; width:12rem; }
-  .sbtn { border:1px solid var(--line-2); background:var(--paper); border-radius:999px; padding:7px 14px; font-size:13px; font-weight:700; }
-  .sbtn.fill { background:var(--ink); border-color:var(--ink); color:#fff; }
-  .sbtn:disabled { opacity:.5; cursor:default; }
-  .shtbl { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
-  .shtbl th, .shtbl td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
-  .shtbl th { color:var(--soft); font-weight:700; font-size:12px; }
-  .shtbl tr.me td { font-weight:700; }
 </style>
 </head>
 <body>
-<nav class="bar" aria-label="프로그램">
-  <button class="mark" data-go="" aria-label="__TITLE__ 처음 화면">__TITLE__</button>
-  <button class="tab" data-go="" aria-current="true">처음 화면</button>
-  <span id="tabs"></span>
+<nav class="bar" aria-label="측정 단계">
+  <button class="mark" data-go="" aria-label="__TITLE__ 처음 화면 (사업장 목록)">__TITLE__</button>
+  <span class="crumb" id="crumb"></span>
+  <ol class="steps" id="steps">
+    <li><button class="step" type="button" data-go="labform" data-at="1"><span class="n">1</span><span class="t">허가증·배출구</span></button></li>
+    <li class="sep" aria-hidden="true">›</li>
+    <li><button class="step" type="button" data-go="labform" data-at="3"><span class="n">2</span><span class="t">채취기록부·시험기록부</span></button></li>
+    <li class="sep" aria-hidden="true">›</li>
+    <li><button class="step" type="button" data-go="report"><span class="n">3</span><span class="t">성적서</span></button></li>
+  </ol>
   <span class="grow"></span>
-  <button class="sharebtn" type="button" data-share aria-haspopup="dialog"><span class="dot"></span><span class="shlabel">공유 폴더</span></button>
+  <button class="vstat" type="button" data-vault title="LABVAULT 서버 (K:\협업 문서함\LABVAULT)"><span class="dot"></span><span class="vt">서버</span></button>
   <button class="setbtn" type="button" data-settings aria-haspopup="dialog">배경 설정</button>
 </nav>
-<button class="homeshare" type="button" data-share aria-haspopup="dialog"><span class="dot"></span><span class="shlabel">공유 폴더</span></button>
 <button class="homeset" type="button" data-settings aria-haspopup="dialog">배경 설정</button>
-<div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sheet">
-  <div class="sheet-h"><div><h2 id="shTitle">공유 폴더</h2><p>브리티 드라이브 같은 공유 폴더에 저장해 여러 PC가 같이 씀</p></div><button class="sheet-x" type="button" id="shClose">닫기</button></div>
-  <div class="shstat" id="shStat"></div>
-  <div class="shrow"><label for="shWho">이 PC 이름 <span style="font-weight:400;color:var(--soft)">(연결 시험 목록에만, 안 넣어도 됨)</span></label><input id="shWho" placeholder="예: 분석실 1번 PC" maxlength="20"></div>
-  <div class="shrow"><button class="sbtn" type="button" id="shPick">공유 폴더 연결</button><button class="sbtn" type="button" id="shRe" hidden>다시 연결</button><button class="sbtn fill" type="button" id="shTest">연결 시험</button></div>
-  <table class="shtbl"><thead><tr><th>이름</th><th>마지막 연결 시험</th><th></th></tr></thead><tbody id="shList"></tbody></table>
-  <p class="snote">다른 PC에서 「연결 시험」을 누르면 몇 초~몇십 초 뒤 여기 목록에 나타납니다 (브리티 로그인 필요).</p>
-</div></div>
 <div class="modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="sheet">
-  <div class="sheet-h"><div><h2 id="setTitle">배경 설정</h2><p>처음 화면·성적서·시험기록부에 같이 적용</p></div><button class="sheet-x" type="button" id="setClose">닫기</button></div>
+  <div class="sheet-h"><div><h2 id="setTitle">배경 설정</h2><p>처음 화면·시험기록부·성적서에 같이 적용</p></div><button class="sheet-x" type="button" id="setClose">닫기</button></div>
   <div class="sgroup"><h3>시간대</h3><div class="opts" role="group" aria-label="시간대" data-k="sky"></div></div>
   <div class="sgroup"><h3>테마</h3><div class="opts" role="group" aria-label="테마" data-k="skyTheme"></div></div>
   <div class="sgroup"><h3>계절 <span style="font-weight:500;color:var(--soft)">(철마다 동물이 달라짐)</span></h3><div class="opts" role="group" aria-label="계절" data-k="skySeason"></div></div>
@@ -134,87 +148,267 @@
 <div id="spSky" aria-hidden="true"></div>
 <div id="home" class="sp-menu"><main>
   <h1 class="brand" id="brand" aria-label="__TITLE__"></h1>
-  <div class="grid" id="cards"></div>
+  <div class="lv" id="lv"></div>
 </main></div>
 <div class="loading" id="loading">불러오는 중…</div>
-<div id="folderView" role="main" aria-label="공유 폴더"><div class="fwrap"><div id="fsWin"></div></div></div>
 __APPS__
 <script>/*__SCENE__*/</script>
 <script>/*__WORDMARK__*/</script>
 <script>/*__SHARE__*/</script>
 <script>
+// LABVAULT = 폴더 하나(K:\협업 문서함\LABVAULT)이자 측정 한 흐름:
+//   처음 화면  사업장 → 회차 (폴더 안 사업장\「첫 채취일 회차」\시험기록부·채취기록부·로우데이터·성적서\배출구 는 프로그램이 만듦)
+//   작업 화면  ① 허가증·배출구 → ② 채취기록부·시험기록부 (시험기록부 프로그램) → ③ 성적서 (성적서 프로그램, 결과가 자동으로 들어감)
 const APPS = "__MANIFEST__";
 const TITLE = "__TITLE_JS__";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-$('#tabs').innerHTML = APPS.map(a => `<button class="tab" data-go="${a.id}" ${a.ready ? '' : 'disabled title="파일 없음"'}>${esc(a.title)}</button>`).join('');
-$('#cards').innerHTML = APPS.map(a => `<button type="button" class="sp-card ${a.ready ? '' : 'off'}" ${a.ready ? `data-go="${a.id}"` : 'disabled'} style="--sp-card-color:${a.color}">
-  <h2 class="sp-title">${esc(a.title)}</h2>
-  <span class="sp-card-mark"></span>
-  <p class="sp-kicker">${esc(a.desc || '')}</p>
-  <span class="sp-card-open"><span>${a.ready ? '열기' : '아직 합치지 않음'}</span><span>${a.ready && a.version ? 'v' + esc(a.version) : ''}</span></span></button>`).join('')
-  + (window.LVShare ? `<button type="button" class="sp-card fcard" data-go="folder" style="--sp-card-color:#2f6fb8">
-  <h2 class="sp-title">공유 폴더</h2><span class="sp-card-mark"></span>
-  <p class="sp-kicker">스택파일럿 엑셀을 끌어 놓으면 바로 읽음 · 측정 건 · 허가증</p>
-  <span class="sp-card-open"><span>열기</span><span></span></span></button>` : '');
-$('#tabs').insertAdjacentHTML('beforeend', window.LVShare ? '<button class="tab" data-go="folder">공유 폴더</button>' : '');
+const HOME_PATH = (window.LVShare && LVShare.HOME_PATH) || 'K:\\협업 문서함\\LABVAULT';
+const RSTORE = 'labform-round-v1', PSTORE = 'labform-permit-v1', DONE = 'report-inbox-done-v1';
+const readLS = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+const ckey = s => String(s ?? '').normalize('NFKC').replace(/^#+/, '').replace(/[#\s:：]/g, '').replace(/[‐‑‒–—−]/g, '-').toLowerCase();
+let toastT = 0;
+function toast(m) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4800); }
+
+// ── 프로그램 틀 (시험기록부·성적서는 각각 한 파일 그대로, 같은 출처라 브라우저 저장을 같이 씀)
 const frames = {};
-// 프로그램마다 따로 만든 HTML 한 파일을 그대로 띄운다 (srcdoc: 이 파일과 같은 출처라 브라우저 저장·내려받기가 그대로 된다)
 function frameOf(id) {
   if (frames[id]) return frames[id];
   const src = document.getElementById('app-' + id); if (!src) return null;
   $('#loading').classList.add('on');
   const bin = atob(src.textContent.trim()); const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const f = document.createElement('iframe'); f.className = 'frame'; f.title = (APPS.find(a => a.id === id) || {}).title || id;   // 화면 읽기 프로그램이 읽는 이름: 프로그램 이름
-  f.addEventListener('load', () => { $('#loading').classList.remove('on'); try { f.contentWindow.addEventListener('keydown', setKeys); } catch (e) {} });   // 초점이 틀 안에 있어도 설정 창의 Esc·Tab이 듣게
+  const f = document.createElement('iframe'); f.className = 'frame'; f.title = (APPS.find(a => a.id === id) || {}).title || id;
+  f.addEventListener('load', () => {
+    $('#loading').classList.remove('on');
+    try { f.contentWindow.addEventListener('keydown', setKeys); } catch (e) {}
+    try { const s = f.contentDocument.createElement('style'); s.textContent = '#btnShare{display:none !important}'; f.contentDocument.head.appendChild(s); } catch (e) {}   // 저장 위치는 LABVAULT 위 막대 하나로
+  });
   f.srcdoc = new TextDecoder('utf-8').decode(bytes);
   document.body.appendChild(f); frames[id] = f; if (setOpen()) f.inert = true;
   return f;
 }
+async function winOf(id, ok, ms = 60000) {   // 틀이 준비되면 그 창
+  const f = frameOf(id); if (!f) return null;
+  for (let t = 0; t < ms; t += 100) { try { const w = f.contentWindow; if (w && w.document.readyState === 'complete' && ok(w)) return w; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  return null;
+}
+const lfReady = w => typeof w.spOpen === 'function' && typeof w.shOpenPath === 'function' && typeof w.readPermit === 'function';
+async function inLabform(fn, at) {   // 시험기록부 단계로 가서 fn(그 창)
+  location.hash = '#work'; const w = await winOf('labform', lfReady);
+  if (!w) { toast('시험기록부를 열지 못함'); return; }
+  const r = await fn(w); paintBar(); return r;
+}
+const asFiles = (w, files) => files.map(x => { const n = new w.File([x], x.name, { type: x.type, lastModified: x.lastModified }); n.__lvFrom = x.__lvFrom; return n; });
+
+// ── 화면: '' 처음(사업장) · #site=이름 (회차) · #work (①② 시험기록부) · #work=report (③ 성적서)
+let STEP = 1;
+function where() {
+  const h = location.hash;
+  if (/^#(work|app=labform)$/.test(h)) return { v: 'work', app: 'labform' };
+  if (/^#(work=report|app=report)$/.test(h)) return { v: 'work', app: 'report' };
+  const m = h.match(/^#site=(.+)$/); if (m) { let s = ''; try { s = decodeURIComponent(m[1]); } catch (e) {} return { v: 'site', site: s }; }
+  return { v: 'home' };
+}
 function show() {
-  const id = (location.hash.match(/^#app=(.+)$/) || [])[1] || '';
-  const app = APPS.find(a => a.id === id && a.ready), fold = id === 'folder' && !!window.LVShare;
-  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', String((t.dataset.go || '') === (app ? app.id : fold ? 'folder' : ''))));
-  $('#home').style.display = app || fold ? 'none' : 'block';
-  document.body.classList.toggle('app', !!(app || fold));
+  const r = where(), work = r.v === 'work';
+  document.body.classList.toggle('app', work);
+  $('#home').style.display = work ? 'none' : 'block';
   Object.values(frames).forEach(f => f.classList.remove('on'));
-  $('#folderView').classList.toggle('on', fold);
-  if (app) { const f = frameOf(app.id); if (f) f.classList.add('on'); document.title = app.title + ' · ' + TITLE; }
-  else if (fold) { $('#loading').classList.remove('on'); document.title = '공유 폴더 · ' + TITLE; openFolder(); }
-  else { document.title = TITLE; $('#loading').classList.remove('on'); }
-  if (setOpen()) closeSettings();   // 설정 창을 연 채 뒤로·앞으로 가면 창을 닫고 이 화면의 설정 단추로 초점
+  if (work) {
+    const f = frameOf(r.app); if (f) f.classList.add('on');
+    if (r.app === 'report') { STEP = 3; reportFocus(); }
+    else if (STEP === 3) STEP = 2;
+    document.title = (RD() ? (RD().site || '측정') : '새 측정') + ' · ' + TITLE;
+    paintBar();
+  } else { $('#loading').classList.remove('on'); document.title = TITLE; drawHome(r); }
+  if (setOpen()) closeSettings();
 }
-document.addEventListener('click', e => { const t = e.target.closest('[data-go]'); if (!t || t.disabled) return; location.hash = t.dataset.go ? '#app=' + t.dataset.go : ''; });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.card[data-go]')) location.hash = '#app=' + e.target.dataset.go; });
 window.addEventListener('hashchange', show);
-// ── 공유 폴더 화면: 스택파일럿 엑셀을 놓으면 「스택파일럿」에 넣고 시험기록부를 열어 바로 읽힘, 측정 건은 시험기록부에서 이어서
-let FS = null, fsT = 0;
-function fsToast(m) { let t = $('#folderView .ftoast'); if (!t) { t = document.createElement('div'); t.className = 'ftoast'; t.setAttribute('role', 'status'); $('#folderView').appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(fsT); fsT = setTimeout(() => { t.hidden = true; }, 4200); }
-async function inLabform(fn) {   // 시험기록부 틀을 열고 준비되면 fn(그 창)
-  location.hash = '#app=labform'; const f = frameOf('labform'); if (!f) { fsToast('시험기록부가 없음'); return; }
-  for (let i = 0; i < 600; i++) { try { const w = f.contentWindow; if (w && w.document.readyState === 'complete' && typeof w.spOpen === 'function' && typeof w.shOpenPath === 'function') return await fn(w); } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
-  fsToast('시험기록부를 열지 못함');
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go]'); if (!t || t.disabled) return;
+  const g = t.dataset.go;
+  if (g === 'labform') { STEP = t.dataset.at === '3' ? 2 : 1; const at = t.dataset.at; location.hash = '#work'; if (at) scrollStep(at); }
+  else if (g === 'report') location.hash = '#work=report';
+  else location.hash = g && g.startsWith('site:') ? '#site=' + encodeURIComponent(g.slice(5)) : '';
+});
+async function scrollStep(at) {   // 시험기록부 안 「측정」 판의 그 단계로
+  const w = await winOf('labform', lfReady); if (!w) return;
+  if (/^#f=/.test(w.location.hash)) { w.location.hash = ''; await new Promise(r => setTimeout(r, 80)); }
+  const li = w.document.querySelectorAll('#round .rd-steps li')[Number(at) - 1] || w.document.querySelector('#round');
+  if (li) li.scrollIntoView({ block: 'start', behavior: 'smooth' }); paintBar();
 }
-function openFolder() {
-  const o = { toast: fsToast,
-    onRead: files => inLabform(w => w.spOpen(files.map(x => { const n = new w.File([x], x.name, { type: x.type, lastModified: x.lastModified }); n.__lvFrom = x.__lvFrom; return n; }))),
-    onJob: path => inLabform(w => w.shOpenPath(path)) };
-  if (!FS) FS = LVShare.browse($('#fsWin'), o); else FS.refresh();
+
+// ── 지금 회차 (시험기록부가 브라우저에 둔 값) → 위 막대 사업장 › 회차 · 단계 완료 표시
+const RD = () => { const r = readLS(RSTORE, null); return r && Array.isArray(r.stacks) ? r : null; };
+function rdDate(r) {
+  for (const c of [r.cur, ...r.stacks]) { const p = r.jobs && r.jobs[c] && r.jobs[c].sh && r.jobs[c].sh.path; if (Array.isArray(p) && /^\d{4}-\d{2}-\d{2} 회차$/.test(p[1] || '')) return p[1].slice(0, 10); }   // 서버 회차 폴더 이름
+  const ds = []; for (const j of Object.values(r.jobs || {})) { const i = (j && j.info) || {}; for (const k of ['sample', 'sampleDate']) if (/^\d{4}-\d{2}-\d{2}/.test(String(i[k] || ''))) ds.push(String(i[k]).slice(0, 10)); }
+  return ds.sort()[0] || String(r.at || '').slice(0, 10);
 }
-// 처음 화면에 파일을 끌어 놓아도 공유 폴더 화면으로 (맨 위에 놓은 것과 같음)
-$('#home').addEventListener('dragover', e => { if (window.LVShare && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
-$('#home').addEventListener('drop', e => { if (!window.LVShare) return; const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); location.hash = '#app=folder'; setTimeout(() => { if (FS) { FS.go([]); FS.drop(fs); } }, 50); });
+function progress(r) {
+  const n = r ? r.stacks.length : 0, sent = r ? r.stacks.filter(c => r.sent && r.sent[c]).length : 0;
+  const done = readLS(DONE, []), inR = r ? r.stacks.filter(c => r.sent && r.sent[c] && Array.isArray(done) && done.includes(r.sent[c].id)).length : 0;
+  return { n, sent, inR, s1: !!(readLS(PSTORE, null) && n), s2: !!n && sent === n, s3: !!n && inR === n };
+}
+function paintBar() {
+  const r = RD(), p = progress(r);
+  $('#crumb').innerHTML = r ? `<button type="button" data-go="site:${esc(r.site || '')}" title="이 사업장 회차 목록">${esc(r.site || '사업장 없음')}</button><span>›</span><span>${esc(rdDate(r))} 회차 · 배출구 ${p.n}개</span>` : '<span>새 측정</span>';
+  const b = document.querySelectorAll('.step');
+  [p.s1, p.s2, p.s3].forEach((d, i) => { b[i].classList.toggle('done', d); b[i].setAttribute('aria-current', String(STEP === i + 1)); b[i].title = i === 1 && p.n ? `결과 ${p.sent}/${p.n}` : i === 2 && p.n ? `성적서에 들어감 ${p.inR}/${p.n}` : ''; });
+  paintVault();
+}
+window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { if (document.body.classList.contains('app')) paintBar(); else if (where().v !== 'work') drawHome(where(), true); } });
+
+// ── ③ 성적서: 지금 배출구의 성적서를 바로 엶 (결과는 성적서 프로그램이 자동으로 넣음)
+let repBusy = false;
+async function reportFocus() {
+  if (repBusy) return; repBusy = true;
+  try {
+    const r = RD(); const w = await winOf('report', w => typeof w.__inboxState === 'function' && typeof w.__lvOpenReport === 'function' && w.__inboxState().ready); if (!w) return;
+    if (!r || !r.cur) return;
+    let st = w.__inboxState(); for (let i = 0; i < 40 && st.busy; i++) { await new Promise(x => setTimeout(x, 250)); st = w.__inboxState(); }
+    const k = ckey(r.cur), rep = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === k).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
+    if (rep) { if (!(/^#edit/.test(w.location.hash) && w.document.querySelector('#itemTable'))) w.__lvOpenReport(rep.id); }
+    else { toast(`${r.cur} 성적서는 시험기록부 결과가 나오면 자동으로 생김`); if (!/^#reports/.test(w.location.hash)) w.location.hash = '#reports'; }
+  } finally { repBusy = false; }
+}
+
+// ── 저장 위치: K:\협업 문서함\LABVAULT 하나. 처음 한 번 고르고, 브라우저를 새로 열면 아무 단추나 누를 때 허락 (따로 된 화면 없음)
+const VS = { st: 'none', name: '', wrong: '' };
+async function vaultState() {
+  if (!window.LVShare) { VS.st = 'nosupport'; return VS; }
+  try { const s = await LVShare.state(); VS.st = s.st; VS.name = s.dir ? s.dir.name : ''; VS.wrong = s.wrong || ''; } catch (e) { VS.st = 'bad'; }
+  return VS;
+}
+function paintVault() {
+  const cls = { ok: 'ok', prompt: 'warn', bad: 'bad', none: 'warn' }[VS.st] || '';
+  const txt = { ok: '서버 저장 중', prompt: '서버 허락 필요', bad: '서버 못 읽음', none: '서버 연결', nosupport: '서버 저장 안 됨' }[VS.st] || 'LABVAULT';
+  document.querySelectorAll('[data-vault] .dot').forEach(d => d.className = 'dot ' + cls);
+  document.querySelectorAll('[data-vault] .vt').forEach(d => d.textContent = txt);
+}
+async function vaultFix() {   // 단추를 누른 그 순간에만 브라우저 창을 띄울 수 있음
+  try {
+    if (VS.st === 'prompt') await LVShare.ready(true);
+    else if (VS.st !== 'ok' && VS.st !== 'nosupport') await LVShare.pick();
+  } catch (e) { if (!(e && e.name === 'AbortError')) toast(e && e.name === 'WrongDir' ? e.message : '폴더를 열지 못함'); }
+  await vaultState(); paintVault();
+  if (VS.st === 'ok') { toast(`서버(${HOME_PATH})에 자동 저장합니다`); try { const w = frames.labform && frames.labform.contentWindow; if (w && w.shRefresh) { await w.shRefresh(); if (w.shAuto) w.shAuto(300); } } catch (e) {} }
+  if (!document.body.classList.contains('app')) drawHome(where(), true);
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-vault]')) { if (VS.st === 'ok') location.hash = ''; else vaultFix(); return; }
+  if (VS.st === 'prompt' && e.isTrusted && !e.target.closest('#setModal, #newDrop')) vaultFix();   // 브라우저를 새로 열었을 때: 첫 누름에 허락만
+}, true);
+function vaultHtml() {
+  const tail = { ok: `<span class="dot ok"></span><span>서버 <span class="where">${esc(HOME_PATH)}</span> <span class="hint">· 연결됨 · 자동 저장 · 안의 폴더는 프로그램이 정리</span></span>`,
+    prompt: `<span class="dot warn"></span><span>서버 <span class="where">${esc(HOME_PATH)}</span> <span class="hint">· 브라우저를 새로 열어 한 번 허락이 필요</span></span><span class="grow"></span><button class="btn fill sm" type="button" data-vault>허락</button>`,
+    none: `<span class="dot warn"></span><span>처음 한 번만: 서버 <span class="where">${esc(HOME_PATH)}</span> 폴더를 골라 연결하세요${VS.wrong ? ` <span class="hint">(전에 고른 「${esc(VS.wrong)}」는 LABVAULT가 아님)</span>` : ''}</span><span class="grow"></span><button class="btn fill sm" type="button" data-vault>서버 연결</button>`,
+    bad: `<span class="dot bad"></span><span>서버 <span class="where">${esc(HOME_PATH)}</span>를 읽을 수 없음 <span class="hint">· 브리티 로그인·K: 드라이브 확인</span></span><span class="grow"></span><button class="btn sm" type="button" data-vault>다시 연결</button>`,
+    nosupport: `<span class="dot"></span><span>이 브라우저는 서버에 저장을 못 함 — <b>Edge나 Chrome</b>으로 여세요 (값은 이 브라우저에만 남음)</span>` }[VS.st] || '';
+  return `<div class="pane vault" id="vault">${tail}</div>`;
+}
+
+// ── 처음 화면
+const FOLDER = '<svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h8l3 3h13a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#6aa6e0"/><path d="M2 10h30v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#8cc0f0"/></svg>';
+let SITES = null, homeSeq = 0;
+async function scan() {   // LABVAULT 폴더 → { 사업장: { rounds: {회차: [측정]}, old: [예전 측정], permit } }
+  const h = window.LVShare && VS.st === 'ok' ? await LVShare.ready(false) : null; if (!h) return null;
+  const out = {};
+  for (const d of (await LVShare.list(h, [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) out[d.name] = { rounds: {}, old: [], permit: null };
+  for (const j of await LVShare.jobs(h)) { const s = out[j.site] || (out[j.site] = { rounds: {}, old: [], permit: null }); if (j.round) (s.rounds[j.round] = s.rounds[j.round] || []).push(j); else s.old.push(j); }
+  return out;
+}
+const roundDate = name => String(name || '').replace(/\s*회차$/, '');
+const when = s => { const t = Date.parse(s); if (!Number.isFinite(t)) return ''; const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${x.getMonth() + 1}/${x.getDate()} ${p(x.getHours())}:${p(x.getMinutes())}`; };
+async function drawHome(r, quiet) {
+  const my = ++homeSeq;
+  await vaultState(); paintVault();
+  const box = $('#lv'); if (!quiet || !SITES) box.innerHTML = vaultHtml() + (r.v === 'site' ? '' : topHtml()) + '<div class="pane empty">읽는 중…</div>';
+  SITES = await scan().catch(() => null); if (my !== homeSeq) return;
+  box.innerHTML = vaultHtml() + (r.v === 'site' ? siteHtml(r.site) : topHtml() + sitesHtml());
+  if (r.v === 'site') sitePermit(r.site);
+}
+function topHtml() {
+  const r = RD(), p = progress(r);
+  const cur = r ? `<button type="button" class="pane cur" data-go="labform" data-at="3"><span class="k">하던 측정 이어서</span><b>${esc(r.site || '사업장 없음')}</b>
+      <span class="meta">${esc(rdDate(r))} 회차 · 배출구 ${p.n ? r.stacks.map(esc).join(' · ') : '아직 안 고름'}</span>
+      <span class="prog"><span class="chip ${p.s1 ? 'ok' : ''}">① 허가증 ${p.s1 ? '✓' : ''}</span><span class="chip ${p.s2 ? 'ok' : ''}">② 결과 ${p.sent}/${p.n}</span><span class="chip ${p.s3 ? 'ok' : ''}">③ 성적서 ${p.inR}/${p.n}</span></span></button>`
+    : `<div class="pane cur" style="cursor:default"><span class="k" style="color:var(--soft)">하던 측정 없음</span><span class="meta">허가증을 넣으면 배출구별 시험기록부가 뜨고, 채취기록부·값을 넣으면 성적서까지 자동으로 이어집니다.</span></div>`;
+  return `<div class="top"><label class="pane new" id="newDrop"><span class="k">새 측정</span><b>허가증 PDF·사진 넣기</b><span>끌어 놓거나 눌러서 고르기 → 사업장·배출구·물질별 시험기록부가 바로 뜸</span><input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>${cur}</div>`;
+}
+function sitesHtml() {
+  const head = `<div class="h2"><h2>사업장</h2><span class="hint">서버 ${esc(HOME_PATH)}</span><span class="grow"></span>${SITES ? '<button class="btn sm" type="button" id="newSite">+ 새 사업장 폴더</button>' : ''}</div>`;
+  if (!SITES) return head + `<div class="pane empty">${VS.st === 'nosupport' ? '이 브라우저에서는 서버를 볼 수 없음' : '서버를 연결하면 사업장 목록이 여기 보입니다'}</div>`;
+  const names = Object.keys(SITES).sort((a, b) => { const la = Object.keys(SITES[a].rounds).sort().pop() || '', lb = Object.keys(SITES[b].rounds).sort().pop() || ''; return lb.localeCompare(la) || a.localeCompare(b, 'ko'); });
+  if (!names.length) return head + '<div class="pane empty">아직 사업장이 없음 — 허가증을 넣으면 사업장 폴더가 생깁니다</div>';
+  return head + `<div class="sites">${names.map(n => { const s = SITES[n], rs = Object.keys(s.rounds).sort(), last = rs[rs.length - 1];
+    return `<button type="button" class="pane site" data-go="site:${esc(n)}">${FOLDER}<span><b>${esc(n)}</b><small>${rs.length ? `회차 ${rs.length}개 · 최근 ${esc(roundDate(last))}` : s.old.length ? `예전 측정 ${s.old.length}건` : '아직 측정 없음'}</small></span></button>`; }).join('')}</div>`;
+}
+function siteHtml(site) {
+  const s = SITES && SITES[site], r = RD();
+  const head = `<div class="crumbs"><button type="button" data-go="">사업장</button><span>›</span><span>${esc(site)}</span></div>`;
+  if (!s) return `<div class="pane">${head}<p class="empty">${SITES ? '서버에 이 사업장이 없음' : '서버를 연결하면 보입니다'}</p></div>`;
+  const rs = Object.keys(s.rounds).sort().reverse();
+  const rows = rs.map((rn, i) => { const js = s.rounds[rn], last = js.map(j => j.meta).sort((a, b) => String(b.saved).localeCompare(String(a.saved)))[0] || {}, mine = r && js.some(j => j.meta.round === r.id);
+    return `<tr class="${mine ? 'cur' : ''}"><td><b>${esc(roundDate(rn))}</b> 회차${mine ? ' <span class="chip ok">지금 측정</span>' : ''}</td><td>${js.map(j => `<span class="chip">${esc(j.path[3])}</span>`).join(' ')}</td><td>${esc(last.who || '')} ${esc(when(last.saved))}</td>
+      <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}">${mine ? '이어서' : '열기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
+  const old = s.old.map((j, i) => `<tr><td>${esc(j.name)} <span class="chip">예전 판</span></td><td><span class="chip">${esc((j.meta.head || {}).stack || '')}</span></td><td>${esc(j.meta.who || '')} ${esc(when(j.meta.saved))}</td><td class="act"><button class="btn sm" type="button" data-open-old="${i}">열기</button></td></tr>`).join('');
+  return `<div class="pane">${head}
+    ${rows || old ? `<table class="rounds"><thead><tr><th>회차</th><th>배출구</th><th>마지막 저장</th><th></th></tr></thead><tbody>${rows}${old}</tbody></table>` : '<p class="empty">아직 측정이 없음</p>'}
+    <div class="permit" id="sitePermit"><span class="hint">허가증 확인 중…</span></div>
+    <div class="permit"><span class="hint">폴더 안 파일 보기·새 폴더 만들기·파일 넣기</span><span class="grow"></span><button class="btn sm" type="button" data-files-site>사업장 폴더 열기</button></div>
+    <div class="files" id="fsWin"></div></div>`;
+}
+async function sitePermit(site) {
+  const el = $('#sitePermit'); if (!el) return; const h = await LVShare.ready(false); if (!h) { el.remove(); return; }
+  const j = await LVShare.readJSON(h, [site, '허가증', LVShare.P], '허가증.json'), c = j && j.permit;
+  sitePermit.c = c || null;
+  el.innerHTML = c ? `<span>허가증 <b>${esc(c.fileName || '')}</b>${c.permitNo ? ` · 제${esc(String(c.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''} · 배출구 ${(c.stacks || []).length}개</span><span class="grow"></span><button class="btn sm fill" type="button" id="usePermit">이 허가증으로 새 측정</button>`
+    : '<span class="hint">이 사업장 허가증이 아직 서버에 없음 — 처음 화면에 허가증을 넣으면 들어옵니다</span>';
+}
+let FS = null;
+document.addEventListener('click', async e => {
+  if (e.target.closest('#newSite')) {   // 새 사업장 폴더 (안에 허가증 폴더도)
+    const h = await LVShare.ready(true), n = await LVShare.mkdir(h, [], toast); if (!n) return;
+    await LVShare.sub(h, [n, '허가증'], true); toast(`새 사업장 폴더 「${n}」 만듦`); location.hash = '#site=' + encodeURIComponent(n); return;
+  }
+  const t = e.target.closest('[data-open-round], [data-open-old], [data-files], [data-files-site], #usePermit'); if (!t) return;
+  const site = where().site, s = SITES && SITES[site]; if (!s) return;
+  if (t.id === 'usePermit') { const c = sitePermit.c; if (c) await inLabform(w => w.lvUsePermit(c)); STEP = 1; return; }
+  const rn = Object.keys(s.rounds).sort().reverse();
+  if (t.dataset.openRound != null) { const js = s.rounds[rn[+t.dataset.openRound]]; if (js && js[0]) { STEP = 2; await inLabform(w => w.shOpenPath(js[0].path)); } return; }
+  if (t.dataset.openOld != null) { const j = s.old[+t.dataset.openOld]; if (j) { STEP = 2; await inLabform(w => w.shOpenPath(j.path)); } return; }
+  if (t.dataset.files != null || t.dataset.filesSite != null) {   // 그 회차 폴더 안 파일 (탐색기와 같은 폴더)
+    const box = $('#fsWin'); if (!box) return; const start = t.dataset.filesSite != null ? [site] : [site, rn[+t.dataset.files]];
+    FS = LVShare.browse(box, { start, toast, onRead: files => inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, files))), onJob: path => { STEP = 2; return inLabform(w => w.shOpenPath(path)); } });
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+});
+
+// ── 허가증·채취기록부는 처음 화면 아무 데나 끌어 놓아도 됨: PDF·사진 → 새 측정, 엑셀 → 지금 회차 채취기록부
+const isXL = f => /\.(xlsx|xlsm|xls)$/i.test(f.name), isPermit = f => /\.pdf$/i.test(f.name) || /^image\//.test(f.type) || /\.(png|jpe?g|bmp|gif|webp|tiff?)$/i.test(f.name);
+async function takeFiles(list) {
+  const fs = [...list]; if (!fs.length) return;
+  const pm = fs.filter(isPermit), xl = fs.filter(isXL), other = fs.filter(f => !isPermit(f) && !isXL(f));
+  if (other.length) toast('허가증(PDF·사진)이나 스택파일럿 엑셀만 넣을 수 있음: ' + other.map(f => f.name).join(', '));
+  if (pm.length) { STEP = 1; await inLabform(w => w.readPermit(asFiles(w, pm))); }
+  if (xl.length) { STEP = 2; await inLabform(w => (RD() && RD().stacks.length ? w.rdSpFiles : w.spOpen)(asFiles(w, xl))); }
+}
+document.addEventListener('change', e => { if (e.target.id === 'newFile') { takeFiles(e.target.files); e.target.value = ''; } });
+$('#home').addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files') && !e.target.closest('#fsWin')) { e.preventDefault(); const d = $('#newDrop'); if (d) d.classList.add('over'); } });
+$('#home').addEventListener('dragleave', e => { const d = $('#newDrop'); if (d && !e.relatedTarget) d.classList.remove('over'); });
+$('#home').addEventListener('drop', e => { if (e.target.closest('#fsWin')) return; const fs = [...(e.dataTransfer?.files || [])]; const d = $('#newDrop'); if (d) d.classList.remove('over'); if (!fs.length) return; e.preventDefault(); takeFiles(fs); });
+
 show();
+setInterval(async () => { const before = VS.st; await vaultState(); paintVault(); if (before !== VS.st && !document.body.classList.contains('app')) drawHome(where(), true); }, 20000);
+
 let SCENE = null;
 try { if (window.StackpilotScene) SCENE = StackpilotScene.mount(document.getElementById('spSky'), { theme: 'basic', mode: 'auto', season: 'auto', scope: 'menu' }); } catch (e) {}
 let WM = null;
-try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }   // 시간대·계절에 따라 바뀌는 풍경
-// 위 막대 왼쪽 제목도 같은 글자 로고로 (막대가 어두워 밝은 글자 + 같은 붉은 그림자)
-//   처음 화면 로고는 글자 위에 여백이 있어(viewBox y -24~88, 글자 18~93) 막대 안에서 아래로 쏠림 → 글자 높이만큼으로 잘라 가운데
+try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }
 try { if (window.SPWordmark) $('.bar .mark').innerHTML = SPWordmark.svg(TITLE, { ink: '#f3ede4', accent: '#c4523a' }, 'spwmbar').replace(/viewBox="0 -24 ([\d.]+) 112"/, 'viewBox="0 13 $1 84"'); } catch (e) {}
-// ── 배경 설정: 시간대·테마·계절. 브라우저 저장 'suite-sky'에 두고, 각 프로그램은 읽기만 한다
-//    (같은 출처의 틀 안 프로그램에는 저장하는 순간 storage 이벤트가 가서 바로 바뀐다)
+// ── 배경 설정: 시간대·테마·계절 ('suite-sky', 틀 안 프로그램은 읽기만)
 const SKY_KEY = 'suite-sky', SKY_DEF = { sky: 'auto', skyTheme: 'basic', skySeason: 'auto' };
 const SKY_OPTS = {
   sky: [['auto', '시간대에 따라 자동'], ['morning', '아침'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']],
@@ -231,13 +425,12 @@ function renderSettings() {
       if (f === 'skyTheme' && window.StackpilotScene) { try { const t = StackpilotScene.theme(v, now); sw = `<span class="sw" style="background:linear-gradient(${t.sky[0]},${t.sky[1] || t.sky[0]})"></span>`; } catch (e) {} }
       return `<button type="button" class="opt" data-v="${v}" aria-pressed="${k[f] === v}">${sw}${esc(label)}</button>`; }).join(''); });
 }
-// 설정 창이 열려 있는 동안 뒤(위 막대·처음 화면·프로그램 틀)는 inert로 막고, Tab은 창 안에서만 돈다. 닫으면 연 단추로 초점을 돌려준다
 let setOpener = null;
 function setOpen() { return $('#setModal').classList.contains('on'); }
 function setBehind(on) { for (const el of document.body.children) if (el.id !== 'setModal' && el.tagName !== 'SCRIPT') el.inert = on; }
 function openSettings(btn) { if (setOpen()) return; setOpener = btn || document.activeElement; renderSettings(); $('#setModal').classList.add('on'); setBehind(true); const f = $('#setModal .opt[aria-pressed="true"]') || $('#setClose'); f.focus(); }
 function closeSettings() { if (!setOpen()) return; $('#setModal').classList.remove('on'); setBehind(false); const o = setOpener; setOpener = null;
-  const shown = el => el && el.isConnected && el.getClientRects().length && !el.disabled && !el.closest('#setModal');   // 연 단추가 숨었으면(화면이 바뀜) 지금 화면의 설정 단추, 없으면 보이는 첫 단추
+  const shown = el => el && el.isConnected && el.getClientRects().length && !el.disabled && !el.closest('#setModal');
   const t = [o, document.body.classList.contains('app') ? $('.setbtn') : $('.homeset')].find(shown) || [...document.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])')].find(shown);
   if (t) t.focus(); }
 document.addEventListener('click', e => {
@@ -259,90 +452,6 @@ function setKeys(e) {
 document.addEventListener('keydown', setKeys);
 window.addEventListener('storage', e => { if (e.key === SKY_KEY) applyHomeSky(); });
 applyHomeSky();
-
-// ── 공유 폴더: 브라우저가 고른 폴더(브리티 드라이브 등 동기화 폴더)에 직접 읽고 쓴다. 폴더 연결은 IndexedDB에 기억
-const SH = { dir: null, state: 'none', last: null, rows: [] };   // state: none·ok·prompt·bad·nosupport
-const SH_WHO = 'suite-share-who', SH_TEST = '_연결시험';
-const shDB = () => new Promise((ok, no) => { const r = indexedDB.open('suite-share', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-async function shGet() { const db = await shDB(); return new Promise(ok => { const q = db.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); }
-async function shPut(h) { try { const db = await shDB(); return await new Promise(ok => { const tx = db.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = () => ok(); tx.onerror = () => ok(); }); } catch (e) {} }   // 못 기억해도 이번에는 씀
-const shWho = () => { try { return (localStorage.getItem(SH_WHO) || '').trim(); } catch (e) { return ''; } };
-const shAgo = d => { const s = Math.round((Date.now() - d) / 1000); return s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
-const shTime = d => { const x = new Date(d), p = n => String(n).padStart(2, '0'); return `${x.getFullYear()}.${p(x.getMonth() + 1)}.${p(x.getDate())} ${p(x.getHours())}:${p(x.getMinutes())}:${p(x.getSeconds())}`; };
-function shPaint() {
-  const cls = { ok: 'ok', prompt: 'warn', bad: 'bad' }[SH.state] || '';
-  const label = { ok: '공유 폴더 연결됨', prompt: '공유 폴더 다시 연결', bad: '공유 폴더 연결 안 됨', nosupport: '공유 폴더 안 됨', none: '공유 폴더' }[SH.state];
-  document.querySelectorAll('[data-share] .dot').forEach(d => d.className = 'dot ' + cls);
-  document.querySelectorAll('[data-share] .shlabel').forEach(d => d.textContent = label);
-  const st = $('#shStat'); if (!st) return;
-  const nm = SH.dir ? `「${esc(SH.dir.name)}」` : '';
-  st.innerHTML = `<span class="dot ${cls}"></span>` + ({
-    ok: `${nm} 폴더에 연결됨${SH.last ? ` · 목록 갱신 ${shAgo(SH.last)}` : ''}`,
-    prompt: `${nm} 폴더 사용 허락이 필요함 — 「다시 연결」을 누르세요`,
-    bad: `${nm} 폴더를 읽을 수 없음 — 브리티 로그인·폴더 위치를 확인하세요`,
-    nosupport: '이 브라우저는 폴더 연결을 못 함 — Edge나 Chrome으로 여세요',
-    none: '아직 연결한 폴더가 없음 — 「공유 폴더 연결」로 브리티 드라이브 안의 폴더를 고르세요',
-  }[SH.state]);
-  $('#shRe').hidden = SH.state !== 'prompt';
-  $('#shTest').disabled = SH.state !== 'ok';
-  $('#shPick').textContent = SH.dir ? '다른 폴더로 바꾸기' : '공유 폴더 연결';
-  const me = shWho();
-  $('#shList').innerHTML = SH.rows.length ? SH.rows.map(r => `<tr class="${r.who === me ? 'me' : ''}"><td>${esc(r.who)}</td><td>${esc(shTime(r.at))}</td><td>${esc(shAgo(r.at))}</td></tr>`).join('')
-    : `<tr><td colspan="3" style="color:var(--soft)">${SH.state === 'ok' ? '아직 연결 시험 기록이 없음' : '—'}</td></tr>`;
-}
-async function shRead() {   // 연결 시험 기록 읽기 (사람마다 파일 하나)
-  if (!SH.dir || SH.state !== 'ok') { shPaint(); return; }
-  try {
-    const sub = await SH.dir.getDirectoryHandle(SH_TEST, { create: true }), rows = [];
-    for await (const [name, h] of sub.entries()) {
-      if (h.kind !== 'file' || !/\.json$/i.test(name)) continue;
-      try { const j = JSON.parse(await (await h.getFile()).text()); if (j && j.who && j.at) rows.push({ who: String(j.who), at: Date.parse(j.at) || 0 }); } catch (e) {}
-    }
-    SH.rows = rows.sort((a, b) => b.at - a.at); SH.last = Date.now();
-  } catch (e) { SH.state = 'bad'; }
-  shPaint();
-}
-async function shCheck(h) {   // 폴더 사용 허락 확인 (허락 창은 단추를 눌렀을 때만 띄울 수 있음)
-  SH.dir = h; if (!h) { SH.state = 'none'; return; }
-  try { const p = await h.queryPermission({ mode: 'readwrite' }); SH.state = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { SH.state = 'bad'; }
-}
-async function shInit() {
-  if (!window.showDirectoryPicker || !window.indexedDB) { SH.state = 'nosupport'; shPaint(); return; }
-  try { await shCheck(await shGet()); } catch (e) { SH.state = 'none'; }
-  await shRead();
-}
-async function shPick() {
-  try { const h = await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite' }); await shPut(h); await shCheck(h); if (window.LVShare) LVShare.readme(h).catch(() => {}); }
-  catch (e) { if (e && e.name === 'AbortError') return; SH.state = 'bad'; }
-  await shRead();
-}
-async function shAgain() {
-  try { const p = await SH.dir.requestPermission({ mode: 'readwrite' }); SH.state = p === 'granted' ? 'ok' : 'prompt'; } catch (e) { SH.state = 'bad'; }
-  await shRead();
-}
-async function shTest() {
-  let who = ($('#shWho').value || '').trim();
-  if (who) try { localStorage.setItem(SH_WHO, who); } catch (e) {}
-  if (!who) who = 'PC ' + (window.LVShare ? LVShare.dev().slice(0, 4) : '');
-  try {
-    const sub = await SH.dir.getDirectoryHandle(SH_TEST, { create: true });
-    const fname = who.replace(/[\\/:*?"<>|]/g, '_') + '.json';
-    const f = await sub.getFileHandle(fname, { create: true }), w = await f.createWritable();
-    await w.write(JSON.stringify({ who, at: new Date().toISOString(), app: TITLE }, null, 1)); await w.close();
-  } catch (e) { SH.state = 'bad'; }
-  await shRead();
-}
-let shTimer = null;
-function shOpen() { $('#shWho').value = shWho(); $('#shareModal').classList.add('on'); shPaint(); shRead(); clearInterval(shTimer); shTimer = setInterval(shRead, 15000); ($('#shRe').hidden ? $('#shPick') : $('#shRe')).focus(); }
-function shClose() { $('#shareModal').classList.remove('on'); clearInterval(shTimer); }
-document.addEventListener('click', e => {
-  if (e.target.closest('[data-share]')) { shOpen(); return; }
-  if (e.target.id === 'shareModal' || e.target.id === 'shClose') { shClose(); return; }
-  if (e.target.id === 'shPick') shPick(); else if (e.target.id === 'shRe') shAgain(); else if (e.target.id === 'shTest') shTest();
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#shareModal').classList.contains('on')) shClose(); });
-setInterval(() => { if (SH.state === 'ok') shRead(); }, 60000);
-shInit();
 </script>
 </body>
 </html>

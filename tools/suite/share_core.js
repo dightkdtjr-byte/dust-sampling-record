@@ -1,4 +1,4 @@
-// LABVAULT 공유 폴더 공통 코드 (tools/suite/공유폴더.md). LABVAULT 처음 화면·시험기록부(·성적서)가 같이 씀 → window.LVShare
+// LABVAULT 서버(K:\협업 문서함\LABVAULT) 공통 코드 (tools/suite/공유폴더.md). LABVAULT 처음 화면·시험기록부(·성적서)가 같이 씀 → window.LVShare
 // 폴더 연결(FileSystemDirectoryHandle)은 IndexedDB 'suite-share' / 'h' / 'dir' 에 기억 (통합 화면 틀 안 프로그램도 같은 출처라 같이 봄)
 (function () {
   if (window.LVShare) return;
@@ -12,17 +12,22 @@
     if (typeof h.queryPermission !== 'function') return 'granted';   // 시험용 폴더(OPFS)
     try { let p = await h.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'readwrite' }); return p; } catch (e) { return 'denied'; }
   }
-  async function state() {   // none · ok · prompt · bad · nosupport
+  // 저장 위치는 하나로 정해져 있음: K:\협업 문서함\LABVAULT (브라우저 규칙상 처음 한 번 그 폴더를 골라 허락해야 함). 다른 이름의 폴더는 받지 않음
+  const HOME_NAME = 'LABVAULT', HOME_PATH = 'K:\\협업 문서함\\LABVAULT';
+  const homeOk = h => !!h && (!!window.__lvTestDir || h.name === HOME_NAME);
+  async function state() {   // none · ok · prompt · bad · nosupport  (wrong: 예전에 다른 폴더를 골라 둠 → none)
     if (!supported()) return { st: 'nosupport', dir: null };
     const h = await getDir(); if (!h) return { st: 'none', dir: null };
+    if (!homeOk(h)) return { st: 'none', dir: null, wrong: h.name };
     const p = await perm(h, false); return { st: p === 'granted' ? 'ok' : p === 'prompt' ? 'prompt' : 'bad', dir: h };
   }
   async function pick() {   // 단추 누를 때만 (브라우저 규칙)
-    const h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite' });
+    const h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir()) || 'documents' });
+    if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐음 — ${HOME_PATH} 폴더를 골라 주세요`); e.name = 'WrongDir'; throw e; }
     await putDir(h); await readme(h); return h;
   }
   async function ready(ask) {   // 쓸 수 있는 폴더 또는 null. ask: 허락 창을 띄워도 됨 (단추 누른 뒤)
-    const h = await getDir(); if (!h) return null;
+    const h = await getDir(); if (!homeOk(h)) return null;
     return (await perm(h, ask)) === 'granted' ? h : null;
   }
   const who = () => { try { return (localStorage.getItem(WHO) || '').trim(); } catch (e) { return ''; } };
@@ -88,10 +93,17 @@
     const log = (await readJSON(h, [...path, P], f)) || [];
     log.push({ at, who: name || '', what }); await write(h, [...path, P], f, JSON.stringify(log.slice(-200), null, 1));
   }
+  async function mkdir(h, parts, say = () => {}, name) {   // 새 폴더: 이름을 묻고(이름이 없으면) 만듦 → 만든 이름 또는 null
+    if (!h) { say('먼저 LABVAULT 서버를 고르세요'); return null; }
+    const raw = name != null ? name : window.prompt('새 폴더 이름', ''); if (raw == null || !String(raw).trim()) return null;
+    const n = safe(raw); if (/^[_.]/.test(n)) { say('_ 나 . 으로 시작하는 이름은 프로그램용이라 못 씀'); return null; }
+    const there = await list(h, parts); if (there.some(x => x.name === n)) { say(`「${n}」 폴더가 이미 있음`); return null; }
+    await sub(h, [...parts, n], true); return n;
+  }
   async function readme(h) {
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
-      'LABVAULT 공유 폴더', '',
+      'LABVAULT 서버 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만들고 정리합니다. 이름을 바꾸거나 옮기지 마세요.', '',
       '「사업장명」 폴더 하나에 그 사업장 자료가 모두 들어갑니다. 한 번 나간 측정(2~3일)은 「첫 채취일 회차」 폴더 하나입니다.',
       '  2026-12-14 회차\\시험기록부\\「배출구」\\   완성된 시험기록부 엑셀 (시험기록부 프로그램이 값을 넣는 대로 자동 저장) · 측정정보.txt',
       '  2026-12-14 회차\\채취기록부\\「배출구」\\   스택파일럿 채취기록부 엑셀 원본 (프로그램이 읽은 것)',
@@ -100,7 +112,7 @@
       '  허가증\\                                 허가증 원본',
       '  (예전 판의 측정은 시험기록부\\「채취일 배출구」\\ 에 있고 그대로 열립니다)',
       '',
-      '스택파일럿 엑셀은 LABVAULT 「공유 폴더」 화면에 끌어 놓으면 시험기록부가 읽고, 사업장 폴더에 알아서 넣습니다.',
+      '허가증·스택파일럿 엑셀은 LABVAULT 처음 화면에 끌어 놓으면 프로그램이 읽고, 사업장\\회차 폴더에 알아서 넣습니다.',
       '_프로그램용 폴더는 프로그램이 다시 열 때 쓰는 값입니다. 지우거나 고치지 마세요.',
       '같은 측정을 두 사람이 동시에 고치면 나중에 저장한 것이 남습니다. 프로그램의 「편집 중」 표시를 보세요.'].join('\r\n'));
   }
@@ -218,8 +230,8 @@
   function paint(S) {
     const el = S.el, h = S.h;
     if (!h) {
-      const msg = { none: ['공유 폴더를 아직 연결하지 않았습니다.', '공유 폴더 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
-      el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">공유 폴더</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
+      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '서버 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
+      el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 서버</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
       return;
     }
     const items = S.items, job = jobOf(S.path), ck = inCK(S.path), root = !S.path.length;
@@ -230,6 +242,7 @@
     if (job && S.path.length === job.length && S.opt.onJob) acts.push(`<button type="button" class="fs-b fill" data-fs-act="job">시험기록부에서 이어서 하기</button>`);
     if (ck && S.opt.onRead && items.some(x => x.kind === 'file' && isXL(x.name))) acts.push(`<button type="button" class="fs-b" data-fs-act="readall">채취기록부 모두 읽기</button>`);
     acts.push(`<label class="fs-b" tabindex="0">${root ? '채취기록부 넣기' : '파일 넣기'}<input type="file" class="fs-up" multiple hidden></label>`);
+    acts.push(`<button type="button" class="fs-b" data-fs-act="mkdir">새 폴더</button>`);
     acts.push(`<button type="button" class="fs-b" data-fs-act="refresh">새로 고침</button>`);
     acts.push(`<div class="fs-seg" role="group" aria-label="보기"><button type="button" data-fs-view="list" aria-pressed="${S.view === 'list'}">간략히</button><button type="button" data-fs-view="big" aria-pressed="${S.view === 'big'}">크게</button></div>`);
     const drop = root ? '<b>채취기록부(스택파일럿 엑셀)</b>를 여기에 끌어 놓으면 시험기록부가 바로 읽고, 사업장 폴더에 알아서 넣습니다. 시험기록부는 값을 넣는 대로 사업장 폴더에 자동 저장됩니다.'
@@ -269,9 +282,10 @@
       else if (d.fsOpen != null) { const x = it(d.fsOpen); if (x) openItem(x); }
       else if (d.fsAct === 'up') S.go(S.path.slice(0, -1));
       else if (d.fsAct === 'refresh') draw(S);
+      else if (d.fsAct === 'mkdir') { const n = await mkdir(S.h || await ready(true), S.path, S.say); if (n) { await draw(S); S.say(`새 폴더 「${n}」 만듦`); } }
       else if (d.fsAct === 'job') { const p = jobOf(S.path); if (p && S.opt.onJob) S.opt.onJob(p); }
       else if (d.fsAct === 'readall') readItems(S, S.items.filter(x => x.kind === 'file' && isXL(x.name)));
-      else if (d.fsAct === 'connect') { await pick(); draw(S); }
+      else if (d.fsAct === 'connect') { try { await pick(); } catch (x) { if (x && x.name === 'WrongDir') S.say(x.message); } draw(S); }
       else if (d.fsAct === 'again') { await ready(true); draw(S); }
     } catch (x) { if (!(x && x.name === 'AbortError')) S.say('폴더를 열지 못함'); }
   }
@@ -296,7 +310,7 @@
       if (!xl.length && !S.opt.onRead) S.say('사업장 폴더 안에 넣으세요.');
       return;
     }
-    const h = S.h || await ready(true); if (!h) { S.say('먼저 공유 폴더를 연결하세요'); return; }
+    const h = S.h || await ready(true); if (!h) { S.say('먼저 서버를 연결하세요'); return; }
     const ok = [];
     for (const [i, f] of real.entries()) {
       S.busy = `넣는 중 ${i + 1}/${real.length}`; paint(S);
@@ -307,5 +321,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { P, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse };
+  window.LVShare = { P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse };
 })();
