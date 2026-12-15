@@ -48,6 +48,13 @@
   @media (max-width:640px) { .grid { grid-template-columns:1fr; } .brand .sp-wordmark { height:3.8rem; } #home main { padding-top:2.2rem; } }
   .frame { position:absolute; top:44px; left:0; right:0; bottom:0; border:0; width:100%; height:calc(100% - 44px); background:var(--bg); display:none; z-index:2; }
   .frame.on { display:block; }
+  /* 공유 폴더 화면: 풍경 위에 맥 Finder 모양 창 (LVShare.browse) */
+  #folderView { position:absolute; top:44px; left:0; right:0; bottom:0; overflow:auto; z-index:2; display:none; padding:28px 20px 40px; }
+  #folderView.on { display:block; }
+  #folderView .fwrap { max-width:1040px; margin:0 auto; }
+  #folderView .ftoast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:rgba(29,29,31,.9); color:#fff; padding:9px 16px; border-radius:10px; font-size:13px; z-index:20; max-width:calc(100% - 32px); }
+  @media (max-width:640px) { #folderView { padding:12px 10px 24px; } }
+  .grid .sp-card.fcard { grid-column:1 / -1; }
   .loading { position:absolute; top:44px; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; color:var(--soft); }
   .loading.on { display:flex; }
   @media (max-width:560px) { .bar { padding:0 8px; gap:2px; overflow-x:auto; } .bar .mark { display:none; } .hero { padding:20px; } .hero h1 { font-size:26px; } }
@@ -130,9 +137,11 @@
   <div class="grid" id="cards"></div>
 </main></div>
 <div class="loading" id="loading">불러오는 중…</div>
+<div id="folderView" role="main" aria-label="공유 폴더"><div class="fwrap"><div id="fsWin"></div></div></div>
 __APPS__
 <script>/*__SCENE__*/</script>
 <script>/*__WORDMARK__*/</script>
+<script>/*__SHARE__*/</script>
 <script>
 const APPS = "__MANIFEST__";
 const TITLE = "__TITLE_JS__";
@@ -143,7 +152,12 @@ $('#cards').innerHTML = APPS.map(a => `<button type="button" class="sp-card ${a.
   <h2 class="sp-title">${esc(a.title)}</h2>
   <span class="sp-card-mark"></span>
   <p class="sp-kicker">${esc(a.desc || '')}</p>
-  <span class="sp-card-open"><span>${a.ready ? '열기' : '아직 합치지 않음'}</span><span>${a.ready && a.version ? 'v' + esc(a.version) : ''}</span></span></button>`).join('');
+  <span class="sp-card-open"><span>${a.ready ? '열기' : '아직 합치지 않음'}</span><span>${a.ready && a.version ? 'v' + esc(a.version) : ''}</span></span></button>`).join('')
+  + (window.LVShare ? `<button type="button" class="sp-card fcard" data-go="folder" style="--sp-card-color:#2f6fb8">
+  <h2 class="sp-title">공유 폴더</h2><span class="sp-card-mark"></span>
+  <p class="sp-kicker">스택파일럿 엑셀을 끌어 놓으면 바로 읽음 · 측정 건 · 허가증</p>
+  <span class="sp-card-open"><span>열기</span><span></span></span></button>` : '');
+$('#tabs').insertAdjacentHTML('beforeend', window.LVShare ? '<button class="tab" data-go="folder">공유 폴더</button>' : '');
 const frames = {};
 // 프로그램마다 따로 만든 HTML 한 파일을 그대로 띄운다 (srcdoc: 이 파일과 같은 출처라 브라우저 저장·내려받기가 그대로 된다)
 function frameOf(id) {
@@ -160,18 +174,37 @@ function frameOf(id) {
 }
 function show() {
   const id = (location.hash.match(/^#app=(.+)$/) || [])[1] || '';
-  const app = APPS.find(a => a.id === id && a.ready);
-  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', String((t.dataset.go || '') === (app ? app.id : ''))));
-  $('#home').style.display = app ? 'none' : 'block';
-  document.body.classList.toggle('app', !!app);
+  const app = APPS.find(a => a.id === id && a.ready), fold = id === 'folder' && !!window.LVShare;
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-current', String((t.dataset.go || '') === (app ? app.id : fold ? 'folder' : ''))));
+  $('#home').style.display = app || fold ? 'none' : 'block';
+  document.body.classList.toggle('app', !!(app || fold));
   Object.values(frames).forEach(f => f.classList.remove('on'));
+  $('#folderView').classList.toggle('on', fold);
   if (app) { const f = frameOf(app.id); if (f) f.classList.add('on'); document.title = app.title + ' · ' + TITLE; }
+  else if (fold) { $('#loading').classList.remove('on'); document.title = '공유 폴더 · ' + TITLE; openFolder(); }
   else { document.title = TITLE; $('#loading').classList.remove('on'); }
   if (setOpen()) closeSettings();   // 설정 창을 연 채 뒤로·앞으로 가면 창을 닫고 이 화면의 설정 단추로 초점
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-go]'); if (!t || t.disabled) return; location.hash = t.dataset.go ? '#app=' + t.dataset.go : ''; });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.card[data-go]')) location.hash = '#app=' + e.target.dataset.go; });
 window.addEventListener('hashchange', show);
+// ── 공유 폴더 화면: 스택파일럿 엑셀을 놓으면 「스택파일럿」에 넣고 시험기록부를 열어 바로 읽힘, 측정 건은 시험기록부에서 이어서
+let FS = null, fsT = 0;
+function fsToast(m) { let t = $('#folderView .ftoast'); if (!t) { t = document.createElement('div'); t.className = 'ftoast'; t.setAttribute('role', 'status'); $('#folderView').appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(fsT); fsT = setTimeout(() => { t.hidden = true; }, 4200); }
+async function inLabform(fn) {   // 시험기록부 틀을 열고 준비되면 fn(그 창)
+  location.hash = '#app=labform'; const f = frameOf('labform'); if (!f) { fsToast('시험기록부가 없음'); return; }
+  for (let i = 0; i < 600; i++) { try { const w = f.contentWindow; if (w && w.document.readyState === 'complete' && typeof w.spOpen === 'function' && typeof w.shOpenPath === 'function') return await fn(w); } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  fsToast('시험기록부를 열지 못함');
+}
+function openFolder() {
+  const o = { toast: fsToast,
+    onRead: files => inLabform(w => w.spOpen(files.map(x => { const n = new w.File([x], x.name, { type: x.type, lastModified: x.lastModified }); n.__lvFrom = x.__lvFrom; return n; }))),
+    onJob: path => inLabform(w => w.shOpenPath(path)) };
+  if (!FS) FS = LVShare.browse($('#fsWin'), o); else FS.refresh();
+}
+// 처음 화면에 파일을 끌어 놓아도 공유 폴더 화면으로 (맨 위에 놓은 것과 같음)
+$('#home').addEventListener('dragover', e => { if (window.LVShare && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+$('#home').addEventListener('drop', e => { if (!window.LVShare) return; const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); location.hash = '#app=folder'; setTimeout(() => { if (FS) { FS.go([]); FS.drop(fs); } }, 50); });
 show();
 let SCENE = null;
 try { if (window.StackpilotScene) SCENE = StackpilotScene.mount(document.getElementById('spSky'), { theme: 'basic', mode: 'auto', season: 'auto', scope: 'menu' }); } catch (e) {}
@@ -279,7 +312,7 @@ async function shInit() {
   await shRead();
 }
 async function shPick() {
-  try { const h = await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite' }); await shPut(h); await shCheck(h); }
+  try { const h = await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite' }); await shPut(h); await shCheck(h); if (window.LVShare) LVShare.readme(h).catch(() => {}); }
   catch (e) { if (e && e.name === 'AbortError') return; SH.state = 'bad'; }
   await shRead();
 }

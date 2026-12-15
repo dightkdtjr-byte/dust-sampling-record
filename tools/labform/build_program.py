@@ -4,7 +4,7 @@
 # 기준을 고친 뒤 내려받으면 각 기록부의 숨김 '기준' 시트 칸(D·E·F·G·H·I)을 고쳐 준다 (기록부 하나 또는 전체 zip).
 import sys, os, json, base64, glob, datetime
 
-VERSION = '2.5.1'
+VERSION = '2.6.0'
 golden, master, jszip, out = sys.argv[1:5]
 evidence = sys.argv[5] if len(sys.argv) > 5 else None
 rows = json.load(open(master, encoding='utf8'))
@@ -53,6 +53,7 @@ SCENE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'suite', 
 html = (html.replace('/*__JSZIP__*/', open(jszip, encoding='utf8').read())
             .replace('/*__SCENE__*/', open(SCENE, encoding='utf8').read().replace('</script', '<\\/script') if os.path.exists(SCENE) else '')
             .replace('/*__WORDMARK__*/', open(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js'), encoding='utf8').read().replace('</script', '<\\/script') if os.path.exists(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js')) else '')
+            .replace('/*__SHARE__*/', open(os.path.join(os.path.dirname(SCENE), '..', 'share_core.js'), encoding='utf8').read().replace('</script', '<\\/script'))
             .replace('"__DATA__"', js(json.dumps(data, ensure_ascii=False, default=str)))
             .replace('"__FILES__"', json.dumps(files))
             .replace('"__INFO__"', js(json.dumps(INFO, ensure_ascii=False)))
