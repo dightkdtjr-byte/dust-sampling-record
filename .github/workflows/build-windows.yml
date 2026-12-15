@@ -54,8 +54,9 @@ jobs:
       - name: Set version from build number
         shell: pwsh
         run: |
-          $n = git rev-list --count HEAD
-          npm version "1.0.$n" --no-git-tag-version --allow-same-version
+          $n = [int](git rev-list --count HEAD)
+          $v = "{0}.{1}.{2}" -f [math]::Floor($n / 100), ([math]::Floor($n / 10) % 10), ($n % 10)
+          npm version $v --no-git-tag-version --allow-same-version
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Build distribution exe (no company data)
