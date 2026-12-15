@@ -23,6 +23,11 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   ok(en.hash.length > 1 && !en.cls && en.vis > 0, '「입력」 → 그 기록부 입력 화면이 보임', en);
   await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(600); s = await st();
   ok(s.ck.length === 2, '돌아오면 검증 단계 그대로', s);
+  // 인쇄용: 보이는 시트가 모두 선택됨 (숨긴 「기준」은 빼고), 보통 내려받기는 그대로
+  const pr = await p.evaluate(async () => { const T = window.__labTest, f = '시험기록부_황화수소.xlsx', cnt = async u8 => { const z = await JSZip.loadAsync(u8), wb = await z.file('xl/workbook.xml').async('string'); let sel = 0, n = 0; for (const k of Object.keys(z.files)) if (/^xl\/worksheets\/sheet\d+\.xml$/.test(k)) { n++; if (/<sheetView\b[^>]*tabSelected="1"/.test(await z.file(k).async('string'))) sel++; } return { n, sel, hid: (wb.match(/state="hidden"/g) || []).length }; };
+    const a = await T.buildFile(f, { print: true }), b = await T.buildFile(f); return { print: await cnt(a), plain: await cnt(b), bytes: Array.from(a) }; });
+  ok(pr.print.n === 4 && pr.print.hid === 1 && pr.print.sel === 3 && pr.plain.sel <= 1, '인쇄용 파일: 보이는 시트 3개 모두 선택 · 보통 파일은 그대로', { print: pr.print, plain: pr.plain });
+  if (process.argv[3]) require('fs').writeFileSync(process.argv[3] + '_print.xlsx', Buffer.from(pr.bytes));
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`ck_step: 시험 통과 ${pass}/${pass + fail}`); await b.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(String(e).slice(0, 700)); process.exit(1); });

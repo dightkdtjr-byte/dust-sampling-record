@@ -72,7 +72,7 @@
   @media (max-width:640px) { .brand .sp-wordmark { height:3rem; } }
   .sheetbox { background:rgba(255,255,255,.96); border:1px solid var(--line); border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 12px 32px -16px rgba(0,0,0,.35); padding:26px 32px 30px; }
   @media (max-width:640px) { .sheetbox { padding:18px 16px 22px; } }
-  .doc { max-width:960px; margin:0 auto; padding:28px 32px 96px; }
+  .doc { max-width:1400px; margin:0 auto; padding:28px 32px 96px; }
   @media (max-width:900px) { .doc { padding:20px 16px 80px; } }
   .ph { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
   .ph .ic { color:var(--soft); }
@@ -182,6 +182,10 @@
   .drop.hm-hero:hover, .drop.hm-hero.over { border-color:#1668e3; background:#eaf2fe; }
   .hm-cur { display:flex; align-items:center; gap:18px; flex-wrap:wrap; border:1px solid var(--line-2); border-radius:12px; padding:16px 18px; cursor:pointer; background:#fff; } .hm-cur:hover { background:#fafaf8; }
   .hm-ct { display:flex; flex-direction:column; min-width:150px; } .hm-ct b { font-size:17px; } .hm-ct span { font-size:13px; color:var(--soft); }
+  .hm-schs { border:1px solid var(--line-2); border-radius:12px; background:#fff; overflow:hidden; } .hm-sch { display:grid; grid-template-columns:minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) auto 5.5em; align-items:center; gap:12px; width:100%; min-height:46px; padding:6px 16px; border:0; border-bottom:1px solid var(--line-2); background:none; font:inherit; font-size:13.5px; text-align:left; cursor:pointer; color:var(--soft); }
+  .hm-sch:last-child { border-bottom:0; } .hm-sch:hover { background:#fafaf8; } .hm-sch b { color:var(--ink); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hm-sn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hm-dl { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .hm-d { font-style:normal; font-weight:650; font-size:12.5px; border-radius:6px; padding:2px 8px; text-align:center; white-space:nowrap; background:#e6f4ec; color:#187a4e; } .hm-d.warn { background:#fdf3dc; color:#8a5a00; } .hm-d.bad { background:#fdecea; color:#b3261e; } .hm-d.soon { background:#eaf2fe; color:#1557b8; margin-left:4px; }
+  @media (max-width:760px) { .hm-sch { grid-template-columns:1fr auto; } .hm-sn, .hm-ss { display:none; } .hm-dl { display:none; } }
   .hm-os { display:flex; flex-wrap:wrap; gap:6px; flex:1; min-width:0; } .hm-o { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--soft); background:#f3f2ee; border-radius:7px; padding:4px 10px 4px 5px; } .hm-o b { background:#fff; border-radius:5px; padding:1px 7px; color:var(--ink); font-size:13px; }
   .hm-o.on { background:#eaf2fe; color:#1557b8; } .hm-o.ok { background:#e6f4ec; color:#187a4e; }
   .hm-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; }
@@ -211,8 +215,8 @@
     <button class="si" type="button" data-rep="permits"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span class="lbl">허가증</span></button>
     <button class="si" type="button" data-rep="master"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 10h16M10 5v14"/></svg><span class="lbl">항목표</span></button>
     <button class="si" type="button" data-rep="editions"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg><span class="lbl">공정시험기준 개정 이력</span></button>
-    <button class="si" type="button" id="setOpen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">설정</span></button>
     <button class="si" type="button" data-dl aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M2.8 12v1.5h10.4V12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">시험기록부 내려받기</span></button>
+    <button class="si" type="button" id="setOpen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">설정</span></button>
   </div>
 </aside>
 <div class="main">
@@ -271,7 +275,7 @@ const I = {
 const PLAIN = '.top{display:none !important} #app > .pagehead.skyhead:first-child{display:none !important} #spSky{display:none !important} .skyhead::before{display:none !important}'
   + ' html,body{background:#fff !important;background-image:none !important}'
   + ' .panel,.rcol,.card{box-shadow:none !important;border-color:rgba(55,53,47,.12) !important} .btn{border-radius:5px !important;box-shadow:none !important}'
-  + ' main#app{max-width:1180px !important;padding:24px 32px 80px !important} .btn.tall{min-height:32px !important;padding:4px 12px !important} .btn{font-weight:500 !important}'
+  + ' main#app{max-width:1800px !important;padding:24px 32px 80px !important} .btn.tall{min-height:32px !important;padding:4px 12px !important} .btn{font-weight:500 !important}'
   + ' @media (max-width:760px){main#app{padding:16px 14px 64px !important} .btn.tall{min-height:40px !important}}'
   + ' :root,html[data-sky]{--ink-out:#37352f !important;--muted-out:#787774 !important;--halo-out:none !important;--plate-out:none !important;--sky1:#fff !important;--sky2:#fff !important;--sky3:#fff !important;--skyimg:none !important;--bg:#fff !important}'
   // 껍데기 안: 측정 화면은 상자 없이 한 장의 문서처럼, 기록부 통계 상자는 감춤 (내려받기는 위 메뉴에 있음)
@@ -284,7 +288,7 @@ const PLAIN_REPORT = ':root{--accent:#2383e2 !important;--accent-soft:#e9f3fc !i
   + ' body::before{display:none !important} .topbar{position:static !important;background:#fff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border-bottom:1px solid rgba(55,53,47,.1) !important;padding-block:4px !important;gap:8px !important}'
   + ' .topbar .brand{display:none !important} nav a{font-weight:500 !important;padding:5px 10px !important;border-radius:5px !important;color:#787774 !important;opacity:1 !important} nav a:hover{background:rgba(55,53,47,.06) !important}'
   + ' nav a.on{background:rgba(55,53,47,.08) !important;color:#37352f !important;font-weight:600 !important}'
-  + ' main{max-width:1180px !important;padding:24px 32px 80px !important} h1,.hero-title{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em !important}'
+  + ' main{max-width:1800px !important;padding:24px 32px 80px !important} h1,.hero-title{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em !important}'
   + ' button{box-shadow:none !important;font-weight:500 !important;border-color:rgba(55,53,47,.2) !important} button:hover:not(:disabled){background:rgba(55,53,47,.06) !important}'
   + ' button.primary{background:#2383e2 !important;border-color:#2383e2 !important;color:#fff !important} button.primary:hover:not(:disabled){background:#1b6fc4 !important;border-color:#1b6fc4 !important}'
   + ' .panel{box-shadow:none !important;border-color:rgba(55,53,47,.1) !important;border-radius:8px !important}'
@@ -591,6 +595,7 @@ async function dlDo(k) {
   try { await (k === 'stack' ? w.downloadAll(b, w.permitFiles()) : w.downloadAll(b)); } catch (e) { toast('내려받지 못함'); }
 }
 document.addEventListener('click', e => {
+  { const sc = e.target.closest('[data-sched]'); if (sc) { const id = sc.dataset.sched; location.hash = '#rep=reports'; setTimeout(() => winOf('report', repReady).then(w => { try { w && w.__lvOpenReport(id); } catch (err) {} }), 500); return; } }
   const d = e.target.closest('[data-dl]'); if (d) { $('#dlMenu').hidden ? dlOpen(d) : dlClose(); return; }
   const k = e.target.closest('[data-dlk]'); if (k) { dlDo(k.dataset.dlk); return; }
   if (!e.target.closest('#dlMenu')) dlClose();
@@ -723,8 +728,23 @@ async function drawHome(r, quiet) {
   box.innerHTML = r.v === 'site' ? siteHtml(r.site) : r.v === 'set' ? setHtml() : homeHtml(); paintSide(); bkPaint();
   if (r.v === 'site') sitePermit(r.site);
 }
+let SCHED = null, schedBusy = false;
+async function schedLoad() {   // 홈: 발급 전 성적서의 채취일·발급기한 (성적서 화면을 뒤에서 불러 물어봄)
+  if (schedBusy) return; schedBusy = true;
+  try { const w = await winOf('report', repReady); if (w && typeof w.__lvSchedule === 'function') { const v = w.__lvSchedule(), k = JSON.stringify(v); if (k !== JSON.stringify(SCHED)) { SCHED = v; if (where().v === 'home') homeRedraw(); } } } catch (e) {}
+  schedBusy = false;
+}
+const dday = n => n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`;
+function schedHtml() {
+  if (!SCHED || !SCHED.length) return '';
+  const rows = SCHED.slice().sort((a, b) => (a.deadline || '9') < (b.deadline || '9') ? -1 : 1).slice(0, 8).map(x => {
+    const smp = x.sample ? `채취 ${esc(kdate(x.sample))}${x.sampleLeft > 0 ? ` <i class="hm-d soon">${dday(x.sampleLeft)}</i>` : ''}` : '채취일 없음';
+    const dl = x.deadline ? `<span class="hm-dl">발급 기한 ${esc(kdate(x.deadline))}</span><i class="hm-d ${x.left < 0 ? 'bad' : x.left <= 2 ? 'warn' : 'good'}">${dday(x.left)}</i>` : '<span class="hm-dl">발급 기한 없음</span>';
+    return `<button class="hm-sch" type="button" data-sched="${esc(x.id)}"><b>${esc(x.name || '(이름 없음)')}</b><span class="hm-sn">${esc([x.no || '번호 미정', x.client].filter(Boolean).join(' · '))}</span><span class="hm-ss">${smp}</span>${dl}</button>`; }).join('');
+  return `<div class="h2"><h2>성적서 일정</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">발급 전 ${SCHED.length}건</span></div><div class="hm-schs">${rows}</div>`;
+}
 function homeHtml() {
-  const R = RD(), p = progress(R);
+  const R = RD(), p = progress(R); setTimeout(schedLoad, 400);
   const cur = R ? `<div class="h2"><h2>진행 중인 측정</h2></div>
     <div class="hm-cur rowlink" data-go="labform" data-at="3"><div class="hm-ct"><b>${esc(R.site || '사업장 없음')}</b><span>${esc(kdate(rdDate(R)))} 측정${R.permit ? ' · ' + esc(R.permit) : ''}</span></div>
       <div class="hm-os">${R.stacks.map(c => { const sent = R.sent && R.sent[c], inR = sent && Array.isArray(p.done) && p.done.includes(sent.id), j = R.jobs && R.jobs[c], nf = ((j && j.info && j.info.files) || []).length;
@@ -739,7 +759,7 @@ function homeHtml() {
       return `<button class="hm-site site" type="button" data-go="site:${esc(n)}">${I.folder.replace(/16/g, '26')}<b>${esc(n)}</b><span>${last ? `${esc(kdate(roundDate(last)))} · 측정 ${cnt}번` : cnt ? `측정 ${cnt}번` : '측정 없음'}</span></button>`; }).join('')}</div>`);
   return `${vaultHtml()}
     <label class="drop hm-hero" id="newDrop">${I.page.replace(/16/g, '34')}<b>새 측정 시작</b><span>허가증 PDF나 사진을 여기에 끌어 놓으세요</span><span class="btn fill">파일 선택</span><input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
-    ${ap}${cur}${sites}`;
+    ${ap}${schedHtml()}${cur}${sites}`;
 }
 function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기준
   const row = (t, d, c) => `<div class="set-r"><div class="set-t"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div><div class="set-c">${c}</div></div>`;
