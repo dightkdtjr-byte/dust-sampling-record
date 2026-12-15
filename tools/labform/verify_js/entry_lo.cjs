@@ -19,12 +19,14 @@ const INFO = { client: '견본기관', site: '견본산업(주)', stack: '#A-1',
   const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('dialog', d => d.accept());
   await p.goto(pathToFileURL(path.resolve(html)).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.calcNow, null, { timeout: 120000 });
-  const files = await p.evaluate(() => Object.keys(window.__labTest.ENTRY).filter(f => window.__labTest.ENTRY[f].on));
+  const ONLY = (process.env.ENTRY_ONLY || '').split('|').filter(Boolean);   // 일부 기록부만: ENTRY_ONLY='먼지|암모니아'
+  const files = (await p.evaluate(() => Object.keys(window.__labTest.ENTRY).filter(f => window.__labTest.ENTRY[f].on))).filter(f => !ONLY.length || ONLY.some(o => f.includes(o)));
   const sets = []; let k = 0;
   for (const f of files) {
-    const E = await p.evaluate(f => { const T = window.__labTest, E = T.ENTRY[f]; return { fields: E.fields, record: E.record || [], results: E.results, table: E.table || null,
+    const E = await p.evaluate(f => { const T = window.__labTest, E = T.ENTRY[f]; return { heavy: !!E.heavy, fields: E.fields, record: E.record || [], results: E.results, table: E.table || null,
       units: T.unitsOf(f).map(u => ({ c: u.c, k: u.fld.k, g: u.fld.g, pol: u.fld.pol, rec: u.rec, req: u.fld.req, zero: !!u.fld.zero, i: u.i, fc: u.fld.c })),
       rows: E.results.map(x => { const r = T.DATA.find(d => d.file === f && d.row === x.row); return { row: x.row, key: f + '|' + x.row, calc: r.calc, final: r.final, permit: !!(window.__labTest && r) }; }) }; }, f);
+    console.error('기록부', f);
     const tag = f.replace(/^시험기록부_/, '').replace(/\.xls[xm]$/, '').replace(/[^0-9A-Za-z가-힣]+/g, '');
     // 표의 「채취 후」 칸 → 같은 묶음 「채취 전」 칸 (무게 짝)
     const pairOf = {}; if (E.table) E.table.cols.forEach((col, ci) => { const pr = E.table.cols[ci - 1]; if (pr && /후/.test(col.lab) && /전/.test(pr.lab) && pr.grp === col.grp) col.cells.forEach((c, i) => { pairOf[c] = { before: pr.cells[i], blank: /바탕/.test(col.grp || '') }; }); });
@@ -58,7 +60,8 @@ const INFO = { client: '견본기관', site: '견본산업(주)', stack: '#A-1',
       await p.waitForSelector('.entry [data-ec]'); await p.$$eval('.entry details', d => d.forEach(x => { x.open = true; }));   // 기록용 칸도 화면에서
       const cells = Object.keys(vals); for (const c of cells) await p.fill(`[data-ec="${c}"]`, String(vals[c]));
       if (cells.length) await p.press(`[data-ec="${cells[cells.length - 1]}"]`, 'Tab');
-      await p.waitForFunction(f => { const T = window.__labTest; return T.calcOf(f) && !document.querySelector('#entRes .rcol-h .hint') && document.querySelectorAll('#entRes .rcard').length; }, f, { timeout: 60000 });
+      if (E.heavy) { await p.waitForTimeout(300); await p.click('#entCalc'); }   // 무거운 기록부: 「결과 계산」 단추로만
+      await p.waitForFunction(f => { const T = window.__labTest; return T.calcOf(f) && !document.querySelector('#entRes .rcol-h .hint') && document.querySelectorAll('#entRes .rcard').length; }, f, { timeout: E.heavy ? 240000 : 60000 });
       const scr = await p.evaluate(f => { const T = window.__labTest, c = T.calcOf(f); return { rows: c.rows.map(r => ({ row: r.row, st: r.st, d: r.d, calc: r.calc, calcO2: r.calcO2, final: r.final,
         shown: (document.querySelector(`#entRes .rcard[data-row="${r.row}"] .rc-v`) || {}).textContent || '' })), writes: T.entryWrites(f), info: T.infoWrites(f) }; }, f);
       const dir = 'c' + Math.floor(k / CHUNK), fn = `${tag}_${String(k).padStart(3, '0')}${f.slice(f.lastIndexOf('.'))}`; fs.mkdirSync(path.join(out, dir), { recursive: true });
