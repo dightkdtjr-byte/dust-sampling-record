@@ -145,7 +145,7 @@ const b64 = rel => fs.readFileSync(path.join(dir, rel)).toString('base64');
   await p.evaluate(([f, o]) => { const T = window.__labTest, I = T.info(); I.permit = { [f + '|2']: `30(${o})` }; T.setInfo(I); location.hash = '#test'; setTimeout(() => { location.hash = '#f=' + encodeURIComponent(f) + '&t=in'; }, 50); }, [DUST, so + 1]);
   await p.waitForSelector('.entry'); await p.waitForTimeout(300);
   let w = await p.$$eval('.ent-warn', e => e.map(x => x.textContent));
-  ok(w.length === 1 && /^표준산소 다름: 허가 \S+ · 스택파일럿 \S+$/.test(w[0]), '허가 (n) 과 다르면 알림', w.length);
+  ok(w.length === 1 && /^표준산소 다름: 허가 \S+ · 시료채취기록부 \S+$/.test(w[0]), '허가 (n) 과 다르면 알림', w.length);
   await p.evaluate(([f, o]) => { const T = window.__labTest, I = T.info(); I.permit = { [f + '|2']: `30(${o})` }; T.setInfo(I); T.render(); }, [DUST, so]);
   w = await p.$$eval('.ent-warn', e => e.length); ok(w === 0, '같으면 알림 없음', w);
 

@@ -5,7 +5,7 @@
 //           · 금속 두 날짜 · 암모니아 두 날 대기압 · 기본정보는 빈 칸만 · 되돌리기 = 넣기 전과 같음
 // 3 단위: 염화수소 20행 27.2 mmH₂O → J3 = 2 (숫자) · 황화수소 H3 mmH₂O 그대로 · 먼지 D3 = 0.4379229 m³
 // 4 어긋남: SP_ROWS ↔ App.jsx SAMPLING_LOG_SUBSTANCES·SHEET_TO_LOG_ROWS · 금속·VOC 이름 19개 → itemOf
-// 5 화면: 파일 고르기 → 「스택파일럿 자료 확인」 → 고르기 → 넣기 → 되돌리기 (375 px 가로 넘침 없음, 단추 44 px 이상)
+// 5 화면: 파일 고르기 → 「시료채취기록부 자료 확인」 → 고르기 → 넣기 → 되돌리기 (375 px 가로 넘침 없음, 단추 44 px 이상)
 // 6 LABVAULT (넷째 인자를 주면): LABVAULT 안(srcdoc 틀)에서 견본 파일 형식 알아보기 + 화면으로 넣기·되돌리기
 // 견본 파일 값은 화면·기록에 남기지 않는다 (맞음/틀림과 칸 이름만 출력).
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs'); const { pathToFileURL } = require('url');
@@ -117,7 +117,7 @@ function pageHelpers() {
     out.stale.merged = hcl && !hcl.vals.volL; out.stale.rowMsg = hcl && hcl.msgsRows.join();
     return JSON.parse(JSON.stringify(out, (k, v) => k === 'hash' ? undefined : v));
   });
-  ok(!refuse.unknown.ok && refuse.unknown.err === '스택파일럿 파일 아님', '모르는 xlsx 거절', refuse.unknown.err);
+  ok(!refuse.unknown.ok && refuse.unknown.err === '시료채취기록부 파일 아님', '모르는 xlsx 거절', refuse.unknown.err);
   ok(!refuse.xls.ok && /2007/.test(refuse.xls.err), '.xls 거절', refuse.xls.err);
   ok(!refuse.csv.ok && /2007/.test(refuse.csv.err), '.csv 거절', refuse.csv.err);
   ok(!refuse.own.ok && refuse.own.fmt === 'own', '시험기록부 파일 거절', refuse.own.err);
@@ -383,7 +383,7 @@ function pageHelpers() {
   ok(!(await h44('#spDrop button')).length, '카드 단추 44 px', await h44('#spDrop button'));
   await p.setInputFiles('#spFile', [fa, fb]);
   await p.waitForFunction(() => document.querySelector('#modal.open .spv'), null, { timeout: 60000 });
-  ok(await p.textContent('#modalTitle') === '스택파일럿 자료 확인', '창 제목');
+  ok(await p.textContent('#modalTitle') === '시료채취기록부 자료 확인', '창 제목');
   ok(await p.$eval('#spApply', e => e.disabled), '크게 다름 → 넣기 막힘');
   ok((await p.$$eval('.sptab .pill', els => els.map(e => e.textContent))).includes('크게 다름'), '크게 다름 표시');
   const over = () => p.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('#modal .spv, #modal .spv *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 3).map(e => e.className || e.tagName)]);
@@ -432,7 +432,7 @@ function pageHelpers() {
       await fr.waitForSelector('#spDrop');
       await fr.setInputFiles('#spFile', [ga, gb]);
       await fr.waitForFunction(() => document.querySelector('#modal.open .spv'), null, { timeout: 60000 });
-      ok(await fr.textContent('#modalTitle') === '스택파일럿 자료 확인', '창 제목 (틀)');
+      ok(await fr.textContent('#modalTitle') === '시료채취기록부 자료 확인', '창 제목 (틀)');
       const ov = await fr.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       ok(ov[0] <= ov[1], '틀 가로 넘침 없음', ov);
       await fr.check('input[data-sp-src="시험기록부_먼지.xlsx|main|volL"][value="0"]');

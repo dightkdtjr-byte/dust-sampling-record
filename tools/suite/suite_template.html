@@ -120,9 +120,9 @@
   .whead { overflow-x:auto; scrollbar-width:none; } .whead::-webkit-scrollbar { display:none; }
   @media (max-width:760px) { .whead .meta { display:none; } .step { padding:6px 8px 8px; font-size:13.5px; } .doc { padding:20px 16px 72px; } .ph h1 { font-size:28px; } }
   .whead .meta { margin-left:auto; align-self:center; font-size:12.5px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .frame { position:absolute; top:86px; left:0; right:0; bottom:0; border:0; width:100%; height:calc(100% - 86px); background:#fff; display:none; z-index:2; }
+  .frame { position:absolute; top:44px; left:0; right:0; bottom:0; border:0; width:100%; height:calc(100% - 44px); background:#fff; display:none; z-index:2; }
   .frame.on { display:block; }
-  .loading { position:absolute; top:86px; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; color:var(--soft); z-index:3; }
+  .loading { position:absolute; top:44px; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; color:var(--soft); z-index:3; }
   .loading.on { display:flex; }
   /* 메뉴 · 알림 */
   .menu { position:fixed; z-index:40; min-width:16rem; background:#fff; border-radius:6px; box-shadow:0 0 0 1px rgba(15,15,15,.05), 0 3px 6px rgba(15,15,15,.1), 0 9px 24px rgba(15,15,15,.2); padding:6px 0; }
@@ -138,6 +138,44 @@
     body.sideon .side { transform:none; }
     .main { left:0; } .menuBtn { display:inline-flex; } .auto, .tbtn .t { display:none; }
   }
+  /* ── v3.0: 한 화면 (왼쪽 메뉴 · 측정 화면 · 오른쪽 성적서 · 폴더 창) ── */
+  .scroll { display:flex; flex-direction:column; } .sgrow { flex:1; min-height:18px; }
+  .si.cur { min-height:44px; } .nt { display:flex; flex-direction:column; line-height:1.3; min-width:0; } .nt small { font-size:12px; font-weight:400; color:var(--soft); }
+  .seg3 { margin-left:auto; display:flex; gap:2px; flex:none; } .seg3 i { width:6px; height:14px; border-radius:2px; background:#dddcd7; } .seg3 i.g { background:#1c8a5a; } .seg3 i.b { background:#1668e3; }
+  .auto { color:#1c8a5a; }
+  :root { --pw:min(600px, 44%); }
+  #repBar { display:none; position:absolute; top:44px; right:0; width:var(--pw); height:44px; align-items:center; gap:10px; padding:0 8px 0 18px; background:#fff; border-left:1px solid var(--line-2); border-bottom:1px solid var(--line); z-index:4; }
+  #repBar b { font-size:15px; } #repBar span { color:var(--soft); font-size:13px; } #repX { width:30px; height:30px; border:0; background:none; border-radius:7px; display:grid; place-items:center; color:var(--soft); } #repX:hover { background:var(--hover); color:var(--ink); }
+  body.rep #repBar { display:flex; }
+  body.rep .frame[data-app="labform"] { width:calc(100% - var(--pw)); right:auto; }
+  body.rep .frame[data-app="report"].on { left:auto; right:0; top:88px; width:var(--pw); height:calc(100% - 88px); border-left:1px solid var(--line-2); }
+  body.app:not(.rep):not(.repfull) .frame[data-app="report"] { display:none; }
+  @media (max-width:1100px) { :root { --pw:100%; } body.rep .frame[data-app="labform"] { display:none; } }
+  #fw { --fz:14px; position:fixed; z-index:50; background:#fff; border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.12), 0 30px 80px rgba(0,0,0,.28); overflow:hidden; display:flex; flex-direction:column; min-width:560px; min-height:360px; }
+  #fw[hidden] { display:none; }
+  #fwBar { display:flex; align-items:center; gap:10px; height:48px; flex:none; padding:0 8px 0 18px; background:#f4f4f1; border-bottom:1px solid var(--line); cursor:move; user-select:none; } #fwBar b { font-size:15px; }
+  #fwPath { display:flex; align-items:center; gap:2px; min-width:0; overflow:hidden; white-space:nowrap; font-size:13px; } #fwPath button { border:0; background:none; padding:2px 5px; border-radius:5px; color:var(--soft); max-width:11rem; overflow:hidden; text-overflow:ellipsis; } #fwPath button:hover { background:var(--hover); color:var(--ink); } #fwPath button:last-child { color:var(--ink); }
+  #fw svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; } #fwPath svg { width:11px; height:11px; color:#c2c1bb; }
+  #fwQ { width:150px; height:28px; border:1px solid #dedcd6; border-radius:8px; padding:0 10px; font:inherit; font-size:13px; background:#fff; } #fwSort { height:28px; border:1px solid #dedcd6; border-radius:8px; padding:0 6px; font:inherit; font-size:13px; background:#fff; }
+  .fw-vs { display:flex; background:#e7e6e1; border-radius:8px; padding:2px; } .fw-vs button { width:30px; height:24px; border:0; background:none; border-radius:6px; display:grid; place-items:center; color:var(--soft); } .fw-vs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  #fwSize { width:70px; accent-color:#6f6e69; } #fwX { width:30px; height:30px; border:0; background:none; border-radius:7px; display:grid; place-items:center; color:var(--soft); } #fwX:hover { background:rgba(0,0,0,.07); color:var(--ink); }
+  #fwBody { flex:1; min-height:0; display:flex; font-size:var(--fz); } #fwBody.drop { box-shadow:inset 0 0 0 2px #1668e3; background:#f5f9ff; }
+  #fwFoot { height:32px; flex:none; display:flex; align-items:center; padding:0 18px; border-top:1px solid var(--line); font-size:12px; color:var(--soft); }
+  #fwGrip { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; }
+  .fw-cols { flex:1; display:flex; min-width:0; overflow-x:auto; } .fw-col { width:calc(var(--fz) * 12.5); flex:none; border-right:1px solid var(--line); overflow-y:auto; padding:8px 6px; }
+  .fw-it { display:flex; align-items:center; gap:8px; padding:calc(var(--fz) * .32) 8px; border-radius:7px; cursor:default; min-width:0; } .fw-it span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #fw .fw-it svg { width:calc(var(--fz) * 1.25); height:calc(var(--fz) * 1.25); }
+  .fw-col .fw-it.d:after { content:""; margin-left:auto; width:6px; height:6px; border-right:1.5px solid #c2c1bb; border-top:1.5px solid #c2c1bb; transform:rotate(45deg); flex:none; }
+  .fw-it:hover { background:rgba(0,0,0,.04); } .fw-it.par { background:#ebeae5; } .fw-it.on { background:#1668e3; color:#fff; } .fw-it.drop { box-shadow:inset 0 0 0 2px #1668e3; background:#eaf2fe; }
+  #fw svg.fo { fill:#79b2f0; stroke:#5c9be0; } .fw-it.xl svg, .fw-row.xl svg, .fw-th.xl { color:#1c8a5a; } .fw-it.pd svg, .fw-th.pd { color:#d2453a; } .fw-it.on svg { color:#fff; }
+  .fw-grid { flex:1; overflow:auto; padding:18px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--fz) * 8.5), 1fr)); gap:10px; align-content:start; }
+  .fw-grid .fw-it { flex-direction:column; text-align:center; padding:14px 8px 10px; gap:8px; border-radius:10px; } #fw .fw-grid .fw-it svg { width:calc(var(--fz) * 3.6); height:calc(var(--fz) * 3.6); stroke-width:1.1; } .fw-grid .fw-it span { white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; max-width:100%; line-height:1.3; }
+  .fw-list { flex:1; overflow:auto; padding:6px 10px; } .fw-row { display:grid; grid-template-columns:22px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 80px; align-items:center; gap:10px; padding:calc(var(--fz) * .36) 8px; border-radius:7px; cursor:default; }
+  .fw-row:hover:not(.hd) { background:rgba(0,0,0,.04); } .fw-row.on { background:#1668e3; color:#fff; } .fw-row.hd { font-size:12px; color:var(--faint); border-bottom:1px solid var(--line); border-radius:0; } .fw-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .fw-row .t, .fw-row .s, .fw-row .w { color:var(--soft); font-size:.9em; } .fw-row.on .t, .fw-row.on .s { color:#dbeafb; } .fw-row .s { text-align:right; }
+  .fw-split { flex:1; display:flex; min-width:0; } .fw-split > .fw-grid, .fw-split > .fw-list { flex:1; }
+  .fw-prev { width:300px; flex:none; padding:24px; background:#fafaf8; overflow:auto; border-left:1px solid var(--line); font-size:14px; } .fw-cols .fw-prev { flex:1; min-width:280px; border-left:0; }
+  .fw-th { width:120px; height:150px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.08), 0 8px 22px rgba(0,0,0,.1); display:grid; place-items:center; } #fw .fw-th svg { width:44px; height:44px; stroke-width:1.1; }
+  .fw-prev h3 { margin:18px 0 0; font-size:17px; overflow-wrap:anywhere; } .fw-prev p { margin:2px 0 0; color:var(--soft); font-size:12.5px; } .fw-prev dl { display:grid; grid-template-columns:84px 1fr; gap:6px 10px; margin:16px 0; font-size:13px; border-top:1px solid var(--line); padding-top:14px; } .fw-prev dt { color:var(--soft); } .fw-prev dd { margin:0; } .fw-pb { display:flex; flex-wrap:wrap; gap:6px; }
+  .fw-empty, .fw-none { color:var(--faint); padding:28px; } .fw-none { padding:8px; font-size:13px; } .fw-empty { flex:1; display:flex; align-items:center; justify-content:center; gap:10px; }
 </style>
 </head>
 <body>
@@ -146,12 +184,18 @@
   <button class="srvline" type="button" data-vault title="서버 K:\협업 문서함\LABVAULT"><span class="d"></span><span class="vt">서버</span></button>
   <div class="scroll">
     <button class="si" type="button" data-go="" data-nav-home><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.8.8 0 0 1-.8.8H9.6V10H6.4v3.8H3.3a.8.8 0 0 1-.8-.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="lbl">홈</span></button>
-    <label class="si" id="newSide"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbl">새 측정 (허가증 넣기)</span><input type="file" id="newFile2" accept=".pdf,application/pdf,image/*" multiple hidden></label>
+    <label class="si" id="newSide"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbl">새 측정</span><input type="file" id="newFile2" accept=".pdf,application/pdf,image/*" multiple hidden></label>
+    <button class="si" type="button" id="fwOpen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><span class="lbl">폴더</span></button>
+    <div id="sideCur"></div>
+    <div id="sideTree" hidden></div>
+    <div class="sgrow"></div>
+    <button class="si" type="button" data-rep="reports"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4M9 12h6M9 16h6"/></svg><span class="lbl">발급한 성적서</span></button>
+    <button class="si" type="button" data-rep="permits"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span class="lbl">허가증</span></button>
+    <button class="si" type="button" data-rep="master"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 10h16M10 5v14"/></svg><span class="lbl">항목표</span></button>
+    <button class="si" type="button" data-rep="editions"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg><span class="lbl">공정시험기준 개정 이력</span></button>
+    <button class="si" type="button" data-rep="config"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lbl">설정</span></button>
     <button class="si" type="button" data-dl aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M2.8 12v1.5h10.4V12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">시험기록부 내려받기</span></button>
     <button class="si" type="button" id="bkSide" title="서버 말고 다른 곳(D 드라이브·외장 하드·NAS)에 한 벌 더"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 6.5h11.6M6 9.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="lbl" id="bkLbl">백업 폴더 정하기</span></button>
-    <div id="sideCur"></div>
-    <div class="sh"><span>사업장</span><button class="add" type="button" id="newSiteSide" title="새 사업장 폴더" aria-label="새 사업장 폴더">+</button></div>
-    <div id="sideTree"></div>
   </div>
 </aside>
 <div class="main">
@@ -162,16 +206,20 @@
     <span class="auto" id="autoSt"></span>
     <button class="tbtn" type="button" data-dl aria-haspopup="menu" aria-expanded="false"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M2.8 12v1.5h10.4V12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t">내려받기</span></button>
   </header>
-  <nav class="whead" aria-label="측정 단계" id="steps">
-    <button class="step" type="button" data-go="labform" data-at="1"><span class="n">1</span><span class="t">허가증·배출구</span><span class="ck">✓</span></button>
-    <button class="step" type="button" data-go="labform" data-at="3"><span class="n">2</span><span class="t">채취기록부·시험기록부</span><span class="ck">✓</span></button>
-    <button class="step" type="button" data-go="report"><span class="n">3</span><span class="t">성적서</span><span class="ck">✓</span></button>
-    <span class="meta" id="wmeta"></span>
-  </nav>
+  <div id="repBar"><b>성적서</b><span id="repT"></span><span class="grow"></span><button type="button" id="repEd" class="btn">수정</button><button type="button" id="repX" aria-label="성적서 닫기"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="spSky" aria-hidden="true"></div>
   <div id="home"><main class="doc"><h1 class="brand" id="brand" aria-label="__TITLE__"></h1><div class="sheetbox" id="lv"></div></main></div>
   <div class="loading" id="loading">불러오는 중…</div>
 </div>
+<section id="fw" hidden aria-label="폴더">
+  <div id="fwBar"><b>폴더</b><nav id="fwPath" aria-label="위치"></nav><span class="grow"></span>
+    <input type="search" id="fwQ" placeholder="이름 검색" aria-label="이름 검색">
+    <select id="fwSort" aria-label="정렬"><option value="name">가나다순</option><option value="date">날짜순</option><option value="no">성적서 번호순</option></select>
+    <span class="fw-vs"><button type="button" data-fw-view="icons" title="아이콘으로 보기 (폴더 안으로 들어감)" aria-label="아이콘으로 보기"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button><button type="button" data-fw-view="list" title="목록으로 보기" aria-label="목록으로 보기"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button type="button" data-fw-view="cols" title="칸으로 보기" aria-label="칸으로 보기"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.300 4v16M14.700 4v16"/></svg></button></span>
+    <input type="range" id="fwSize" min="12" max="20" step="1" title="글자 크기" aria-label="글자 크기">
+    <button type="button" id="fwX" aria-label="폴더 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="fwBody"></div><div id="fwFoot"></div><span id="fwGrip" aria-hidden="true"></span>
+</section>
 <div class="menu" id="dlMenu" role="menu" hidden></div>
 __APPS__
 <script>/*__SCENE__*/</script>
@@ -215,6 +263,8 @@ const PLAIN = '.top{display:none !important} #app > .pagehead.skyhead:first-chil
   + ' .round .rd-h h2{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em} .panel.info{margin-top:0 !important}';
 const PLAIN_REPORT = ':root{--accent:#2383e2 !important;--accent-soft:#e9f3fc !important;--fg:#37352f !important;--ink:#37352f !important;--muted:#787774 !important;--line:rgba(55,53,47,.12) !important;--line-strong:rgba(55,53,47,.22) !important;--ring:0 0 0 3px rgba(35,131,226,.18) !important;--r-sm:6px !important;--r-md:8px !important;--r-lg:8px !important;--ctl-h:32px !important;'
   + '--font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif !important}'
+  + ' .topbar{display:none !important} html.lv-pane #btnBack,html.lv-pane #btnDup,html.lv-pane #btnDel{display:none !important} html.lv-pane main{padding:14px 18px 60px !important} html.lv-pane h1{font-size:19px !important}'
+  + ' html.lv-pane:not(.lv-edit) .editor{display:block !important} html.lv-pane:not(.lv-edit) .editor > :not(.previewcol){display:none !important} html.lv-pane .previewcol{position:static !important;max-height:none !important} html.lv-pane:not(.lv-edit) #btnIssue{display:none !important} html.lv-pane.lv-edit .previewcol{display:none !important} html.lv-pane.lv-edit .editor{display:block !important}'
   + ' body::before{display:none !important} .topbar{position:static !important;background:#fff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border-bottom:1px solid rgba(55,53,47,.1) !important;padding-block:4px !important;gap:8px !important}'
   + ' .topbar .brand{display:none !important} nav a{font-weight:500 !important;padding:5px 10px !important;border-radius:5px !important;color:#787774 !important;opacity:1 !important} nav a:hover{background:rgba(55,53,47,.06) !important}'
   + ' nav a.on{background:rgba(55,53,47,.08) !important;color:#37352f !important;font-weight:600 !important}'
@@ -234,7 +284,7 @@ function frameOf(id) {
   if (document.body.classList.contains('app')) $('#loading').classList.add('on');
   const bin = atob(src.textContent.trim()); const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const f = document.createElement('iframe'); f.className = 'frame'; f.title = (APPS.find(a => a.id === id) || {}).title || id;
+  const f = document.createElement('iframe'); f.className = 'frame'; f.dataset.app = id; f.title = (APPS.find(a => a.id === id) || {}).title || id;
   f.addEventListener('load', () => {
     $('#loading').classList.remove('on');
     try { f.contentWindow.addEventListener('click', e => { dlClose(); if (VS.st === 'prompt' && e.isTrusted) vaultFix(); }, true); } catch (e) {}   // 틀 안 첫 누름에도 서버 허락
@@ -263,24 +313,31 @@ function where() {
   const h = location.hash;
   if (/^#(work|app=labform)$/.test(h)) return { v: 'work', app: 'labform' };
   if (/^#(work=report|app=report)$/.test(h)) return { v: 'work', app: 'report' };
+  const rp = h.match(/^#rep=(reports|permits|master|editions|config)$/); if (rp) return { v: 'rep', page: rp[1] };
   const m = h.match(/^#site=(.+)$/); if (m) { let s = ''; try { s = decodeURIComponent(m[1]); } catch (e) {} return { v: 'site', site: s }; }
   return { v: 'home' };
 }
 function show() {
-  const r = where(), work = r.v === 'work';
-  document.body.classList.toggle('app', work); document.body.classList.remove('sideon');
-  $('#home').style.display = work ? 'none' : 'block';
+  const r = where(), work = r.v === 'work', rp = r.v === 'rep';
+  document.body.classList.toggle('app', work || rp); document.body.classList.toggle('repfull', rp); document.body.classList.remove('sideon');
+  $('#home').style.display = work || rp ? 'none' : 'block';
   Object.values(frames).forEach(f => f.classList.remove('on'));
   dlClose();
-  if (work) {
-    const f = frameOf(r.app); if (f) f.classList.add('on');
-    if (r.app === 'report') { STEP = 3; reportFocus(); }
-    else if (STEP === 3) STEP = 2;
+  if (rp) {   // 발급한 성적서 · 허가증 · 항목표 · 개정 이력 · 설정 (성적서 프로그램 화면을 그대로)
+    document.body.classList.remove('rep'); REP.code = null;
+    const f = frameOf('report'); if (f) f.classList.add('on');
+    winOf('report', repReady).then(w => { if (!w || where().v !== 'rep') return; try { w.document.documentElement.classList.remove('lv-pane', 'lv-edit'); if (w.location.hash !== '#' + r.page) w.location.hash = '#' + r.page; } catch (e) {} });
+    document.title = REPT[r.page] + ' · ' + TITLE;
+  } else if (work) {
+    const f = frameOf('labform'); if (f) f.classList.add('on');
+    winOf('report', repReady).catch(() => {});   // 성적서를 미리 띄워 둠 (안 보이게): 결과가 나오는 대로 반영
+    if (r.app === 'report') { STEP = 3; REP.off = false; repAuto(true); } else { if (STEP === 3) STEP = 2; repAuto(false); }
     document.title = (RD() ? (RD().site || '측정') : '새 측정') + ' · ' + TITLE;
-  } else { $('#loading').classList.remove('on'); document.title = (r.v === 'site' ? r.site + ' · ' : '') + TITLE; drawHome(r); }
+  } else { document.body.classList.remove('rep'); REP.code = null; $('#loading').classList.remove('on'); document.title = (r.v === 'site' ? r.site + ' · ' : '') + TITLE; drawHome(r); }
   paintBar();
 }
 window.addEventListener('hashchange', show);
+window.addEventListener('resize', () => { if (document.body.classList.contains('rep') && frames.report) repFit(frames.report.contentWindow); });
 document.addEventListener('click', e => {
   if (e.target.closest('[data-side]')) { document.body.classList.toggle('sideon'); return; }
   const tw = e.target.closest('.tw'); if (tw) { e.preventDefault(); e.stopPropagation(); const n = tw.closest('[data-node]'); const o = readLS(OPENK, {}); o[n.dataset.node] = !n.classList.contains('open'); writeLS(OPENK, o); n.classList.toggle('open'); return; }
@@ -311,31 +368,163 @@ function progress(r) {
   return { n, sent, inR, done, s1: !!(readLS(PSTORE, null) && n), s2: !!n && sent === n, s3: !!n && inR === n };
 }
 const SEP = '<span class="sep">/</span>';
+const REPT = { reports: '발급한 성적서', permits: '허가증', master: '항목표', editions: '공정시험기준 개정 이력', config: '설정' };
+const kdate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${+m[2]}월 ${+m[3]}일` : (d || ''); };
 function paintBar() {
   const w = where(), r = RD(), p = progress(r);
   let path = `<button type="button" data-go="">홈</button>`;
   if (w.v === 'site') path += SEP + `<span class="here">${esc(w.site)}</span>`;
+  if (w.v === 'rep') path += SEP + `<span class="here">${REPT[w.page]}</span>`;
   if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(rdDate(r))} 측정</span>` : SEP + '<span class="here">새 측정</span>';
   $('#crumb').innerHTML = path;
-  const b = document.querySelectorAll('.step');
-  [p.s1, p.s2, p.s3].forEach((d, i) => { b[i].classList.toggle('done', d); b[i].setAttribute('aria-current', String(STEP === i + 1)); });
-  $('#wmeta').textContent = r && p.n ? `배출구 ${p.n} · 결과 ${p.sent}/${p.n} · 성적서 ${p.inR}/${p.n}` : '';
   paintVault(); paintSide();
 }
-window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v !== 'work') drawHome(where(), true); } });
+window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
 
-// ── 3 성적서: 지금 배출구 성적서를 바로 엶
+// ── 3 성적서: 측정 화면 오른쪽 창 (시험기록부 화면의 「보기」·「엑셀」이 부름)
+const REP = { code: null, off: false };
+const repReady = w => typeof w.__inboxState === 'function' && typeof w.__lvOpenReport === 'function' && w.__inboxState().ready;
+function repClose() { REP.off = true; REP.code = null; document.body.classList.remove('rep'); const f = frames.report; if (f && where().v === 'work') f.classList.remove('on'); }
+window.lvReport = async (code, mode) => {
+  const r = RD(); if (!r) return false;
+  const w = await winOf('report', repReady); if (!w) { toast('성적서를 열지 못함'); return false; }
+  let st = w.__inboxState(); for (let i = 0; i < 40 && st.busy; i++) { await new Promise(x => setTimeout(x, 250)); st = w.__inboxState(); }
+  const k = ckey(code), rep = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === k).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
+  if (!rep) { if (mode !== 'auto') toast(`${code} 성적서는 결과를 입력하면 바로 볼 수 있습니다`); return false; }
+  if (mode !== 'auto' && mode !== 'xlsx') REP.off = false;
+  if (mode === 'auto' && where().v !== 'work') return false;
+  w.__lvOpenReport(rep.id); await new Promise(x => setTimeout(x, 250));
+  if (mode === 'xlsx') { const b = w.document.getElementById('btnXlsx'); if (b) b.click(); return true; }
+  REP.code = code; $('#repT').textContent = `${r.site || ''} ${code}`.trim(); document.body.classList.add('rep');
+  try { w.document.documentElement.classList.add('lv-pane'); w.document.documentElement.classList.remove('lv-edit'); $('#repEd').textContent = '수정'; } catch (e) {}
+  frames.report.classList.add('on'); repFit(w); return true;
+};
+function repFit(w) { [120, 900].forEach(ms => setTimeout(() => { try { if (typeof w.renderPreview === 'function') w.renderPreview(); else w.dispatchEvent(new Event('resize')); } catch (e) {} }, ms)); }
+document.addEventListener('click', e => {
+  if (e.target.closest('#repX')) { repClose(); return; }
+  if (e.target.closest('#repEd')) { try { const w = frames.report.contentWindow, on = w.document.documentElement.classList.toggle('lv-edit'); $('#repEd').textContent = on ? '미리보기' : '수정'; if (!on) repFit(w); } catch (x) {} return; }
+  const b = e.target.closest('[data-rep]'); if (b) location.hash = '#rep=' + b.dataset.rep;
+});
+
+// ── 폴더 창 (Finder 모양): 서버 폴더를 아이콘·목록·칸으로 보고, 정렬·검색, 끌어 놓으면 그 폴더에 등록
+//   보기 방식·정렬·글자 크기·창 위치는 PC마다 (브라우저에 저장)
+const FWK = 'lv-folder-v1';
+const FW = Object.assign({ open: false, path: [], view: 'cols', sort: 'name', q: '', size: 14, x: null, y: null, w: 1080, h: 600 }, readLS(FWK, {}), { open: false, q: '', file: null, cols: [], hits: null, nos: null });
+const fwKeep = () => writeLS(FWK, { path: FW.path, view: FW.view, sort: FW.sort, size: FW.size, x: FW.x, y: FW.y, w: FW.w, h: FW.h });
+const FWI = { fo: '<svg class="fo" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>', doc: '<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4"/></svg>',
+  grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>', list: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', cols: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.300 4v16M14.700 4v16"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' };
+const fwKind = n => /\.(xlsx|xlsm|xls|csv)$/i.test(n) ? 'xl' : /\.pdf$/i.test(n) ? 'pd' : /\.(png|jpe?g|bmp|gif|webp|tiff?|heic)$/i.test(n) ? 'im' : '';
+const fwDateOf = it => it.kind === 'file' ? (it.mod || 0) : (Date.parse((it.name.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]) || 0);
+async function fwNos() {   // 성적서 번호: 사업장·채취일·배출구 → 발급번호 (성적서 프로그램이 가진 것)
+  if (FW.nos) return FW.nos; const m = {};
+  try { const w = frames.report && frames.report.contentWindow; const st = w && w.__inboxState && w.__inboxState();
+    for (const r of Object.values((st && st.reports) || {})) { const no = String(r.issueNo || '').trim(); if (!no) continue;
+      const site = String(r.stackName || '').replace(/\s*#?[^\s#]*$/, '').trim(), d = ((r.pages || [])[0] || {}).sampleDate || '';
+      for (const k of [site, site + '/' + d, site + '/' + d + '/' + ckey(r.stackCode)]) if (k && (!m[k] || no.localeCompare(m[k], 'ko', { numeric: true }) < 0)) m[k] = no; } } catch (e) {}
+  return (FW.nos = m);
+}
+function fwNoOf(path, it) { const p = [...path, it.name], site = p[0] || '', d = (p[1] || '').slice(0, 10), st = p.find((x, i) => i >= 2 && /^#|^[A-Za-z]?\d/.test(x) && !/회차|측정$/.test(x)); const m = FW.nos || {};
+  return p.length === 1 ? m[site] : p.length === 2 ? m[site + '/' + d] : (st && m[site + '/' + d + '/' + ckey(st)]) || ''; }
+function fwSort(path, items) {
+  const dir = x => x.kind === 'directory' ? 0 : 1, nm = (a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true });
+  const by = FW.sort === 'date' ? (a, b) => fwDateOf(b) - fwDateOf(a) || nm(a, b) : FW.sort === 'no' ? (a, b) => { const x = fwNoOf(path, a), y = fwNoOf(path, b); return x && y ? x.localeCompare(y, 'ko', { numeric: true }) : x ? -1 : y ? 1 : nm(a, b); } : nm;
+  return items.slice().sort((a, b) => dir(a) - dir(b) || by(a, b));
+}
+async function fwList(h, path) {
+  const out = []; for (const it of await LVShare.list(h, path).catch(() => [])) { if (/^[_.~]/.test(it.name)) continue; const x = { name: it.name, kind: it.kind, handle: it.handle };
+    if (it.kind === 'file') { try { const f = await it.handle.getFile(); x.mod = f.lastModified; x.size = f.size; } catch (e) {} } out.push(x); }
+  return out;
+}
+async function fwFind(h, path, q, depth, out) {   // 지금 폴더 아래에서 이름 찾기 (네 단계, 300개까지)
+  for (const it of await fwList(h, path)) { if (out.length >= 300) return out; if (it.name.toLowerCase().includes(q)) out.push(Object.assign(it, { at: path }));
+    if (it.kind === 'directory' && depth > 0) await fwFind(h, [...path, it.name], q, depth - 1, out); }
+  return out;
+}
+let fwSeq = 0;
+async function fwLoad() {
+  const seq = ++fwSeq, h = VS.st === 'ok' && window.LVShare ? await LVShare.ready(false).catch(() => null) : null;
+  if (!h) { FW.cols = []; FW.err = VS.st === 'nosupport' ? 'Edge나 Chrome에서 열어야 폴더를 볼 수 있습니다' : '서버에 연결하면 폴더가 보입니다'; fwPaint(); return; }
+  FW.err = ''; await fwNos();
+  for (;;) { try { if (FW.path.length) await LVShare.sub(h, FW.path, false); break; } catch (e) { FW.path = FW.path.slice(0, -1); } }   // 지워진 폴더면 위로
+  const q = FW.q.trim().toLowerCase();
+  if (q) { const hits = await fwFind(h, FW.path, q, 4, []); if (seq !== fwSeq) return; FW.hits = hits; }
+  else { FW.hits = null; const cols = []; for (let i = FW.view === 'cols' ? 0 : FW.path.length; i <= FW.path.length; i++) { const p = FW.path.slice(0, i); cols.push({ path: p, items: fwSort(p, await fwList(h, p)) }); } if (seq !== fwSeq) return; FW.cols = cols; }
+  fwPaint();
+}
+const fwWhen = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fwSize = n => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const fwItem = (path, it, cls) => `<div class="fw-it ${it.kind === 'file' ? 'f ' + fwKind(it.name) : 'd'}${cls || ''}" data-fw-p="${esc(JSON.stringify([...path, it.name]))}" data-fw-k="${it.kind}" title="${esc(it.name)}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span>${esc(it.name)}</span></div>`;
+function fwPaint() {
+  const el = $('#fw'); if (!el) return; el.hidden = !FW.open; if (!FW.open) return;
+  el.style.setProperty('--fz', FW.size + 'px'); el.style.width = Math.min(FW.w, innerWidth - 24) + 'px'; el.style.height = Math.min(FW.h, innerHeight - 24) + 'px';
+  el.style.left = Math.max(8, Math.min(FW.x ?? Math.max(8, (innerWidth - FW.w) / 2), innerWidth - 120)) + 'px'; el.style.top = Math.max(8, Math.min(FW.y ?? 90, innerHeight - 80)) + 'px';
+  $('#fwPath').innerHTML = [`<button type="button" data-fw-up="0">LABVAULT 서버</button>`, ...FW.path.map((p, i) => `${FWI.chev}<button type="button" data-fw-up="${i + 1}">${esc(p)}</button>`)].join('');
+  document.querySelectorAll('#fw [data-fw-view]').forEach(b => b.classList.toggle('on', b.dataset.fwView === FW.view)); $('#fwSort').value = FW.sort; $('#fwSize').value = FW.size;
+  const body = $('#fwBody'); let html = '';
+  if (FW.err) html = `<div class="fw-empty">${esc(FW.err)}${VS.st !== 'ok' && VS.st !== 'nosupport' ? ' <button type="button" class="btn fill" data-vault>서버 연결</button>' : ''}</div>`;
+  else if (FW.hits) html = FW.hits.length ? `<div class="fw-list">${FW.hits.map(it => `<div class="fw-row" data-fw-p="${esc(JSON.stringify([...it.at, it.name]))}" data-fw-k="${it.kind}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span class="n">${esc(it.name)}</span><span class="w">${esc(it.at.join(' › '))}</span><span class="t">${fwWhen(it.mod)}</span></div>`).join('')}</div>` : '<div class="fw-empty">찾는 이름이 없습니다</div>';
+  else if (FW.view === 'cols') html = `<div class="fw-cols">${FW.cols.map((c, i) => `<div class="fw-col">${c.items.length ? c.items.map(it => fwItem(c.path, it, it.name === FW.path[i] ? ' par' : (FW.file && FW.file.name === it.name && i === FW.path.length ? ' on' : ''))).join('') : '<div class="fw-none">비어 있음</div>'}</div>`).join('')}${fwPrev()}</div>`;
+  else { const c = FW.cols[FW.cols.length - 1] || { path: FW.path, items: [] };
+    html = !c.items.length ? '<div class="fw-empty">비어 있습니다. 파일을 여기에 끌어 놓으면 등록됩니다.</div>' : FW.view === 'icons' ? `<div class="fw-grid">${c.items.map(it => fwItem(c.path, it, FW.file && FW.file.name === it.name ? ' on' : '')).join('')}</div>`
+      : `<div class="fw-list"><div class="fw-row hd"><span></span><span class="n">이름</span><span class="t">성적서 번호</span><span class="t">날짜</span><span class="s">크기</span></div>${c.items.map(it => `<div class="fw-row${FW.file && FW.file.name === it.name ? ' on' : ''}" data-fw-p="${esc(JSON.stringify([...c.path, it.name]))}" data-fw-k="${it.kind}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span class="n">${esc(it.name)}</span><span class="t">${esc(fwNoOf(c.path, it) || '')}</span><span class="t">${fwWhen(fwDateOf(it))}</span><span class="s">${fwSize(it.size)}</span></div>`).join('')}</div>`;
+    if (FW.view !== 'cols' && FW.file) html = `<div class="fw-split">${html}${fwPrev()}</div>`; }
+  body.innerHTML = html;
+  $('#fwFoot').textContent = FW.err ? '' : `파일을 끌어 놓으면 ${FW.path.length ? '「' + FW.path[FW.path.length - 1] + '」 폴더' : '서버'}에 등록됩니다`;
+  const cs = body.querySelector('.fw-cols'); if (cs) cs.scrollLeft = cs.scrollWidth;
+}
+function fwPrev() {
+  const f = FW.file; if (!f) return ''; const p = FW.path, job = window.LVShare && LVShare.jobOf && LVShare.jobOf(p), inCk = p.includes('채취기록부');
+  return `<div class="fw-prev"><div class="fw-th ${fwKind(f.name)}">${FWI.doc}</div><h3>${esc(f.name)}</h3><p>${esc(p.join(' › '))}</p>
+    <dl><dt>수정한 날</dt><dd>${fwWhen(f.mod)}</dd><dt>크기</dt><dd>${fwSize(f.size)}</dd>${fwNoOf(p.slice(0, -1), { name: p[p.length - 1] || '' }) ? `<dt>성적서 번호</dt><dd>${esc(fwNoOf(p.slice(0, -1), { name: p[p.length - 1] }))}</dd>` : ''}</dl>
+    <div class="fw-pb">${job ? '<button type="button" class="btn fill" data-fw-act="job">이 측정 열기</button>' : ''}${inCk && fwKind(f.name) === 'xl' ? '<button type="button" class="btn fill" data-fw-act="read">시료채취기록부로 읽기</button>' : ''}<button type="button" class="btn" data-fw-act="open">파일 열기</button><button type="button" class="btn" data-fw-act="save">내려받기</button></div></div>`;
+}
+function fwOpen(path) { if (path) FW.path = path; FW.open = true; FW.file = null; FW.nos = null; fwPaint(); fwLoad(); }
+async function fwAct(act) {
+  const f = FW.file; if (!f) return; const file = await f.handle.getFile().catch(() => null); if (!file) { toast('파일을 읽지 못함'); return; }
+  if (act === 'job') { const p = LVShare.jobOf(FW.path); FW.open = false; fwPaint(); STEP = 2; await inLabform(w => w.shOpenPath(p)); }
+  else if (act === 'read') { file.__lvFrom = [...FW.path, f.name]; FW.open = false; fwPaint(); await inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, [file]))); }
+  else { const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; if (act === 'save') a.download = f.name; else a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+}
+async function fwDrop(files, path) {
+  const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('서버에 연결해야 등록됩니다'); return; }
+  if (!path.length) { toast('사업장 폴더 안에 놓아 주세요'); return; }
+  let n = 0; for (const f of files) { try { await LVShare.write(h, path, f.name, f); n++; } catch (e) {} }
+  toast(n ? `「${path[path.length - 1]}」 폴더에 ${n}개 등록` : '등록하지 못함'); FW.nos = null; await fwLoad(); if (n) { watch(); homeRedraw(); }
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#fwOpen')) { FW.open ? (FW.open = false, fwPaint()) : fwOpen(); return; }
+  const w = e.target.closest('#fw'); if (!w) return;
+  if (e.target.closest('#fwX')) { FW.open = false; fwPaint(); return; }
+  const v = e.target.closest('[data-fw-view]'); if (v) { FW.view = v.dataset.fwView; FW.file = null; fwKeep(); fwLoad(); return; }
+  const up = e.target.closest('[data-fw-up]'); if (up) { FW.path = FW.path.slice(0, +up.dataset.fwUp); FW.file = null; FW.q = ''; $('#fwQ').value = ''; fwKeep(); fwLoad(); return; }
+  const a = e.target.closest('[data-fw-act]'); if (a) { fwAct(a.dataset.fwAct); return; }
+  const it = e.target.closest('[data-fw-p]'); if (!it) return;
+  const p = JSON.parse(it.dataset.fwP);
+  if (it.dataset.fwK === 'directory') { FW.path = p; FW.file = null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; } fwKeep(); fwLoad(); }
+  else { FW.path = p.slice(0, -1); const all = [...(FW.hits || []), ...FW.cols.flatMap(c => c.items)]; FW.file = all.find(x => x.kind === 'file' && x.name === p[p.length - 1]) || null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; fwLoad(); } else fwPaint(); }
+});
+document.addEventListener('dblclick', e => { const it = e.target.closest('#fw [data-fw-p][data-fw-k="file"]'); if (it && FW.file) fwAct(window.LVShare && LVShare.jobOf(FW.path) ? 'job' : 'open'); });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'fwQ') { FW.q = t.value; clearTimeout(fwLoad.t); fwLoad.t = setTimeout(fwLoad, 200); } else if (t.id === 'fwSize') { FW.size = +t.value; $('#fw').style.setProperty('--fz', FW.size + 'px'); fwKeep(); } });
+document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.sort = e.target.value; fwKeep(); fwLoad(); } });
+{ const el = () => $('#fw'); let d = null, rs = null;
+  document.addEventListener('mousedown', e => { const w = el(); if (!w || w.hidden) return; if (e.target.closest('#fwGrip')) { rs = [e.clientX, e.clientY, w.offsetWidth, w.offsetHeight]; e.preventDefault(); } else if (e.target.closest('#fwBar') && !e.target.closest('button,input,select')) { d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; e.preventDefault(); } });
+  document.addEventListener('mousemove', e => { const w = el(); if (d) { FW.x = e.clientX - d[0]; FW.y = Math.max(0, e.clientY - d[1]); w.style.left = FW.x + 'px'; w.style.top = FW.y + 'px'; } if (rs) { FW.w = Math.max(560, rs[2] + e.clientX - rs[0]); FW.h = Math.max(360, rs[3] + e.clientY - rs[1]); w.style.width = FW.w + 'px'; w.style.height = FW.h + 'px'; } });
+  document.addEventListener('mouseup', () => { if (d || rs) fwKeep(); d = rs = null; });
+  document.addEventListener('dragover', e => { const w = e.target.closest && e.target.closest('#fw'); if (!w) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll('#fw .drop').forEach(x => x.classList.remove('drop')); const t = e.target.closest('[data-fw-k="directory"]'); (t || $('#fwBody')).classList.add('drop'); }, true);
+  document.addEventListener('dragleave', e => { if (e.target.closest && e.target.closest('#fw') && !e.relatedTarget) document.querySelectorAll('#fw .drop').forEach(x => x.classList.remove('drop')); }, true);
+  document.addEventListener('drop', e => { const w = e.target.closest && e.target.closest('#fw'); if (!w) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll('#fw .drop').forEach(x => x.classList.remove('drop'));
+    const t = e.target.closest('[data-fw-k="directory"]'), fs = [...(e.dataTransfer?.files || [])]; if (fs.length) fwDrop(fs, t ? JSON.parse(t.dataset.fwP) : FW.path); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && FW.open && !e.target.closest('input')) { FW.open = false; fwPaint(); } }); }
+// 측정 화면에서는 지금 배출구 성적서를 누르지 않아도 오른쪽에 띄움 (닫으면 「보기」를 누를 때까지 그대로)
 let repBusy = false;
-async function reportFocus() {
-  if (repBusy) return; repBusy = true;
-  try {
-    const r = RD(); const w = await winOf('report', w => typeof w.__inboxState === 'function' && typeof w.__lvOpenReport === 'function' && w.__inboxState().ready); if (!w) return;
-    if (!r || !r.cur) return;
-    let st = w.__inboxState(); for (let i = 0; i < 40 && st.busy; i++) { await new Promise(x => setTimeout(x, 250)); st = w.__inboxState(); }
-    const k = ckey(r.cur), rep = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === k).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
-    if (rep) { if (!(/^#edit/.test(w.location.hash) && w.document.querySelector('#itemTable'))) w.__lvOpenReport(rep.id); }
-    else { toast(`${r.cur} 성적서는 결과가 나오면 생김`); if (!/^#reports/.test(w.location.hash)) w.location.hash = '#reports'; }
-  } finally { repBusy = false; }
+setInterval(() => { if (where().v === 'work') repAuto(false); }, 1500);
+async function repAuto(force) {
+  if (repBusy || where().v !== 'work') return; if (REP.off && !force) return; if (innerWidth <= 1100 && !force) return;
+  const r = RD(); if (!r || !r.cur) { if (REP.code) repClose(); return; }
+  const s = r.sent && r.sent[r.cur]; if (!s && !force) { if (REP.code && !r.stacks.includes(REP.code)) repClose(); return; }
+  if (REP.code === r.cur && document.body.classList.contains('rep')) return;
+  repBusy = true; try { const ok = await lvReport(r.cur, 'auto'); if (!ok && force) toast(`${r.cur} 성적서는 결과를 입력하면 바로 볼 수 있습니다`); } finally { repBusy = false; }
 }
 
 // ── 시험기록부 내려받기: 지금 배출구 것 · 19종 전체 · 하나씩 · 기준
@@ -346,7 +535,7 @@ function dlOpen(btn) {
     + '<button type="button" role="menuitem" data-dlk="all">시험기록부 19종 전체<small>ZIP</small></button>'
     + '<button type="button" role="menuitem" data-dlk="pick">하나씩 고르기…</button><hr><div class="mh">기준</div>'
     + '<button type="button" role="menuitem" data-dlk="btnCsv">기준표<small>CSV</small></button>'
-    + '<button type="button" role="menuitem" data-dlk="btnEditions">공정시험기준 판 이력</button>'
+    + '<button type="button" role="menuitem" data-dlk="btnEditions">공정시험기준 개정 이력</button>'
     + '<button type="button" role="menuitem" data-dlk="btnExport">고친 기준 백업 저장</button>'
     + '<button type="button" role="menuitem" data-dlk="btnImport">백업 불러오기…</button>'
     + '<button type="button" role="menuitem" data-dlk="btnReset">고친 기준 처음 값으로</button>';
@@ -376,11 +565,11 @@ async function vaultState() {
   try { const s = await LVShare.state(); VS.st = s.st; VS.name = s.dir ? s.dir.name : ''; VS.wrong = s.wrong || ''; } catch (e) { VS.st = 'bad'; }
   return VS;
 }
-const VTXT = { ok: ['ok', '서버 연결됨'], prompt: ['warn', '서버 허락 필요 · 누르기'], bad: ['bad', '서버 못 읽음'], none: ['warn', '서버 연결하기'], nosupport: ['', '저장 안 됨 (Edge·Chrome)'] };
+const VTXT = { ok: ['ok', '서버 연결됨'], prompt: ['warn', '서버 다시 연결'], bad: ['bad', '서버 못 읽음'], none: ['warn', '서버 연결하기'], nosupport: ['', '저장 안 됨 (Edge·Chrome)'] };
 function paintVault() {
   const t = VTXT[VS.st] || ['', ''];
   document.querySelectorAll('.srvline[data-vault]').forEach(d => { d.className = 'srvline ' + t[0]; d.querySelector('.vt').textContent = t[1]; });
-  $('#autoSt').textContent = VS.st === 'ok' ? (AUTO.at ? `폴더 확인 ${AUTO.at}` : '') : '';
+  $('#autoSt').textContent = VS.st === 'ok' ? '서버에 자동 저장' : ''; $('#autoSt').title = VS.st === 'ok' && AUTO.at ? `폴더 확인 ${AUTO.at}` : '';
 }
 async function vaultFix() {   // 누른 그 순간에만 브라우저 창을 띄울 수 있음
   try {
@@ -389,15 +578,18 @@ async function vaultFix() {   // 누른 그 순간에만 브라우저 창을 띄
   } catch (e) { if (!(e && e.name === 'AbortError')) toast(e && e.name === 'WrongDir' ? e.message : '폴더를 열지 못함'); }
   await vaultState(); paintVault();
   if (VS.st === 'ok') { toast('서버 연결됨'); try { const w = frames.labform && frames.labform.contentWindow; if (w && w.shRefresh) { await w.shRefresh(); if (w.shAuto) w.shAuto(300); } } catch (e) {} watch(); bkRun(false); }
-  if (!document.body.classList.contains('app')) drawHome(where(), true);
+  homeRedraw();
 }
+// 전에 연결한 PC: 화면을 처음 누르는 순간 다시 연결 (브라우저는 누름 없이 폴더를 열어 주지 않음)
+let vaultOnce = false;
+document.addEventListener('pointerdown', e => { if (vaultOnce || VS.st !== 'prompt' || (e.target.closest && e.target.closest('[data-vault]'))) return; vaultOnce = true; vaultFix(); }, true);
 document.addEventListener('click', e => {
   if (e.target.closest('[data-vault]')) { if (VS.st === 'ok') location.hash = ''; else vaultFix(); return; }
   if (VS.st === 'prompt' && e.isTrusted && !e.target.closest('#newDrop, #newSide, #dlMenu, [data-dl]')) vaultFix();   // 브라우저를 새로 열었을 때: 첫 누름에 허락만
 }, true);
 function vaultHtml() {   // 연결돼 있으면 안 보임
   const x = { prompt: `<span>서버 <b>${esc(HOME_PATH)}</b> — 브라우저가 다시 허락을 묻습니다. 「방문할 때마다 허용」을 고르면 다음부터 묻지 않습니다.</span><span class="grow"></span><button class="btn fill" type="button" data-vault>허락</button>`,
-    none: `<span>서버 <b>${esc(HOME_PATH)}</b> 를 한 번만 고르면 다음부터 저절로 연결됩니다${VS.wrong ? ` (지금 고른 것: ${esc(VS.wrong)})` : ''}.</span><span class="grow"></span><button class="btn fill" type="button" data-vault>서버 연결</button>`,
+    none: `<span>서버 <b>${esc(HOME_PATH)}</b> 를 처음 한 번만 선택하면 다음부터 자동으로 연결됩니다${VS.wrong ? ` (지금 고른 것: ${esc(VS.wrong)})` : ''}.</span><span class="grow"></span><button class="btn fill" type="button" data-vault>서버 연결</button>`,
     bad: `<span>서버 <b>${esc(HOME_PATH)}</b> 를 읽을 수 없음</span><span class="grow"></span><button class="btn" type="button" data-vault>다시 연결</button>`,
     nosupport: '<span>Edge나 Chrome으로 여세요</span>' }[VS.st];
   return x ? `<div class="callout warn" id="vault">${x}</div>` : '';
@@ -438,24 +630,25 @@ async function watch() {
     }
     const was = AUTO.permits.map(x => x.key).join(), now = per.map(x => x.key).join(); AUTO.permits = per;
     const t = new Date(); AUTO.at = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; paintVault();
-    if (was !== now && where().v !== 'work') drawHome(where(), true);
+    if (was !== now && where().v !== 'work') homeRedraw();
   } catch (e) {} finally { AUTO.busy = false; }
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-auto-permit], [data-auto-skip]'); if (!b) return;
   const x = AUTO.permits[+(b.dataset.autoPermit ?? b.dataset.autoSkip)]; if (!x) return;
   const seen = readLS(SEEN, {}); seen[x.key] = Date.now(); writeLS(SEEN, seen); AUTO.permits = AUTO.permits.filter(y => y !== x);
-  if (b.dataset.autoPermit != null) { STEP = 1; await inLabform(w => w.readPermit(asFiles(w, [x.f]))); } else drawHome(where(), true);
+  if (b.dataset.autoPermit != null) { STEP = 1; await inLabform(w => w.readPermit(asFiles(w, [x.f]))); } else homeRedraw();
 });
 
 // ── 왼쪽 나무: 하던 측정(단계) · 사업장 → 회차
 function paintSide() {
   const r = where(), R = RD(), p = progress(R), o = readLS(OPENK, {});
   document.querySelectorAll('.side [data-nav-home]').forEach(b => b.setAttribute('aria-current', r.v === 'home' ? 'page' : 'false'));
+  document.querySelectorAll('.side [data-rep]').forEach(b => b.setAttribute('aria-current', r.v === 'rep' && r.page === b.dataset.rep ? 'page' : 'false'));
+  const nDone = R ? R.stacks.filter(c => { const s = R.sent && R.sent[c]; return s && Array.isArray(p.done) && p.done.includes(s.id); }).length : 0;
   $('#sideCur').innerHTML = R ? `<div class="sh"><span>진행 중</span></div>
-    <div class="open" data-node="cur"><button class="si" type="button" data-go="labform" data-at="3" ${r.v === 'work' ? 'aria-current="page"' : ''}>${I.page}<span class="lbl">${esc(R.site || '사업장 없음')} · ${esc(rdDate(R).slice(5))}</span></button>
-    <div class="kids">${[['labform', '1', '허가증·배출구', p.s1], ['labform', '3', '채취·시험기록부', p.s2], ['report', '', '성적서', p.s3]].map(([g, at, t, d], i) =>
-      `<button class="si l2" type="button" data-go="${g}"${at ? ` data-at="${at}"` : ''}${r.v === 'work' && STEP === i + 1 ? ' aria-current="page"' : ''}><span class="lbl">${i + 1}. ${t}</span>${d ? '<span class="ck">✓</span>' : ''}</button>`).join('')}</div></div>` : '';
+    <button class="si cur" type="button" data-go="labform" data-at="3" ${r.v === 'work' ? 'aria-current="page"' : ''}><span class="nt"><span class="lbl">${esc(R.site || '사업장 없음')}</span><small>${esc(kdate(rdDate(R)))} · 배출구 ${R.stacks.length}개${nDone ? ` 중 ${nDone}개 완료` : ''}</small></span></button>` : '';
+  return;
   if (!SITES) { $('#sideTree').innerHTML = `<div class="sempty">${VS.st === 'ok' ? '읽는 중…' : '서버를 연결하면 보임'}</div>`; return; }
   const names = siteNames();
   $('#sideTree').innerHTML = names.length ? names.map(n => { const s = SITES[n], rs = Object.keys(s.rounds).sort().reverse(), id = 's:' + n;
@@ -481,6 +674,7 @@ const siteNames = () => Object.keys(SITES || {}).sort((a, b) => { const la = Obj
 const roundDate = name => String(name || '').replace(/\s*회차$/, '');
 const when = s => { const t = Date.parse(s); if (!Number.isFinite(t)) return ''; const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${x.getMonth() + 1}/${x.getDate()} ${p(x.getHours())}:${p(x.getMinutes())}`; };
 const prop = (icon, k, v) => `<div class="k">${icon}${esc(k)}</div><div>${v}</div>`;
+function homeRedraw() { const r = where(); if (r.v === 'home' || r.v === 'site') return drawHome(r, true); }
 async function drawHome(r, quiet) {
   const my = ++homeSeq;
   await vaultState(); paintVault();
@@ -497,7 +691,7 @@ function homeHtml() {
       return `<tr class="rowlink${c === R.cur ? ' cur' : ''}" data-go="labform" data-at="3"><td><span class="name">${I.page}${esc(c)}</span></td><td class="sub">${nf ? nf + '종' : '—'}</td><td>${sent ? '<span class="tag ok">보냄</span>' : '<span class="sub">—</span>'}</td><td>${inR ? '<span class="tag ok">자동 완성</span>' : '<span class="sub">—</span>'}</td><td class="act"><span class="sub">${c === R.cur ? '지금' : ''}</span></td></tr>`; }).join('') || '<tr><td colspan="5" class="sub">배출구를 고르세요</td></tr>'}</tbody></table>
     <div class="props" style="margin-top:14px">${prop(I.folder, '사업장', esc(R.site || '—'))}${prop(I.cal, '측정일', esc(rdDate(R)))}${prop(I.page, '허가증', esc(R.permit || '—'))}</div>
     <button class="btn fill" type="button" data-go="labform" data-at="3">계속하기</button>` : '';
-  const ap = AUTO.permits.length ? `<div class="h2"><h2>새로 들어온 파일</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">폴더에 넣으면 여기 저절로 뜸</span></div>
+  const ap = AUTO.permits.length ? `<div class="h2"><h2>새로 들어온 파일</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">폴더에 넣으면 여기에 자동으로 표시</span></div>
     <table class="tbl"><tbody>${AUTO.permits.map((x, i) => `<tr><td><span class="name">${I.page}${esc(x.f.name)}</span><div class="sub">${esc(x.site)} \\ 허가증 · ${esc(when(new Date(x.f.lastModified).toISOString()))}</div></td><td class="act"><button class="btn sm fill" type="button" data-auto-permit="${i}">이 허가증으로 새 측정</button> <button class="btn sm" type="button" data-auto-skip="${i}">무시</button></td></tr>`).join('')}</tbody></table>` : '';
   const names = SITES ? siteNames() : [];
   const sites = `<div class="h2"><h2>사업장</h2><span class="grow"></span>${SITES ? '<button class="tbtn" type="button" id="newSite">+ 새 폴더</button>' : ''}</div>`
@@ -605,7 +799,7 @@ async function bkRun(ask) {
     BK.skip = dst; const out = { n: 0, bad: 0 }; await bkCopy(src, dst, [], rec, out); BK.skip = null;
     const w = await (await dst.getFileHandle('_백업기록.json', { create: true })).createWritable(); await w.write(JSON.stringify(rec)); await w.close();
     const t = new Date(); BK.at = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; BK.n = out.n; if (out.bad) BK.err = `못 복사 ${out.bad}개`;
-  } catch (e) { BK.err = '복사 실패'; } finally { BK.busy = false; bkPaint(); if (where().v !== 'work') drawHome(where(), true); }
+  } catch (e) { BK.err = '복사 실패'; } finally { BK.busy = false; bkPaint(); homeRedraw(); }
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#bkSide')) { BK.st === 'prompt' ? bkRun(true) : bkPick(); return; }
@@ -618,7 +812,7 @@ try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: 
 try { if (window.SPWordmark) SPWordmark.mount($('#brandSide'), TITLE, {}); else $('#brandSide').textContent = TITLE; } catch (e) { $('#brandSide').textContent = TITLE; }   // 왼쪽 위도 같은 글자 로고 (밝은 바탕 색)
 try { const k = JSON.parse(localStorage.getItem('suite-sky') || 'null'); if (k && SCENE) { if (k.skyTheme) SCENE.setTheme(k.skyTheme); if (k.sky) SCENE.setMode(k.sky); if (k.skySeason) SCENE.setSeason(k.skySeason); if (WM && WM.redraw) WM.redraw(); } } catch (e) {}
 show();
-setInterval(async () => { const before = VS.st; await vaultState(); paintVault(); if (before !== VS.st && !document.body.classList.contains('app')) drawHome(where(), true); }, 20000);
+setInterval(async () => { const before = VS.st; await vaultState(); paintVault(); if (before !== VS.st && !document.body.classList.contains('app')) homeRedraw(); }, 20000);
 setInterval(watch, 8000); setTimeout(watch, 1500);
 </script>
 </body>

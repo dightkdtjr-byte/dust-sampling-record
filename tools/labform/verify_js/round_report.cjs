@@ -74,7 +74,7 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   // 시험기록부 판: 성적서에 들어감
   await A.bringToFront(); await A.evaluate(() => { location.hash = ''; }); await A.waitForTimeout(800);
   await A.evaluate(() => window.__labTest.render()); await A.waitForTimeout(300);
-  ok(/성적서에 들어감/.test(await A.$eval('#round', e => e.innerText)), '시험기록부: #1 성적서에 들어감');
+  ok(/준비 완료|입력 후 발급 가능/.test(await A.$eval('#round [data-rd-o="#1"] .rv-stg:last-child', e => e.innerText)), '측정 화면: #1 성적서 단계에 반영됨');
   // #2 SOx
   await A.evaluate(() => window.__labTest.rdUse('#2')); await A.waitForTimeout(800);
   const r2 = await typeEntry(A, SOX, SOXV); ok(r2.length === 3 && r2.every(r => ['ok', 'over', 'nd'].includes(r.st)), '#2 SOx 결과 3', r2.map(r => r.st));

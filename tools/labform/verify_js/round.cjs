@@ -16,7 +16,7 @@ const P = { site: '견본산업(주)', permitNo: '', fileName: '허가증(견본
   await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(800); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(800);
   let rd = await p.evaluate(() => window.__labTest.rd());
   ok(JSON.stringify(rd.stacks) === '["#1","#2"]' && rd.cur === '#1', '배출구 #1·#2 고름, 지금 #1 ' + JSON.stringify([rd.stacks, rd.cur]));
-  const rowsOf = async code => p.$$eval(`.rd-stack`, (els, code) => { const el = els.find(e => e.querySelector('.rd-sh b').textContent === code); return el ? [...el.querySelectorAll('tbody tr td:first-child')].map(td => td.textContent) : null; }, code);
+  const rowsOf = async code => p.$$eval(`.rd-stack`, (els, code) => { const el = els.find(e => e.querySelector('.rd-sh b').textContent === code); return el ? [...el.querySelectorAll('.rv-r:not(.hd) .rv-c1')].map(td => td.textContent) : null; }, code);
   const r1 = await rowsOf('#1'), r2 = await rowsOf('#2');
   console.log('  #1', r1, '#2', r2);
   ok(r1 && r1.some(x => /먼지/.test(x)) && r1.some(x => /SOx|황산화물/.test(x)), '#1 기록부: 먼지·SOx');

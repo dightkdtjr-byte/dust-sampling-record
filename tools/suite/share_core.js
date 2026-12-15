@@ -22,7 +22,10 @@
     const p = await perm(h, false); return { st: p === 'granted' ? 'ok' : p === 'prompt' ? 'prompt' : 'bad', dir: h };
   }
   async function pick() {   // 단추 누를 때만 (브라우저 규칙)
-    const h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir()) || 'documents' });
+    let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir()) || 'documents' });
+    if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
+      for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
+    }
     if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐음 — ${HOME_PATH} 폴더를 골라 주세요`); e.name = 'WrongDir'; throw e; }
     await putDir(h); await readme(h); return h;
   }

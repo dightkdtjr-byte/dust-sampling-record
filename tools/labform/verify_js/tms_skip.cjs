@@ -14,9 +14,9 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300);
   let s = await st();
   chk(s.files.includes('시험기록부_먼지.xlsx') && s.files.includes('시험기록부_SOx, CO, NOx.xlsx') && s.permit['시험기록부_먼지.xlsx|2'] === '10(12)', 'TMS로 읽은 먼지·황산화물도 기록부가 뜸', s);
-  chk(/TMS/.test(s.ui) && /빼기/.test(s.ui), '② 배출구 아래 TMS 표시와 「빼기」', s.ui);
+  chk(/TMS/.test(s.ui) && /제외/.test(s.ui), '② 배출구 아래 TMS 표시와 「빼기」', s.ui);
   await p.click('[data-rd-skip="#1|0"]'); await p.waitForTimeout(300); s = await st();
-  chk(!s.files.includes('시험기록부_먼지.xlsx') && !s.permit['시험기록부_먼지.xlsx|2'] && s.files.includes('시험기록부_SOx, CO, NOx.xlsx') && /다시 넣기/.test(s.ui), '「빼기」 → 그 물질 기록부만 빠짐', s);
+  chk(!s.files.includes('시험기록부_먼지.xlsx') && !s.permit['시험기록부_먼지.xlsx|2'] && s.files.includes('시험기록부_SOx, CO, NOx.xlsx') && /다시 포함/.test(s.ui), '「빼기」 → 그 물질 기록부만 빠짐', s);
   const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('labform-permit-v1')).stacks[0].items[0].skip);
   chk(kept === true, '뺀 것은 브라우저에 남음');
   await p.click('[data-rd-skip="#1|0"]'); await p.waitForTimeout(300); s = await st();
