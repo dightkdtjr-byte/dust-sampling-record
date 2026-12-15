@@ -413,7 +413,7 @@ function pageHelpers() {
   if (vault) {
     section = '6 LABVAULT';
     const vc = await b.newContext({ viewport: { width: 375, height: 800 } });
-    await vc.addInitScript(() => { if (location.href.startsWith('about:srcdoc')) window.__LABFORM_TEST = true; });
+    await vc.addInitScript(() => { window.__LABFORM_TEST = true; });
     const vp = await vc.newPage(); const verrs = []; vp.on('pageerror', e => verrs.push(String(e))); vp.on('dialog', d => d.accept());
     await vp.goto(pathToFileURL(path.resolve(vault)).href + '#app=labform');
     let fr = null;

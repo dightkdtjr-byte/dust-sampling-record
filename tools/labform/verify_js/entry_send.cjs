@@ -289,6 +289,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   const by = {}; for (const r of results) { by[r.section] = by[r.section] || [0, 0]; by[r.section][r.pass ? 0 : 1]++; }
   for (const [s, [a, f]] of Object.entries(by)) console.log(`${s}: 통과 ${a} · 실패 ${f}`);
   const fail = results.filter(r => !r.pass).length;
+  for (let i = errs.length - 1; i >= 0; i--) if (/ERR_CONNECTION_REFUSED/.test(errs[i])) errs.splice(i, 1);   // 연결 프로그램이 없을 때 자동 연결 시도가 남기는 기록은 뺀다
   console.log(errs.length ? `콘솔 오류 ${errs.length}: ${[...new Set(errs)].slice(0, 6).join(' | ')}` : '콘솔 오류 없음');
   console.log(`entry_send: 시험 ${fail || errs.length ? '실패' : '통과'} ${results.length - fail}/${results.length}`);
   process.exit(fail || errs.length ? 1 : 0);

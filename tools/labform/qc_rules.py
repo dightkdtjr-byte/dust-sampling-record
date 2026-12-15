@@ -124,3 +124,74 @@ if __name__ == '__main__':
     for k, v in q.items():
         print(k[6:40], v['acc'], v['prec'], (v['crit'] or {}).get('prec_max'), (v['crit'] or {}).get('acc_lo'), (v['crit'] or {}).get('acc_hi'), (v['crit'] or {}).get('src'))
     print(len(q), '줄')
+
+
+# ── QA/QC 입력 칸 (실험자마다 다른 값): 「시험 기초자료」 표의 정확도·정밀도·방법바탕시료·방법검출한계·정량한계 값 칸
+QA_KINDS = (('acc', '정확도'), ('prec', '정밀도'), ('blank', '방법바탕시료'), ('mdl', '방법검출한계'), ('mdl', '검출한계'), ('loq', '정량한계'))
+
+
+def qa_table(golden, rows):
+    """{파일: [{sheet, item, unit, rows: [{label, c: {kind: 칸}, d: {kind: 양식 값}}], from: 값을 따라가는 시트}]}
+    수식 칸은 입력 칸이 아님. 정확도 칸이 다른 시트를 가리키는 수식이면(암모니아 전체) 그 시트 값을 따라 씀(from)."""
+    import openpyxl
+    out, seen = {}, set()
+    for r in rows:
+        f, sh = r['file'], r['sheet']
+        if (f, sh) in seen:
+            continue
+        seen.add((f, sh))
+        p = os.path.join(golden, f)
+        if not os.path.exists(p):
+            continue
+        wb = openpyxl.load_workbook(p, keep_vba=f.endswith('m'))
+        if sh not in wb.sheetnames:
+            continue
+        ws = wb[sh]
+        head = None
+        for rr in range(1, 41):
+            for c in range(1, 20):
+                v = ws.cell(rr, c).value
+                if isinstance(v, str) and re.sub(r'\s', '', v).startswith('정확도'):
+                    head = rr
+                    break
+            if head:
+                break
+        if not head:
+            continue
+        cols = {}
+        for c in range(1, 20):
+            v = ws.cell(head, c).value
+            if not isinstance(v, str):
+                continue
+            t = re.sub(r'\s', '', v)
+            for k, w in QA_KINDS:
+                if t.startswith(w) and k not in cols:
+                    um = re.search(r'\(([^)]*)\)', t)
+                    cols[k] = (c, um.group(1) if um else '')
+        num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+        ac = cols['acc'][0]
+        n, frm = 0, None
+        while n < 3 and num(ws.cell(head + 1 + n, ac).value):
+            n += 1
+        if n == 0:
+            v = ws.cell(head + 1, ac).value
+            m = isinstance(v, str) and re.match(r"=\s*'?([^'!]+)'?![A-Z]+\d+$", v)
+            if not m:
+                continue
+            n, frm = 1, m.group(1)
+        qrows = []
+        for i in range(n):
+            rr = head + 1 + i
+            c, d = {}, {}
+            for k, (col, _u) in cols.items():
+                x = ws.cell(rr, col)
+                if num(x.value) or x.value is None:
+                    c[k] = x.coordinate
+                    d[k] = x.value
+            lab = ws.cell(rr, 2).value
+            qrows.append(dict(label=str(lab).strip() if n > 1 and isinstance(lab, str) else '', c=c, d=d))
+        e = dict(sheet=sh, item=r['item'], units={k: u for k, (_c, u) in cols.items()}, rows=qrows)
+        if frm:
+            e['from'] = frm
+        out.setdefault(f, []).append(e)
+    return out
