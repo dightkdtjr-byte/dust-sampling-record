@@ -262,7 +262,7 @@
         <td class="s c-m">${E(when(it.mod))}</td><td class="s c-z">${it.kind === 'file' ? size(it.size) : ''}</td><td class="a">${rowAct(it, i)}</td></tr>`; }).join('');
     const tiles = S.view !== 'big' ? '' : items.map((it, i) => { const t = it.kind === 'file' ? tagOf(it.name) : null, a = rowAct(it, i), sub = it.kind === 'file' ? [when(it.mod), size(it.size)].filter(Boolean).join(' · ') : '';
       return `<div class="fs-tile"><button type="button" class="fs-name${it.kind === 'directory' ? ' dir' : ''}" data-fs-i="${i}">${it.kind === 'directory' ? IC_DIR : IC_FILE}<span>${E(it.name)}</span>${t ? `<em class="fs-tag" style="background:${t[1]}">${t[0]}</em>` : ''}${note(it)}${sub ? `<span class="fs-note">${E(sub)}</span>` : ''}</button>${a}</div>`; }).join('');
-    const empty = root ? '아직 사업장 폴더가 없습니다. 시험기록부에 사업장명을 넣고 값을 넣으면 자동으로 생깁니다.' : '비어 있음';
+    const empty = root ? '사업장 폴더 없음. 시험기록부에 사업장명을 넣고 값을 넣으면 자동으로 생깁니다.' : '비어 있음';
     el.innerHTML = `<div class="fs-head"><nav class="fs-crumbs" aria-label="폴더 위치">${crumbs}</nav>${acts.join('')}</div>
       ${drop ? `<div class="fs-drop">${drop}</div>` : ''}
       ${!items.length ? `<div class="fs-empty">${E(empty)}</div>` : S.view === 'big' ? `<div class="fs-tiles">${tiles}</div>` : `<table><thead><tr><th>이름</th><th class="c-m">바뀐 때</th><th class="c-z">크기</th><th></th></tr></thead><tbody>${rows}</tbody></table>`}

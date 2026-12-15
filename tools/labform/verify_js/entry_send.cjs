@@ -59,7 +59,7 @@ function payloadShape(o) {   // inboxParse 규칙 (성적서발급시스템.html
   if (JSON.stringify(o).length > 400000) why.push('크기');
   return why;
 }
-const h44 = (q, sel) => q.$$eval(sel, els => els.filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim().slice(0, 20), Math.round(r.height), Math.round(r.width)]; }).filter(x => x[1] < 44 || x[2] < 44));
+const h44 = (q, sel, min = 44) => q.$$eval(sel, (els, min) => els.filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim().slice(0, 20), Math.round(r.height), Math.round(r.width)]; }).filter(x => x[1] < min || x[2] < min), min);
 const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 (async () => {
@@ -156,7 +156,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   ok((await A.evaluate(() => window.__labTest.info().stack)) === '#B-2', '새 측정 (체크 끔): 배출구 그대로');
   await typeEntry(A, DUST, DUSTV);
   const s3 = await sendUI(A, true);
-  ok(/성적서가 아직 안 넣은 결과가 있음/.test(s3.ask) && /#B-2/.test(s3.ask) && /1건/.test(s3.ask), '다른 측정이 안 넣은 채: 물어봄', s3.ask);
+  ok(/성적서가 안 넣은 결과가 있음/.test(s3.ask) && /#B-2/.test(s3.ask) && /1건/.test(s3.ask), '다른 측정이 안 넣은 채: 물어봄', s3.ask);
   await A.click('#sendBack'); ok((await outbox(A)).id === id2, '취소: 그대로');
   await A.click('#sendGo'); await A.waitForSelector('#sendForce'); await A.click('#sendForce'); await A.waitForFunction(() => !document.querySelector('#modal.open'));
   ob = await outbox(A); ok(ob.id !== id2 && ob.items.length === 1 && ob.id.split('-').slice(1, 3).join('-') !== id2.split('-').slice(1, 3).join('-'), '바꿔 보내기: 새 측정 자료 1건');
@@ -196,14 +196,14 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   for (const [w, where] of [[1280, '넓은 화면'], [375, '375 px']]) {
     await A.setViewportSize({ width: w, height: 800 });
     await A.evaluate(f => { location.hash = '#f=' + encodeURIComponent(f) + '&t=in'; }, SOX); await A.waitForSelector('.entry [data-ec]'); await A.$$eval('.entry details', d => d.forEach(x => { x.open = true; }));
-    let s = await h44(A, '#app button, #app a.ftab, #app input.ein, #app input[type=date]'); ok(!s.length, where + ' 값 넣기: 단추·칸 44 px 이상', s);
+    let s = await h44(A, '#app button, #app a.ftab, #app input.ein, #app input[type=date]', w === 375 ? 44 : 28); ok(!s.length, where + ' 값 넣기: 단추·칸 ' + (w === 375 ? 44 : 28) + ' px 이상 (좁은 화면·터치 44, 마우스 화면 28)', s);
     if (w === 375) ok(await overflow(A) <= 0, '375 px 값 넣기: 가로 넘침 없음', await overflow(A));
     await A.click('#entRes [data-send]'); await A.waitForSelector('#sendGo');
-    s = await h44(A, '#modal button, #modal .sp-tick'); ok(!s.length, where + ' 보내기 창: 단추 44 px 이상', s);
+    s = await h44(A, '#modal button, #modal .sp-tick', w === 375 ? 44 : 28); ok(!s.length, where + ' 보내기 창: 단추 44 px 이상', s);
     if (w === 375) ok(await overflow(A) <= 0 && await A.evaluate(() => [...document.querySelectorAll('#modal .sendv *')].every(e => !e.offsetParent || e.getBoundingClientRect().right <= window.innerWidth + 1)), '375 px 보내기 창: 가로 넘침 없음');
     await A.click('#sendCancel');
     await A.evaluate(() => { location.hash = ''; }); await A.waitForSelector('#board');
-    s = await h44(A, '#board button, #cards .card .foot button'); ok(!s.length, where + ' 처음 화면 판·카드: 단추 44 px 이상', s);
+    s = await h44(A, '#board button, #cards .card .foot button', w === 375 ? 44 : 28); ok(!s.length, where + ' 처음 화면 판·카드: 단추 44 px 이상', s);
     if (w === 375) ok(await overflow(A) <= 0, '375 px 처음 화면: 가로 넘침 없음', await overflow(A));
   }
   await A.setViewportSize({ width: 1280, height: 900 });

@@ -209,7 +209,24 @@ const PLAIN = '.top{display:none !important} #app > .pagehead.skyhead:first-chil
   + ' .panel,.rcol,.card{box-shadow:none !important;border-color:rgba(55,53,47,.12) !important} .btn{border-radius:5px !important;box-shadow:none !important}'
   + ' main#app{max-width:1180px !important;padding:24px 32px 80px !important} .btn.tall{min-height:32px !important;padding:4px 12px !important} .btn{font-weight:500 !important}'
   + ' @media (max-width:760px){main#app{padding:16px 14px 64px !important} .btn.tall{min-height:40px !important}}'
-  + ' :root,html[data-sky]{--ink-out:#37352f !important;--muted-out:#787774 !important;--halo-out:none !important;--plate-out:none !important;--sky1:#fff !important;--sky2:#fff !important;--sky3:#fff !important;--skyimg:none !important;--bg:#fff !important}';
+  + ' :root,html[data-sky]{--ink-out:#37352f !important;--muted-out:#787774 !important;--halo-out:none !important;--plate-out:none !important;--sky1:#fff !important;--sky2:#fff !important;--sky3:#fff !important;--skyimg:none !important;--bg:#fff !important}'
+  // 껍데기 안: 측정 화면은 상자 없이 한 장의 문서처럼, 기록부 통계 상자는 감춤 (내려받기는 위 메뉴에 있음)
+  + ' #home.hero{display:none !important} .panel.round{border:0 !important;padding:0 0 22px !important;margin-bottom:22px !important;border-bottom:1px solid rgba(55,53,47,.1) !important;border-radius:0 !important;background:none !important}'
+  + ' .round .rd-h h2{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em} .panel.info{margin-top:0 !important}';
+const PLAIN_REPORT = ':root{--accent:#2383e2 !important;--accent-soft:#e9f3fc !important;--fg:#37352f !important;--ink:#37352f !important;--muted:#787774 !important;--line:rgba(55,53,47,.12) !important;--line-strong:rgba(55,53,47,.22) !important;--ring:0 0 0 3px rgba(35,131,226,.18) !important;--r-sm:6px !important;--r-md:8px !important;--r-lg:8px !important;--ctl-h:32px !important;'
+  + '--font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif !important}'
+  + ' body::before{display:none !important} .topbar{position:static !important;background:#fff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border-bottom:1px solid rgba(55,53,47,.1) !important;padding-block:4px !important;gap:8px !important}'
+  + ' .topbar .brand{display:none !important} nav a{font-weight:500 !important;padding:5px 10px !important;border-radius:5px !important;color:#787774 !important;opacity:1 !important} nav a:hover{background:rgba(55,53,47,.06) !important}'
+  + ' nav a.on{background:rgba(55,53,47,.08) !important;color:#37352f !important;font-weight:600 !important}'
+  + ' main{max-width:1180px !important;padding:24px 32px 80px !important} h1,.hero-title{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em !important}'
+  + ' button{box-shadow:none !important;font-weight:500 !important;border-color:rgba(55,53,47,.2) !important} button:hover:not(:disabled){background:rgba(55,53,47,.06) !important}'
+  + ' button.primary{background:#2383e2 !important;border-color:#2383e2 !important;color:#fff !important} button.primary:hover:not(:disabled){background:#1b6fc4 !important;border-color:#1b6fc4 !important}'
+  + ' .panel{box-shadow:none !important;border-color:rgba(55,53,47,.1) !important;border-radius:8px !important}'
+  + ' .drop{background:#fff !important;background-image:none !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border:1px dashed rgba(55,53,47,.25) !important;border-radius:8px !important;padding:22px 20px !important;min-height:0 !important}'
+  + ' .drop:hover,.drop.over{background:#f7f7f5 !important;border-color:#2383e2 !important} .drop .droptitle,.homedrop .droptitle{font-size:16px !important;font-weight:600 !important} .drop svg{width:28px !important;height:28px !important;color:#787774 !important;stroke:#787774}'
+  + ' .chipbtn{font-weight:500 !important;border-color:rgba(55,53,47,.2) !important} .chipbtn.on{background:#e9f3fc !important;border-color:rgba(35,131,226,.4) !important;color:#1766b5 !important;font-weight:600 !important}'
+  + ' table.list th{font-weight:500 !important;color:#9b9a97 !important;background:none !important} .empty{border:0 !important;color:#9b9a97 !important}'
+  + ' @media (max-width:760px){main{padding:16px 14px 64px !important}}';
 const frames = {};
 function frameOf(id) {
   if (frames[id]) return frames[id];
@@ -221,7 +238,7 @@ function frameOf(id) {
   f.addEventListener('load', () => {
     $('#loading').classList.remove('on');
     try { f.contentWindow.addEventListener('click', e => { dlClose(); if (VS.st === 'prompt' && e.isTrusted) vaultFix(); }, true); } catch (e) {}   // 틀 안 첫 누름에도 서버 허락
-    try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN; f.contentDocument.head.appendChild(s); } catch (e) {}
+    try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN + (id === 'report' ? PLAIN_REPORT : ''); f.contentDocument.head.appendChild(s); } catch (e) {}
   });
   f.srcdoc = new TextDecoder('utf-8').decode(bytes);
   $('.main').appendChild(f); frames[id] = f;
@@ -477,7 +494,7 @@ function homeHtml() {
   const cur = R ? `<div class="h2"><h2>진행 중인 측정</h2></div>
     <table class="tbl"><thead><tr><th>배출구</th><th>시험기록부</th><th>결과</th><th>성적서</th><th></th></tr></thead><tbody>${R.stacks.map(c => {
       const sent = R.sent && R.sent[c], inR = sent && Array.isArray(p.done) && p.done.includes(sent.id), j = R.jobs && R.jobs[c], nf = ((j && j.info && j.info.files) || []).length;
-      return `<tr class="rowlink${c === R.cur ? ' cur' : ''}" data-go="labform" data-at="3"><td><span class="name">${I.page}${esc(c)}</span></td><td class="sub">${nf ? nf + '종' : '—'}</td><td>${sent ? '<span class="tag ok">보냄</span>' : '<span class="tag">아직</span>'}</td><td>${inR ? '<span class="tag ok">자동 완성</span>' : '<span class="tag">아직</span>'}</td><td class="act"><span class="sub">${c === R.cur ? '지금' : ''}</span></td></tr>`; }).join('') || '<tr><td colspan="5" class="sub">배출구를 고르세요</td></tr>'}</tbody></table>
+      return `<tr class="rowlink${c === R.cur ? ' cur' : ''}" data-go="labform" data-at="3"><td><span class="name">${I.page}${esc(c)}</span></td><td class="sub">${nf ? nf + '종' : '—'}</td><td>${sent ? '<span class="tag ok">보냄</span>' : '<span class="sub">—</span>'}</td><td>${inR ? '<span class="tag ok">자동 완성</span>' : '<span class="sub">—</span>'}</td><td class="act"><span class="sub">${c === R.cur ? '지금' : ''}</span></td></tr>`; }).join('') || '<tr><td colspan="5" class="sub">배출구를 고르세요</td></tr>'}</tbody></table>
     <div class="props" style="margin-top:14px">${prop(I.folder, '사업장', esc(R.site || '—'))}${prop(I.cal, '측정일', esc(rdDate(R)))}${prop(I.page, '허가증', esc(R.permit || '—'))}</div>
     <button class="btn fill" type="button" data-go="labform" data-at="3">계속하기</button>` : '';
   const ap = AUTO.permits.length ? `<div class="h2"><h2>새로 들어온 파일</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">폴더에 넣으면 여기 저절로 뜸</span></div>

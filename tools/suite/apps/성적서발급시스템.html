@@ -551,7 +551,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div id="reportStats" class="row" style="margin-bottom:10px"></div>
   <div class="panel tablewrap"><table class="list" id="reportTable"><thead><tr>
     <th>발급번호</th><th>굴뚝(배출구)</th><th>의뢰기관</th><th>시료채취일</th><th>항목 수</th><th>발급기한</th><th>발급</th><th>수정일</th><th>삭제</th></tr></thead><tbody></tbody></table>
-    <div id="reportEmpty" class="empty" hidden>아직 성적서가 없습니다.</div>
+    <div id="reportEmpty" class="empty" hidden>성적서 없음</div>
   </div>
 </section>
 
@@ -3869,10 +3869,10 @@ function renderHome(){
   const due=withD.sort((a,b)=>a.d.localeCompare(b.d)).slice(0,6);
   $('#homeDue').innerHTML = due.length ? due.map(x=>row(x.r, `<span class="mono">${esc(ymd(x.d))}</span> <span class="badge ${x.left<0?'bad':x.left<=2?'warn':'good'}">${x.left<0?(-x.left)+'일 지남':x.left===0?'오늘':'D-'+x.left}</span>`)).join('') : '<div class="hempty">발급기한이 잡힌 진행 중 성적서가 없습니다.</div>';
   const recent=all.slice(0,6);
-  $('#homeRecent').innerHTML = recent.length ? recent.map(r=>row(r, r.issued?`<span class="badge good">발급완료</span>`:`<span class="muted mono">${esc(localDay(r.updatedAt))}</span>`)).join('') : '<div class="hempty">아직 성적서가 없습니다. 위 칸에 검토 결과서를 놓아 첫 성적서를 만들어 보세요.</div>';
+  $('#homeRecent').innerHTML = recent.length ? recent.map(r=>row(r, r.issued?`<span class="badge good">발급완료</span>`:`<span class="muted mono">${esc(localDay(r.updatedAt))}</span>`)).join('') : '<div class="hempty">성적서 없음 위 칸에 검토 결과서를 놓아 첫 성적서를 만들어 보세요.</div>';
   $$('#v-home .hrow').forEach(el=>el.addEventListener('click',()=>openReport(el.dataset.id)));
   let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){}
-  $('#homeBackup').textContent = t ? `마지막 백업 ${localDay(t)}` : '아직 백업한 적이 없습니다';
+  $('#homeBackup').textContent = t ? `마지막 백업 ${localDay(t)}` : '백업한 적 없음';
 }
 function renderReports(){
   const q = ($('#q').value||'').trim().toLowerCase();
@@ -3880,7 +3880,7 @@ function renderReports(){
   const tb = $('#reportTable tbody'); tb.innerHTML = rows.map(r=>{
     const dates = (r.pages||[]).map(p=>ymd(p.sampleDate)).filter(Boolean).join(', ');
     return `<tr class="click" data-id="${esc(r.id)}"><td><b>${esc(r.issueNo||'(번호 미정)')}</b></td><td>${esc(r.stackName||'')}</td><td>${esc(r.client||'')}</td><td class="mono">${esc(dates)}</td><td class="num">${(r.items||[]).length}</td><td>${deadlineBadge(r)}</td><td>${r.issued?`<button class="small issued" data-issue="${esc(r.id)}" title="누르면 발급완료를 취소합니다">발급완료 ${esc(ymd(r.issuedAt))}</button>`:`<button class="small" data-issue="${esc(r.id)}" title="발급완료로 표시">발급완료 처리</button>`}</td><td class="muted mono">${esc(localDay(r.updatedAt))}</td><td><button class="small danger" data-delrep="${esc(r.id)}" title="성적서 삭제">✕</button></td></tr>`; }).join('');
-  $('#reportEmpty').hidden = rows.length>0 || Object.keys(state.reports).length>0 && !!q; $('#reportEmpty').textContent='아직 성적서가 없습니다.';
+  $('#reportEmpty').hidden = rows.length>0 || Object.keys(state.reports).length>0 && !!q; $('#reportEmpty').textContent='성적서 없음';
   if(q && !rows.length){ $('#reportEmpty').hidden=false; $('#reportEmpty').textContent='검색 결과가 없습니다.'; }
   $$('#reportTable tbody tr').forEach(tr=>tr.addEventListener('click',(e)=>{ if(e.target.closest('[data-delrep],[data-issue]')) return; openReport(tr.dataset.id); }));
   $$('#reportTable [data-issue]').forEach(b=>b.addEventListener('click',async(e)=>{ e.stopPropagation(); const r=state.reports[b.dataset.issue]; if(r) await toggleIssued(r); }));
@@ -5231,7 +5231,7 @@ $('#btnBackup').addEventListener('click',async()=>{
     renderBackupInfo();
   }catch(e){ toast('저장 실패: '+(e&&e.message||e)); }
 });
-function renderBackupInfo(){ let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){} const el=$('#backupInfo'); if(el) el.textContent = t ? `마지막 백업: ${localTime(t)}` : '아직 백업한 적이 없습니다.'; }
+function renderBackupInfo(){ let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){} const el=$('#backupInfo'); if(el) el.textContent = t ? `마지막 백업: ${localTime(t)}` : '백업한 적 없음.'; }
 async function exportRaw(onlyVisible){
   const q = onlyVisible ? ($('#q').value||'').trim().toLowerCase() : '';
   const list = reportList().filter(r=>!q || [r.issueNo,r.stackName,r.client,r.memo].join(' ').toLowerCase().includes(q));

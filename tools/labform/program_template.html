@@ -368,6 +368,54 @@
     .field textarea { display:none !important; } .ta-print { display:block; white-space:pre-wrap; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; line-height:1.45; }
     .rules .linkbtn { color:inherit; font-weight:600; text-decoration:none; } .rules .linkbtn::before { content:"("; } .rules .linkbtn::after { content:")"; } .ev-sfx { display:none; }   /* 판정 기준: 조항 번호만 */
     .pagehead h1, .pagehead .sub { text-shadow:none; } .pagehead h1 { color:var(--ink); } .pagehead .sub { color:var(--ink-2); } .skyhead::before { display:none; } }   /* 인쇄: 하늘이 없으니 하늘색 글자 대신 먹색 */
+  @media screen {
+  /* ── 조용한 종이 톤 (v2.9.0): 색은 한 가지만 강조, 상자·그림자·굵기 줄임 ── */
+  :root { --ink:#37352f; --ink-2:#55534e; --soft:#787774; --faint:#9b9a97; --line:rgba(55,53,47,.1); --line-2:rgba(55,53,47,.2); --paper-2:#f7f7f5; --shadow:none; --hl:#fffbe6;
+    --acc:#2383e2; --acc-2:#1b6fc4; --acc-bg:#e9f3fc; --acc-ink:#1766b5; --ink-out:#37352f; --muted-out:#787774;
+    --font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif; }
+  body { line-height:1.5; }
+  h1, h2, h3, .pagehead h1, .board-h h2, .eblk h2, .eblk summary { font-weight:650; letter-spacing:-.01em; }
+  .stroke { display:none; }
+  .btn { padding:5px 12px; min-height:32px; border-color:var(--line-2); font-weight:500; font-size:13.5px; background:#fff; transition:background .12s; }
+  .btn:hover { background:rgba(55,53,47,.06); border-color:var(--line-2); }
+  .btn.fill { background:var(--acc); border-color:var(--acc); color:#fff; } .btn.fill:hover { background:var(--acc-2); border-color:var(--acc-2); }
+  .btn.lg { padding:8px 16px; font-size:14px; } .btn.sm { min-height:28px; padding:3px 10px; }
+  .btn:focus-visible, .card:focus-visible, .linkbtn:focus-visible, .stat:focus-visible, .seg button:focus-visible, .rd-chip:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  /* 줄마다 되풀이되는 버튼은 옅게: 화면에서 파란 채움은 '지금 할 일' 하나만 */
+  .btab .btn, .card .btn, .sptab .btn { border-color:transparent; background:rgba(55,53,47,.06); } .btab .btn:hover, .card .btn:hover, .sptab .btn:hover { background:rgba(55,53,47,.12); }
+  .btab .btn.fill, .card .btn.fill, .rd-stack:not(.cur) .btn.fill { background:var(--acc-bg); color:var(--acc-ink); border-color:transparent; } .btab .btn.fill:hover, .card .btn.fill:hover { background:#d6e8fa; }
+  .panel, .card { background:#fff; box-shadow:none; border-color:var(--line); border-radius:8px; }
+  .card { transition:background .12s; } .card:hover { background:#fbfbfa; transform:none; box-shadow:none; }
+  .seg button[aria-pressed="true"] { background:rgba(55,53,47,.1); color:var(--ink); } .seg button { font-weight:500; }
+  .search:focus, .field input:focus, .field textarea:focus, .try input:focus, .ein:focus, .ef-date input:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 3px rgba(35,131,226,.18); }
+  .field input, .field textarea, .try input, .ein, .ef-date input, .spv .sp-pick select, .info .from select { border-radius:6px; border-color:var(--line-2); }
+  .ein, .ef-date input { min-height:38px; font-size:14.5px; } .field label, .ef > label, .etab th { font-weight:500; color:var(--soft); }
+  .pill, .chip, .ebadge { font-weight:500; border-radius:4px; }
+  .stat { background:#fff; border-color:var(--line); padding:10px 12px; } .stat .n { font-size:20px; font-weight:650; } .stat .t { font-weight:500; }
+  .btab th, .sptab th, .cmp th { font-weight:500; color:var(--faint); } .btab tbody tr:hover td { background:#fbfbfa; }
+  .btab th, .btab td { padding:7px 8px; }
+  /* 측정 단계 */
+  .rd-steps { gap:18px; margin-top:16px; } .rd-steps > li { gap:10px; } .rd-steps > li > div > b:first-child { font-weight:650; }
+  .rd-n { width:22px; height:22px; border-radius:4px; border:0; font-size:12px; font-weight:600; background:rgba(55,53,47,.07); color:var(--soft); margin-top:1px; }
+  .rd-steps > li.done .rd-n { background:var(--ok-bg); color:var(--ok); } .rd-steps > li.now .rd-n { background:var(--acc); color:#fff; }
+  .rd-chip { min-height:36px; padding:4px 12px; border-radius:6px; border-color:var(--line-2); font-weight:500; transition:background .12s; } .rd-chip:hover { background:rgba(55,53,47,.05); }
+  .rd-chip.on { background:var(--acc-bg); color:var(--acc-ink); border-color:rgba(35,131,226,.4); } .rd-chip.on small { color:var(--acc-ink); opacity:.75; }
+  .rd-drop { border:1px dashed var(--line-2); border-radius:6px; padding:12px 14px; transition:background .12s; } .rd-drop:hover, .rd-drop.over { background:var(--paper-2); border-color:var(--acc); }
+  .rd-stack { padding:12px 14px 6px; margin:8px 0; } .rd-stack.cur { border-color:rgba(35,131,226,.5); box-shadow:none; background:#fbfdff; }
+  .rd-stack .btab tr:last-child td { border-bottom:0; } .rd-sh b { font-size:15px; font-weight:650; }
+  .rd-tm { border-color:var(--line-2); }
+  /* 값 넣기: 빈 칸을 전부 노랗게 두르지 않고, 넣을 칸만 옅은 바탕 */
+  .eblk { padding:18px 20px; } .eblk h2, .eblk summary { font-size:15px; }
+  .e-need .ein { border-color:var(--line-2); background:#fffdf3; } .e-need .emsg { color:var(--faint); font-size:11.5px; }
+  .e-amber .ein { border-color:#e0b252; } .e-red .ein { border-color:#e0786f; }
+  .rcard { border-left-width:3px; border-radius:6px; } .ftab { min-height:34px; font-weight:500; padding:0 14px; }
+  .ent-job { background:none; padding:0; color:var(--soft); }
+  .rd-drop i { font-style:normal; color:var(--faint); margin-left:6px; } .rd-drop b { font-weight:600; color:var(--ink); }
+  /* 손가락으로 누르는 화면(태블릿·폰)과 좁은 화면은 44px, 마우스 화면만 촘촘하게 */
+  @media (max-width:760px), (pointer:coarse) { .ein, .ef-date input, .rd-chip, .btn, .btn.sm, .btn.tall, .ftab { min-height:44px; } .btn, .btn.sm { min-width:44px; } }
+  .ftab[aria-current="page"] { background:var(--acc-bg); color:var(--acc-ink); border-color:rgba(35,131,226,.4); }
+  #toast { background:#37352f; border-radius:8px; box-shadow:0 8px 24px -8px rgba(15,15,15,.4); }
+  }
 </style>
 </head>
 <body>
@@ -2447,7 +2495,7 @@ function rawHtml(f) {
     const SHOW = 40, cols = Math.min(Math.max(0, ...(grid || []).map(r => r.length)), R.max[1]), c0 = colNo(R.anchor), r0 = Number(R.anchor.match(/\d+$/)[0]);
     const tbl = grid && grid.length ? `<div class="rawtab-w"><table class="rawtab"><thead><tr><th></th>${Array.from({ length: cols }, (_, j) => `<th>${colName(c0 + j)}</th>`).join('')}</tr></thead><tbody>${grid.slice(0, SHOW).map((row, i) => `<tr><th>${r0 + i}</th>${Array.from({ length: cols }, (_, j) => `<td>${esc(typeof row[j] === 'number' ? fmtV(row[j]) : String(row[j] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${grid.length > SHOW ? `<p class="hint">… ${grid.length - SHOW}줄 더</p>` : ''}` : '';
     const st = m ? (d ? `<span class="pill ok">넣음</span> ${esc(m.name)} · ${m.n}줄 × ${m.m}열 · ${esc(shWhen(m.at))}${m.over ? ' <span class="pill warn">붙이는 칸보다 커서 잘림</span>' : ''}` : '<span class="pill warn">불러오는 중</span>')
-      : '<span class="pill warn">아직 안 넣음</span> 아래는 양식에 있던 예시 자료 (이대로 계산됨)';
+      : '<span class="pill warn">안 넣음</span> 아래는 양식에 있던 예시 자료 (이대로 계산됨)';
     return `<div class="rawbox" data-raw-slot="${esc(R.slot)}">
       <div class="rawbox-h"><b>${chem(sheetLabel(R.lab))}</b><span class="hint">${R.mode === 'sheet' ? `「${esc(R.sheet)}」 시트에 통째로` : `「${esc(R.sheet)}」 시트 ${rawRange(R)}`}</span></div>
       <p class="rawst">${st}</p>
@@ -2596,7 +2644,7 @@ function rdRows(code) {
     const rs = E.raw || [], rm = w.raw || {}, rn = rs.filter(R => rm[R.slot]).length;
     const res = isLive(f) ? E.results.map(x => { const R = rowOf(f, x.row), r = c && c.rows.find(y => y.row === x.row); return `<span class="bres st-${r ? r.st : 'busy'}">${E.results.length > 1 && R ? `<i>${chem(itemLabel(R, cur(R)))}</i> ` : ''}${esc(r ? resText(r) : '—')}</span>`; }).join('') : '<span class="hint">값 넣기 전</span>';
     const h = c ? c.h : null, sent = w.sent ? (h && w.sent.hash !== h ? '<span class="pill warn">보낸 뒤 바뀜</span>' : inboxDone().includes(w.sent.id) ? '<span class="pill ok">성적서 ✓</span>' : '<span class="pill info">보냄</span>') : '';
-    return `<tr><td data-l="기록부"><b>${chem(title(f))}</b></td><td data-l="채취">${b ? `${a}/${b}` : '—'}</td><td data-l="분석">${d2 ? `${c2}/${d2}` : '—'}</td><td data-l="로우데이터">${rs.length ? (rn ? `<span class="pill ok">${rn}/${rs.length}</span>` : '<span class="pill warn">아직</span>') : '—'}</td><td data-l="결과">${res}</td><td data-l="성적서">${sent}</td><td><button class="btn tall${code === RD.cur ? ' fill' : ''}" data-rd-entry="${esc(code)}" data-f="${esc(f)}">값 넣기</button></td></tr>`;
+    return `<tr><td data-l="기록부"><b>${chem(title(f))}</b></td><td data-l="채취">${b ? `${a}/${b}` : '—'}</td><td data-l="분석">${d2 ? `${c2}/${d2}` : '—'}</td><td data-l="로우데이터">${rs.length ? (rn ? `<span class="pill ok">${rn}/${rs.length}</span>` : `<span class="pill grey">0/${rs.length}</span>`) : '—'}</td><td data-l="결과">${res}</td><td data-l="성적서">${sent}</td><td><button class="btn tall${code === RD.cur ? ' fill' : ''}" data-rd-entry="${esc(code)}" data-f="${esc(f)}">값 넣기</button></td></tr>`;
   }).join(''));
 }
 function rdSentTag(code) {
@@ -2626,7 +2674,7 @@ function roundHtml() {
       <li class="done"><span class="rd-n">1</span><div><b>허가증</b> <span class="hint">${esc((P && P.fileName) || (RD && RD.permit) || '')} · 배출구 ${P ? P.stacks.length : 0}개</span> <label class="linkbtn tall">다시 스캔<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>${reading ? ` <span class="hint" id="rdMsg">${esc(pm.msg)}</span>` : ''}</div></li>
       <li class="${n ? 'done' : 'now'}"><span class="rd-n">2</span><div><b>이번에 나간 배출구</b><div class="rd-chips">${chips}</div>${rdTmsHtml()}</div></li>
       ${n ? `<li class="now"><span class="rd-n">3</span><div><b>채취기록부 · 로우데이터</b>
-        <label class="rd-drop" id="rdSpDrop"><span>스택파일럿 엑셀</span><input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden></label></div></li>
+        <label class="rd-drop" id="rdSpDrop"><span><b>스택파일럿 엑셀</b> <i>여기에 끌어 놓거나 눌러서 고르기</i></span><input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden></label></div></li>
       <li class="now"><span class="rd-n">4</span><div><b>배출구별 시험기록부</b>${blocks}</div></li>
       <li class="${rdSentAll() ? 'done' : ''}"><span class="rd-n">5</span><div><b>성적서 자동 완성</b>
         <div class="rd-sent">${RD.stacks.map(c => rdSentTag(c)).join('')}</div> <button class="btn sm tall" id="rdSend">지금 보내기</button></div></li>` : ''}
@@ -2801,7 +2849,7 @@ function renderSend() {
   const tr = S.rows.map(r => `<tr class="${r.ok ? '' : 'off'}"><td data-l=""><label class="sp-tick">${r.ok ? `<input type="checkbox" data-send-tick="${esc(r.k)}" ${S.tick[r.k] !== false ? 'checked' : ''} aria-label="${esc(r.label)}">` : ''}</label></td>
     <td data-l="물질"><b>${chem(r.label)}</b></td><td data-l="결과">${esc(r.text) || '—'}${r.ok ? '' : `<div class="sp-sub bad">${esc(r.why)}</div>`}</td><td data-l="보낼 값">${esc(r.value) || '—'}</td><td data-l="단위">${chem(unitShow(r.unit))}</td>
     <td data-l="허가배출기준">${r.limit ? esc(r.limit) : r.ptxt ? `<span class="hint">양식 값 ${esc(r.ptxt)}</span>` : '—'}</td><td data-l="산소">${r.o2 ? `${esc(r.o2.std)} / ${esc(r.o2.meas || '—')}` : '—'}</td><td data-l="기록부">${chem(title(r.f))}</td></tr>`).join('');
-  const ask = S.ask ? `<div class="sp-ban bad"><b>성적서가 아직 안 넣은 결과가 있음 (${esc([S.ask.site, S.ask.stack].filter(Boolean).join(' · '))} · ${S.ask.n}건)</b> 바꿔 보낼까요? <button class="btn tall" id="sendForce">바꿔 보내기</button><button class="btn tall" id="sendBack">취소</button></div>` : '';
+  const ask = S.ask ? `<div class="sp-ban bad"><b>성적서가 안 넣은 결과가 있음 (${esc([S.ask.site, S.ask.stack].filter(Boolean).join(' · '))} · ${S.ask.n}건)</b> 바꿔 보낼까요? <button class="btn tall" id="sendForce">바꿔 보내기</button><button class="btn tall" id="sendBack">취소</button></div>` : '';
   $('#modalBody').innerHTML = `<div class="sendv spv"><p class="hint" style="margin:0 0 10px">${head}</p>${ask}
     <div class="sp-wrap"><table class="sptab"><thead><tr><th></th><th>물질</th><th>결과</th><th>보낼 값</th><th>단위</th><th>허가배출기준</th><th>산소 (표준/실측)</th><th>기록부</th></tr></thead><tbody>${tr || '<tr><td colspan="8">보낼 결과 없음</td></tr>'}</tbody></table></div>
     <div class="sp-acts"><button class="btn fill tall" id="sendGo" ${on.length && !S.ask ? '' : 'disabled'}>보내기 (${on.length}건)</button><button class="btn tall" id="sendCancel">취소</button><span class="hint">성적서 화면 위 「시험기록부 결과」에서 「넣기」</span></div></div>`;
@@ -3174,7 +3222,7 @@ async function shOpenList() {
     ${js.length ? `<div class="wrap"><table class="btab"><thead><tr><th>사업장</th><th>채취일</th><th>배출구</th><th>기록부</th><th>저장</th><th></th></tr></thead><tbody>${js.map((j, i) => { const H = j.meta.head || {}, lk = LVShare.lockedBy(j.lock);
       return `<tr${j.path.join('/') === cur ? ' class="me"' : ''}><td data-l="사업장">${esc(H.site || j.site)}</td><td data-l="채취일">${esc(j.round || H.date || '')}</td><td data-l="배출구">${esc(H.stack || '')}</td><td data-l="기록부">${(H.files || []).length}종</td>
         <td data-l="저장">${esc(j.meta.who || '')} · ${esc(shWhen(j.meta.saved))}${lk ? `<br><span class="pill warn">${esc(lk.who)} 편집 중 · ${esc(shAgo(lk.at))}</span>` : ''}</td><td><button class="btn sm fill" data-shopen="${i}">이어서 하기</button></td></tr>`; }).join('')}</tbody></table></div>`
-      : '<p>아직 저장된 측정이 없음. 사업장명을 넣고 값을 넣으면 자동으로 저장됩니다.</p>'}</div>`;
+      : '<p>저장된 측정 없음. 사업장명을 넣고 값을 넣으면 자동으로 저장됩니다.</p>'}</div>`;
 }
 async function shOpenRound(h, j, d) {   // LABVAULT 서버 회차\시험기록부\배출구들 → RD (배출구마다 측정.json) → 고른 배출구로
   const P = LVShare.P, rp = j.path.slice(0, 2), R = await LVShare.readJSON(h, [...rp, P], '회차.json');
