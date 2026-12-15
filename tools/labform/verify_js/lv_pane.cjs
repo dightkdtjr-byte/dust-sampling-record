@@ -60,7 +60,8 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(800);
   const hm = await p.evaluate(() => ({ rep: document.body.classList.contains('rep'), app: document.body.classList.contains('app'), bar: getComputedStyle(document.querySelector('#repBar')).display, fr: [...document.querySelectorAll('iframe.frame')].filter(f => f.classList.contains('on') && getComputedStyle(f).display !== 'none').length }));
   ok(!sky0 && st.app && !hm.rep && !hm.app && hm.bar === 'none' && hm.fr === 0, '홈으로 가면 성적서 창이 없어짐 · 배경은 홈에만', hm);
-  ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
+  const real = errs.filter(e => !/ERR_CONNECTION_REFUSED/.test(e));   // 연결 프로그램이 없을 때 자동 연결 시도가 남기는 기록은 뺀다
+  ok(!real.length, '화면 오류 없음', real.slice(0, 3));
   console.log(`lv_pane: 시험 통과 ${pass}/${pass + fail}`);
   await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(String(e).slice(0, 800)); process.exit(1); });

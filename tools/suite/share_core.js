@@ -6,7 +6,18 @@
   const db = () => new Promise((ok, no) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   // ── 실행 파일(LABVAULT 실행.bat)로 열었을 때: 이 PC의 작은 도우미(localhost)가 K:\협업 문서함\LABVAULT 를 대신 읽고 씀 → 폴더를 고를 필요가 없음
   //    브라우저 폴더 연결(FileSystemDirectoryHandle)과 같은 모양의 물건을 만들어, 나머지 코드는 그대로 씀
-  const NET = (() => { try { const T = window.top || window; let k = new URLSearchParams(T.location.search).get('k'); if (k && /^https?:$/.test(T.location.protocol)) { sessionStorage.setItem('lv-net-key', k); try { T.history.replaceState(null, '', T.location.pathname + T.location.hash); } catch (e) {} } k = sessionStorage.getItem('lv-net-key'); return k && /^https?:$/.test(T.location.protocol) ? { key: k, base: T.location.origin + '/__lv/' } : null; } catch (e) { return null; } })();
+  //    두 가지 길: ① 「LABVAULT 실행.bat」으로 열면 주소에 열쇠가 붙어 옴 ② LABVAULT.html 을 그냥 열었으면 「서버 연결」을 누를 때 이 PC의 도우미를 찾아 짝을 맺고(윈도 확인 창 한 번) 열쇠를 기억
+  const NETK = 'lv-net-v1', NET_PORTS = [47810, 47811, 47812, 47813, 47814];
+  let NET = (() => { try { const T = window.top || window, web = /^https?:$/.test(T.location.protocol); let k = web ? new URLSearchParams(T.location.search).get('k') : null; if (k) { sessionStorage.setItem('lv-net-key', k); try { T.history.replaceState(null, '', T.location.pathname + T.location.hash); } catch (e) {} } k = web ? sessionStorage.getItem('lv-net-key') : null; if (k) return { key: k, base: T.location.origin + '/__lv/' };
+    const j = JSON.parse(localStorage.getItem(NETK) || 'null'); return j && j.key && /^http:\/\/localhost:\d+\/__lv\/$/.test(j.base || '') ? { key: j.key, base: j.base } : null; } catch (e) { return null; } })();
+  async function auto() { if (window.__lvTestDir || (await netDir())) return false; try { return !!(await pairNet()); } catch (e) { return false; } }   // 켜질 때: 도우미가 있으면 누르지 않아도 연결 (처음 한 번만 윈도 확인 창)
+  async function pairNet() {   // 단추를 누른 뒤에만. 도우미가 없으면 null
+    const hit = async port => { const c = new AbortController(), t = setTimeout(() => c.abort(), 900); try { const r = await fetch(`http://localhost:${port}/__lv/hello`, { signal: c.signal, cache: 'no-store' }); const j = r.ok ? await r.json() : null; return j && j.app === 'LABVAULT' ? port : 0; } catch (e) { return 0; } finally { clearTimeout(t); } };
+    const port = (await Promise.all(NET_PORTS.map(hit))).find(Boolean); if (!port) return null;
+    const r = await fetch(`http://localhost:${port}/__lv/pair`, { method: 'POST', cache: 'no-store' }).catch(() => null); const j = r && r.ok ? await r.json().catch(() => null) : null; if (!j || !j.key) { const e = new Error('연결을 허락하지 않았습니다'); e.name = 'PairDenied'; throw e; }
+    NET = { key: j.key, base: `http://localhost:${port}/__lv/` }; netOk = null; netRoot = null; try { localStorage.setItem(NETK, JSON.stringify(NET)); } catch (e) {}
+    return netDir();
+  }
   const nerr = (name, msg) => { const e = new Error(msg || name); e.name = name; return e; };
   async function ncall(op, path, opt) { const r = await fetch(NET.base + op + '?p=' + encodeURIComponent(path.join('/')) + ((opt && opt.q) || ''), { method: (opt && opt.method) || 'GET', body: opt && opt.body, headers: { 'X-LV-Key': NET.key }, cache: 'no-store' }); if (r.status === 404) throw nerr('NotFoundError'); if (!r.ok) throw nerr('NotAllowedError', '도우미 응답 ' + r.status); return r; }
   class NetFile { constructor(path) { this.kind = 'file'; this.path = path; this.name = path[path.length - 1]; }
@@ -28,7 +39,7 @@
   async function netDir() { if (!NET) return null; if (netOk === null) netOk = ncall('ping', []).then(r => r.ok, () => false); if (!(await netOk)) return null; return netRoot || (netRoot = new NetDir([], HOME_NAME)); }
   async function getDir() { const n = await netDir(); if (n) return n; try { const d = await db(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
   async function putDir(h) { try { const d = await db(); await new Promise(ok => { const tx = d.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = ok; tx.onerror = ok; }); } catch (e) {} }
-  const supported = () => !!NET || !!(window.indexedDB && (window.showDirectoryPicker || window.__lvTestDir));
+  const supported = () => !!NET || location.protocol === 'file:' || !!(window.indexedDB && (window.showDirectoryPicker || window.__lvTestDir));
   async function perm(h, ask) {   // 'granted' | 'prompt' | 'denied'
     if (!h) return 'denied';
     if (typeof h.queryPermission !== 'function') return 'granted';   // 시험용 폴더(OPFS)
@@ -44,7 +55,7 @@
     const p = await perm(h, false); return { st: p === 'granted' ? 'ok' : p === 'prompt' ? 'prompt' : 'bad', dir: h };
   }
   async function pick() {   // 단추 누를 때만 (브라우저 규칙)
-    const n = await netDir(); if (n) { await readme(n); return n; }
+    let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
     let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir()) || 'documents' });
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
@@ -346,5 +357,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse };
+  window.LVShare = { auto, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse };
 })();

@@ -60,11 +60,11 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   chk(hid, '틀 안 시험기록부의 따로 된 폴더 단추 숨김');
   // ④
   // 내려받기
-  await p.click('.mtop [data-dl]'); await p.waitForSelector('#dlMenu:not([hidden]) [data-dlk="all"]');
+  await p.click('.side [data-dl]'); await p.waitForSelector('#dlMenu:not([hidden]) [data-dlk="all"]');
   const mi = await p.$$eval('#dlMenu [data-dlk]', x => x.map(e => e.dataset.dlk));
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 180000 }), p.click('#dlMenu [data-dlk="stack"]')]);
   const zb = fs.readFileSync(await dl.path()), zt = zb.toString('latin1');   // 시험 브라우저는 blob 내려받기 이름을 「download」로 줌 → 내용으로 확인
-  chk(mi.join().startsWith('stack,all,pick') && zb.slice(0, 2).toString() === 'PK' && zb.includes(Buffer.from('기준표_')), '위 막대 「내려받기」 → 지금 배출구 시험기록부 ZIP · 19종 전체 · 하나씩', { mi, n: zb.length, pk: zt.slice(0, 2) });
+  chk(mi.join().startsWith('stack,all,pick') && zb.slice(0, 2).toString() === 'PK' && zb.includes(Buffer.from('기준표_')), '왼쪽 「시험기록부 내려받기」 → 지금 배출구 시험기록부 ZIP · 19종 전체 · 하나씩', { mi, n: zb.length, pk: zt.slice(0, 2) });
   await p.click('#crumb button[data-go=""]'); await p.waitForSelector('#newDrop');
   await p.waitForSelector('[data-auto-permit]', { timeout: 20000 }).catch(() => {});
   const cur = await p.$eval('#lv', e => e.innerText.replace(/\s+/g, ' '));

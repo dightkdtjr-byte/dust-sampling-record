@@ -9,7 +9,7 @@ let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; 
   fs.mkdirSync(path.join(root, '견본산업(주)', '허가증'), { recursive: true }); fs.writeFileSync(path.join(root, '견본산업(주)', '허가증', '허가증.pdf'), '%PDF-1.4 test');
   fs.copyFileSync(html, path.join(app, 'LABVAULT.html')); fs.copyFileSync(ps1, path.join(app, 'labvault_server.ps1'));
   const uf = path.join(tmp, 'url.txt');
-  const sv = spawn(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(app, 'labvault_server.ps1'), '-Root', root, '-NoBrowser'], { env: Object.assign({}, process.env, { LV_URL_FILE: uf }), stdio: 'ignore' });
+  const sv = spawn(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(app, 'labvault_server.ps1'), '-Root', root, '-NoBrowser'], { env: Object.assign({}, process.env, { LV_URL_FILE: uf, LV_AUTO_PAIR: '1' }), stdio: 'ignore' });
   let url = ''; for (let i = 0; i < 100 && !url; i++) { await new Promise(r => setTimeout(r, 200)); try { url = fs.readFileSync(uf, 'utf8').trim(); } catch (e) {} }
   ok(/^http:\/\/localhost:\d+\/\?k=[0-9a-f]{64}$/.test(url), '도우미가 뜸 (이 PC 안에서만 듣는 주소 + 열쇠)', url.replace(/k=.*/, 'k=…'));
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 860 } }); const p = await ctx.newPage();
@@ -31,6 +31,16 @@ let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; 
     ok(w === 'abc123', '폴더 창에 끌어 놓기 → 실제 폴더에 파일', w);
     await p.reload(); await p.waitForSelector('.site', { timeout: 60000 });
     ok(!(await p.$('#vault')), '새로 고쳐도 그대로 연결');
+    // LABVAULT.html 을 그냥 연 경우 (file://): 켜지면 이 PC의 도우미를 찾아 바로 연결 (폴더 선택 없음). 시험에서는 윈도 확인 창을 자동 「예」
+    const c2 = await b.newContext({ viewport: { width: 1360, height: 860 } }); const q = await c2.newPage(); q.on('pageerror', e => errs.push(String(e))); q.on('dialog', d => d.accept('시험자'));
+    let picker = 0; await c2.addInitScript(() => { window.showDirectoryPicker = async () => { window.__picked = (window.__picked || 0) + 1; throw Object.assign(new Error('x'), { name: 'AbortError' }); }; });
+    await q.goto(require('url').pathToFileURL(path.resolve(html)).href); await q.waitForSelector('.site', { timeout: 60000 }).catch(() => {});
+    const s2 = await q.evaluate(() => ({ vault: !!document.querySelector('#vault'), line: document.querySelector('.srvline[data-vault]').innerText, sites: [...document.querySelectorAll('.site b')].map(e => e.textContent), picked: window.__picked || 0, proto: location.protocol }));
+    ok(s2.proto === 'file:' && !s2.vault && s2.line === '서버 연결됨' && s2.sites.includes('견본산업(주)') && s2.picked === 0, '파일로 그냥 열어도 켜지면 바로 연결 (폴더 선택 창 안 뜸)', s2);
+    await q.reload(); await q.waitForSelector('.site', { timeout: 60000 }).catch(() => {});
+    ok(!(await q.$('#vault')) && (await q.evaluate(() => window.__picked || 0)) === 0, '다시 열어도 바로 연결');
+    const r2 = await ctx.request.get(base + '__lv/list?p=', { headers: { Origin: 'https://example.com', 'X-LV-Key': url.split('k=')[1] }, failOnStatusCode: false }); ok(r2.status() === 403, '웹사이트에서 오는 요청은 거절', r2.status());
+    await c2.close();
     ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   } finally { await b.close(); sv.kill(); }
   console.log(`launcher: 시험 통과 ${pass}/${pass + fail}`); process.exit(fail ? 1 : 0);

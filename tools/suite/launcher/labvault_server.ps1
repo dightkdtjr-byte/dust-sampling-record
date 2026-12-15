@@ -1,6 +1,6 @@
 ﻿# LABVAULT 도우미: 이 PC에서만(localhost) 듣고, 서버 폴더를 LABVAULT 화면이 읽고 쓰게 해 줍니다. 인터넷으로는 아무것도 보내지 않습니다.
 # 「LABVAULT 실행.bat」이 이 파일을 실행합니다. 창을 닫으면 끝납니다.
-param([string]$Root = '', [int]$Port = 0, [switch]$NoBrowser)
+param([string]$Root = '', [int]$Port = 0, [switch]$NoBrowser, [switch]$Install)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $appdata = $env:APPDATA; if (-not $appdata) { $appdata = $here }
@@ -16,17 +16,32 @@ if (-not (Test-Path -LiteralPath $Root)) {
 }
 $Root = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\', '/')
 $page = Join-Path $here 'LABVAULT.html'
-if (-not (Test-Path -LiteralPath $page)) { Write-Host 'LABVAULT.html not found next to this script'; Read-Host; exit 1 }
-$key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+if (-not (Test-Path -LiteralPath $page)) { $page = ''; $NoBrowser = $true }
+# 열쇠는 이 PC 사용자 폴더에 두고 계속 씀 (한 번 짝을 맺은 화면이 다음에도 바로 연결되게)
+$keyFile = Join-Path $cfgDir 'key.txt'; $key = ''
+if (Test-Path $keyFile) { $key = (Get-Content $keyFile | Select-Object -First 1).Trim() }
+if ($key -notmatch '^[0-9a-f]{64}$') { $key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'); New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null; Set-Content -Path $keyFile -Value $key }
+function Running([int]$p) { try { $r = [System.Net.WebRequest]::Create("http://localhost:$p/__lv/hello"); $r.Timeout = 700; $x = $r.GetResponse(); $x.Close(); return $true } catch { return $false } }
+if ($Install) {   # 한 번만: 윈도를 켤 때마다 도우미가 조용히 뜨게 하고, 지금도 띄움
+  $dst = Join-Path $cfgDir 'labvault_server.ps1'; New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+  if ($MyInvocation.MyCommand.Path -ne $dst) { Copy-Item -LiteralPath $MyInvocation.MyCommand.Path -Destination $dst -Force }
+  $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $dst + '" -NoBrowser'
+  $sh = New-Object -ComObject WScript.Shell; $lnk = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'LABVAULT.lnk')); $lnk.TargetPath = 'powershell.exe'; $lnk.Arguments = $arg; $lnk.WindowStyle = 7; $lnk.Save()
+  if (-not (Running 47810)) { Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden }
+  Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('설치했습니다. 이제 LABVAULT를 열면 폴더를 고르지 않아도 서버에 연결됩니다.', 'LABVAULT'); exit 0
+}
 $l = $null
 if (-not $Port) { $Port = 47810 }
-for ($i = 0; $i -lt 20; $i++) { try { $l = New-Object System.Net.HttpListener; $l.Prefixes.Add("http://localhost:$($Port + $i)/"); $l.Start(); $Port = $Port + $i; break } catch { $l = $null } }
+if ($NoBrowser -and -not $env:LV_URL_FILE -and (Running $Port)) { exit 0 }   # 이미 떠 있음
+for ($i = 0; $i -lt 5; $i++) { try { $l = New-Object System.Net.HttpListener; $l.Prefixes.Add("http://localhost:$($Port + $i)/"); $l.Start(); $Port = $Port + $i; break } catch { $l = $null } }
 if (-not $l) { Write-Host 'cannot open a local port'; Read-Host; exit 1 }
 $url = "http://localhost:$Port/?k=$key"
 Write-Host "LABVAULT  $Root"; Write-Host "http://localhost:$Port/  (close this window to stop)"
 if ($env:LV_URL_FILE) { Set-Content -Path $env:LV_URL_FILE -Value $url }
 if (-not $NoBrowser) { Start-Process $url }
-function Send($c, [int]$code, [byte[]]$body, [string]$type) { $c.Response.StatusCode = $code; if ($type) { $c.Response.ContentType = $type }; $c.Response.Headers['Cache-Control'] = 'no-store'; if ($body) { $c.Response.ContentLength64 = $body.Length; $c.Response.OutputStream.Write($body, 0, $body.Length) }; $c.Response.Close() }
+function Send($c, [int]$code, [byte[]]$body, [string]$type) { $c.Response.StatusCode = $code
+  if ($c.Request.Headers['Origin'] -eq 'null') { $h = $c.Response.Headers; $h['Access-Control-Allow-Origin'] = 'null'; $h['Access-Control-Allow-Headers'] = 'X-LV-Key, Content-Type'; $h['Access-Control-Allow-Methods'] = 'GET, PUT, POST, DELETE, OPTIONS'; $h['Access-Control-Expose-Headers'] = 'X-LV-Mtime'; $h['Access-Control-Allow-Private-Network'] = 'true'; $h['Access-Control-Max-Age'] = '600' }
+  if ($type) { $c.Response.ContentType = $type }; $c.Response.Headers['Cache-Control'] = 'no-store'; if ($body) { $c.Response.ContentLength64 = $body.Length; $c.Response.OutputStream.Write($body, 0, $body.Length) }; $c.Response.Close() }
 function Json($c, $o) { Send $c 200 ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $o -Compress -Depth 4))) 'application/json; charset=utf-8' }
 function PathOf([string]$p) {   # 서버 폴더 밖으로는 못 나감
   if ($null -eq $p) { $p = '' }
@@ -39,11 +54,19 @@ while ($l.IsListening) {
   $c = $l.GetContext()
   try {
     $rq = $c.Request; $path = $rq.Url.AbsolutePath; $m = $rq.HttpMethod
-    $org = $rq.Headers['Origin']; if ($org -and $org -ne "http://localhost:$Port") { Send $c 403 $null $null; continue }
+    $org = $rq.Headers['Origin']; if ($org -and $org -ne 'null' -and $org -ne "http://localhost:$Port") { Send $c 403 $null $null; continue }   # 웹사이트에서 오는 요청은 받지 않음 (null = 이 PC에서 연 LABVAULT.html)
+    if ($m -eq 'OPTIONS') { Send $c 204 $null $null; continue }
     if ($rq.Url.Host -ne 'localhost') { Send $c 403 $null $null; continue }
     if ($path -eq '/' -or $path -eq '/LABVAULT.html') {
+      if (-not $page) { Send $c 404 $null $null; continue }
       Send $c 200 ([IO.File]::ReadAllBytes($page)) 'text/html; charset=utf-8'; continue }
     if (-not $path.StartsWith('/__lv/')) { Send $c 404 $null $null; continue }
+    if ($path -eq '/__lv/hello') { Json $c @{ app = 'LABVAULT' }; continue }
+    if ($path -eq '/__lv/pair' -and $m -eq 'POST') {   # 화면의 「서버 연결」: 이 PC 사람이 윈도 확인 창에서 「예」를 눌러야 열쇠를 줌
+      $yes = $env:LV_AUTO_PAIR -eq '1'
+      if (-not $yes) { Add-Type -AssemblyName System.Windows.Forms; $top = New-Object System.Windows.Forms.Form; $top.TopMost = $true
+        $yes = [System.Windows.Forms.MessageBox]::Show($top, "LABVAULT 화면을 서버 폴더에 연결할까요?`n`n$Root", 'LABVAULT', 'YesNo', 'Question') -eq 'Yes'; $top.Dispose() }
+      if ($yes) { Json $c @{ key = $key } } else { Send $c 403 $null $null }; continue }
     if ($rq.Headers['X-LV-Key'] -ne $key) { Send $c 403 $null $null; continue }
     $op = $path.Substring(6); $f = PathOf $rq.QueryString['p']
     if ($null -eq $f) { Send $c 400 $null $null; continue }
