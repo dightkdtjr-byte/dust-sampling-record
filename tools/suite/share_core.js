@@ -41,23 +41,38 @@
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
   async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false); await d.removeEntry(safe(name), recursive ? { recursive: true } : undefined); return true; } catch (e) { return false; } }
-  // 사업장 폴더 하나에 시험기록부·채취기록부·성적서·허가증. 측정 하나 = 각 폴더 안 「채취일 배출구」
-  //   사업장\시험기록부\2026-12-14 S1\(완성 엑셀·측정정보.txt·_프로그램용)   사업장\채취기록부\2026-12-14 S1\(스택파일럿 엑셀 원본)
-  const KINDS = ['시험기록부', '채취기록부', '성적서', '허가증'];
+  // 사업장 폴더 하나에 그 사업장 자료 전부. 측정 회차(v2.7, 2~3일 한 번 나감) = 사업장 안 「첫 채취일 회차」 폴더 하나
+  //   사업장\2026-12-14 회차\시험기록부\#1\(완성 엑셀·측정정보.txt·_프로그램용)  …\채취기록부\#1\(스택파일럿 원본)  …\로우데이터\#1\(기기 자료 CSV)  …\성적서\
+  //   사업장\허가증\ (허가증 원본)   예전(v2.6) 측정: 사업장\시험기록부\「채취일 배출구」 도 그대로 읽음
+  const KINDS = ['시험기록부', '채취기록부', '성적서', '허가증'];   // 사업장 바로 아래 (예전 측정·허가증)
+  const RKINDS = ['시험기록부', '채취기록부', '로우데이터', '성적서'];   // 회차 폴더 안
+  const ROUND = d => `${d} 회차`;
+  // 경로에서 종류(시험기록부·채취기록부…) 자리: 사업장\종류\… → 1 · 사업장\회차\종류\… → 2 · 아니면 -1
+  const kindAt = p => !p || p.length < 2 ? -1 : KINDS.includes(p[1]) ? 1 : p.length >= 3 && RKINDS.includes(p[2]) ? 2 : -1;
+  const kindPath = (p, kind) => { const k = kindAt(p); if (k < 0) return null; const q = p.slice(); q[k] = kind; return q; };   // 같은 측정의 다른 종류 폴더
+  const jobOf = p => { const k = kindAt(p); return k >= 0 && p[k] === '시험기록부' && p.length >= k + 2 ? p.slice(0, k + 2) : null; };
+  const jobList = p => { const k = kindAt(p); return k >= 0 && p[k] === '시험기록부' && p.length === k + 1; };   // 측정 폴더들이 보이는 곳
   const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  function jobPath(date, site, stack, kind = '시험기록부') {   // 사업장명이 없으면 null (저장 못 함)
+  function jobPath(date, site, stack, kind = '시험기록부', round) {   // 사업장명이 없으면 null (저장 못 함). round(첫 채취일)가 있으면 회차 폴더 안 배출구
     if (!String(site || '').trim()) return null;
     const d = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : today();
+    if (round) { const r = /^\d{4}-\d{2}-\d{2}$/.test(String(round)) ? round : d; return [safe(site), safe(ROUND(r)), kind, safe(String(stack || '').trim() || '배출구 없음')]; }
     return [safe(site), kind, safe([d, stack].filter(x => String(x || '').trim()).join(' '))];
   }
-  async function siteDirs(h, site) { for (const k of KINDS) await sub(h, [safe(site), k], true); }
+  async function siteDirs(h, site, round) {
+    if (round) { await sub(h, [safe(site), '허가증'], true); for (const k of RKINDS) await sub(h, [safe(site), safe(ROUND(round)), k], true); return; }
+    for (const k of KINDS) await sub(h, [safe(site), k], true);
+  }
   async function jobs(h) {   // 측정 건 목록: [{path, name, site, meta(측정.json 머리), lock}]
     const out = [];
+    const take = async (path, name, site) => {
+      const meta = await readJSON(h, [...path, P], '측정.json'); if (!meta) return;
+      out.push({ path, name, site, round: path.length === 4 ? path[1] : '', meta: { saved: meta.saved, who: meta.who, version: meta.version, app: meta.app, head: meta.head || {}, round: meta.round || '' }, lock: await readJSON(h, [...path, P], '편집중.json') });
+    };
     for (const s of (await list(h, [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name)))
-      for (const j of (await list(h, [s.name, '시험기록부'])).filter(x => x.kind === 'directory')) {
-        const path = [s.name, '시험기록부', j.name];
-        const meta = await readJSON(h, [...path, P], '측정.json'); if (!meta) continue;
-        out.push({ path, name: j.name, site: s.name, meta: { saved: meta.saved, who: meta.who, version: meta.version, app: meta.app, head: meta.head || {} }, lock: await readJSON(h, [...path, P], '편집중.json') });
+      for (const c of (await list(h, [s.name])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) {
+        if (c.name === '시험기록부') { for (const j of (await list(h, [s.name, c.name])).filter(x => x.kind === 'directory')) await take([s.name, c.name, j.name], j.name, s.name); }
+        else if (!KINDS.includes(c.name)) for (const j of (await list(h, [s.name, c.name, '시험기록부'])).filter(x => x.kind === 'directory')) await take([s.name, c.name, '시험기록부', j.name], `${c.name} ${j.name}`, s.name);
       }
     return out.sort((a, b) => String(b.meta.head.date || b.name).localeCompare(String(a.meta.head.date || a.name)) || String(b.meta.saved).localeCompare(String(a.meta.saved)));
   }
@@ -77,11 +92,13 @@
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
       'LABVAULT 공유 폴더', '',
-      '「사업장명」 폴더 하나에 그 사업장 자료가 모두 들어갑니다.',
-      '  시험기록부\\「채취일 배출구」\\   완성된 시험기록부 엑셀 (시험기록부 프로그램이 값을 넣는 대로 자동 저장) · 측정정보.txt',
-      '  채취기록부\\「채취일 배출구」\\   스택파일럿 채취기록부 엑셀 원본 (프로그램이 읽은 것)',
-      '  성적서\\「채취일 배출구」\\       발행한 성적서',
-      '  허가증\\                         허가증 원본',
+      '「사업장명」 폴더 하나에 그 사업장 자료가 모두 들어갑니다. 한 번 나간 측정(2~3일)은 「첫 채취일 회차」 폴더 하나입니다.',
+      '  2026-12-14 회차\\시험기록부\\「배출구」\\   완성된 시험기록부 엑셀 (시험기록부 프로그램이 값을 넣는 대로 자동 저장) · 측정정보.txt',
+      '  2026-12-14 회차\\채취기록부\\「배출구」\\   스택파일럿 채취기록부 엑셀 원본 (프로그램이 읽은 것)',
+      '  2026-12-14 회차\\로우데이터\\「배출구」\\   기기 자료(로우데이터) CSV (값 넣기에 붙여 넣은 것)',
+      '  2026-12-14 회차\\성적서\\                발행한 성적서',
+      '  허가증\\                                 허가증 원본',
+      '  (예전 판의 측정은 시험기록부\\「채취일 배출구」\\ 에 있고 그대로 열립니다)',
       '',
       '스택파일럿 엑셀은 LABVAULT 「공유 폴더」 화면에 끌어 놓으면 시험기록부가 읽고, 사업장 폴더에 알아서 넣습니다.',
       '_프로그램용 폴더는 프로그램이 다시 열 때 쓰는 값입니다. 지우거나 고치지 마세요.',
@@ -171,11 +188,14 @@
     S.api = { go: p => S.go(p), refresh: () => draw(S), drop: fs => drop(S, fs), state: () => ({ path: S.path.slice(), items: S.items.map(x => x.name) }) };
     draw(S); return S.api;
   }
-  const inCK = p => p[1] === '채취기록부';               // 사업장\채취기록부\…
-  const jobOf = p => p.length >= 3 && p[1] === '시험기록부' ? p.slice(0, 3) : null;
+  const inCK = p => { const k = kindAt(p); return k >= 0 && p[k] === '채취기록부'; };   // …\채취기록부\…
+  const isRound = n => !KINDS.includes(n) && /^\d{4}-\d{2}-\d{2}/.test(n);
   const ord = (S, a, b) => {
     if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
-    if (S.path.length === 1) { const k = n => { const i = KINDS.indexOf(n); return i < 0 ? 9 : i; }; if (k(a.name) !== k(b.name)) return k(a.name) - k(b.name); }
+    if (S.path.length === 1) {   // 사업장 안: 회차(최근 먼저) → 시험기록부·채취기록부·성적서·허가증
+      const ra = isRound(a.name), rb = isRound(b.name); if (ra !== rb) return ra ? -1 : 1; if (ra) return b.name.localeCompare(a.name, 'ko', { numeric: true });
+      const k = n => { const i = KINDS.indexOf(n); return i < 0 ? 9 : i; }; if (k(a.name) !== k(b.name)) return k(a.name) - k(b.name); }
+    if (S.path.length === 2 && !KINDS.includes(S.path[1])) { const k = n => { const i = RKINDS.indexOf(n); return i < 0 ? 9 : i; }; if (k(a.name) !== k(b.name)) return k(a.name) - k(b.name); }
     if (S.path.length === 2 && a.kind === 'directory') return b.name.localeCompare(a.name, 'ko', { numeric: true });   // 최근 측정 먼저
     return a.name.localeCompare(b.name, 'ko', { numeric: true });
   };
@@ -189,7 +209,7 @@
       let raw = []; try { raw = await list(h, S.path); } catch (e) {}
       items = raw.filter(x => !HIDE(x.name) && (x.kind === 'directory' || x.kind === 'file'));
       await Promise.all(items.map(async it => { if (it.kind === 'file') try { const f = await it.handle.getFile(); it.size = f.size; it.mod = f.lastModified; } catch (e) {} }));
-      if (S.path.length === 2 && S.path[1] === '시험기록부') await Promise.all(items.map(async it => { if (it.kind === 'directory') { const m = await readJSON(h, [...S.path, it.name, P], '측정.json'); it.meta = m; it.lock = lockedBy(await readJSON(h, [...S.path, it.name, P], '편집중.json')); } }));
+      if (jobList(S.path)) await Promise.all(items.map(async it => { if (it.kind === 'directory') { const m = await readJSON(h, [...S.path, it.name, P], '측정.json'); it.meta = m; it.lock = lockedBy(await readJSON(h, [...S.path, it.name, P], '편집중.json')); } }));
       items.sort((a, b) => ord(S, a, b));
     }
     if (my !== S.seq) return;
@@ -207,7 +227,7 @@
       .map(([p, n], i, a) => `${i ? '<span class="sep">›</span>' : ''}<button type="button" data-fs-go="${E(JSON.stringify(p))}"${i === a.length - 1 ? ' aria-current="true"' : ''}>${E(n)}</button>`).join('');
     const acts = [];
     if (S.path.length) acts.push(`<button type="button" class="fs-b" data-fs-act="up">위로</button>`);
-    if (job && S.path.length === 3 && S.opt.onJob) acts.push(`<button type="button" class="fs-b fill" data-fs-act="job">시험기록부에서 이어서 하기</button>`);
+    if (job && S.path.length === job.length && S.opt.onJob) acts.push(`<button type="button" class="fs-b fill" data-fs-act="job">시험기록부에서 이어서 하기</button>`);
     if (ck && S.opt.onRead && items.some(x => x.kind === 'file' && isXL(x.name))) acts.push(`<button type="button" class="fs-b" data-fs-act="readall">채취기록부 모두 읽기</button>`);
     acts.push(`<label class="fs-b" tabindex="0">${root ? '채취기록부 넣기' : '파일 넣기'}<input type="file" class="fs-up" multiple hidden></label>`);
     acts.push(`<button type="button" class="fs-b" data-fs-act="refresh">새로 고침</button>`);
@@ -217,11 +237,11 @@
     const note = it => {
       if (it.kind !== 'directory') return '';
       if (S.path.length === 0) return '';
-      if (S.path.length === 2 && S.path[1] === '시험기록부') { const H = (it.meta && it.meta.head) || {}; return `<span class="fs-note">${H.files ? `기록부 ${H.files.length}종` : ''}${it.meta && it.meta.who ? ` · ${E(it.meta.who)}` : ''}${it.lock ? ` · ${E(it.lock.who)} 편집 중` : ''}</span>`; }
+      if (jobList(S.path)) { const H = (it.meta && it.meta.head) || {}; return `<span class="fs-note">${H.files ? `기록부 ${H.files.length}종` : ''}${it.meta && it.meta.who ? ` · ${E(it.meta.who)}` : ''}${it.lock ? ` · ${E(it.lock.who)} 편집 중` : ''}</span>`; }
       return '';
     };
     const rowAct = (it, i) => {
-      if (it.kind === 'directory') return S.path.length === 2 && S.path[1] === '시험기록부' && S.opt.onJob ? `<button type="button" class="fs-b sm fill" data-fs-job="${i}">이어서 하기</button>` : '';
+      if (it.kind === 'directory') return jobList(S.path) && S.opt.onJob ? `<button type="button" class="fs-b sm fill" data-fs-job="${i}">이어서 하기</button>` : '';
       if (ck && isXL(it.name) && S.opt.onRead) return `<button type="button" class="fs-b sm fill" data-fs-read="${i}">읽기</button>`;
       return `<button type="button" class="fs-b sm" data-fs-open="${i}">${VIEWABLE(it.name) ? '열기' : '내려받기'}</button>`;
     };
@@ -287,5 +307,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { P, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, dev, lockedBy, lockOf, mark, readme, browse };
+  window.LVShare = { P, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse };
 })();

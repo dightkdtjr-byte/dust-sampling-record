@@ -108,7 +108,7 @@ def main():
                     def eqd(got, t=sc['d']):
                         if got[0] == 'num':
                             return same(got, screen_norm(t, True))
-                        return same(got, ('blank', None) if (t or '') == '' else ('str', t))
+                        return same(got, ('blank', None) if (t or '') == '' else norm(t))   # 화면 글자가 #DIV/0! 같은 오류면 오류 값으로 견줌
                 else:
                     want = screen_norm(sc[k])
                     def eqd(got, want=want):

@@ -487,7 +487,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <div id="skyline" aria-hidden="true"></div>
 <header class="topbar">
-  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.2.13</small></a>
+  <a class="brand" href="#home" title="홈으로"><span class="bt">성적서 발급 시스템</span><small>v2.3.0</small></a>
   <nav id="nav">
     <a href="#home" data-v="home">홈</a>
     <a href="#reports" data-v="reports">성적서 목록</a>
@@ -743,7 +743,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
-      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.2.13</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
+      <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.3.0</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
     </div>
   </div>
 </section>
@@ -5256,7 +5256,8 @@ $('#restoreFile').addEventListener('change',async(e)=>{ const f=e.target.files[0
 //  · 단위가 같은 종류면 성적서 단위로 바꿔 넣음 (소수 글자를 10의 거듭제곱만큼 옮김). 벤조(a)피렌은 ng/Sm³ 칸에 넣고 ES 01525.1a 표기
 //  · 보낸 쪽 자료(suite-results-v1)는 고치지 않는다. 넣었거나 닫은 묶음의 id만 report-inbox-done-v1 에 적는다
 const INBOX_KEY='suite-results-v1', INBOX_DONE='report-inbox-done-v1', INBOX_MAX_RAW=400000, INBOX_MAX_ITEMS=200, INBOX_DONE_MAX=50;
-const inbox={ raw:undefined, cur:null, mine:[], html:null, ready:false, refresh:null, closeDlg:null };   // ready: 저장소에서 성적서 목록을 받음 · mine: 이 화면에서 넣었거나 닫은 id (브라우저 저장을 못 써도 다시 뜨지 않게)
+const INBOX2_KEY='suite-results-v2', INBOX_HOLD='report-inbox-hold-v1', INBOX_LOCK='report-inbox-lock-v1';   // v2: 시험기록부 측정 회차의 배출구별 결과 묶음 (자동으로 넣음) · hold: 자동으로 못 넣어 손으로 볼 것 · lock: 창 여러 개 중 하나만 넣게
+const inbox={ raw:undefined, cur:null, mine:[], html:null, ready:false, refresh:null, closeDlg:null, raw2:undefined, batches:[], show:null, busy:false, me:'ib'+Math.random().toString(36).slice(2,10), held:[] };   // ready: 저장소에서 성적서 목록을 받음 · mine: 이 화면에서 넣었거나 닫은 id (브라우저 저장을 못 써도 다시 뜨지 않게)
 const inboxGet=(k)=>{ try{ return window.localStorage.getItem(k); }catch(e){ return null; } };
 const inboxSet=(k,v)=>{ try{ window.localStorage.setItem(k,v); }catch(e){} };
 const inboxCut=(v,n)=>(typeof v==='string'||typeof v==='number') ? String(v).replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n) : '';
@@ -5278,11 +5279,14 @@ function inboxParse(raw){
 }
 function inboxDoneList(){ let a=[]; try{ const t=inboxGet(INBOX_DONE)||''; if(t && t.length<20000) a=JSON.parse(t); }catch(e){} a=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; return a.concat(inbox.mine.filter(x=>!a.includes(x))).slice(-INBOX_DONE_MAX); }
 function inboxMark(id, on){ inbox.mine=inbox.mine.filter(x=>x!==id); if(on) inbox.mine.push(id); inbox.mine=inbox.mine.slice(-INBOX_DONE_MAX); const a=inboxDoneList().filter(x=>x!==id); if(on) a.push(id); inboxSet(INBOX_DONE, JSON.stringify(a.slice(-INBOX_DONE_MAX))); }
-function inboxCheck(){ try{ const raw=inboxGet(INBOX_KEY); if(raw!==inbox.raw){ inbox.raw=raw; inbox.cur=inboxParse(raw); } inboxRender(); }catch(e){ console.warn(e); } }
+function inboxCheck(){ try{ const raw=inboxGet(INBOX_KEY); if(raw!==inbox.raw){ inbox.raw=raw; inbox.cur=inboxParse(raw); }
+  const raw2=inboxGet(INBOX2_KEY); if(raw2!==inbox.raw2){ inbox.raw2=raw2; inbox.batches=inboxParse2(raw2); }
+  inboxRender(); inboxAuto(); }catch(e){ console.warn(e); } }
 function inboxMeta(p){ return [p.site||p.client, p.stack, p.sampleDate?'채취일 '+p.sampleDate:''].filter(Boolean).join(' · '); }
 function inboxRender(){
-  const bar=$('#inboxBar'); if(!bar) return; const p=inbox.cur;
-  const on=!!p && !inboxDoneList().includes(p.id) && ['home','reports','edit'].includes(state.view);
+  const bar=$('#inboxBar'); if(!bar) return; const done=inboxDoneList(), held=inboxHeld();
+  const p=(inbox.cur && !done.includes(inbox.cur.id)) ? inbox.cur : (inbox.batches.find(b=>held.includes(b.id) && !done.includes(b.id))||null); inbox.show=p;   // 자동으로 못 넣은 묶음은 손으로
+  const on=!!p && ['home','reports','edit'].includes(state.view);
   const html=on ? `<b>시험기록부 결과 ${p.items.length}건</b><span class="inbox-meta">${esc(inboxMeta(p))}</span><span class="inbox-btns"><button type="button" class="small primary" data-inbox="open">넣기</button><button type="button" class="small" data-inbox="close" title="알림 닫기">닫기</button></span>` : '';
   if(html!==inbox.html){ inbox.html=html; bar.innerHTML=html; }   // 같으면 다시 그리지 않음 (누르는 중인 단추가 바뀌지 않게)
   bar.hidden=!on;
@@ -5444,8 +5448,92 @@ async function inboxApply(p, repId, picks, o2){
     redraw(); inboxMark(p.id,false); inboxRender(); };
   return true;
 }
-$('#inboxBar').addEventListener('click',(e)=>{ const b=e.target.closest('[data-inbox]'); const p=inbox.cur; if(!b||!p) return; if(b.dataset.inbox==='close'){ inboxMark(p.id,true); inboxRender(); } else inboxOpen(p); });
-window.addEventListener('storage',(e)=>{ if(e.key===INBOX_KEY||e.key===INBOX_DONE||e.key===null) inboxCheck(); });
+
+// ── 시험기록부 결과 자동 넣기 (v2: suite-results-v2) ──
+//   시험기록부가 측정 회차의 배출구마다 결과 묶음을 둔다. 여기서는 묶음마다
+//   ① 그 회차·배출구로 만든 성적서 → 사업장·배출구·채취일이 맞는 발급 전 성적서 → 없으면 허가증(검토 결과서)으로 새로 만듦
+//   ② 새 값과, 전에 시험기록부가 넣은 값이 그대로인 칸만 바꿈 (손으로 고친 칸·단위/산소/불검출이 어긋나는 칸은 그대로 → 위 알림에서 손으로)
+//   ③ 저장하고 넣은 것으로 표시
+function inboxHeld(){ let a=[]; try{ a=JSON.parse(inboxGet(INBOX_HOLD)||'[]'); }catch(e){} a=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; return a.concat(inbox.held.filter(x=>!a.includes(x))).slice(-INBOX_DONE_MAX); }
+function inboxHold(id){ if(!inbox.held.includes(id)) inbox.held.push(id); const a=inboxHeld().filter(x=>x!==id); a.push(id); inboxSet(INBOX_HOLD, JSON.stringify(a.slice(-INBOX_DONE_MAX))); }
+function inboxPermitIn(o){
+  if(!o || typeof o!=='object' || Array.isArray(o) || !Array.isArray(o.stacks)) return null;
+  const S=(v,n)=>inboxCut(v,n||200);
+  return { site:S(o.site,120), permitNo:S(o.permitNo,80), fileName:S(o.fileName,200),
+    periods:(Array.isArray(o.periods)?o.periods:[]).slice(0,12).map(x=>({ label:S(x&&x.label,80), start: x && typeof x.start==='string' && /^\d{4}-\d{2}/.test(x.start) ? x.start.slice(0,7) : null })),
+    stacks:o.stacks.slice(0,50).map(st=>({ code:S(st&&st.code,40), control:'', items:(st&&Array.isArray(st.items)?st.items:[]).slice(0,120).map(i=>({ name:S(i&&i.name,80), rawName:S(i&&i.rawName,120), unit:S(i&&i.unit,24), masterId: i && typeof i.masterId==='string' ? i.masterId.slice(0,40) : null,
+      limits:(i&&Array.isArray(i.limits)?i.limits:[]).slice(0,12).map(x=>S(x,60)), tms:!!(i&&i.tms), needsCheck:!!(i&&i.needsCheck) })).filter(i=>i.name) })).filter(st=>st.code) };
+}
+function inboxParse2(raw){
+  if(typeof raw!=='string' || !raw || raw.length>INBOX_MAX_RAW*2) return [];
+  let o; try{ o=JSON.parse(raw); }catch(e){ return []; }
+  if(!o || typeof o!=='object' || o.v!==2 || o.from!=='labform' || !Array.isArray(o.batches)) return [];
+  return o.batches.slice(-50).map(b=>{ if(!b || typeof b!=='object' || Array.isArray(b)) return null; let p=null; try{ p=inboxParse(JSON.stringify(Object.assign({}, b, { v:1, from:'labform' }))); }catch(e){} if(!p) return null;
+    p.round=inboxCut(b.round,60); p.permit=inboxPermitIn(b.permit); p.auto=true; return p; }).filter(Boolean);
+}
+function inboxPermitFor(p){   // 이 묶음의 허가증: 저장된 검토 결과서(사업장·허가번호) → 없으면 시험기록부가 읽은 허가증으로 만듦
+  const P=p.permit; if(!P || !P.stacks.length) return { pm:null };
+  const k=inboxKey(P.site); let pm=Object.values(state.permits).find(x=>k && inboxKey(x.site)===k && String(x.permitNo||'')===String(P.permitNo||''));
+  if(pm){ if((pm.stacks||[]).some(s=>inboxKey(s.code)===inboxKey(p.stack))) return { pm, fresh:false };
+    pm=JSON.parse(JSON.stringify(pm)); pm.stacks=(pm.stacks||[]).concat(P.stacks.filter(s=>inboxKey(s.code)===inboxKey(p.stack))); pm.updatedAt=new Date().toISOString(); return { pm, fresh:true }; }
+  const now=new Date().toISOString();
+  return { pm:{ id:SGS.uid('pm'), site:P.site, permitNo:P.permitNo, permitDate:'', address:'', fileName:P.fileName, periods:P.periods.length?P.periods:[{label:'전체 기간',start:null}], stacks:P.stacks, fromLab:true, createdAt:now, updatedAt:now }, fresh:true };
+}
+async function inboxAutoOne(p){
+  const live=inboxLive(), sk=inboxKey(p.stack);
+  const cands=inboxCands();
+  let r=cands.find(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk) || null;
+  if(!r){ const sc=cands.filter(x=>!x.labRound || x.labRound===p.round).map(x=>({ x, s:inboxScore(p, x) })).filter(o=>o.s.fit && o.s.stackHit && o.s.nameHit).sort((a,b)=>b.s.score-a.s.score); r=sc.length ? sc[0].x : null; }
+  if(r && r.issued){ inboxHold(p.id); return { msg:`${p.stack} 발급완료 성적서라 자동으로 넣지 않음`, held:true }; }
+  let made=false, pm=null;
+  if(!r){
+    const got=inboxPermitFor(p); pm=got.pm; const st=pm && (pm.stacks||[]).find(s=>inboxKey(s.code)===sk);
+    if(!st){ inboxHold(p.id); return { msg:`${p.stack} 맞는 성적서·허가증 없음`, held:true }; }
+    if(got.fresh){ await Store.set('permits', pm.id, pm); state.permits[pm.id]=JSON.parse(JSON.stringify(pm)); }
+    r=createReportFromPermit(pm, st); if(p.client) r.client=p.client; made=true;
+  }
+  const isLive=!!(live && live.id===r.id); if(!isLive) r=JSON.parse(JSON.stringify(r));
+  pm=pm||state.permits[r.permitId]||null;
+  r.labRound=r.labRound||p.round||''; r.labVals=(r.labVals && typeof r.labVals==='object') ? r.labVals : {};
+  const pageId=inboxPickPage(p, r), pg=(r.pages||[]).find(x=>x.id===pageId);
+  if(pg && p.sampleDate && !SGS.toISODate(pg.sampleDate)){ pg.sampleDate=p.sampleDate; refreshLimitsFor(r, pm); }
+  const { rows }=inboxRows(p, r, pageId);
+  const mine=(x)=>{ const v=r.labVals[x.it.id]; return v!==undefined && String(x.cur).trim()===String(v).trim(); };   // 전에 시험기록부가 넣은 값 그대로 (손으로 안 고침)
+  const picks=rows.filter(x=>!x.hard.length && (x.kind==='new' || (x.kind==='chg' && mine(x))));
+  const left=rows.filter(x=>x.kind!=='none' && x.kind!=='same' && !picks.includes(x));
+  picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; });
+  const o2=inboxO2(rows, r, pageId); if(o2 && pg){ const f=ensureRuns(pg); f.days[0].o2s[0]=o2; }
+  if(!picks.length && !o2 && !made){ if(left.length){ inboxHold(p.id); return { msg:`${p.stack} 확인 필요 ${left.length}건`, held:true }; } inboxMark(p.id,true); return null; }
+  assignSortKeys(r); (r.pages||[]).forEach(x=>computeFlow(r, x));
+  if(isLive){ state.curDirty=true; await saveReport(); if(state.curDirty) return { msg:`${p.stack} 저장 실패`, held:true }; if(state.view==='edit') renderEditor(); }
+  else { r.updatedAt=new Date().toISOString(); r.deadline=SGS.computeDeadlines(r, master(), settings()).deadline||''; await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); }
+  if(left.length) inboxHold(p.id); else inboxMark(p.id,true);
+  return { msg:`${p.stack} 성적서${made?' 새로 만듦 ·':''} 결과 ${picks.length}건${o2?' · 실측산소':''}${left.length?` · 확인 필요 ${left.length}건`:''}`, id:r.id, held:!!left.length };
+}
+async function inboxAuto(){
+  if(inbox.busy || !inbox.ready || !Store.canWrite) return;
+  const done=inboxDoneList(), held=inboxHeld(), todo=inbox.batches.filter(b=>!done.includes(b.id) && !held.includes(b.id)); if(!todo.length) return;
+  const now=Date.now(); let lk=null; try{ lk=JSON.parse(inboxGet(INBOX_LOCK)||'null'); }catch(e){}
+  if(lk && lk.by!==inbox.me && now-(+lk.at||0)<20000) return;   // 다른 창(LABVAULT 안의 성적서 등)이 넣는 중
+  inboxSet(INBOX_LOCK, JSON.stringify({ by:inbox.me, at:now }));
+  inbox.busy=true; await new Promise(ok=>setTimeout(ok, 60));
+  const out=[];
+  try{
+    try{ lk=JSON.parse(inboxGet(INBOX_LOCK)||'null'); }catch(e){ lk=null; } if(lk && lk.by!==inbox.me) return;
+    for(const p of todo){ try{ const m=await inboxAutoOne(p); if(m) out.push(m); }catch(e){ console.warn(e); inboxHold(p.id); out.push({ msg:`${p.stack} 넣지 못함`, held:true }); } }
+  } finally { inbox.busy=false; try{ const x=JSON.parse(inboxGet(INBOX_LOCK)||'null'); if(x && x.by===inbox.me) window.localStorage.removeItem(INBOX_LOCK); }catch(e){} }
+  if(!out.length) return;
+  inboxRender(); if(state.view==='reports') renderReports(); if(state.view==='home') renderHome();
+  const go=out.find(m=>m.id), held2=out.some(m=>m.held);
+  let t=$('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; document.body.appendChild(t); }
+  t.innerHTML=`시험기록부 결과 자동 반영: ${esc(out.map(m=>m.msg).join(' · '))}${go && !(state.view==='edit' && state.cur && state.cur.id===go.id) ? ' <button class="small" id="btnInboxGo" style="margin-left:8px">열기</button>' : ''}${held2?' <span class="muted">(위 알림에서 확인)</span>':''}`;
+  t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.hidden=true; }, 9000);
+  const b=$('#btnInboxGo'); if(b) b.onclick=()=>{ t.hidden=true; if(state.reports[go.id]) openReport(go.id); };
+  window.__inboxAuto=(window.__inboxAuto||[]).concat(out);
+}
+window.__inboxState=()=>JSON.parse(JSON.stringify({ ready:inbox.ready, batches:inbox.batches.map(b=>b.id), busy:inbox.busy, canWrite:Store.canWrite, mode:Store.mode, held:inboxHeld(), done:inboxDoneList(), reports:state.reports, permits:state.permits }));   // 시험용 (읽기만)
+$('#inboxBar').addEventListener('click',(e)=>{ const b=e.target.closest('[data-inbox]'); const p=inbox.show; if(!b||!p) return; if(b.dataset.inbox==='close'){ inboxMark(p.id,true); inboxRender(); } else inboxOpen(p); });
+window.addEventListener('storage',(e)=>{ if(e.key===INBOX_KEY||e.key===INBOX2_KEY||e.key===INBOX_DONE||e.key===INBOX_HOLD||e.key===null) inboxCheck(); });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) inboxCheck(); });
 window.addEventListener('focus',inboxCheck); window.addEventListener('pageshow',inboxCheck);
 setInterval(()=>{ if(!document.hidden) inboxCheck(); }, 2000);   // 숨은 틀에는 초점·보임 알림이 오지 않으므로, 알림(storage)을 놓쳐도 곧 보이게 가볍게 다시 봄

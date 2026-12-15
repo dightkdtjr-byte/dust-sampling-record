@@ -43,14 +43,14 @@ const PDF_HTML = `<!doctype html><meta charset="utf-8"><style>body{font-size:11p
   // E. 허가증 PDF를 직접 읽기 (시험기록부 혼자서, 성적서 자료 없이)
   const pdfPage = await ctx.newPage(); await pdfPage.setContent(PDF_HTML); await pdfPage.pdf({ path: path.join(outDir, 'permit.pdf'), format: 'A4' }); await pdfPage.close();
   await page.setInputFiles('#pmFile', path.join(outDir, 'permit.pdf'));
-  await page.waitForFunction(() => pm.state !== 'reading' && !!document.querySelector('#pmStack'), null, { timeout: 240000 });
+  await page.waitForFunction(() => pm.state !== 'reading' && !!pm.permit && !!document.querySelector('[data-rd-stack]'), null, { timeout: 240000 });   // v2.7: 읽으면 「측정」의 배출구 칩
   out.E = await page.evaluate(() => ({ stacks: pm.permit.stacks.map(s => [s.code, s.items.map(i => i.masterId + '=' + i.limits.join('/'))]), stored: !!localStorage.getItem('labform-permit-v1') }));
   await page.reload(); await page.waitForSelector('#infoPanel');
   out.E.reloaded = await page.evaluate(() => pm.permit && pm.permit.stacks.length);
-  await page.click('#pmChoose'); await page.selectOption('#pmStack', '#C07'); await page.click('#pmApply');
+  await page.click('[data-rd-stack="#C07"]'); await page.waitForFunction(() => RD && RD.cur === '#C07' && info.stack === '#C07');
   out.E.info = await page.evaluate(() => JSON.parse(JSON.stringify(info)));
-  await page.click('#pmForget'); await page.click('#btnInfoClear');
-  out.E.forgot = await page.evaluate(() => !localStorage.getItem('labform-permit-v1') && !document.querySelector('#pmStack'));
+  await page.click('#rdNewRound'); await page.click('#btnInfoClear');   // 「새 측정」: 회차·허가증을 닫음
+  out.E.forgot = await page.evaluate(() => !localStorage.getItem('labform-permit-v1') && !document.querySelector('#pmStack') && !RD && !localStorage.getItem('labform-round-v1'));
   // A. 손으로 넣기
   const A = { client: '0123', site: '다라마(주)', stack: '0330', sample: '2026-12-01', hour: '9', analysis: '2026-12-02', tester: '김시험', manager: '박 책 임 (인)' };
   for (const [k, v] of Object.entries(A)) await page.fill(`#infoPanel [data-i="${k}"]`, v);
