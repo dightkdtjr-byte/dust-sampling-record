@@ -9,7 +9,12 @@ import { useEffect, useState } from 'react';
 const REPO = 'dightkdtjr-byte/dust-sampling-record';
 const API = `https://api.github.com/repos/${REPO}`;
 const IS_DISTRIBUTION = import.meta.env.VITE_DESKTOP_BUILD === '1';
-const buildNumberOf = (version) => Number(String(version).split('.')[2]) || 0;
+// 버전은 커밋 수를 자릿수로 끊은 것 (552번째 → 5.5.2)
+const buildNumberOf = (version) => {
+  const [a, b, c] = String(version).split('.').map((part) => Number(part) || 0);
+  return a * 100 + b * 10 + c;
+};
+const versionOf = (count) => `${Math.floor(count / 100)}.${Math.floor(count / 10) % 10}.${count % 10}`;
 
 const fetchJson = async (url) => {
   const response = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
@@ -22,11 +27,11 @@ const findNewerBuild = async (currentVersion, distribution = IS_DISTRIBUTION) =>
   const runs = await (await fetchJson(`${API}/actions/workflows/build-windows.yml/runs?branch=main&status=success&per_page=1`)).json();
   const run = runs?.workflow_runs?.[0];
   if (!run?.head_sha) return null;
-  // 버전 끝자리는 커밋 수: 한 쪽에 1개씩 달라고 하면 마지막 쪽 번호가 곧 커밋 수다
+  // 커밋 수 세기: 한 쪽에 1개씩 달라고 하면 마지막 쪽 번호가 곧 커밋 수다
   const link = (await fetchJson(`${API}/commits?sha=${run.head_sha}&per_page=1`)).headers.get('Link') || '';
   const count = Number((link.match(/[?&]page=(\d+)>;\s*rel="last"/) || [])[1]) || 0;
   if (count <= buildNumberOf(currentVersion)) return null;
-  const version = `${String(currentVersion).split('.').slice(0, 2).join('.')}.${count}`;
+  const version = versionOf(count);
   if (distribution) return { version, url: `https://github.com/${REPO}/releases/download/latest-build/StackPilot.exe`, needsLogin: false };
   const artifacts = await (await fetchJson(`${API}/actions/runs/${run.id}/artifacts`)).json();
   const personal = (artifacts?.artifacts || []).find((item) => item.name === 'StackPilot-Personal' && !item.expired);
