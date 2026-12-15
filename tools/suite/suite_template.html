@@ -48,6 +48,7 @@
   .sempty { padding:2px 14px 2px 30px; font-size:12.5px; color:var(--faint); }
   /* 오른쪽 위 막대: 경로 · 자동 인식 · 서버 */
   .main { position:fixed; top:0; left:var(--sw); right:0; bottom:0; }
+  @supports (height:100dvh) { .main { bottom:auto; height:100dvh; } }   /* 폰·태블릿: 브라우저 아래 막대에 화면 끝이 가리지 않게 */
   .mtop { height:44px; display:flex; align-items:center; gap:6px; padding:0 12px; border-bottom:1px solid transparent; background:var(--paper); position:relative; z-index:5; }
   body.app .mtop { border-bottom-color:var(--line); }
   .menuBtn { display:none; border:0; background:none; padding:4px; border-radius:4px; }
@@ -741,7 +742,7 @@ function schedHtml() {
     const smp = x.sample ? `채취 ${esc(kdate(x.sample))}${x.sampleLeft > 0 ? ` <i class="hm-d soon">${dday(x.sampleLeft)}</i>` : ''}` : '채취일 없음';
     const dl = x.deadline ? `<span class="hm-dl">발급 기한 ${esc(kdate(x.deadline))}</span><i class="hm-d ${x.left < 0 ? 'bad' : x.left <= 2 ? 'warn' : 'good'}">${dday(x.left)}</i>` : '<span class="hm-dl">발급 기한 없음</span>';
     return `<button class="hm-sch" type="button" data-sched="${esc(x.id)}"><b>${esc(x.name || '(이름 없음)')}</b><span class="hm-sn">${esc([x.no || '번호 미정', x.client].filter(Boolean).join(' · '))}</span><span class="hm-ss">${smp}</span>${dl}</button>`; }).join('');
-  return `<div class="h2"><h2>성적서 일정</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">발급 전 ${SCHED.length}건</span></div><div class="hm-schs">${rows}</div>`;
+  return `<div class="h2"><h2>일정</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">채취일 · 성적서 발급 기한 · 발급 전 ${SCHED.length}건</span></div><div class="hm-schs">${rows}</div>`;
 }
 function homeHtml() {
   const R = RD(), p = progress(R); setTimeout(schedLoad, 400);
