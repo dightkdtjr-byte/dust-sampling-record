@@ -1,6 +1,8 @@
 // 공유 폴더 시험 (tools/suite/공유폴더.md): 공유 폴더 대신 브라우저 안 폴더(OPFS)를 연결해
-//   ① 연결·읽어보기.txt ② 「스택파일럿」 폴더의 엑셀을 골라 읽기 → 채취값 넣기 ③ 공유 폴더에 저장 (완성 엑셀·원본·측정정보.txt·측정.json·편집중·기록)
-//   ④ 다른 PC처럼 브라우저 값을 지우고 「측정 건 열기」 → 같은 값 ⑤ 허가증 저장·불러오기 ⑥ 다른 사람 편집 중 표시 ⑦ 화면 오류 없음
+//   ① 연결·읽어보기.txt ② 폴더 화면 맨 위에 채취기록부(스택파일럿 엑셀) 끌어 놓기 → 바로 읽음 → 채취값 넣기
+//   ③ 자동 저장: 사업장\시험기록부\「채취일 배출구」(완성 엑셀·측정정보.txt·_프로그램용) + 사업장\채취기록부\「채취일 배출구」(원본), 사업장 폴더 4개
+//   ④ 값 하나 바꾸면 그 기록부만 다시 씀 ⑤ 배출구를 바꾸면 폴더가 옮겨짐 ⑥ 다른 PC처럼 브라우저 값 지우고 「이어서 하기」 → 같은 값
+//   ⑦ 허가증 저장·불러오기 ⑧ 다른 사람이 연 측정은 자동 저장 멈춤 → 「그래도 저장」 ⑨ 폴더 화면 순서·「이어서 하기」 ⑩ 화면 오류 없음
 //   node verify_js/share.cjs <시험기록부.html> <스택파일럿 견본 폴더(manifest.json)>
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const http = require('http');
 (async () => {
@@ -13,36 +15,30 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const b64 = rel => fs.readFileSync(path.join(spDir, rel)).toString('base64');
   const b = await chromium.launch(); const ctx = await b.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  let dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.accept(d.type() === 'prompt' ? '시험자' : undefined); });
-  await ctx.addInitScript(() => { window.canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v); });
+  p.on('dialog', d => d.accept(d.type() === 'prompt' ? '시험자' : undefined));
   await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); });
-  const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c || d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 200)));
+  await ctx.addInitScript(() => { window.canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v); });
+  const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c || d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 260)));
+  const saved = async (after = 0) => p.waitForFunction(a => SHV.at && SHV.at > a && !SHV.busy && !SHV.pending, after, { timeout: 240000 });
+  const tree = () => p.evaluate(async () => {
+    const h = await LVShare.getDir(), P = SHV.path, ls = async parts => (await LVShare.list(h, parts)).map(x => x.name);
+    return { P, root: await ls([]), site: P && await ls([P[0]]), job: P && await ls(P), ck: P && await ls([P[0], '채취기록부', P[2]]), jobs: P && await ls([P[0], '시험기록부']),
+      txt: P && await LVShare.readText(h, P, '측정정보.txt'), js: P && await LVShare.readJSON(h, [...P, LVShare.P], '측정.json'), lock: P && await LVShare.readJSON(h, [...P, LVShare.P], '편집중.json'),
+      files: FILE_LIST.filter(isStarted).map(outName) };
+  });
   await p.goto(url); await p.waitForFunction(() => !!window.LVShare && !!document.querySelector('#btnShare'));
-  // OPFS 비우고 스택파일럿 엑셀 둘을 「스택파일럿」에
-  await p.evaluate(async ([a, an, m, mn]) => {
-    const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) await root.removeEntry(n, { recursive: true });
-    const u = s => { const t = atob(s), x = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) x[i] = t.charCodeAt(i); return x; };
-    const d = await root.getDirectoryHandle('스택파일럿', { create: true });
-    for (const [n, v] of [[an, a], [mn, m]]) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(u(v)); await w.close(); }
-  }, [b64(log), path.basename(log), b64(merc), path.basename(merc)]);
+  await p.evaluate(async () => { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) await root.removeEntry(n, { recursive: true }); });
   // ① 연결
-  await p.click('#btnShare'); await p.waitForSelector('#shConnect'); await p.fill('#shWhoIn', '시험자'); await p.click('#shConnect');
+  await p.click('#btnShare'); await p.waitForSelector('#shConnect'); await p.click('#shConnect');
   await p.waitForFunction(() => document.querySelector('#btnShare').dataset.st === 'ok');
   chk(await p.evaluate(async () => !!(await LVShare.readText(await LVShare.getDir(), [], '읽어보기.txt'))), '읽어보기.txt');
-  // ② 폴더 창(맥 Finder 모양): 「스택파일럿」에 두 개 보임 → 하나는 이미 있고, 하나는 끌어 놓기로 넣기 → 둘 다 골라 읽기
-  await p.waitForSelector('#shSp:not([disabled])'); await p.click('#shSp'); await p.waitForSelector('#fsOver.open .fs-it');
-  chk(await p.$eval('#fsOver .fs-title', e => e.textContent) === '스택파일럿' && await p.$$eval('#fsOver .fs-it', x => x.length) === 2, '폴더 창: 스택파일럿 엑셀 2개');
-  chk(/스택파일럿\s*2/.test(await p.$eval('#fsOver .fs-side', e => e.innerText)), '즐겨찾기 스택파일럿 숫자 2');
-  await p.click('#fsOver [data-fs-act=list]'); await p.waitForSelector('#fsOver .fs-list'); chk(await p.$$eval('#fsOver .fs-list tbody tr', x => x.length) === 2, '목록 보기');
-  await p.click('#fsOver [data-fs-act=grid]'); await p.waitForSelector('#fsOver .fs-grid');
-  await p.click('#fsOver [data-fs-go=\'[]\']'); await p.waitForFunction(() => document.querySelector('#fsOver .fs-title').textContent !== '스택파일럿');
-  chk((await p.$$eval('#fsOver .fs-it .nm', x => x.map(e => e.textContent))).join(',').startsWith('스택파일럿'), '맨 위: 스택파일럿 먼저', await p.$$eval('#fsOver .fs-it .nm', x => x.map(e => e.textContent)));
-  chk(!(await p.$$eval('#fsOver .fs-it .nm', x => x.map(e => e.textContent))).includes('_프로그램용'), '_프로그램용 숨김');
-  await p.click('#fsOver [data-fs-act=back]'); await p.waitForFunction(() => document.querySelector('#fsOver .fs-title').textContent === '스택파일럿');
-  await p.click('#fsOver [data-fs-i="0"]'); await p.click('#fsOver [data-fs-i="1"]', { modifiers: ['Control'] });
-  chk(await p.$eval('#fsOver [data-fs-act=read]', e => e.textContent) === '읽기 (2)', '두 개 골라 「읽기 (2)」');
-  await p.click('#fsOver [data-fs-act=read]');
-  await p.waitForFunction(() => typeof spState !== 'undefined' && spState && !spState.busy && spState.m, null, { timeout: 60000 });
+  await p.evaluate(() => { closeModal(); info.tester = '시험자'; saveInfo(); });
+  // ② 폴더 화면 맨 위에 채취기록부 두 개 끌어 놓기 → 바로 읽음
+  await p.waitForSelector('#spShared'); await p.click('#spShared'); await p.waitForSelector('#modal.open .lvfs .fs-drop');
+  await p.evaluate(([a, an, m, mn]) => { const dt = new DataTransfer(); for (const [n, v] of [[an, a], [mn, m]]) dt.items.add(new File([Uint8Array.from(atob(v), c => c.charCodeAt(0))], n));
+    const el = document.querySelector('#modal .lvfs'); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, [b64(log), path.basename(log), b64(merc), path.basename(merc)]);
+  await p.waitForFunction(() => spState && !spState.busy && spState.m, null, { timeout: 60000 });
+  chk(await p.evaluate(async () => (await LVShare.list(await LVShare.getDir(), [])).filter(x => x.kind === 'directory').length) === 0, '맨 위에 놓은 채취기록부는 읽기만 (사업장 모를 때 폴더 안 만듦)');
   const applied = await p.evaluate(() => {
     const pk = spState.picks; pk.go = true; pk.rep = pk.rep || {}; pk.src = pk.src || {};
     for (let n = 0; n < 3 && !spState.m.ready; n++) {
@@ -51,77 +47,90 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
       renderSP();
     }
     if (!spState.m.ready) return { ready: false };
-    spApplyNow(); return { ready: true, started: FILE_LIST.filter(isStarted).length, keep: SP_KEEP.map(x => x.name), site: info.site, stack: info.stack };
+    spApplyNow(); return { ready: true, started: FILE_LIST.filter(isStarted).length, keep: SP_KEEP.length, site: info.site, stack: info.stack };
   });
-  chk(applied.ready && applied.started > 0, '채취값 넣음', applied); chk(applied.keep && applied.keep.length === 2, '원본 2개 기억', applied.keep);
-  // ③ 저장
-  await p.waitForSelector('#btnShareSave:not([disabled])'); dialogs = [];
-  await p.click('#btnShareSave');
-  await p.waitForFunction(() => !!(localStorage.getItem('labform-share-v1')), null, { timeout: 240000 });
-  const saved = await p.evaluate(async () => {
-    const h = await LVShare.getDir(), P = JSON.parse(localStorage.getItem('labform-share-v1')).path;
-    const xs = (await LVShare.list(h, [...P, '시험기록부'])).map(x => x.name), sp = (await LVShare.list(h, [...P, '스택파일럿'])).map(x => x.name);
-    const inbox = (await LVShare.list(h, ['스택파일럿'])).map(x => x.name);
-    const txt = await LVShare.readText(h, P, '측정정보.txt'), js = await LVShare.readJSON(h, [...P, LVShare.P], '측정.json');
-    const lock = await LVShare.readJSON(h, [...P, LVShare.P], '편집중.json'), lg = await LVShare.readJSON(h, [...P, LVShare.P], '기록_시험자.json');
-    const x0 = xs[0] && await (await (await (await LVShare.sub(h, [...P, '시험기록부'], false)).getFileHandle(xs[0])).getFile()).arrayBuffer();
-    let zipOk = false; try { const z = await JSZip.loadAsync(x0); zipOk = !!z.file('xl/workbook.xml'); } catch (e) {}
-    return { P, xs, sp, inbox, txt, head: js && js.head, who: js && js.who, files: FILE_LIST.filter(isStarted).map(outName), lock, lg, zipOk };
+  chk(applied.ready && applied.started > 0 && applied.keep === 2 && applied.site, '채취값 넣음', applied);
+  // ③ 자동 저장
+  await saved(0); const t1 = await tree();
+  chk(t1.P && t1.P[0] === applied.site && t1.P[1] === '시험기록부' && /^\d{4}-\d{2}-\d{2} /.test(t1.P[2]), '사업장\\시험기록부\\「채취일 배출구」', t1.P);
+  chk(['시험기록부', '채취기록부', '성적서', '허가증'].every(k => t1.site.includes(k)), '사업장 폴더 안 시험기록부·채취기록부·성적서·허가증', t1.site);
+  chk(t1.files.length && t1.files.every(n => t1.job.includes(n)) && t1.job.filter(n => /\.xls[xm]$/.test(n)).length === t1.files.length, `완성 엑셀 ${t1.files.length}개 (내려받기와 같은 이름)`, { job: t1.job, files: t1.files });
+  chk(t1.ck.length === 2, '채취기록부 원본 2개', t1.ck);
+  chk(/사업장/.test(t1.txt) && /저장한 사람\s*: 시험자/.test(t1.txt), '측정정보.txt', t1.txt);
+  chk(t1.js && t1.js.id && t1.js.who === '시험자' && Object.keys(t1.js.files).length === t1.files.length + 2, '측정.json (id·파일 지문)', t1.js && { id: t1.js.id, files: Object.keys(t1.js.files) });
+  chk(t1.lock && t1.lock.who === '시험자', '편집중.json');
+  chk(/공유 폴더에 자동 저장됨/.test(await p.$eval('#shAutoSt', e => e.textContent)), '이번 측정 판에 「자동 저장됨」', await p.$eval('#shAutoSt', e => e.textContent));
+  const xl0 = await p.evaluate(async () => { const h = await LVShare.getDir(), d = await LVShare.sub(h, SHV.path, false), n = FILE_LIST.filter(isStarted).map(outName)[0]; const z = await JSZip.loadAsync(await (await (await d.getFileHandle(n)).getFile()).arrayBuffer()); return !!z.file('xl/workbook.xml'); });
+  chk(xl0, '저장한 엑셀이 열림');
+  // ④ 값 하나 바꾸면 그 기록부만 다시 씀
+  const w4 = await p.evaluate(async () => {
+    const h = await LVShare.getDir(), mod = async () => { const o = {}; for (const x of await LVShare.list(h, SHV.path)) if (x.kind === 'file') o[x.name] = (await x.handle.getFile()).lastModified; return o; };
+    const a = await mod(), f = FILE_LIST.filter(isLive)[0] || FILE_LIST.filter(isStarted)[0], at = SHV.at;
+    await new Promise(r => setTimeout(r, 1100));
+    const w = wbOf(f); w.vals = w.vals || {}; const fld = (ENTRY[f] && ENTRY[f].fields || []).find(x => x.pol === 'sample' && !/:/.test(x.c)) || null;
+    if (fld) w.vals[fld.c] = { v: 7, s: 't' }; else w.at = new Date().toISOString();
+    saveEntry(); return { a, at, f: outName(f), fld: !!fld };
   });
-  chk(saved.P[0] === '측정' && /^\d{4}$/.test(saved.P[1]) && /^\d{1,2}월$/.test(saved.P[2]) && /^\d{4}-\d{2}-\d{2} /.test(saved.P[3]), '측정\\연도\\월\\「채취일 사업장 배출구」', saved.P);
-  chk(saved.xs.length === saved.files.length && saved.files.every(n => saved.xs.includes(n)), `완성 엑셀 ${saved.files.length}개 (내려받기와 같은 이름)`, { xs: saved.xs, files: saved.files });
-  chk(saved.zipOk, '엑셀 파일이 열림 (zip·workbook.xml)');
-  chk(saved.sp.length === 2, '스택파일럿 원본 2개', saved.sp);
-  chk(saved.inbox.length === 0, '받은 「스택파일럿」에서 측정 건으로 옮김', saved.inbox);
-  chk(saved.txt && /사업장/.test(saved.txt) && /시험기록부/.test(saved.txt) && /저장한 사람\s*: 시험자/.test(saved.txt), '측정정보.txt', saved.txt);
-  chk(saved.head && saved.who === '시험자' && saved.head.files.length === saved.files.length, '측정.json 머리', saved.head);
-  chk(saved.lock && saved.lock.who === '시험자' && Array.isArray(saved.lg) && saved.lg.length === 1, '편집중·기록', { lock: saved.lock, lg: saved.lg });
+  await saved(w4.at);
+  const w4b = await p.evaluate(async () => { const h = await LVShare.getDir(), o = {}; for (const x of await LVShare.list(h, SHV.path)) if (x.kind === 'file') o[x.name] = (await x.handle.getFile()).lastModified; return o; });
+  const changed = Object.keys(w4.a).filter(n => /\.xls[xm]$/.test(n) && w4.a[n] !== w4b[n]);
+  chk(w4.fld ? changed.length === 1 && changed[0] === w4.f : changed.length === 0, '값 바꾼 기록부만 다시 씀', { changed, f: w4.f, fld: w4.fld });
+  // ⑤ 배출구를 바꾸면 폴더가 옮겨짐
+  const at5 = await p.evaluate(() => { info.stack = info.stack + '-2'; saveInfo(); return SHV.at; });
+  await saved(at5); const t5 = await tree();
+  chk(t5.P[2].endsWith('-2') && t5.jobs.length === 1 && t5.jobs[0] === t5.P[2] && t5.ck.length === 2, '배출구 바꿈 → 폴더 옮김 (예전 폴더 없음)', { P: t5.P, jobs: t5.jobs, ck: t5.ck });
+  chk((await p.evaluate(async P => (await LVShare.list(await LVShare.getDir(), [P[0], '채취기록부'])).map(x => x.name), t5.P)).length === 1, '채취기록부도 옮김');
   const before = await p.evaluate(() => ({ e: canon(entry), site: info.site, stack: info.stack, n: FILE_LIST.filter(isStarted).length }));
-  // ④ 다른 PC처럼: 브라우저 값 지우고 다시 열어 측정 건 열기
+  // ⑥ 다른 PC처럼: 브라우저 값 지우고 다시 열어 이어서 하기
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('labform-')) localStorage.removeItem(k); });
   await p.reload(); await p.waitForFunction(() => !!window.LVShare && document.querySelector('#btnShare').dataset.st === 'ok');
   chk(await p.evaluate(() => FILE_LIST.filter(isStarted).length) === 0, '지운 뒤 빈 측정');
   await p.click('#btnShare'); await p.waitForSelector('#shOpen:not([disabled])'); await p.click('#shOpen'); await p.waitForSelector('[data-shopen]');
-  chk(await p.$$eval('[data-shopen]', x => x.length) === 1, '측정 건 1개 보임');
+  chk(await p.$$eval('[data-shopen]', x => x.length) === 1, '저장된 측정 1개 보임');
   await p.click('[data-shopen="0"]'); await p.waitForFunction(() => FILE_LIST.filter(isStarted).length > 0);
-  const after = await p.evaluate(() => ({ e: canon(entry), site: info.site, stack: info.stack, n: FILE_LIST.filter(isStarted).length, keep: SP_KEEP.length, path: JSON.parse(localStorage.getItem('labform-share-v1') || 'null') }));
-  const dif = (() => { try { const a = JSON.parse(before.e), c = JSON.parse(after.e), o = []; for (const k of new Set([...Object.keys(a), ...Object.keys(c)])) if (JSON.stringify(a[k]) !== JSON.stringify(c[k])) { const A = JSON.stringify(a[k]), C = JSON.stringify(c[k]); let i = 0; while (A[i] === C[i]) i++; o.push([k, A.slice(Math.max(0, i - 120), i + 80), C.slice(Math.max(0, i - 120), i + 80)]); } return o.slice(0, 4); } catch (e) { return String(e); } })();
-  if (after.e !== before.e) console.log('DIF', JSON.stringify(dif, null, 1));
-  chk(after.e === before.e && after.site === before.site && after.stack === before.stack && after.n === before.n, '열어서 같은 값', { n: [before.n, after.n], site: [before.site, after.site], stack: [before.stack, after.stack], dif });
-  chk(after.keep === 2 && after.path && after.path.path.join('/') === saved.P.join('/'), '원본·측정 건 기억');
-  // ⑤ 허가증 저장 → 불러오기
+  const after = await p.evaluate(() => ({ e: canon(entry), site: info.site, stack: info.stack, n: FILE_LIST.filter(isStarted).length, keep: SP_KEEP.length, path: SHV.path, saved: Object.keys(SHV.saved).length }));
+  chk(after.e === before.e && after.site === before.site && after.stack === before.stack && after.n === before.n, '이어서 하기 → 같은 값', { n: [before.n, after.n] });
+  chk(after.keep === 2 && after.path.join('/') === t5.P.join('/') && after.saved === t5.files.length + 2, '채취기록부·폴더·파일 지문 이어받음', after);
+  await p.waitForTimeout(5000);
+  chk(await p.evaluate(() => !SHV.pending && !SHV.busy), '열기만 하면 다시 저장 안 함');
+  // ⑦ 허가증 저장 → 불러오기
   const pr = await p.evaluate(async () => {
     const c = cleanPermit({ site: '견본산업(주)', permitNo: '12', fileName: '허가증.pdf', periods: [], stacks: [{ code: '1', items: [{ name: '먼지', unit: 'mg/Sm3', limits: ['20(12)'] }] }] });
     await shPermitSave([new File([new Uint8Array([37, 80, 68, 70])], '허가증.pdf', { type: 'application/pdf' })], c);
-    const h = await LVShare.getDir(); return { files: (await LVShare.list(h, ['사업장', '견본산업(주)', '허가증'])).map(x => x.name), j: !!(await LVShare.readJSON(h, ['사업장', '견본산업(주)', LVShare.P], '허가증.json')) };
+    const h = await LVShare.getDir(); return { files: (await LVShare.list(h, ['견본산업(주)', '허가증'])).map(x => x.name), j: !!(await LVShare.readJSON(h, ['견본산업(주)', '허가증', LVShare.P], '허가증.json')) };
   });
-  chk(pr.files.includes('허가증.pdf') && pr.j, '허가증 원본·읽은 값 저장', pr);
+  chk(pr.files.includes('허가증.pdf') && pr.j, '허가증: 사업장\\허가증에 원본·읽은 값', pr);
   await p.evaluate(() => { pm.permit = null; savePermit(); render(); });
   await p.click('#pmShared'); await p.waitForSelector('[data-shpermit]'); await p.click('[data-shpermit="0"]');
   chk(await p.evaluate(() => !!pm.permit && pm.permit.site === '견본산업(주)' && pm.stack === '1'), '허가증 불러옴');
   await p.evaluate(() => closeModal());
-  // ⑥ 다른 사람이 연 건: 목록에 「편집 중」
-  await p.evaluate(async P => { const h = await LVShare.getDir(); await LVShare.write(h, [...P, LVShare.P], '편집중.json', JSON.stringify({ who: '다른사람', at: new Date().toISOString() })); }, saved.P);
-  await p.click('#btnShare'); await p.waitForSelector('#shOpen:not([disabled])'); await p.click('#shOpen'); await p.waitForSelector('[data-shopen]');
-  chk(/다른사람 편집 중/.test(await p.$eval('#modalBody', e => e.innerText)), '다른 사람 편집 중 표시');
-  // ⑦ 폴더 창에 끌어 놓기: 맨 위에 엑셀을 놓으면 「스택파일럿」에 넣고 바로 읽음
-  await p.evaluate(() => closeModal());
-  await p.evaluate(() => { spState = null; shFolder([]); });
-  await p.waitForSelector('#fsOver.open .fs-it');
-  await p.evaluate(async b => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([u], '끌어놓기_통합.xlsx'));
-    const el = document.querySelector('#fsOver .fsbox'); el.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true })); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, b64(log));
+  // ⑧ 다른 사람이 연 측정: 자동 저장 멈춤 → 그래도 저장
+  const at8 = await p.evaluate(async () => { const h = await LVShare.getDir(); await LVShare.write(h, [...SHV.path, LVShare.P], '편집중.json', JSON.stringify({ who: '다른사람', dev: 'otherpc', at: new Date().toISOString() })); SHV.lockOk = null; info.analysis = '2026-12-01'; saveInfo(); return SHV.at; });
+  await p.waitForFunction(() => SHV.msg && SHV.msg.lock && !SHV.busy, null, { timeout: 30000 });
+  chk(/다른사람님이 .* 자동 저장 멈춤/.test(await p.$eval('#shAutoSt', e => e.textContent)), '다른 사람이 열면 자동 저장 멈춤 표시');
+  await p.click('#shForce'); await saved(at8);
+  chk(await p.evaluate(async () => (await LVShare.readJSON(await LVShare.getDir(), [...SHV.path, LVShare.P], '측정.json')).info.analysis === '2026-12-01'), '「그래도 저장」 → 저장됨');
+  // ⑨ 폴더 화면: 맨 위 사업장 → 시험기록부·채취기록부·성적서·허가증 → 측정 「이어서 하기」
+  await p.evaluate(() => shFolder([])); await p.waitForSelector('#modal .lvfs [data-fs-i]');
+  const r0 = await p.$$eval('#modal .lvfs .fs-name span', x => x.map(e => e.textContent));
+  chk(r0.includes(before.site) && !r0.some(n => /^_/.test(n)), '맨 위: 사업장 폴더', r0);
+  await p.click(`#modal .lvfs .fs-name:has-text("${before.site}")`); await p.waitForFunction(() => document.querySelectorAll('#modal .lvfs .fs-crumbs button').length === 2);
+  const r1 = await p.$$eval('#modal .lvfs .fs-name span', x => x.map(e => e.textContent));
+  chk(r1.slice(0, 4).join(',') === '시험기록부,채취기록부,성적서,허가증', '사업장 안 순서', r1);
+  await p.click('#modal .lvfs [data-fs-i="0"]'); await p.waitForSelector('#modal .lvfs [data-fs-job="0"]');
+  chk(/기록부 \d+종 · 시험자/.test(await p.$eval('#modal .lvfs [data-fs-i="0"]', e => e.textContent)), '측정 줄에 기록부 수·저장한 사람');
+  await p.click('#modal .lvfs [data-fs-i="0"]'); await p.waitForSelector('#modal .lvfs [data-fs-act=job]');
+  chk(!(await p.$$eval('#modal .lvfs .fs-name span', x => x.map(e => e.textContent))).includes('_프로그램용'), '_프로그램용 숨김');
+  await p.click('#modal .lvfs [data-fs-act=up]'); await p.waitForSelector('#modal .lvfs [data-fs-job="0"]');
+  await p.click('#modal .lvfs [data-fs-view=big]'); await p.waitForSelector('#modal .lvfs .fs-tiles .fs-tile [data-fs-job="0"]');
+  chk(await p.evaluate(() => localStorage.getItem('lvfs-view')) === 'big', '「크게」 보기 (기억)');
+  await p.click('#modal .lvfs [data-fs-view=list]'); await p.waitForSelector('#modal .lvfs table');
+  await p.click('#modal .lvfs [data-fs-act=up]'); await p.click('#modal .lvfs .fs-name:has-text("채취기록부")');
+  await p.waitForSelector('#modal .lvfs [data-fs-i="0"]'); await p.click('#modal .lvfs [data-fs-i="0"]'); await p.waitForSelector('#modal .lvfs [data-fs-read="0"]');
+  await p.evaluate(() => { spState = null; }); await p.click('#modal .lvfs [data-fs-read="0"]');
   await p.waitForFunction(() => spState && !spState.busy && spState.parsed && spState.parsed.length === 1, null, { timeout: 60000 });
-  const dr = await p.evaluate(async () => ({ inbox: (await LVShare.list(await LVShare.getDir(), ['스택파일럿'])).map(x => x.name), from: spState.raw[0].from, over: document.querySelector('#fsOver').classList.contains('open') }));
-  chk(dr.inbox.includes('끌어놓기_통합.xlsx') && dr.from && dr.from.join('/') === '스택파일럿' && !dr.over, '끌어 놓기 → 「스택파일럿」에 넣고 바로 읽음', dr);
-  // ⑧ 측정 건 폴더 → 「시험기록부에서 열기」
-  await p.evaluate(P => { spState = null; for (const k of Object.keys(localStorage)) if (k.startsWith('labform-')) localStorage.removeItem(k); location.hash = ''; }, saved.P);
-  await p.reload(); await p.waitForFunction(() => !!window.LVShare && document.querySelector('#btnShare').dataset.st === 'ok');
-  await p.evaluate(P => shFolder(P.slice(0, 3)), saved.P); await p.waitForSelector('#fsOver.open .fs-it');
-  await p.click('#fsOver [data-fs-i="0"]'); await p.click('#fsOver [data-fs-act=job]');
-  p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
-  await p.waitForFunction(() => FILE_LIST.filter(isStarted).length > 0, null, { timeout: 30000 });
-  chk(await p.evaluate(() => canon(entry)) === before.e, '폴더 창에서 측정 건 열기 → 같은 값');
-  // ⑨ 화면 오류
+  chk(!(await p.evaluate(() => document.querySelector('#modal .lvfs') && document.querySelector('#modal').classList.contains('open') && !!document.querySelector('#modal .lvfs'))), '채취기록부 「읽기」 → 바로 읽음');
+  // ⑩ 화면 오류
   chk(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(ok.map(x => '✔ ' + x).join('\n')); if (bad.length) console.log(bad.map(x => '✖ ' + x).join('\n'));
   console.log(`share: 시험 통과 ${ok.length}/${ok.length + bad.length}`);

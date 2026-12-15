@@ -135,9 +135,8 @@
   .field .hint { font-size:11.5px; color:var(--soft); }
   .shbtn .shdot, .shv .shdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#b9c0c4; margin-right:6px; vertical-align:middle; }
   .shbtn[data-st="ok"] .shdot, .shv .shdot[data-st="ok"] { background:var(--ok); } .shbtn[data-st="prompt"] .shdot, .shv .shdot[data-st="prompt"] { background:#d49a1e; } .shbtn[data-st="bad"] .shdot, .shv .shdot[data-st="bad"] { background:var(--bad); }
-  #fsOver { position:fixed; inset:0; z-index:55; background:rgba(20,22,26,.38); display:none; align-items:center; justify-content:center; padding:24px; }
-  #fsOver.open { display:flex; } #fsOver .fsbox { width:min(1040px,100%); }
-  @media (max-width:640px) { #fsOver { padding:8px; } }
+  .shauto { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ink-2); margin-top:10px; } .shauto .t { flex:1; min-width:12em; }
+  .shauto .shdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); } .shauto .shdot[data-st="prompt"] { background:#d49a1e; }
   .shv .field { display:flex; flex-direction:column; gap:4px; max-width:320px; margin:10px 0; } .shv tr.me td { background:var(--ok-bg); }
   .field .hint.o2warn { display:block; color:var(--warn); background:var(--warn-bg); padding:3px 6px; border-radius:6px; margin-top:3px; }
   .ta-print { display:none; }   /* 인쇄용 공정시험기준 글 (인쇄할 때만 textarea 대신 보임, 줄이 잘리지 않게) */
@@ -439,7 +438,7 @@ let userEditions = []; try { userEditions = cleanEditions(JSON.parse(localStorag
 const saveEditions = () => { try { localStorage.setItem(ESTORE, JSON.stringify(userEditions)); } catch (e) {} };
 let info = emptyInfo();
 try { info = cleanInfo(JSON.parse(localStorage.getItem(ISTORE) || '{}')); } catch (e) { info = emptyInfo(); }
-const saveInfo = () => { try { localStorage.setItem(ISTORE, JSON.stringify(info)); } catch (e) {} };
+let saveInfo = () => { try { localStorage.setItem(ISTORE, JSON.stringify(info)); } catch (e) {} };
 const infoFilled = () => IFIELDS.some(f => String(info[f]).trim() !== '' && !(f === 'client' && info[f] === DEFAULT_CLIENT)) || Object.keys(info.permit).length > 0 || Object.keys(info.sel).length > 0 || (info.files || []).length > 0;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -670,7 +669,7 @@ const CODE_SEP = ' · ';   // ES 번호 목록: 줄은 '· ' 뒤에서만 바�
 // 화면
 const view = { q: '', flt: 'all' };
 function route() { const m = location.hash.match(/^#f=(.+?)(?:&t=in)?$/); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return null; } }
-function render() { if (location.hash === '#editions') { renderEditionsPage(); return; } const f = route(); if (f && FILES[f]) { if (routeIn() && ENTRY[f] && ENTRY[f].on) renderEntry(f); else renderFile(f); } else renderHome(); }
+function render() { if (location.hash === '#editions') { renderEditionsPage(); return; } const f = route(); if (f && FILES[f]) { if (routeIn() && ENTRY[f] && ENTRY[f].on) renderEntry(f); else renderFile(f); } else renderHome(); if (typeof shPaint === 'function') shPaint(); }
 function renderHome() {
   const n = { ok: 0, warn: 0, bad: 0 }; let nCh = 0;
   DATA.forEach(r => { n[level(checks(cur(r)))]++; if (changed(r)) nCh++; });
@@ -2321,7 +2320,7 @@ function newJob(clearInfo) {
   for (const k of [CSTORE, SPSTORE]) try { localStorage.removeItem(k); } catch (e) {}
   if (J) rawDb.clearJob(J.id);
   if (clearInfo) { for (const k of ['stack', 'sample', 'receipt', 'hour', 'analysis']) info[k] = ''; saveInfo(); }
-  SP_KEEP.length = 0; shSetPath(null);
+  SP_KEEP.length = 0; clearTimeout(shTimer); SHV.pending = false; shSetPath(null);
 }
 // ── 홈: 이번 측정 판 (spec C1) ──
 function progOf(f, iss, g) { const L = iss.filter(x => !x.u.rec && x.u.fld.g === g && x.u.fld.pol === 'sample' && (x.u.fld.req === 1 || x.u.fld.zero || (x.u.fld.req === 'o2' && o2Need(f, x.u)))); return [L.filter(x => !isMiss(x) && x.r.v !== '').length, L.length]; }
@@ -2344,7 +2343,8 @@ function boardHtml() {
   }).join('');
   const n = sendCount();
   return `<section class="panel board" id="board"><div class="board-h"><h2>${head}</h2><span class="grow"></span>
-    <button class="btn fill tall" id="btnSend">성적서로 보내기${n ? ` (${n}건)` : ''}</button><button class="btn tall" id="btnJobZip" ${fs.length ? '' : 'disabled'}>이번 측정 기록부 내려받기</button>${SHV.st !== 'nosupport' ? `<button class="btn tall" id="btnShareSave" ${fs.length ? '' : 'disabled'}>공유 폴더에 저장</button>` : ''}<button class="btn tall" id="btnNewJob">새 측정</button></div>
+    <button class="btn fill tall" id="btnSend">성적서로 보내기${n ? ` (${n}건)` : ''}</button><button class="btn tall" id="btnJobZip" ${fs.length ? '' : 'disabled'}>이번 측정 기록부 내려받기</button><button class="btn tall" id="btnNewJob">새 측정</button></div>
+    <div class="shauto" id="shAutoSt" hidden></div>
     ${rows ? `<div class="board-w"><table class="btab"><thead><tr><th>기록부</th><th>채취</th><th>분석</th><th>기기 자료</th><th>결과</th><th>성적서</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">넣은 스택파일럿 값은 기록부별로 남아 있음 (값 넣기 화면이 켜지면 보임)</p>'}</section>`;
 }
 let boardBusy = false;
@@ -2634,16 +2634,20 @@ $('#fileImport').onchange = async e => { const f = e.target.files[0]; if (!f) re
 $('#btnReset').onclick = () => { if (!confirm('모든 수정 내용을 지우고 처음 값으로 되돌릴까요?')) return; edits = {}; save(); render(); toast('처음 값으로 되돌림'); };
 // ── 공유 폴더 (tools/suite/공유폴더.md, 공통 코드 tools/suite/share_core.js → window.LVShare) ──
 //   측정\연도\월\「채취일 사업장 배출구」\시험기록부·스택파일럿·측정정보.txt·_프로그램용\측정.json / 사업장\「사업장명」\허가증 / 스택파일럿\ (받은 엑셀)
-const SHSTORE = 'labform-share-v1';
-try { const o = JSON.parse(localStorage.getItem(SHSTORE) || 'null'); if (o && Array.isArray(o.path) && o.path.length === 4 && o.path.every(x => typeof x === 'string')) SHV.path = o.path; } catch (e) {}
-function shSetPath(p) { SHV.path = p; try { p ? localStorage.setItem(SHSTORE, JSON.stringify({ path: p })) : localStorage.removeItem(SHSTORE); } catch (e) {} }
+const SHSTORE = 'labform-share-v2';   // {path: [사업장, '시험기록부', 「채취일 배출구」], id, saved: {파일 이름: 지문}}
+try { const o = JSON.parse(localStorage.getItem(SHSTORE) || 'null'); if (o && Array.isArray(o.path) && o.path.length === 3 && o.path.every(x => typeof x === 'string')) SHV.path = o.path; if (o && typeof o.id === 'string') SHV.id = o.id; if (o && o.saved && typeof o.saved === 'object') SHV.saved = o.saved; } catch (e) {}
+if (!SHV.saved) SHV.saved = {};
+function shKeep() { try { localStorage.setItem(SHSTORE, JSON.stringify({ path: SHV.path, id: SHV.id, saved: SHV.saved })); } catch (e) {} }
+function shSetPath(p) { SHV.path = p; if (!p) { SHV.id = null; SHV.saved = {}; SHV.at = null; SHV.lockOk = null; } shKeep(); }
+const shNewId = () => 'M' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 async function shRefresh() {
   if (!window.LVShare) { SHV.st = 'nosupport'; } else { try { SHV.st = (await LVShare.state()).st; } catch (e) { SHV.st = 'bad'; } }
-  const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: '공유 폴더 연결됨', prompt: '공유 폴더: 다시 연결 필요', bad: '공유 폴더를 읽을 수 없음', none: '공유 폴더 연결 안 됨', nosupport: '이 브라우저는 폴더 연결을 못 함 (Edge·Chrome)' }[SHV.st]; }
+  const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: '공유 폴더 연결됨 · 자동 저장', prompt: '공유 폴더: 다시 연결 필요', bad: '공유 폴더를 읽을 수 없음', none: '공유 폴더 연결 안 됨', nosupport: '이 브라우저는 폴더 연결을 못 함 (Edge·Chrome)' }[SHV.st]; }
+  shPaint();
 }
 const shAgo = t => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return !Number.isFinite(s) ? '' : s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
 const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-async function shDir(ask) {   // 쓸 수 있는 폴더. 없으면 연결 창 안내, 허락이 필요하면 (단추 누른 뒤라) 허락 창
+async function shDir(ask) {   // 쓸 수 있는 폴더. 허락이 필요하면 (단추 누른 뒤라) 허락 창
   if (!window.LVShare) { toast('이 판에는 공유 폴더 기능이 없음'); return null; }
   let h = await LVShare.ready(ask);
   if (!h && (await LVShare.state()).st === 'none' && ask) { try { h = await LVShare.pick(); } catch (e) { if (!(e && e.name === 'AbortError')) toast('폴더를 열지 못함'); } }
@@ -2651,11 +2655,7 @@ async function shDir(ask) {   // 쓸 수 있는 폴더. 없으면 연결 창 안
   if (!h && ask) toast(SHV.st === 'nosupport' ? '이 브라우저는 폴더 연결을 못 함 (Edge·Chrome으로 여세요)' : '공유 폴더 허락이 없음 (「공유 폴더」에서 다시 연결)');
   return h;
 }
-function shName() {   // 기록에 남길 이름 (LABVAULT 처음 화면 「내 이름」과 같은 칸)
-  let n = window.LVShare ? LVShare.who() : '';
-  if (!n) { n = (prompt('공유 폴더 기록에 남길 내 이름') || '').trim(); if (n && window.LVShare) LVShare.setWho(n); }
-  return n;
-}
+const shWho = () => String(info.tester || '').trim() || (window.LVShare && LVShare.who()) || '담당 없음';   // 저장 기록에 남는 이름 = 기본정보 담당
 function shHead() {
   const ds = jobDates();
   return { date: isoDate(ds[0] || info.sample || ''), site: String(info.site || (entry.job && entry.job.site) || '').trim(), stack: String(info.stack || (entry.job && entry.job.stack) || '').trim(),
@@ -2663,92 +2663,128 @@ function shHead() {
 }
 function shInfoText(H, who, list) {
   const L = [['사업장', H.site], ['배출구', H.stack], ['채취일', H.date], ['인수일', info.receipt], ['분석일', info.analysis], ['의뢰기관', info.client], ['담당', info.tester], ['기술책임자', info.manager],
-    ['저장한 사람', who], ['저장한 때', shWhen(new Date().toISOString())], ['시험기록부', list.map(f => outName(f)).join('\r\n          ')], ['스택파일럿', SP_KEEP.map(x => x.name).join(', ')]];
+    ['저장한 사람', who], ['저장한 때', shWhen(new Date().toISOString())], ['시험기록부', list.map(f => outName(f)).join('\r\n          ')], ['채취기록부', SP_KEEP.map(x => x.name).join(', ')]];
   return '﻿' + L.filter(x => String(x[1] ?? '').trim()).map(([k, v]) => `${k.padEnd(6, ' ')}: ${v}`).join('\r\n') + '\r\n';
 }
-async function shSave(btn) {
-  const list = FILE_LIST.filter(isStarted); if (!list.length) { toast('이번 측정 기록부가 없음'); return; }
-  if (!digitsOk(DATA) || !infoOk(list) || !dlConfirm(list)) return;
-  const h = await shDir(true); if (!h) return;
-  const who = shName(); if (!who) { toast('이름을 넣어야 저장함'); return; }
-  const H = shHead(), path = LVShare.jobPath(H.date, H.site, H.stack), P = LVShare.P;
-  const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...path, P], '편집중.json'));
-  if (lk && !confirm(`${lk.who}님이 ${shAgo(lk.at)} 이 측정 건을 열었음 (${path[3]}). 그래도 저장할까요? 나중에 저장한 쪽이 남습니다.`)) return;
-  const old = SHV.path && SHV.path.join('/') !== path.join('/') ? SHV.path : null;
-  return busy(btn, '저장하는 중', async () => {
-    const used = new Set();
-    for (const [i, name] of list.entries()) { btn.textContent = `저장하는 중 ${i + 1}/${list.length}`; let n = outName(name); while (used.has(n)) n = n.replace(/(\.\w+)$/, '_' + used.size + '$1'); used.add(n); await LVShare.write(h, [...path, '시험기록부'], n, await buildFile(name)); }
-    let moved = 0;
-    for (const x of SP_KEEP) {
-      await LVShare.write(h, [...path, '스택파일럿'], x.name, x.bytes);
-      if (x.from && x.from.join('/') === '스택파일럿') {   // 받은 곳(공유 폴더 「스택파일럿」)에서 이 측정 건으로 옮김: 같은 크기일 때만 지움
-        try { const d = await LVShare.sub(h, ['스택파일럿'], false), f = await (await d.getFileHandle(x.name)).getFile(); if (f.size === x.bytes.length && await LVShare.remove(h, ['스택파일럿'], x.name)) moved++; } catch (e) {}
-        x.from = [...path, '스택파일럿'];
-      }
-    }
-    dlDone(list);
-    await LVShare.write(h, path, '측정정보.txt', shInfoText(H, who, list));
-    await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', saved: new Date().toISOString(), who, head: H, info, entry }, null, 1));
-    await LVShare.mark(h, path, `저장 · 기록부 ${list.length}종${SP_KEEP.length ? ` · 스택파일럿 ${SP_KEEP.length}개` : ''}`);
-    shSetPath(path);
-    toast(`공유 폴더에 저장 · ${path.slice(1).join(' › ')} · 기록부 ${list.length}종${moved ? ` · 스택파일럿 엑셀 ${moved}개를 이 측정 건으로 옮김` : ''}${old ? ' (날짜·사업장·배출구가 바뀌어 새 폴더)' : ''}`);
-  });
+// ── 자동 저장: 값·기본정보·채취기록부가 바뀌면 4초 뒤 사업장\시험기록부\「채취일 배출구」에 완성 엑셀 (바뀐 기록부만)
+//    사업장\채취기록부\「채취일 배출구」에 읽은 스택파일럿 엑셀 원본. 사업장명·채취일·배출구가 바뀌면 폴더를 옮김
+let shTimer = 0;
+function shAuto(ms = 4000) {
+  if (!window.LVShare || SHV.st === 'nosupport') return;
+  clearTimeout(shTimer); SHV.pending = true; shPaint();
+  shTimer = setTimeout(() => shAutoRun(), ms);
 }
+async function shAutoRun() {
+  clearTimeout(shTimer);
+  if (SHV.busy) { SHV.again = true; return; }
+  SHV.pending = false;
+  const list = FILE_LIST.filter(isStarted); if (!list.length) { shPaint(); return; }
+  const H = shHead(), path = LVShare.jobPath(H.date, H.site, H.stack);
+  if (!path) { SHV.msg = 'site'; shPaint(); return; }
+  const h = await LVShare.ready(false); if (!h) { await shRefresh(); return; }
+  const P = LVShare.P, key = path.join('/'), who = shWho();
+  SHV.busy = true; SHV.msg = null; SHV.err = null; shPaint();
+  try {
+    const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...path, P], '편집중.json'));
+    if (lk && SHV.lockOk !== key) { SHV.msg = { lock: lk }; return; }
+    if (!SHV.id) SHV.id = shNewId();
+    const old = SHV.path && SHV.path.join('/') !== key ? SHV.path : null;
+    if (old) { const o = await LVShare.readJSON(h, [...path, P], '측정.json'); if (o && o.id && o.id !== SHV.id && !confirm(`공유 폴더에 「${path[0]} › ${path[2]}」 측정이 이미 있음 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } SHV.saved = {}; }
+    await LVShare.siteDirs(h, path[0]);
+    const ck = [path[0], '채취기록부', path[2]], names = new Set();
+    for (const f of list) {
+      const n = outName(f), hs = entryHash(f); names.add(n);
+      if (SHV.saved[n] !== hs) { await LVShare.write(h, path, n, await buildFile(f)); SHV.saved[n] = hs; }
+    }
+    for (const n of Object.keys(SHV.saved)) if (!n.startsWith('채취:') && !names.has(n)) { await LVShare.remove(h, path, n); delete SHV.saved[n]; }   // 이름이 바뀌었거나 뺀 기록부
+    for (const x of SP_KEEP) { const k = '채취:' + x.name; if (SHV.saved[k] !== x.bytes.length) { await LVShare.write(h, ck, x.name, x.bytes); SHV.saved[k] = x.bytes.length; } }
+    await LVShare.write(h, path, '측정정보.txt', shInfoText(H, who, list));
+    await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, saved: new Date().toISOString(), who, head: H, info, entry, files: SHV.saved }, null, 1));
+    const first = !SHV.path || old || !SHV.at;
+    await LVShare.write(h, [...path, P], '편집중.json', LVShare.lockOf(who));
+    if (first) await LVShare.mark(h, path, old ? `옮김 · ${old.join(' › ')}` : '자동 저장 시작', who);
+    if (old) {   // 같은 측정이 이름만 바뀜 → 예전 폴더 지움 (그 폴더의 측정.json이 이 측정일 때만)
+      const o = await LVShare.readJSON(h, [...old, P], '측정.json');
+      if (o && o.id === SHV.id) { await LVShare.remove(h, old.slice(0, 2), old[2], true); await LVShare.remove(h, [old[0], '채취기록부'], old[2], true); }
+    }
+    SHV.path = path; SHV.at = Date.now(); shKeep();
+  } catch (e) { console.error(e); SHV.err = String(e && e.message || e); }
+  finally { SHV.busy = false; shPaint(); if (SHV.again) { SHV.again = false; shAuto(500); } }
+}
+function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: [글, 단추 html]
+  if (!window.LVShare || SHV.st === 'nosupport') return null;
+  if (!FILE_LIST.some(isStarted)) return null;
+  if (SHV.st === 'none') return ['공유 폴더를 연결하면 사업장 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">공유 폴더 연결</button>'];
+  if (SHV.st === 'prompt') return ['공유 폴더 자동 저장 멈춤: 브라우저를 새로 열어 한 번 더 허락이 필요', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
+  if (SHV.st === 'bad') return ['공유 폴더를 읽을 수 없음 (브리티 로그인 확인)', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
+  if (SHV.busy) return ['공유 폴더에 저장하는 중…', ''];
+  if (SHV.msg === 'site') return ['사업장명을 넣으면 공유 폴더에 자동 저장됩니다', ''];
+  if (SHV.msg === 'dup') return ['같은 이름의 측정이 공유 폴더에 있어 저장 멈춤 (채취일·배출구 확인)', '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
+  if (SHV.msg && SHV.msg.lock) return [`${SHV.msg.lock.who}님이 ${shAgo(SHV.msg.lock.at)} 이 측정을 열어 자동 저장 멈춤`, '<button class="btn sm tall fill" id="shForce">그래도 저장</button>'];
+  if (SHV.err) return ['공유 폴더에 저장 못 함: ' + SHV.err, '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
+  if (SHV.pending) return ['바뀐 값 저장 기다리는 중…', ''];
+  if (SHV.path && SHV.at) return [`공유 폴더에 자동 저장됨 · ${SHV.path.join(' › ')} · ${shWhen(SHV.at).slice(11)}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
+  if (SHV.path) return [`공유 폴더: ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
+  return ['값을 넣으면 공유 폴더에 자동 저장됩니다', ''];
+}
+function shPaint() { const el = $('#shAutoSt'); if (!el) return; const s = shStatus(); el.hidden = !s; if (s) el.innerHTML = `<span class="shdot" data-st="${SHV.err || (SHV.msg && SHV.msg !== 'site') || SHV.st !== 'ok' ? 'prompt' : 'ok'}"></span><span class="t">${esc(s[0])}</span>${s[1]}`; }
+// 다른 창·탭으로 가면 기다리던 저장을 바로
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && SHV.pending) shAutoRun(); });
 async function shOpenList() {
   const h = await shDir(true); if (!h) return;
-  $('#modalTitle').textContent = '공유 폴더 · 측정 건'; $('#modalBody').innerHTML = '<p class="hint">읽는 중</p>'; $('#modal').classList.add('open');
+  $('#modalTitle').textContent = '공유 폴더 · 측정'; $('#modalBody').innerHTML = '<p class="hint">읽는 중</p>'; $('#modal').classList.add('open');
   const js = await LVShare.jobs(h); shOpenList.js = js;
-  const me = LVShare.who(), cur = SHV.path && SHV.path.join('/');
-  $('#modalBody').innerHTML = `<div class="shv"><p class="hint">${esc(h.name)} › 측정 · ${js.length}건 · 내 이름 ${esc(me || '(없음)')}</p>
-    ${js.length ? `<div class="wrap"><table class="btab"><thead><tr><th>채취일</th><th>사업장</th><th>배출구</th><th>기록부</th><th>저장</th><th></th></tr></thead><tbody>${js.map((j, i) => { const H = j.meta.head || {}, lk = LVShare.lockedBy(j.lock);
-      return `<tr${j.path.join('/') === cur ? ' class="me"' : ''}><td data-l="채취일">${esc(H.date || '')}</td><td data-l="사업장">${esc(H.site || '')}</td><td data-l="배출구">${esc(H.stack || '')}</td><td data-l="기록부">${(H.files || []).length}종</td>
-        <td data-l="저장">${esc(j.meta.who || '')} · ${esc(shWhen(j.meta.saved))}${lk ? `<br><span class="pill warn">${esc(lk.who)} 편집 중 · ${esc(shAgo(lk.at))}</span>` : ''}</td><td><button class="btn sm fill" data-shopen="${i}">열기</button></td></tr>`; }).join('')}</tbody></table></div>`
-      : '<p>아직 저장한 측정 건이 없음. 이번 측정 판의 「공유 폴더에 저장」으로 만듭니다.</p>'}</div>`;
+  const cur = SHV.path && SHV.path.join('/');
+  $('#modalBody').innerHTML = `<div class="shv"><p class="hint">${esc(h.name)} · ${js.length}건</p>
+    ${js.length ? `<div class="wrap"><table class="btab"><thead><tr><th>사업장</th><th>채취일</th><th>배출구</th><th>기록부</th><th>저장</th><th></th></tr></thead><tbody>${js.map((j, i) => { const H = j.meta.head || {}, lk = LVShare.lockedBy(j.lock);
+      return `<tr${j.path.join('/') === cur ? ' class="me"' : ''}><td data-l="사업장">${esc(H.site || j.site)}</td><td data-l="채취일">${esc(H.date || '')}</td><td data-l="배출구">${esc(H.stack || '')}</td><td data-l="기록부">${(H.files || []).length}종</td>
+        <td data-l="저장">${esc(j.meta.who || '')} · ${esc(shWhen(j.meta.saved))}${lk ? `<br><span class="pill warn">${esc(lk.who)} 편집 중 · ${esc(shAgo(lk.at))}</span>` : ''}</td><td><button class="btn sm fill" data-shopen="${i}">이어서 하기</button></td></tr>`; }).join('')}</tbody></table></div>`
+      : '<p>아직 저장된 측정이 없음. 사업장명을 넣고 값을 넣으면 자동으로 저장됩니다.</p>'}</div>`;
 }
 function shOpenJob(i) { const j = (shOpenList.js || [])[i]; if (j) return shOpenJobAt(j); }
-function shOpenPath(path) { return shOpenJobAt({ path: path.slice(0, 4), name: path[3] }); }   // LABVAULT 공유 폴더 창에서
+function shOpenPath(path) { return shOpenJobAt({ path: path.slice(0, 3), name: path[2] }); }   // LABVAULT 공유 폴더 화면에서
 async function shOpenJobAt(j) {
   const h = await shDir(true); if (!h) return;
   const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...j.path, LVShare.P], '편집중.json'));
-  if (lk && !confirm(`${lk.who}님이 ${shAgo(lk.at)} 이 측정 건을 열었음. 같이 고치면 나중에 저장한 쪽만 남습니다. 열까요?`)) return;
-  if (FILE_LIST.some(isStarted) && !(SHV.path && SHV.path.join('/') === j.path.join('/')) && !confirm('지금 이번 측정 값을 이 측정 건으로 바꿀까요? (저장 안 한 값은 사라짐)')) return;
+  if (lk && !confirm(`${lk.who}님이 ${shAgo(lk.at)} 이 측정을 열었음. 같이 고치면 나중에 저장한 쪽만 남습니다. 열까요?`)) return;
+  if (FILE_LIST.some(isStarted) && !(SHV.path && SHV.path.join('/') === j.path.join('/')) && !confirm('지금 이번 측정 값을 이 측정으로 바꿀까요? (지금 값은 공유 폴더에 이미 저장된 만큼만 남음)')) return;
   const d = await LVShare.readJSON(h, [...j.path, LVShare.P], '측정.json'); if (!d || !d.entry) { toast('측정.json을 읽지 못함'); return; }
-  const keep = [];   // 스택파일럿 원본을 먼저 다 읽고 나서 값을 바꿈 (중간 상태가 보이지 않게)
-  for (const f of await LVShare.list(h, [...j.path, '스택파일럿'])) if (f.kind === 'file') try { keep.push({ name: f.name, bytes: new Uint8Array(await (await f.handle.getFile()).arrayBuffer()), from: [...j.path, '스택파일럿'] }); } catch (e) {}
-  SP_KEEP.length = 0; SP_KEEP.push(...keep); shSetPath(j.path);
-  info = cleanInfo(d.info || {}); saveInfo();
-  entry = cleanEntry(d.entry); saveEntry(); for (const k in CALC) delete CALC[k]; for (const k of [CSTORE, SPSTORE]) try { localStorage.removeItem(k); } catch (e) {} if (shName()) await LVShare.mark(h, j.path, '열기');
-  closeModal(); location.hash = ''; render(); toast(`공유 폴더에서 열음 · ${j.name}${cleanEntry.dropped ? ` · 맞지 않는 칸 ${cleanEntry.dropped}개 뺌` : ''}`);
+  if (SHV.pending) await shAutoRun();   // 지금 측정의 마지막 값을 먼저 저장
+  const keep = [];   // 채취기록부 원본을 먼저 다 읽고 나서 값을 바꿈 (중간 상태가 보이지 않게)
+  for (const f of await LVShare.list(h, [j.path[0], '채취기록부', j.path[2]])) if (f.kind === 'file') try { keep.push({ name: f.name, bytes: new Uint8Array(await (await f.handle.getFile()).arrayBuffer()) }); } catch (e) {}
+  clearTimeout(shTimer); SHV.pending = false;
+  SP_KEEP.length = 0; SP_KEEP.push(...keep);
+  SHV.path = j.path; SHV.id = typeof d.id === 'string' ? d.id : shNewId(); SHV.saved = d.files && typeof d.files === 'object' ? d.files : {}; SHV.at = Date.parse(d.saved) || null; SHV.lockOk = lk ? j.path.join('/') : null; SHV.msg = null; SHV.err = null; shKeep();
+  info = cleanInfo(d.info || {}); _saveInfo();
+  entry = cleanEntry(d.entry); _saveEntry(); for (const k in CALC) delete CALC[k]; for (const k of [CSTORE, SPSTORE]) try { localStorage.removeItem(k); } catch (e) {}
+  await LVShare.mark(h, j.path, '열기', shWho());
+  closeModal(); location.hash = ''; render(); toast(`공유 폴더에서 열음 · ${j.path[0]} › ${j.name}${cleanEntry.dropped ? ` · 맞지 않는 칸 ${cleanEntry.dropped}개 뺌` : ''}`);
 }
-// 폴더 창 (맥 Finder 모양, LVShare.browse): 스택파일럿 엑셀을 끌어 놓거나 두 번 누르면 바로 읽음, 측정 건은 이어서 열기
+// 폴더 화면 (LVShare.browse, LABVAULT 모양): 채취기록부를 끌어 놓거나 「읽기」 → 바로 읽음, 측정은 이어서 하기
 function shFolder(start) {
-  let ov = $('#fsOver');
-  if (!ov) { ov = document.createElement('div'); ov.id = 'fsOver'; ov.innerHTML = '<div class="fsbox"></div>'; document.body.appendChild(ov);
-    ov.addEventListener('click', e => { if (e.target === ov) shFolderClose(); }); }
-  ov.classList.add('open'); document.addEventListener('keydown', shFolderEsc);
-  LVShare.browse(ov.querySelector('.fsbox'), { start: start || ['스택파일럿'], toast, onClose: shFolderClose,
-    onRead: files => { shFolderClose(); closeModal(); spOpen(files); }, onJob: p => { shFolderClose(); shOpenPath(p); } });
+  $('#modalTitle').textContent = '공유 폴더'; $('#modalBody').innerHTML = '<div class="shfs"></div>'; $('#modal').classList.add('open');
+  LVShare.browse($('#modalBody .shfs'), { start: start || [], toast, flat: true,
+    onRead: files => { closeModal(); spOpen(files); }, onJob: p => { closeModal(); shOpenPath(p); } });
 }
-function shFolderClose() { const ov = $('#fsOver'); if (ov) ov.classList.remove('open'); document.removeEventListener('keydown', shFolderEsc); }
-function shFolderEsc(e) { if (e.key === 'Escape') shFolderClose(); }
 // 허가증: 읽으면 원본·읽은 값을 사업장 폴더에 (연결돼 있을 때만, 허락 창은 띄우지 않음)
 async function shPermitSave(files, c) {
   try {
     if (!window.LVShare) return; const h = await LVShare.ready(false); if (!h) return;
-    const site = LVShare.safe(c.site || '사업장명 못 읽음'), base = ['사업장', site];
-    for (const f of files) await LVShare.write(h, [...base, '허가증'], f.name, new Uint8Array(await f.arrayBuffer()));
-    await LVShare.write(h, [...base, LVShare.P], '허가증.json', JSON.stringify({ saved: new Date().toISOString(), who: LVShare.who(), permit: c }, null, 1));
-    toast(`허가증을 공유 폴더에 둠 · 사업장 › ${site}`);
+    const site = LVShare.safe(c.site || '사업장명 못 읽음'), base = [site, '허가증'];
+    await LVShare.siteDirs(h, site);
+    for (const f of files) await LVShare.write(h, base, f.name, new Uint8Array(await f.arrayBuffer()));
+    await LVShare.write(h, [...base, LVShare.P], '허가증.json', JSON.stringify({ saved: new Date().toISOString(), who: shWho(), permit: c }, null, 1));
+    toast(`허가증을 공유 폴더에 둠 · ${site} › 허가증`);
   } catch (e) { console.warn(e); }
 }
 async function shPermitList() {
   const h = await shDir(true); if (!h) return;
   $('#modalTitle').textContent = '공유 폴더 · 허가증'; $('#modalBody').innerHTML = '<p class="hint">읽는 중</p>'; $('#modal').classList.add('open');
   const out = [];
-  for (const d of (await LVShare.list(h, ['사업장'])).filter(x => x.kind === 'directory')) { const j = await LVShare.readJSON(h, ['사업장', d.name, LVShare.P], '허가증.json'); const c = j && cleanPermit(j.permit); if (c) out.push({ name: d.name, j, c }); }
+  for (const d of (await LVShare.list(h, [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) { const j = await LVShare.readJSON(h, [d.name, '허가증', LVShare.P], '허가증.json'); const c = j && cleanPermit(j.permit); if (c) out.push({ name: d.name, j, c }); }
   shPermitList.out = out;
   $('#modalBody').innerHTML = `<div class="shv">${out.length ? `<div class="wrap"><table class="btab"><thead><tr><th>사업장</th><th>허가증</th><th>배출구</th><th>넣은 때</th><th></th></tr></thead><tbody>${out.map((x, i) => `<tr><td data-l="사업장">${esc(x.c.site || x.name)}</td><td data-l="허가증">${esc(x.c.fileName || '')}${x.c.permitNo ? ` · 제${esc(String(x.c.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}</td><td data-l="배출구">${x.c.stacks.length}개</td><td data-l="넣은 때">${esc(x.j.who || '')} · ${esc(shWhen(x.j.saved))}</td><td><button class="btn sm fill" data-shpermit="${i}">불러오기</button></td></tr>`).join('')}</tbody></table></div>`
-    : `<p>「${esc(h.name)} › 사업장」에 저장된 허가증이 없음. 허가증을 읽으면 자동으로 저장됩니다.</p>`}</div>`;
+    : `<p>「${esc(h.name)}」의 사업장 폴더에 저장된 허가증이 없음. 허가증을 읽으면 자동으로 저장됩니다.</p>`}</div>`;
 }
 function shPermitLoad(i) {
   const x = (shPermitList.out || [])[i]; if (!x) return;
@@ -2757,31 +2793,35 @@ function shPermitLoad(i) {
 }
 async function shPanel() {   // 위 막대 「공유 폴더」
   await shRefresh();
-  const me = window.LVShare ? LVShare.who() : '', dir = window.LVShare ? await LVShare.getDir() : null;
+  const dir = window.LVShare ? await LVShare.getDir() : null;
   const st = { ok: `「${esc(dir && dir.name || '')}」 연결됨`, prompt: `「${esc(dir && dir.name || '')}」 다시 연결 필요 (브라우저를 새로 열면 한 번)`, bad: '폴더를 읽을 수 없음 (브리티 로그인·폴더 위치 확인)', none: '아직 연결한 폴더가 없음', nosupport: '이 브라우저는 폴더 연결을 못 함 (Edge·Chrome으로 여세요)' }[SHV.st];
   $('#modalTitle').textContent = '공유 폴더';
   $('#modalBody').innerHTML = `<div class="shv"><p><span class="shdot" data-st="${SHV.st}"></span> ${st}</p>
-    ${SHV.path ? `<p class="hint">지금 측정 건: ${esc(SHV.path.slice(1).join(' › '))}</p>` : ''}
-    <label class="field"><span>내 이름 (저장 기록에 남음)</span><input id="shWhoIn" value="${esc(me)}" placeholder="예: 홍길동"></label>
+    ${SHV.path ? `<p class="hint">지금 측정: ${esc(SHV.path.join(' › '))}</p>` : ''}
     <div class="sp-acts">${SHV.st === 'nosupport' ? '' : `<button class="btn tall" id="shConnect">${SHV.st === 'prompt' ? '다시 연결' : dir ? '다른 폴더로 바꾸기' : '공유 폴더 연결'}</button>
-      <button class="btn fill tall" id="shOpen" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>측정 건 열기</button>
-      <button class="btn tall" id="shSp" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>폴더 보기</button>`}</div>
-    <p class="hint">저장: 이번 측정 판의 「공유 폴더에 저장」 → 측정 › 연도 › 월 › 「채취일 사업장 배출구」에 완성 엑셀·스택파일럿 원본·측정정보.txt. 탐색기로 바로 열 수 있습니다.</p></div>`;
+      <button class="btn fill tall" id="shSp" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>폴더 보기</button>
+      <button class="btn tall" id="shOpen" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>저장된 측정 이어서 하기</button>`}</div>
+    <p class="hint">「사업장명」 폴더 안에 시험기록부 · 채취기록부 · 성적서 · 허가증. 시험기록부는 값을 넣는 대로 사업장\시험기록부\「채취일 배출구」에 완성 엑셀로 자동 저장되고, 읽은 스택파일럿 엑셀은 사업장\채취기록부\「채취일 배출구」에 들어갑니다. 탐색기로 바로 열 수 있습니다.</p></div>`;
   $('#modal').classList.add('open');
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('#btnShare, #btnShareSave, #shConnect, #shOpen, #shSp, #spShared, [data-shopen], #pmShared, [data-shpermit]'); if (!t) return;
-  const nm = $('#shWhoIn'); if (nm && window.LVShare && nm.value.trim()) LVShare.setWho(nm.value.trim());
-  if (t.id === 'btnShare') { shPanel(); return; }
-  if (t.id === 'btnShareSave') { shSave(t); return; }
-  if (t.id === 'shConnect') { try { if (SHV.st === 'prompt') await LVShare.ready(true); else await LVShare.pick(); } catch (x) { if (!(x && x.name === 'AbortError')) toast('폴더를 열지 못함'); } shPanel(); if (!route()) render(); return; }
+  const t = e.target.closest && e.target.closest('#btnShare, #btnShare2, #shConnect, #shOpen, #shSp, #spShared, #shShowJob, #shAgain, #shForce, #shRetry, [data-shopen], #pmShared, [data-shpermit]'); if (!t) return;
+  if (t.id === 'btnShare' || t.id === 'btnShare2') { shPanel(); return; }
+  if (t.id === 'shConnect') { try { if (SHV.st === 'prompt') await LVShare.ready(true); else await LVShare.pick(); } catch (x) { if (!(x && x.name === 'AbortError')) toast('폴더를 열지 못함'); } await shRefresh(); shPanel(); if (!route()) render(); if (SHV.st === 'ok') shAuto(300); return; }
+  if (t.id === 'shAgain') { await LVShare.ready(true); await shRefresh(); if (SHV.st === 'ok') shAuto(100); return; }
+  if (t.id === 'shForce') { SHV.lockOk = LVShare.jobPath(shHead().date, shHead().site, shHead().stack).join('/'); SHV.msg = null; shAuto(100); return; }
+  if (t.id === 'shRetry') { SHV.msg = null; SHV.err = null; shAuto(100); return; }
   if (t.id === 'shOpen') { shOpenList(); return; }
-  if (t.id === 'shSp' || t.id === 'spShared') { closeModal(); shFolder(t.id === 'shSp' && SHV.path ? SHV.path : ['스택파일럿']); return; }
+  if (t.id === 'shSp' || t.id === 'spShared' || t.id === 'shShowJob') { closeModal(); shFolder(t.id === 'shShowJob' && SHV.path ? SHV.path : t.id === 'spShared' ? [] : (SHV.path ? SHV.path.slice(0, 1) : [])); return; }
   if (t.dataset.shopen) { shOpenJob(Number(t.dataset.shopen)); return; }
   if (t.id === 'pmShared') { shPermitList(); return; }
   if (t.dataset.shpermit) { shPermitLoad(Number(t.dataset.shpermit)); return; }
 });
 shRefresh().then(() => { if (SHV.st !== 'nosupport' && !route()) render(); });
+// 자동 저장 걸기: 값(entry)·기본정보(info)를 저장할 때마다
+const _saveEntry = saveEntry, _saveInfo = saveInfo;
+saveEntry = function () { const r = _saveEntry(); shAuto(); return r; };
+saveInfo = function () { _saveInfo(); shAuto(); };
 
 render();
 // 허가증 끌어 놓기

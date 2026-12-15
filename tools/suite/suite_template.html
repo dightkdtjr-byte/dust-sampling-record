@@ -119,7 +119,7 @@
 <div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sheet">
   <div class="sheet-h"><div><h2 id="shTitle">공유 폴더</h2><p>브리티 드라이브 같은 공유 폴더에 저장해 여러 PC가 같이 씀</p></div><button class="sheet-x" type="button" id="shClose">닫기</button></div>
   <div class="shstat" id="shStat"></div>
-  <div class="shrow"><label for="shWho">내 이름</label><input id="shWho" placeholder="예: 오설록" maxlength="20"></div>
+  <div class="shrow"><label for="shWho">이 PC 이름 <span style="font-weight:400;color:var(--soft)">(연결 시험 목록에만, 안 넣어도 됨)</span></label><input id="shWho" placeholder="예: 분석실 1번 PC" maxlength="20"></div>
   <div class="shrow"><button class="sbtn" type="button" id="shPick">공유 폴더 연결</button><button class="sbtn" type="button" id="shRe" hidden>다시 연결</button><button class="sbtn fill" type="button" id="shTest">연결 시험</button></div>
   <table class="shtbl"><thead><tr><th>이름</th><th>마지막 연결 시험</th><th></th></tr></thead><tbody id="shList"></tbody></table>
   <p class="snote">다른 PC에서 「연결 시험」을 누르면 몇 초~몇십 초 뒤 여기 목록에 나타납니다 (브리티 로그인 필요).</p>
@@ -322,8 +322,8 @@ async function shAgain() {
 }
 async function shTest() {
   let who = ($('#shWho').value || '').trim();
-  if (!who) { $('#shWho').focus(); $('#shStat').innerHTML = '<span class="dot warn"></span>「내 이름」을 먼저 적으세요'; return; }
-  try { localStorage.setItem(SH_WHO, who); } catch (e) {}
+  if (who) try { localStorage.setItem(SH_WHO, who); } catch (e) {}
+  if (!who) who = 'PC ' + (window.LVShare ? LVShare.dev().slice(0, 4) : '');
   try {
     const sub = await SH.dir.getDirectoryHandle(SH_TEST, { create: true });
     const fname = who.replace(/[\\/:*?"<>|]/g, '_') + '.json';
