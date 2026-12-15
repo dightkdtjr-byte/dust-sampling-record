@@ -26,15 +26,16 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
     await put([...R, '_프로그램용'], '회차.json', JSON.stringify({ app: '시험기록부', id: 'Rtest1', site: '견본산업(주)', permit: null, stacks: ['S9', 'S10'] }));
     for (const s of ['S9', 'S10']) await put([...R, '시험기록부', s, '_프로그램용'], '측정.json', JSON.stringify({ app: '시험기록부', id: 'J' + s, round: 'Rtest1', who: '다른사람', saved: '2026-11-20T09:00:00Z', head: { date: '2026-11-20', site: '견본산업(주)', stack: s, files: [] }, info: { site: '견본산업(주)', stack: s, sample: '2026-11-20' }, entry: {} }));
     await put(['견본산업(주)', '시험기록부', '2026-10-02 S7', '_프로그램용'], '측정.json', JSON.stringify({ app: '시험기록부', who: '다른사람', head: { date: '2026-10-02', site: '견본산업(주)', stack: 'S7', files: [] }, info: { site: '견본산업(주)', stack: 'S7', sample: '2026-10-02' }, entry: {} }));
+    await put(['가람산업(주)', '허가증'], '새허가증.pdf', '%PDF-1.4 test');
     await put(['가람산업(주)', '허가증', '_프로그램용'], '허가증.json', JSON.stringify({ saved: '2026-11-01T00:00:00Z', permit: { site: '가람산업(주)', fileName: '허가증.pdf', stacks: [] } }));
   });
   // ①
-  const home = await p.evaluate(() => ({ cards: !!document.querySelector('#cards, .sp-card, #folderView, #shareModal'), words: /공유 폴더/.test(document.body.innerText), vault: document.querySelector('#vault').innerText, nw: !!document.querySelector('#newDrop #newFile'), bar: getComputedStyle(document.querySelector('.bar')).display }));
-  chk(!home.cards && !home.words && /K:\\협업 문서함\\LABVAULT/.test(home.vault) && /서버/.test(home.vault) && /연결/.test(home.vault) && home.nw && home.bar === 'none', '처음 화면: 서버 K:\\협업 문서함\\LABVAULT · 새 측정 · 「공유 폴더」 화면·카드 없음', home);
+  const home = await p.evaluate(() => ({ cards: !!document.querySelector('#cards, .sp-card, #folderView, #shareModal'), words: /공유 폴더/.test(document.body.innerText), vault: document.querySelector('#vault').innerText, nw: !!document.querySelector('#newDrop #newFile'), bar: getComputedStyle(document.querySelector('.whead')).display, round: [...document.querySelectorAll('.mtop *, .side *, .doc *')].filter(e => /50%|999/.test(getComputedStyle(e).borderRadius)).length }));
+  chk(!home.cards && !home.words && /K:\\협업 문서함\\LABVAULT/.test(home.vault) && /서버/.test(home.vault) && /연결/.test(home.vault) && home.nw && home.bar === 'none' && home.round === 0, '처음 화면: 서버 K:\\협업 문서함\\LABVAULT · 새 측정 · 「공유 폴더」 화면·카드·동그라미 없음', home);
   // ②
   await p.click('#vault [data-vault]'); await p.waitForSelector('.site');
-  const sites = await p.$$eval('.site b', x => x.map(e => e.textContent)), vt = await p.$eval('#vault', e => e.innerText);
-  chk(sites.includes('견본산업(주)') && sites.includes('가람산업(주)') && /연결됨/.test(vt) && /자동 저장/.test(vt), '서버 연결 → 사업장 폴더 목록', { sites, vt });
+  const sites = await p.$$eval('.site', x => x.map(e => e.textContent.trim())), vt = await p.$eval('.srvline[data-vault]', e => e.innerText) + (await p.$('#vault') ? ' · 줄 남음' : '');
+  chk(sites.includes('견본산업(주)') && sites.includes('가람산업(주)') && vt === '서버 연결됨', '서버 연결 → 사업장 폴더 목록 · 왼쪽 「서버 연결됨」', { sites, vt });
   // 새 사업장 폴더 (이름은 prompt → 대화창 자동 응답 '시험자')
   await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
   const ns = await p.evaluate(async () => { const r = await navigator.storage.getDirectory(); try { const d = await r.getDirectoryHandle('시험자'); await d.getDirectoryHandle('허가증'); return true; } catch (e) { return false; } });
@@ -42,28 +43,43 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.waitForSelector('[data-files-site]'); await p.click('[data-files-site]'); await p.waitForSelector('#fsWin [data-fs-act="mkdir"]');
   await p.click('#fsWin [data-fs-act="mkdir"]'); await p.waitForFunction(() => [...document.querySelectorAll('#fsWin .fs-name span')].some(e => e.textContent === '시험자'));
   chk(true, '폴더 보기 「새 폴더」 → 사업장 안에 새 폴더');
-  await p.click('.crumbs button'); await p.waitForSelector('.site');
+  await p.click('#crumb button[data-go=""]'); await p.waitForSelector('.site');
   const rd = await p.evaluate(async () => { const r = await navigator.storage.getDirectory(); for await (const [n] of r.entries()) if (n === '읽어보기.txt') return true; return false; });
   chk(rd, '폴더 맨 위 읽어보기.txt (프로그램이 만듦)');
   // ③
   await p.click('.site:has-text("견본산업(주)")'); await p.waitForSelector('.rounds [data-open-round="0"]');
   const rows = await p.$$eval('.rounds tbody tr', x => x.map(e => e.innerText.replace(/\s+/g, ' ')));
-  chk(/2026-11-20 회차/.test(rows[0]) && /S9/.test(rows[0]) && /S10/.test(rows[0]) && rows.some(r => /예전 판/.test(r)) && /#site=/.test(p.url()), '사업장 → 회차 목록 (예전 판 측정도)', rows);
+  chk(/2026-11-20/.test(rows[0]) && /S9/.test(rows[0]) && /S10/.test(rows[0]) && rows.some(r => /예전 판/.test(r)) && /#site=/.test(p.url()), '사업장 → 회차 목록 (예전 판 측정도)', rows);
   await p.click('.rounds [data-open-round="0"]');
   const r1 = await waitIn('시험기록부', "typeof RD !== 'undefined' && RD && RD.id === 'Rtest1' && { st: RD.stacks, cur: RD.cur }");
   chk(r1 && r1.st.join() === 'S9,S10' && /#work$/.test(p.url()), '회차 「열기」 → 시험기록부에 회차(배출구 2개)', r1);
   await p.waitForTimeout(400);
-  const bar = await p.evaluate(() => ({ crumb: document.querySelector('#crumb').innerText.replace(/\s+/g, ' '), steps: [...document.querySelectorAll('.step')].map(b => b.innerText.replace(/\s+/g, ' ').trim() + (b.getAttribute('aria-current') === 'true' ? '*' : '')), shown: getComputedStyle(document.querySelector('.bar')).display }));
-  chk(/견본산업\(주\)/.test(bar.crumb) && /2026-11-20 회차/.test(bar.crumb) && bar.steps.length === 3 && /성적서/.test(bar.steps[2]) && bar.steps[1].endsWith('*') && bar.shown === 'flex', '위 막대: 사업장 › 회차 · ① ② ③ 단계', bar);
-  const hid = await (await frameBy('시험기록부')).evaluate(() => { const b = document.querySelector('#btnShare'); return !b || getComputedStyle(b).display === 'none'; });
+  const bar = await p.evaluate(() => ({ crumb: document.querySelector('#crumb').innerText.replace(/\s+/g, ' '), steps: [...document.querySelectorAll('.step')].map(b => b.innerText.replace(/\s+/g, ' ').trim() + (b.getAttribute('aria-current') === 'true' ? '*' : '')), shown: getComputedStyle(document.querySelector('.whead')).display }));
+  chk(/견본산업\(주\)/.test(bar.crumb) && /2026-11-20 측정/.test(bar.crumb) && bar.steps.length === 3 && /성적서/.test(bar.steps[2]) && bar.steps[1].endsWith('*') && bar.shown === 'flex', '주소 칸: LABVAULT › 사업장 › 회차 · 단계 탭 1 2 3', bar);
+  const hid = await (await frameBy('시험기록부')).evaluate(() => { const b = document.querySelector('#btnShare'); return !b || !b.offsetParent; });
   chk(hid, '틀 안 시험기록부의 따로 된 폴더 단추 숨김');
   // ④
-  await p.click('.bar .mark'); await p.waitForSelector('#newDrop');
-  const cur = await p.$eval('.cur', e => e.innerText.replace(/\s+/g, ' '));
-  chk(/하던 측정/.test(cur) && /견본산업/.test(cur) && /결과 0\/2/.test(cur), '처음 화면 「하던 측정 이어서」', cur);
+  // 내려받기
+  await p.click('.mtop [data-dl]'); await p.waitForSelector('#dlMenu:not([hidden]) [data-dlk="all"]');
+  const mi = await p.$$eval('#dlMenu [data-dlk]', x => x.map(e => e.dataset.dlk));
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 180000 }), p.click('#dlMenu [data-dlk="stack"]')]);
+  const zb = fs.readFileSync(await dl.path()), zt = zb.toString('latin1');   // 시험 브라우저는 blob 내려받기 이름을 「download」로 줌 → 내용으로 확인
+  chk(mi.join().startsWith('stack,all,pick') && zb.slice(0, 2).toString() === 'PK' && zb.includes(Buffer.from('기준표_')), '위 막대 「내려받기」 → 지금 배출구 시험기록부 ZIP · 19종 전체 · 하나씩', { mi, n: zb.length, pk: zt.slice(0, 2) });
+  await p.click('#crumb button[data-go=""]'); await p.waitForSelector('#newDrop');
+  await p.waitForSelector('[data-auto-permit]', { timeout: 20000 }).catch(() => {});
+  const cur = await p.$eval('#lv', e => e.innerText.replace(/\s+/g, ' '));
+  chk(/진행 중인 측정/.test(cur) && /견본산업/.test(cur) && /S9/.test(cur) && /S10/.test(cur) && /계속하기/.test(cur), '홈 「진행 중인 측정」 표 (배출구·결과·성적서)', cur.slice(0, 300));
+  chk(/새로 들어온 파일/.test(cur) && /새허가증\.pdf/.test(cur) && await p.$('[data-auto-permit]'), '탐색기로 허가증 폴더에 넣은 PDF → 홈 「새로 들어온 파일」에 저절로', cur.slice(0, 300));
+  const side = await p.$eval('.side', e => e.innerText.replace(/\s+/g, ' '));
+  chk(/진행 중/.test(side) && /견본산업\(주\)/.test(side) && /성적서/.test(side), '왼쪽 나무: 진행 중 · 단계 · 사업장', side.slice(0, 200));
   await p.evaluate(b => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], '받은_통합기록부.xlsx')); document.querySelector('#home').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, b64(log));
   const r2 = await waitIn('시험기록부', "typeof spState !== 'undefined' && spState && spState.m && !spState.busy && { n: spState.parsed.length, name: spState.raw[0].name }");
   chk(r2 && r2.name === '받은_통합기록부.xlsx' && /#work$/.test(p.url()), '처음 화면에 엑셀 끌어 놓기 → 지금 회차 채취기록부로 읽음', r2);
+  await (await frameBy('시험기록부')).evaluate(() => { spState = null; closeModal(); });
+  // 폴더에 넣으면 저절로: 회차 채취기록부 폴더에 엑셀을 넣음 (탐색기로 넣은 것과 같음)
+  await p.evaluate(async b => { let d = await navigator.storage.getDirectory(); for (const x of ['견본산업(주)', '2026-11-20 회차', '채취기록부']) d = await d.getDirectoryHandle(x, { create: true }); const w = await (await d.getFileHandle('폴더에넣음.xlsx', { create: true })).createWritable(); await w.write(Uint8Array.from(atob(b), c => c.charCodeAt(0))); await w.close(); }, b64(log));
+  const r4 = await waitIn('시험기록부', "typeof spState !== 'undefined' && spState && spState.m && !spState.busy && spState.raw[0].name", 40000);
+  chk(r4 === '폴더에넣음.xlsx', '탐색기로 회차 채취기록부 폴더에 넣은 엑셀 → 저절로 읽어 넣기 창', r4);
   await (await frameBy('시험기록부')).evaluate(() => { spState = null; closeModal(); });
   // ⑤
   await p.click('.step[data-go="report"]');
@@ -71,7 +87,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const vis = await p.evaluate(() => { const f = document.querySelector('iframe[title="성적서"]'); return f.classList.contains('on') && !document.querySelector('iframe[title="시험기록부"]').classList.contains('on'); });
   chk(rp && vis && /#work=report$/.test(p.url()) && await p.$eval('.step[data-go="report"]', e => e.getAttribute('aria-current')) === 'true', '③ 성적서 단계 → 성적서 프로그램', { rp, vis });
   // ⑥
-  await p.click('.crumb button'); await p.waitForSelector('.rounds [data-files="0"]'); await p.click('.rounds [data-files="0"]');
+  await p.click('#crumb button[data-go^="site:"]'); await p.waitForSelector('.rounds [data-files="0"]'); await p.click('.rounds [data-files="0"]');
   await p.waitForSelector('#fsWin [data-fs-i]');
   const fl = await p.$$eval('#fsWin .fs-name span', x => x.map(e => e.textContent));
   chk(fl.includes('시험기록부'), '회차 「파일」 → 그 회차 폴더 (탐색기와 같은 폴더)', fl);

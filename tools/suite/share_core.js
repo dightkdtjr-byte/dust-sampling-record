@@ -140,7 +140,7 @@
 .lvfs .fs-crumbs button:hover{background:var(--f-paper2)}
 .lvfs .fs-crumbs button[aria-current="true"]{cursor:default}
 .lvfs .fs-crumbs .sep{color:var(--f-soft);font-weight:400}
-.lvfs .fs-b{border:1px solid var(--f-line2);background:var(--f-paper);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;white-space:nowrap;min-height:34px;display:inline-flex;align-items:center;gap:6px}
+.lvfs .fs-b{border:1px solid var(--f-line2);background:var(--f-paper);border-radius:6px;padding:6px 13px;font-size:13px;font-weight:700;white-space:nowrap;min-height:34px;display:inline-flex;align-items:center;gap:6px}
 .lvfs .fs-b:hover{background:var(--f-paper2)}
 .lvfs .fs-b.fill{background:var(--f-ink);border-color:var(--f-ink);color:#fff}
 .lvfs .fs-b.fill:hover{opacity:.9}
@@ -160,11 +160,11 @@
 .lvfs .fs-name.dir svg{color:var(--f-ink)}
 .lvfs .fs-name span{overflow-wrap:anywhere}
 .lvfs .fs-name.dir span{font-weight:600}
-.lvfs .fs-tag{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;color:#fff;flex:none}
+.lvfs .fs-tag{font-size:11px;font-weight:700;border-radius:4px;padding:1px 7px;color:#fff;flex:none}
 .lvfs .fs-note{font-size:12px;color:var(--f-soft);font-weight:400}
 .lvfs .fs-empty{padding:28px 8px;text-align:center;color:var(--f-soft)}
 .lvfs .fs-foot{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:var(--f-soft);margin-top:10px}
-.lvfs .fs-seg{display:inline-flex;border:1px solid var(--f-line2);border-radius:999px;overflow:hidden;min-height:34px}
+.lvfs .fs-seg{display:inline-flex;border:1px solid var(--f-line2);border-radius:6px;overflow:hidden;min-height:34px}
 .lvfs .fs-seg button{border:0;background:var(--f-paper);padding:5px 12px;font-size:13px;font-weight:700}
 .lvfs .fs-seg button+button{border-left:1px solid var(--f-line2)}
 .lvfs .fs-seg button[aria-pressed="true"]{background:var(--f-ink);color:#fff}
@@ -179,7 +179,7 @@
 .lvfs .fs-tile .fs-b{align-self:flex-start}
 .lvfs.flat{border:0;box-shadow:none;padding:0;border-radius:0}
 .lvfs.drag{outline:3px dashed var(--f-ink);outline-offset:-6px}
-.lvfs .fs-busy{position:absolute;right:16px;bottom:12px;background:var(--f-ink);color:#fff;border-radius:999px;padding:6px 14px;font-size:12.5px}
+.lvfs .fs-busy{position:absolute;right:16px;bottom:12px;background:var(--f-ink);color:#fff;border-radius:6px;padding:6px 14px;font-size:12.5px}
 @media (max-width:640px){.lvfs{padding:14px 12px 10px}.lvfs .c-m,.lvfs .c-z{display:none}.lvfs .fs-head{gap:6px}.lvfs .fs-crumbs{flex-basis:100%}.lvfs .fs-note{display:block}.lvfs .fs-name{flex-wrap:wrap}}`;
   function browse(el, opt = {}) {
     if (el.__lvfs) { const S = el.__lvfs; S.opt = opt; S.path = opt.start || S.path; draw(S); return S.api; }
@@ -245,8 +245,7 @@
     acts.push(`<button type="button" class="fs-b" data-fs-act="mkdir">새 폴더</button>`);
     acts.push(`<button type="button" class="fs-b" data-fs-act="refresh">새로 고침</button>`);
     acts.push(`<div class="fs-seg" role="group" aria-label="보기"><button type="button" data-fs-view="list" aria-pressed="${S.view === 'list'}">간략히</button><button type="button" data-fs-view="big" aria-pressed="${S.view === 'big'}">크게</button></div>`);
-    const drop = root ? '<b>채취기록부(스택파일럿 엑셀)</b>를 여기에 끌어 놓으면 시험기록부가 바로 읽고, 사업장 폴더에 알아서 넣습니다. 시험기록부는 값을 넣는 대로 사업장 폴더에 자동 저장됩니다.'
-      : ck ? '<b>채취기록부</b>를 끌어 놓으면 이 폴더에 넣고 시험기록부가 바로 읽습니다.' : '';
+    const drop = root ? '채취기록부(스택파일럿 엑셀) 끌어 놓기' : ck ? '채취기록부 끌어 놓기' : '';
     const note = it => {
       if (it.kind !== 'directory') return '';
       if (S.path.length === 0) return '';

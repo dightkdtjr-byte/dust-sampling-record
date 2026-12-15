@@ -30,7 +30,7 @@
   .ver { color:var(--soft); font-size:12px; white-space:nowrap; }
   .grow { flex:1; }
   .tools { display:flex; gap:6px; flex-wrap:wrap; }
-  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 14px; border:1px solid var(--line-2); border-radius:999px; background:var(--paper);
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:7px 14px; border:1px solid var(--line-2); border-radius:6px; background:var(--paper);
          font-size:13px; font-weight:700; line-height:1.2; white-space:nowrap; transition:background-color .15s, border-color .15s, transform .15s; }
   .btn:hover { background:var(--paper-2); border-color:rgba(42,57,68,.45); }
   .btn:active { transform:scale(.97); }
@@ -46,9 +46,9 @@
   @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
   @media print { #spSky { display:none !important; } }
   .panel, .card { background:rgba(255,255,255,.95); }
-  .bar { background:rgba(255,255,255,.82); border:1px solid var(--line); border-radius:999px; padding:8px 12px; box-shadow:var(--shadow); }
-  .crumb { display:inline-flex !important; background:rgba(255,255,255,.85); border-radius:999px; padding:5px 12px; }
-  .panel { background:var(--paper); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+  .bar { background:rgba(255,255,255,.82); border:1px solid var(--line); border-radius:6px; padding:8px 12px; box-shadow:var(--shadow); }
+  .crumb { display:inline-flex !important; background:rgba(255,255,255,.85); border-radius:6px; padding:5px 12px; }
+  .panel { background:var(--paper); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); }
   .kicker { font-size:12px; font-weight:600; color:var(--soft); }
   h1, h2, h3 { margin:0; letter-spacing:-.015em; }
   /* 처음 화면 */
@@ -68,24 +68,24 @@
   .facts { display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--soft); font-size:13px; margin-bottom:18px; }
   .facts b { color:var(--ink); }
   .stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-  .stat { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--paper-2); text-align:left; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:var(--paper-2); text-align:left; }
   button.stat:hover { border-color:var(--line-2); }
   .stat .n { font-size:26px; font-weight:800; line-height:1.1; }
   .stat .t { font-size:12.5px; color:var(--soft); font-weight:600; }
   .stat.ok .n { color:var(--ok); } .stat.warn .n { color:var(--warn); } .stat.bad .n { color:var(--bad); }
   .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:26px 0 14px; }
   .bar h2 { font-size:16px; font-weight:800; margin-right:6px; }
-  .search { flex:1; min-width:200px; max-width:360px; padding:8px 14px; border:1px solid var(--line-2); border-radius:999px; background:var(--paper); }
+  .search { flex:1; min-width:200px; max-width:360px; padding:8px 14px; border:1px solid var(--line-2); border-radius:6px; background:var(--paper); }
   .search:focus, .field input:focus, .field textarea:focus, .try input:focus { outline:none; border-color:var(--ink); box-shadow:0 0 0 3px rgba(196,82,58,.22); }
-  .seg { display:inline-flex; border:1px solid var(--line-2); border-radius:999px; overflow:hidden; background:var(--paper); }
+  .seg { display:inline-flex; border:1px solid var(--line-2); border-radius:6px; overflow:hidden; background:var(--paper); }
   .seg button { border:0; background:none; padding:7px 13px; font-size:12.5px; font-weight:700; color:var(--soft); white-space:nowrap; }
   .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; }
   .grid { display:flex; flex-direction:column; gap:8px; }
-  .glabel { margin:12px 4px 2px; font-size:12.5px; font-weight:800; color:var(--ink); display:inline-flex; align-self:flex-start; background:rgba(255,255,255,.85); border-radius:999px; padding:3px 12px; }
+  .glabel { margin:12px 4px 2px; font-size:12.5px; font-weight:800; color:var(--ink); display:inline-flex; align-self:flex-start; background:rgba(255,255,255,.85); border-radius:6px; padding:3px 12px; }
   .glabel:first-child { margin-top:0; }
   /* 기록부 목록: 한 줄씩 가로로 */
   .card { display:flex; align-items:center; gap:16px; text-align:left; padding:12px 18px; background:var(--paper); border:1px solid var(--line); border-left:6px solid var(--c, var(--ink));
-          border-radius:12px; box-shadow:var(--shadow); transition:transform .15s, box-shadow .15s; min-width:0; cursor:pointer; }
+          border-radius:8px; box-shadow:var(--shadow); transition:transform .15s, box-shadow .15s; min-width:0; cursor:pointer; }
   .card:hover { transform:translateY(-1px); box-shadow:0 1px 0 rgba(42,57,68,.1), 0 12px 24px -16px rgba(20,28,34,.55); }
   .card .name { flex:0 0 230px; min-width:0; }
   .card h3 { font-size:16px; font-weight:800; }
@@ -96,10 +96,10 @@
     -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M2,7 C12,3 26,4 40,5 C58,6 74,3 92,4 C104,4.5 114,5 118,6 C116,8.5 104,9 90,8.6 C70,8 52,10 34,9 C20,8.4 8,9.5 2,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M2,7 C12,3 26,4 40,5 C58,6 74,3 92,4 C104,4.5 114,5 118,6 C116,8.5 104,9 90,8.6 C70,8 52,10 34,9 C20,8.4 8,9.5 2,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
   .chips { display:flex; flex-wrap:wrap; gap:4px; }
-  .chip { font-size:12px; padding:1px 8px; border-radius:999px; background:var(--paper-2); color:var(--ink-2); }
+  .chip { font-size:12px; padding:1px 8px; border-radius:6px; background:var(--paper-2); color:var(--ink-2); }
   .card .meta { font-size:12px; color:var(--soft); }
   @media (max-width:760px) { .card { flex-wrap:wrap; gap:8px 12px; } .card .name { flex:1 1 60%; } .card .what { flex:1 1 100%; order:3; } .card .foot { order:4; } }
-  .pill { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; white-space:nowrap; }
+  .pill { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; padding:2px 9px; border-radius:6px; white-space:nowrap; }
   .pill.ok { background:var(--ok-bg); color:var(--ok); } .pill.warn { background:var(--warn-bg); color:var(--warn); } .pill.bad { background:var(--bad-bg); color:var(--bad); } .pill.info { background:var(--info-bg); color:var(--info); }
   .pill.edit { background:#e8eef7; color:#2c4f7c; }
   .rules { margin-top:28px; padding:20px 24px; }
@@ -108,7 +108,7 @@
   .rules li { margin:8px 0; color:var(--ink-2); }
   .rules li b { color:var(--ink); }
   .linkbtn { border:0; background:none; padding:0 2px; color:#2c4f7c; font-weight:700; font-size:12.5px; text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }
-  .empty { padding:30px; text-align:center; color:var(--soft); background:var(--paper-2); border-radius:12px; }
+  .empty { padding:30px; text-align:center; color:var(--soft); background:var(--paper-2); border-radius:8px; }
   /* 기록부 화면 */
   .crumb { display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:13px; color:var(--soft); flex-wrap:wrap; }
   .fhead { padding:22px 26px; display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; justify-content:space-between; }
@@ -133,10 +133,10 @@
   .field textarea { min-height:56px; resize:vertical; line-height:1.45; }
   .field input:disabled, .field textarea:disabled { background:var(--paper-2); color:var(--soft); }
   .field .hint { font-size:11.5px; color:var(--soft); }
-  .shbtn .shdot, .shv .shdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#b9c0c4; margin-right:6px; vertical-align:middle; }
+  .shbtn .shdot, .shv .shdot { display:inline-block; width:8px; height:8px; border-radius:2px; background:#b9c0c4; margin-right:6px; vertical-align:middle; }
   .shbtn[data-st="ok"] .shdot, .shv .shdot[data-st="ok"] { background:var(--ok); } .shbtn[data-st="prompt"] .shdot, .shv .shdot[data-st="prompt"] { background:#d49a1e; } .shbtn[data-st="bad"] .shdot, .shv .shdot[data-st="bad"] { background:var(--bad); }
   .shauto { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ink-2); margin-top:10px; } .shauto .t { flex:1; min-width:12em; }
-  .shauto .shdot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); } .shauto .shdot[data-st="prompt"] { background:#d49a1e; }
+  .shauto .shdot { display:inline-block; width:8px; height:8px; border-radius:2px; background:var(--ok); } .shauto .shdot[data-st="prompt"] { background:#d49a1e; }
   .shv .field { display:flex; flex-direction:column; gap:4px; max-width:320px; margin:10px 0; } .shv tr.me td { background:var(--ok-bg); }
   .field .hint.o2warn { display:block; color:var(--warn); background:var(--warn-bg); padding:3px 6px; border-radius:6px; margin-top:3px; }
   .ta-print { display:none; }   /* 인쇄용 공정시험기준 글 (인쇄할 때만 textarea 대신 보임, 줄이 잘리지 않게) */
@@ -147,7 +147,7 @@
   .checks li:last-child { border-bottom:0; }
   .checks .msg { font-size:13px; }
   .checks .basis { display:block; font-size:11.5px; color:var(--faint); }
-  .try { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:#fff; }
+  .try { border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:#fff; }
   .try .row { display:flex; gap:8px; flex-wrap:wrap; }
   .try .tf { flex:1; min-width:130px; display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:700; color:var(--ink-2); }
   .try .tf i { font-style:normal; font-weight:500; color:var(--faint); }
@@ -162,8 +162,8 @@
   /* 원문 창 */
   .modal { position:fixed; inset:0; z-index:50; background:rgba(16,22,26,.48); display:none; align-items:flex-start; justify-content:center; padding:4vh 16px; overflow-y:auto; }
   .modal.open { display:flex; }
-  .sheet { width:min(960px,100%); background:var(--paper); border-radius:18px; box-shadow:0 30px 60px -20px rgba(10,16,20,.6); }
-  .sheet-h { display:flex; align-items:center; gap:10px; padding:16px 22px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--paper); border-radius:18px 18px 0 0; }
+  .sheet { width:min(960px,100%); background:var(--paper); border-radius:10px; box-shadow:0 30px 60px -20px rgba(10,16,20,.6); }
+  .sheet-h { display:flex; align-items:center; gap:10px; padding:16px 22px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--paper); border-radius:10px 10px 0 0; }
   .sheet-h h2 { font-size:17px; font-weight:800; }
   .sheet-b { padding:16px 22px 22px; }
   figure { margin:0 0 18px; }
@@ -190,11 +190,11 @@
   .edpage .edm td.fl { color:var(--ink-2); font-size:12px; } .edpage .edl td.why { font-size:12px; color:var(--ink-2); }
   .edpage .edl td:not(.why) { white-space:nowrap; }
   .edpage textarea { width:100%; font:inherit; }
-  .cmp { border:1px solid var(--line); border-radius:12px; padding:12px 14px; min-width:0; }
+  .cmp { border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
   .cmp-h { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin-bottom:8px; }
   .pm-pick { font-weight:700; gap:8px; }
   .pm-pick small { display:none; }
-  .pm-pick.huge { order:9; flex:1 1 100%; flex-direction:column; gap:12px; min-height:220px; border-radius:18px; font-size:26px; letter-spacing:-.01em; margin-top:4px; background:linear-gradient(160deg,#e6f5f6,#cde8eb); color:#176b74; border:2px dashed rgba(23,107,116,.45); }
+  .pm-pick.huge { order:9; flex:1 1 100%; flex-direction:column; gap:12px; min-height:220px; border-radius:10px; font-size:26px; letter-spacing:-.01em; margin-top:4px; background:linear-gradient(160deg,#e6f5f6,#cde8eb); color:#176b74; border:2px dashed rgba(23,107,116,.45); }
   .pm-pick.huge:hover { background:linear-gradient(160deg,#d9f0f2,#bfe1e5); border-color:#176b74; }
   .pm-pick.huge .pm-t { color:var(--ink); }
   .pm-pick.huge svg { width:84px; height:84px; }
@@ -206,7 +206,7 @@
   .cmp th { font-size:12px; color:var(--soft); font-weight:700; white-space:nowrap; }
   .cmp td.now, .cmp th.now { background:#eef5ff; font-weight:700; }
   .cmp .ok { color:#1f7a4a; font-weight:700; } .cmp .ng { color:#b3261e; font-weight:700; } .cmp .na { color:var(--soft); }
-  .cmp .tag { display:inline-block; font-size:11px; padding:0 6px; border-radius:999px; margin-left:4px; background:#fdeccf; color:#8a5a00; }
+  .cmp .tag { display:inline-block; font-size:11px; padding:0 6px; border-radius:6px; margin-left:4px; background:#fdeccf; color:#8a5a00; }
   .cmp .wrap { overflow-x:auto; }
   .cmp .banner { margin:0 0 8px; padding:7px 10px; border-radius:10px; font-size:12.5px; background:#fdf1e6; color:#8a4a00; }
   .cmp .banner.good { background:#e6f1ea; color:#1f5f43; }
@@ -224,7 +224,7 @@
   .spv .sk { font-size:12px; font-weight:700; color:var(--soft); min-width:56px; }
   .spv .chip.sp-ok { background:var(--ok-bg); color:var(--ok); } .spv .chip.sp-no { background:var(--bad-bg); color:var(--bad); max-width:100%; white-space:normal; }
   .spv .sp-note { margin:0; padding:4px 10px; border:0; border-radius:8px; background:var(--warn-bg); color:var(--warn); }
-  .spv .sp-ban { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; padding:8px 12px; margin:0 0 10px; border-radius:12px; background:var(--warn-bg); color:var(--warn); font-size:13px; }
+  .spv .sp-ban { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; padding:8px 12px; margin:0 0 10px; border-radius:8px; background:var(--warn-bg); color:var(--warn); font-size:13px; }
   .spv .sp-ban.bad { background:var(--bad-bg); color:var(--bad); }
   .spv .sp-chk, .spv .sp-radio, .spv .sp-tick { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 8px; border-radius:10px; cursor:pointer; }
   .spv .sp-tick { min-width:44px; justify-content:center; }
@@ -238,7 +238,7 @@
   .sptab tr.off td { opacity:.55; } .sptab tr.none td { color:var(--soft); }
   .sptab tr.sp-subrow td { border-bottom:1px solid var(--line); padding-top:0; }
   .sptab .sp-u { color:var(--soft); font-size:11.5px; } .sptab .sp-dash { color:var(--faint); }
-  .sptab .sp-sug { display:inline-block; margin-left:4px; font-size:11.5px; padding:0 6px; border-radius:999px; background:var(--info-bg); color:var(--info); } .sptab .sp-sug.bad { background:var(--bad-bg); color:var(--bad); }
+  .sptab .sp-sug { display:inline-block; margin-left:4px; font-size:11.5px; padding:0 6px; border-radius:6px; background:var(--info-bg); color:var(--info); } .sptab .sp-sug.bad { background:var(--bad-bg); color:var(--bad); }
   .sptab .pill { font-size:11px; padding:1px 7px; } .pill.grey { background:var(--paper-2); color:var(--soft); }
   .spv .sp-sub { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; padding:2px 0; font-size:12.5px; } .spv .sp-sub.bad { color:var(--bad); }
   .spv .sp-hint { margin:0 0 8px; padding:6px 10px; border:0; border-radius:10px; }
@@ -249,7 +249,7 @@
     .sptab td[data-l]:not([data-l=""])::before { content:attr(data-l); display:inline-block; min-width:72px; font-size:11.5px; color:var(--soft); }
     .sptab tr.sp-subrow td:first-child { display:none; }
   }
-  .info .from { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; margin-bottom:10px; background:var(--paper-2); border-radius:12px; }
+  .info .from { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; margin-bottom:10px; background:var(--paper-2); border-radius:8px; }
   .info .from b { font-size:13px; margin-right:4px; }
   .info .from.over { outline:2px dashed var(--accent, #2f6fde); outline-offset:2px; }
   .info .from select { min-width:0; max-width:100%; flex:1 1 180px; padding:7px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; }
@@ -265,12 +265,12 @@
   /* 값 넣기 · 이번 측정 · 성적서로 보내기 (v2.5.0) */
   .hint { color:var(--soft); font-size:12.5px; }
   .ftabs { display:flex; gap:6px; margin-top:12px; }
-  .ftab { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:999px; border:1px solid var(--line-2); font-weight:700; font-size:13.5px; color:var(--ink); text-decoration:none; background:var(--paper); }
+  .ftab { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:6px; border:1px solid var(--line-2); font-weight:700; font-size:13.5px; color:var(--ink); text-decoration:none; background:var(--paper); }
   .ftab[aria-current="page"] { background:var(--ink); color:#fff; border-color:var(--ink); }
   .ftab:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
   .eblk-h { display:flex; align-items:center; justify-content:space-between; gap:4px 8px; flex-wrap:wrap; margin:0 0 6px; } .eblk .eblk-h h2 { margin:0; }
   .ent-warn { margin:6px 0; padding:6px 10px; border-radius:8px; font-size:13px; color:var(--warn); background:var(--warn-bg); }
-  .ent-job { margin:12px 2px 0; font-size:13px; color:var(--ink-2); background:rgba(255,255,255,.85); border-radius:12px; padding:6px 12px; display:inline-block; max-width:100%; }
+  .ent-job { margin:12px 2px 0; font-size:13px; color:var(--ink-2); background:rgba(255,255,255,.85); border-radius:8px; padding:6px 12px; display:inline-block; max-width:100%; }
   .entry { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; margin-top:14px; align-items:start; }
   .ent-l { display:flex; flex-direction:column; gap:14px; min-width:0; }
   .ent-r { position:sticky; top:76px; min-width:0; }
@@ -289,7 +289,7 @@
   .ein { width:100%; min-width:0; min-height:44px; padding:6px 10px; border:1px solid var(--line-2); border-radius:10px; background:#fff; font-size:15px; font-variant-numeric:tabular-nums; }
   .ein:focus { outline:3px solid rgba(47,111,222,.35); border-color:#2f6fde; }
   .ebadges:empty { display:none; }
-  .ebadge { display:inline-flex; align-items:center; font-size:11px; font-weight:700; padding:1px 7px; border-radius:999px; background:var(--info-bg); color:var(--info); border:0; white-space:nowrap; }
+  .ebadge { display:inline-flex; align-items:center; font-size:11px; font-weight:700; padding:1px 7px; border-radius:6px; background:var(--info-bg); color:var(--info); border:0; white-space:nowrap; }
   .ebadge-b { min-height:44px; min-width:44px; padding:0 2px; border:0; background:transparent; display:inline-flex; align-items:center; }
   .emsg { font-size:12px; min-height:0; } .emsg:empty { display:none; }
   .e-red .ein { border-color:var(--bad); background:var(--bad-bg); } .e-red .emsg { color:var(--bad); }
@@ -298,19 +298,20 @@
   .echip { font-size:12px; color:var(--info); display:flex; flex-wrap:wrap; align-items:center; gap:4px; } .echip .ebad { color:var(--bad); }
   .echips:empty { display:none; }
   .etab-w { overflow-x:auto; margin:4px 0 10px; }
+  .panel.round { padding:18px 22px 20px; } @media (max-width:640px) { .panel.round { padding:14px 14px 16px; } }
   .round .rd-h { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .round .rd-meta { color:var(--ink-2); font-weight:600; }
   .rd-steps { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:12px; } .rd-steps > li { display:flex; gap:12px; align-items:flex-start; } .rd-steps > li > div { flex:1; min-width:0; }
-  .rd-n { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:13px; background:var(--paper-2); border:1px solid var(--line); }
+  .rd-n { flex:none; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; font-weight:700; font-size:13px; background:var(--paper-2); border:1px solid var(--line); }
   .rd-steps > li.done .rd-n { background:var(--ok); color:#fff; border-color:transparent; } .rd-steps > li.now .rd-n { background:var(--ink); color:#fff; border-color:transparent; }
   .rd-sent { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0; } .rd-st { display:inline-flex; gap:6px; align-items:center; }
   .rd-stack .btab { table-layout:fixed; } .rd-stack .btab th:nth-child(1) { width:22%; } .rd-stack .btab th:nth-child(2), .rd-stack .btab th:nth-child(3), .rd-stack .btab th:nth-child(4) { width:9%; } .rd-stack .btab th:nth-child(6) { width:11%; } .rd-stack .btab th:nth-child(7) { width:112px; }
-  .rd-tmsw { margin-top:10px; display:grid; gap:6px; } .rd-tms { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:13px; } .rd-tm { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:2px 4px 2px 10px; background:var(--paper); } .rd-tm small { font-size:11px; font-weight:700; color:#8a5a00; } .rd-tm.off { opacity:.6; text-decoration:line-through; } .rd-tm .linkbtn { text-decoration:none; }
-  .rd-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; } .rd-chip { min-height:44px; padding:6px 14px; border-radius:999px; border:1px solid var(--line); background:var(--paper); font:inherit; font-weight:600; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .rd-tmsw { margin-top:10px; display:grid; gap:6px; } .rd-tms { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:13px; } .rd-tm { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:6px; padding:2px 4px 2px 10px; background:var(--paper); } .rd-tm small { font-size:11px; font-weight:700; color:#8a5a00; } .rd-tm.off { opacity:.6; text-decoration:line-through; } .rd-tm .linkbtn { text-decoration:none; }
+  .rd-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; } .rd-chip { min-height:44px; padding:6px 14px; border-radius:8px; border:1px solid var(--line); background:var(--paper); font:inherit; font-weight:600; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
   .rd-chip small { font-weight:400; color:var(--soft); } .rd-chip.on { background:var(--ink); color:#fff; border-color:var(--ink); } .rd-chip.on small { color:rgba(255,255,255,.75); }
-  .rd-drop { display:flex; flex-direction:column; gap:4px; border:1.5px dashed var(--line); border-radius:12px; padding:14px 16px; margin:8px 0 4px; cursor:pointer; color:var(--ink-2); font-size:13.5px; } .rd-drop.big { padding:28px; text-align:center; align-items:center; font-size:15px; } .rd-drop.big b { font-size:18px; color:var(--ink); } .rd-drop.over { border-color:var(--ink); background:var(--paper-2); }
-  .rd-stack { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:10px 0; } .rd-stack.cur { border-color:var(--ink-2); box-shadow:0 0 0 1px var(--ink-2) inset; }
+  .rd-drop { display:flex; flex-direction:column; gap:4px; border:1.5px dashed var(--line); border-radius:8px; padding:14px 16px; margin:8px 0 4px; cursor:pointer; color:var(--ink-2); font-size:13.5px; } .rd-drop.big { padding:28px; text-align:center; align-items:center; font-size:15px; } .rd-drop.big b { font-size:18px; color:var(--ink); } .rd-drop.over { border-color:var(--ink); background:var(--paper-2); }
+  .rd-stack { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0; } .rd-stack.cur { border-color:var(--ink-2); box-shadow:0 0 0 1px var(--ink-2) inset; }
   .rd-sh { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px; } .rd-sh b { font-size:16px; }
-  .rawbox { border:1px solid var(--line); border-radius:12px; padding:12px; margin:10px 0; background:var(--paper, #fff); } .rawbox.over { outline:2px dashed var(--ink-2); outline-offset:2px; }
+  .rawbox { border:1px solid var(--line); border-radius:8px; padding:12px; margin:10px 0; background:var(--paper, #fff); } .rawbox.over { outline:2px dashed var(--ink-2); outline-offset:2px; }
   .rawbox-h { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; } .rawst { margin:6px 0; font-size:13px; }
   .rawpaste { border:1.5px dashed var(--line); border-radius:10px; padding:14px; font-size:13px; color:var(--ink-2); cursor:text; min-height:44px; } .rawpaste:focus { outline:2px solid var(--ink-2); border-style:solid; }
   .rawacts { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; }
@@ -323,16 +324,16 @@
   .etab td { padding:3px 4px; vertical-align:top; min-width:0; }
   .etab td .ebadges { display:block; margin-top:2px; }
   .etab .ein { min-width:64px; }
-  .rcol { background:var(--paper); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .rcol { background:var(--paper); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
   .rcol-h { display:flex; justify-content:space-between; align-items:center; font-size:15px; }
-  .rcard { border:1px solid var(--line); border-left:5px solid var(--line-2); border-radius:12px; padding:10px 12px; min-width:0; }
+  .rcard { border:1px solid var(--line); border-left:5px solid var(--line-2); border-radius:8px; padding:10px 12px; min-width:0; }
   .rcard.st-ok { border-left-color:#3d8b63; } .rcard.st-over { border-left-color:var(--bad); } .rcard.st-nd { border-left-color:#8a99a3; }
   .rcard.st-need, .rcard.st-o2, .rcard.st-raw, .rcard.st-empty { border-left-color:#d59a2a; } .rcard.st-err { border-left-color:var(--bad); background:var(--bad-bg); }
   .rc-h { display:flex; justify-content:space-between; gap:8px; font-size:13.5px; } .rc-u { color:var(--soft); font-size:12px; white-space:nowrap; }
   .rc-v { font-size:24px; font-weight:800; letter-spacing:-.01em; margin:2px 0; overflow-wrap:anywhere; }
   .rcard.st-over .rc-v { color:var(--bad); } .rcard.st-nd .rc-v { color:var(--info); } .rc-dash { color:var(--faint, #aab); }
   .rc-s { font-size:12.5px; color:var(--warn); display:flex; flex-wrap:wrap; align-items:center; gap:4px; } .rcard.st-err .rc-s { color:var(--bad); }
-  .rc-l { font-size:12px; color:var(--ink-2); } .rc-tpl { font-size:11px; padding:0 6px; border-radius:999px; background:var(--warn-bg); color:var(--warn); }
+  .rc-l { font-size:12px; color:var(--ink-2); } .rc-tpl { font-size:11px; padding:0 6px; border-radius:6px; background:var(--warn-bg); color:var(--warn); }
   .rc-der { font-size:12.5px; color:var(--ink-2); } .rc-ok { color:var(--ok); font-weight:700; } .rc-amb { color:var(--warn); font-weight:700; }
   .rc-note { margin:0; font-size:11.5px; color:var(--soft); }
   .board { padding:18px 22px; margin-top:18px; }
@@ -359,7 +360,7 @@
     .etab td .ein { width:100%; }
     .etab td::before { content:attr(data-l); display:block; font-size:11.5px; color:var(--soft); }
   }
-  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:999px; display:none; z-index:60; font-size:13.5px; max-width:calc(100% - 32px); text-align:center; }
+  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:6px; display:none; z-index:60; font-size:13.5px; max-width:calc(100% - 32px); text-align:center; }
   @media (max-width:960px) { .hero { grid-template-columns:1fr; padding:22px; } .item-b { grid-template-columns:1fr; } .item-b > div + div { border-left:0; border-top:1px solid var(--line); } }
   @media (max-width:560px) { .fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .hero h1 { font-size:28px; } main { padding:22px 20px 60px; } .fhead, .rules { padding:18px; } .item-h, .item-b > div { padding-left:16px; padding-right:16px; } }
   @media (prefers-reduced-motion:reduce) { .btn, .card { transition:none; } }
@@ -704,7 +705,7 @@ function renderHome() {
   });
   const typing = document.activeElement && document.activeElement.id === 'q';
   $('#app').innerHTML = `
-  <div class="pagehead skyhead"><h1>시험기록부</h1><p class="sub">공정시험기준에 맞춘 기록부 ${FILE_LIST.length}종입니다. 물질별 기준을 확인·수정하고 엑셀 양식을 내려받으세요.</p></div>
+  <div class="pagehead skyhead"><h1>시험기록부</h1></div>
   ${roundHtml()}
   <section class="panel hero" id="home">
     <div>
@@ -915,6 +916,7 @@ async function readPermit(files) {
   } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; toast('허가증을 읽지 못함: ' + (err && err.message || err)); }
   if (!route()) render();
 }
+const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const isoDate = v => { const t = String(v ?? '').trim().replace(/\.$/, '').replace(/[./]/g, '-'); const m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
 const dots = v => ISO_RE.test(v) ? v.replace(/-/g, '.') : '';
 // 허가배출기준 적용 기간: 채취일(없으면 오늘)에 시행 중인 기간
@@ -1464,7 +1466,7 @@ function mergeSP(parsed, E, picks) {
   const code = (logs.find(L => L.code) || {}).code || '', fac = (logs.find(L => L.facility) || {}).facility || '';
   const stN = s => lab(String(s || '').replace(/^#+/, '')).toLowerCase();
   if (info.stack && code && stN(info.stack) !== stN(code)) out.banner.push({ bad: true, text: `배출구: 기본정보 ${info.stack} · 파일 ${code}` });
-  if (info.sample && allDates.length && dayDiff(info.sample, allDates[0]) > 7) out.banner.push({ bad: true, text: `채취일: 기본정보 ${info.sample} · 파일 ${allDates[0]}` });
+  if (info.sample && allDates.length && !(RD && RD.autoDay === info.sample) && dayDiff(info.sample, allDates[0]) > 7) out.banner.push({ bad: true, text: `채취일: 기본정보 ${info.sample} · 파일 ${allDates[0]}` });   // 새 측정이 저절로 넣은 오늘 날짜는 비교 안 함
   if (code && reps.length) for (const p of reps) if (p.stack && !stN(p.stack).includes(stN(code)) && !(fac && stN(p.stack).includes(stN(fac)))) { out.banner.push({ bad: false, text: `배출구 확인: 통합 기록부 ${code} · ${SP_KIND[p.kind]} 기록지 ${p.stack}` }); break; }
   if (out.banner.length && !go) out.ready = false;
   out.go = go;
@@ -1572,7 +1574,7 @@ function mergeSP(parsed, E, picks) {
   // 기록부 날짜 (가장 이른 채취일)
   for (const r of out.rows) { const d = r.vals.date && r.vals.date.win ? r.vals.date.win.v : null; if (d && r.tick && (!out.dates[r.f] || d < out.dates[r.f])) out.dates[r.f] = d; }
   // 기본정보 제안: 빈 칸은 체크, 다른 값이 있으면 체크 안 함 (파일 값으로)
-  const pi = picks.info || {}, prop = (k, v) => { if (!v) return; const cur = String(info[k] || '').trim(); if (cur === String(v).trim()) return; out.info.push({ k, v: String(v), cur, tick: pi[k] ?? !cur }); };
+  const pi = picks.info || {}, prop = (k, v) => { if (!v) return; const cur = String(info[k] || '').trim(); if (cur === String(v).trim()) return; out.info.push({ k, v: String(v), cur, tick: pi[k] ?? (!cur || (k === 'sample' && RD && RD.autoDay === cur)) }); };   // 새 측정이 저절로 넣은 오늘 날짜는 파일 날로 바꿈 (손으로 넣은 날은 그대로)
   prop('site', (logs.find(L => L.company) || {}).company || (reps.find(p => p.company) || {}).company);
   prop('stack', code || (reps.find(p => p.stack) || {}).stack);
   prop('sample', [...byRow.values()].filter(R => !skip.has(R.row)).map(R => R.date).filter(Boolean).sort()[0] || reps.map(p => p.date).filter(Boolean).sort()[0]);
@@ -1599,6 +1601,7 @@ function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장
   if (!m || !m.ready) return null;
   const snap = { at: new Date().toISOString(), samp: clone(entry.samp), sug: clone(entry.sug), job: clone(entry.job), wb: {}, vals: {}, gone: {}, info: {} };
   for (const [f, w] of Object.entries(entry.wb)) snap.wb[f] = { on: w.on, date: w.date, pick: clone(w.pick), at: w.at };
+  const oldS = info.sample, oldR = info.receipt;
   for (const p of m.info) if (p.tick) { if (p.k === 'sel') { snap.info['sel|' + p.f] = info.sel[p.f] ? clone(info.sel[p.f]) : null; info.sel[p.f] = p.rows; } else { snap.info[p.k] = info[p.k]; info[p.k] = p.v; } }
   const now = new Date().toISOString();
   if (!entry.job) entry.job = { id: 'J' + String(m.first || now.slice(0, 10)).replace(/-/g, '') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'), at: now, site: m.site, stack: m.stack, files: [] };
@@ -1623,6 +1626,7 @@ function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장
   }
   for (const [f, s] of Object.entries(m.shared)) if (done.has(f)) { const sb = s.src; ((entry.samp[f] = entry.samp[f] || {})['*'] = {}).baro = { v: s.baro, f: sb.f, r: cut(sb.r, 40), n: cut(sb.n, 80) }; }
   for (const f of done) { const d = m.dates[f]; wbOf(f).date = d && d !== info.sample ? d : null; }
+  if (info.sample !== oldS) rdSameDate(oldS, oldR);
   saveInfo(); saveEntry();
   try { const t = JSON.stringify(snap); if (t.length <= 60000) localStorage.setItem(SPSTORE, t); else localStorage.removeItem(SPSTORE); } catch (e) {}
   return { n: done.size, files: [...done], blanks: spBlanks(m) };
@@ -2502,6 +2506,12 @@ try { const o = JSON.parse(localStorage.getItem(RSTORE) || 'null'); if (o && o.v
 const rdJSON = () => JSON.stringify(RD, (k, v) => k.startsWith('_') ? undefined : v);
 function rdSave() { try { RD ? localStorage.setItem(RSTORE, rdJSON()) : localStorage.removeItem(RSTORE); } catch (e) { toast('브라우저 저장 공간이 모자람: LABVAULT 서버·내려받기로 보관'); } }
 const calcSnap = () => { const o = {}; for (const [f, c] of Object.entries(CALC)) if (c && c.h) o[f] = { h: c.h, at: c.at, rows: c.rows, der: c.der }; return clone(o); };
+function rdSameDate(oldS, oldR) {   // 한 배출구 채취일이 정해지면 같은 회차의 다른 배출구도 (비었거나 예전 날 그대로인 것만)
+  if (!RD) return;
+  for (const c of RD.stacks) { const J = RD.jobs[c]; if (c === RD.cur || !J || !J.info) continue;
+    if (!J.info.sample || J.info.sample === oldS) { if (!J.info.receipt || J.info.receipt === oldR) J.info.receipt = info.receipt || ''; J.info.sample = info.sample; delete J._info; } }
+  rdSave();
+}
 function rdStash() {   // 지금 화면의 배출구 값 → RD
   if (!RD || !RD.cur) return;
   const J = RD.jobs[RD.cur] = RD.jobs[RD.cur] || {};
@@ -2547,12 +2557,12 @@ function rdFromPermit(P) {   // 허가증을 읽으면: 같은 사업장 회차�
   }
   if (!same && !RD && FILE_LIST.some(isStarted) && !confirm('지금 넣던 측정 값을 지우고 이 허가증으로 새 측정을 시작할까요? (LABVAULT 서버에 저장된 것은 남음)')) return false;
   if (!same) {
-    if (RD && RD.stacks.length && !confirm(`지금 회차(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}개)를 닫고 새 회차를 시작할까요? (지금 값은 LABVAULT 서버에 저장된 만큼 남음)`)) return false;
+    if (RD && RD.stacks.length && !confirm(`지금 측정(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}개)을 닫고 새 측정을 시작할까요? (지금 값은 LABVAULT 서버에 저장된 만큼 남음)`)) return false;
     if (SHV.pending) shAutoRun();
-    const keep = cleanInfo(info);   // 날짜·의뢰기관·담당은 이어서
-    RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || '', permit: P.fileName || '', stacks: [], cur: null, jobs: {}, at: new Date().toISOString() };
+    const keep = cleanInfo(info), hadRD = !!RD;   // 의뢰기관·담당은 이어서, 채취일은 오늘 (스택파일럿 엑셀을 넣으면 그 날로 바뀜), 인수·분석일은 비움
+    RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || '', permit: P.fileName || '', stacks: [], cur: null, jobs: {}, at: new Date().toISOString(), autoDay: (!hadRD && keep.sample) ? '' : todayISO() };
     entry = emptyEntry(); _saveEntry(); for (const k in CALC) delete CALC[k]; for (const k in RAWG) delete RAWG[k]; SP_KEEP.length = 0; shSetPath(null);
-    info = cleanInfo(Object.assign(emptyInfo(), { client: keep.client, sample: keep.sample, receipt: keep.receipt, hour: keep.hour, analysis: keep.analysis, tester: keep.tester, manager: keep.manager })); _saveInfo();
+    info = cleanInfo(Object.assign(emptyInfo(), { client: keep.client, sample: (!hadRD && keep.sample) || todayISO(), receipt: hadRD ? '' : keep.receipt, hour: hadRD ? '' : keep.hour, analysis: hadRD ? '' : keep.analysis, tester: keep.tester, manager: keep.manager })); _saveInfo();
   } else { RD.permit = P.fileName || RD.permit; RD.site = P.site || RD.site; }
   if (P.stacks.length === 1 && !RD.stacks.length) rdToggle(P.stacks[0].code);
   rdSave(); return true;
@@ -2599,7 +2609,7 @@ function rdDates() { const ds = new Set(); for (const c of RD.stacks) withJob(c,
 function roundHtml() {
   const P = pm.permit, reading = pm.state === 'reading';
   if (!RD && !P) return `<section class="panel round" id="round"><div class="rd-h"><h2>측정 시작</h2></div>
-    <label class="rd-drop big" id="rdPermitDrop"><b>① 허가증 PDF·사진</b><span>끌어 놓거나 눌러서 고르기 → 배출구별 시험기록부가 바로 뜹니다</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
+    <label class="rd-drop big" id="rdPermitDrop"><b>허가증 PDF·사진</b><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}</section>`;
   const ds = RD ? rdDates() : [], dl = ds.length ? (ds.length > 1 ? `${ds[0]} ~ ${md(ds[ds.length - 1])}` : ds[0]) : '';
   const chips = P ? P.stacks.map(s => { const on = RD && RD.stacks.includes(s.code), n = s.items.filter(i => !i.skip).length;
@@ -2614,12 +2624,11 @@ function roundHtml() {
       <button class="btn tall" id="rdNewRound">새 측정</button></div>
     <ol class="rd-steps">
       <li class="done"><span class="rd-n">1</span><div><b>허가증</b> <span class="hint">${esc((P && P.fileName) || (RD && RD.permit) || '')} · 배출구 ${P ? P.stacks.length : 0}개</span> <label class="linkbtn tall">다시 스캔<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>${reading ? ` <span class="hint" id="rdMsg">${esc(pm.msg)}</span>` : ''}</div></li>
-      <li class="${n ? 'done' : 'now'}"><span class="rd-n">2</span><div><b>이번에 나간 배출구</b> <span class="hint">눌러서 고르기</span><div class="rd-chips">${chips}</div>${rdTmsHtml()}</div></li>
+      <li class="${n ? 'done' : 'now'}"><span class="rd-n">2</span><div><b>이번에 나간 배출구</b><div class="rd-chips">${chips}</div>${rdTmsHtml()}</div></li>
       ${n ? `<li class="now"><span class="rd-n">3</span><div><b>채취기록부 · 로우데이터</b>
-        <label class="rd-drop" id="rdSpDrop"><span>스택파일럿 엑셀을 끌어 놓거나 눌러서 고르기 → 배출구 이름을 보고 그 배출구 기록부에 들어갑니다</span><input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden></label>
-        <span class="hint">로우데이터(기기 결과)는 각 시험기록부 「값 넣기」 ③ 칸에 붙여넣기·끌어 놓기</span></div></li>
+        <label class="rd-drop" id="rdSpDrop"><span>스택파일럿 엑셀</span><input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden></label></div></li>
       <li class="now"><span class="rd-n">4</span><div><b>배출구별 시험기록부</b>${blocks}</div></li>
-      <li class="${rdSentAll() ? 'done' : ''}"><span class="rd-n">5</span><div><b>성적서 자동 완성</b> <span class="hint">결과가 나오면 배출구별 성적서에 자동으로 들어감 (성적서 프로그램이 열려 있으면 바로, 아니면 열 때)</span>
+      <li class="${rdSentAll() ? 'done' : ''}"><span class="rd-n">5</span><div><b>성적서 자동 완성</b>
         <div class="rd-sent">${RD.stacks.map(c => rdSentTag(c)).join('')}</div> <button class="btn sm tall" id="rdSend">지금 보내기</button></div></li>` : ''}
     </ol>
     <div class="shauto" id="shAutoSt" hidden></div></section>`;
@@ -2630,7 +2639,7 @@ function rdTmsHtml() {
   const rows = RD.stacks.map(code => { const S = rdStackOf(code); if (!S) return '';
     const xs = S.items.map((i, k) => [i, k]).filter(([i]) => i.tms || i.skip); if (!xs.length) return '';
     return `<div class="rd-tms"><b>${esc(code)}</b> ${xs.map(([i, k]) => `<span class="rd-tm${i.skip ? ' off' : ''}">${esc(i.name || i.rawName || '?')}${i.tms ? '<small>TMS</small>' : ''}<button type="button" class="linkbtn tall" data-rd-skip="${esc(code)}|${k}">${i.skip ? '다시 넣기' : '빼기'}</button></span>`).join('')}</div>`; }).join('');
-  return rows ? `<div class="rd-tmsw"><span class="hint">허가증에 TMS(굴뚝 자동측정)로 적힌 물질도 기록부를 띄웁니다. 이번에 안 재면 「빼기」.</span>${rows}</div>` : '';
+  return rows ? `<div class="rd-tmsw">${rows}</div>` : '';
 }
 function rdSkip(code, k) {   // 물질 하나 빼기·다시 넣기 → 그 배출구 기본정보(허가배출기준·기록부)를 허가증에서 다시
   const S = rdStackOf(code), it = S && S.items[k]; if (!it || !RD || !RD.jobs[code]) return;
@@ -2672,7 +2681,7 @@ document.addEventListener('click', e => {
   if (t.dataset.rdStack !== undefined) { rdToggle(t.dataset.rdStack); return; }
   if (t.dataset.rdUse !== undefined) { rdUse(t.dataset.rdUse); return; }
   if (t.dataset.rdEntry !== undefined) { const f = t.dataset.f; rdUse(t.dataset.rdEntry).then(() => openEntry(f)); return; }
-  if (t.id === 'rdNewRound') { if (!confirm('새 측정을 시작할까요? 지금 회차는 닫힙니다 (LABVAULT 서버에 저장된 것은 남음).')) return; if (SHV.pending) shAutoRun(); RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); render(); }
+  if (t.id === 'rdNewRound') { if (!confirm('새 측정을 시작할까요? 지금 측정은 닫힙니다 (LABVAULT 서버에 저장된 것은 남음).')) return; if (SHV.pending) shAutoRun(); RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); render(); }
 });
 // ── 홈: 이번 측정 판 (spec C1) ──
 function progOf(f, iss, g) { const L = iss.filter(x => !x.u.rec && x.u.fld.g === g && x.u.fld.pol === 'sample' && (x.u.fld.req === 1 || x.u.fld.zero || (x.u.fld.req === 'o2' && o2Need(f, x.u)))); return [L.filter(x => !isMiss(x) && x.r.v !== '').length, L.length]; }
@@ -3120,7 +3129,7 @@ async function shAutoRun() {
 function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: [글, 단추 html]
   if (!window.LVShare || SHV.st === 'nosupport') return null;
   if (!FILE_LIST.some(isStarted)) return null;
-  if (SHV.st === 'none') return ['서버(K:\\협업 문서함\\LABVAULT)를 처음 한 번 연결하면 사업장\\회차 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">서버 연결</button>'];
+  if (SHV.st === 'none') return ['서버(K:\\협업 문서함\\LABVAULT)를 처음 한 번 연결하면 사업장\\측정일 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">서버 연결</button>'];
   if (SHV.st === 'prompt') return ['LABVAULT 서버 자동 저장 멈춤: 브라우저를 새로 열어 한 번 더 허락이 필요', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
   if (SHV.st === 'bad') return ['LABVAULT 서버를 읽을 수 없음 (브리티 로그인 확인)', '<button class="btn sm tall" id="btnShare2">LABVAULT 서버</button>'];
   if (SHV.busy) return ['LABVAULT 서버에 저장하는 중…', ''];
@@ -3151,7 +3160,7 @@ async function shOpenRound(h, j, d) {   // LABVAULT 서버 회차\시험기록�
   const P = LVShare.P, rp = j.path.slice(0, 2), R = await LVShare.readJSON(h, [...rp, P], '회차.json');
   const stacks = [];
   for (const x of await LVShare.list(h, [...rp, '시험기록부'])) if (x.kind === 'directory') { const m = x.name === j.path[3] ? d : await LVShare.readJSON(h, [...rp, '시험기록부', x.name, P], '측정.json'); if (m && m.entry) stacks.push([x.name, m]); }
-  if (!stacks.length) { toast('회차를 읽지 못함'); return; }
+  if (!stacks.length) { toast('측정을 읽지 못함'); return; }
   if (SHV.pending) await shAutoRun();
   clearTimeout(shTimer); SHV.pending = false; SP_KEEP.length = 0;
   const code = m => String((m.head && m.head.stack) || (m.info && m.info.stack) || '').trim();
@@ -3170,7 +3179,7 @@ async function shOpenRound(h, j, d) {   // LABVAULT 서버 회차\시험기록�
   pm.stack = first; savePick(); rdSave();
   await LVShare.mark(h, SHV.path, '열기', shWho());
   closeModal(); location.hash = ''; await rawLoadAll().catch(() => {}); render();
-  toast(`LABVAULT 서버에서 회차 열음 · ${rp.join(' › ')} · 배출구 ${RD.stacks.length}개`);
+  toast(`LABVAULT 서버에서 측정 열음 · ${rp.join(' › ')} · 배출구 ${RD.stacks.length}개`);
 }
 function shOpenJob(i) { const j = (shOpenList.js || [])[i]; if (j) return shOpenJobAt(j); }
 function shOpenPath(path) { const p = (LVShare.jobOf && LVShare.jobOf(path)) || path.slice(0, 3); return shOpenJobAt({ path: p, name: p.slice(1).filter(x => x !== '시험기록부').join(' ') }); }   // LABVAULT 처음 화면(사업장 › 회차)에서
