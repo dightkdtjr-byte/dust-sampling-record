@@ -10,11 +10,11 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
     { name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust', tms: true },
     { name: '황산화물(SO2로서)', unit: 'ppm', limits: ['30(12)'], masterId: 'so2', tms: true },
     { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }, { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust', tms: true }] }] };
-  const st = () => p.evaluate(() => { const i = window.__labTest.info(); return { files: i.files, permit: i.permit, ui: (document.querySelector('.rd-tmsw') || {}).innerText || '' }; });
-  await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300);
+  const st = () => p.evaluate(() => { const i = window.__labTest.info(); return { files: i.files, permit: i.permit, ui: (document.querySelector('.pmc-list') || {}).innerText || '' }; });
+  await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300); await p.evaluate(() => window.__labTest.step('pm')); await p.waitForTimeout(300);
   let s = await st();
   chk(s.files.includes('시험기록부_먼지.xlsx') && s.files.includes('시험기록부_SOx, CO, NOx.xlsx') && s.permit['시험기록부_먼지.xlsx|2'] === '10(12)', 'TMS로 읽은 먼지·황산화물도 기록부가 뜸', s);
-  chk(/TMS/.test(s.ui) && /제외/.test(s.ui), '② 배출구 아래 TMS 표시와 「빼기」', s.ui);
+  chk(/TMS/.test(s.ui) && /제외/.test(s.ui), '허가증 대조 단계에 TMS 표시와 「제외」', s.ui);
   await p.click('[data-rd-skip="#1|0"]'); await p.waitForTimeout(300); s = await st();
   chk(!s.files.includes('시험기록부_먼지.xlsx') && !s.permit['시험기록부_먼지.xlsx|2'] && s.files.includes('시험기록부_SOx, CO, NOx.xlsx') && /다시 포함/.test(s.ui), '「빼기」 → 그 물질 기록부만 빠짐', s);
   const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('labform-permit-v1')).stacks[0].items[0].skip);

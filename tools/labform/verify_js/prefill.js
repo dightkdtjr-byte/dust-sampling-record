@@ -44,6 +44,7 @@ const PDF_HTML = `<!doctype html><meta charset="utf-8"><style>body{font-size:11p
   const pdfPage = await ctx.newPage(); await pdfPage.setContent(PDF_HTML); await pdfPage.pdf({ path: path.join(outDir, 'permit.pdf'), format: 'A4' }); await pdfPage.close();
   await page.setInputFiles('#pmFile', path.join(outDir, 'permit.pdf'));
   await page.waitForFunction(() => pm.state !== 'reading' && !!pm.permit && !!document.querySelector('[data-rd-stack]'), null, { timeout: 240000 });   // v2.7: 읽으면 「측정」의 배출구 칩
+  await page.evaluate(() => rdSetStep('in'));   // v2.10: 읽으면 「허가증 대조」 단계 → 입력 단계로
   out.E = await page.evaluate(() => ({ stacks: pm.permit.stacks.map(s => [s.code, s.items.map(i => i.masterId + '=' + i.limits.join('/'))]), stored: !!localStorage.getItem('labform-permit-v1') }));
   await page.reload(); await page.waitForSelector('#infoPanel');
   out.E.reloaded = await page.evaluate(() => pm.permit && pm.permit.stacks.length);

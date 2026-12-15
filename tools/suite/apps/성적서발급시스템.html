@@ -3920,7 +3920,7 @@ async function getOcrHtml(){
   const shim = ';(function(){var of=self.fetch;self.fetch=function(u){u=String(u);var k=u.indexOf("sgs-lang/");if(k>=0){var code=u.slice(k+9).split(".")[0];var d=self.__SGS_L[code];if(d){var b=atob(d);var a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return Promise.resolve(new Response(a));}}return of.apply(this,arguments);};})();';
   const blob = new Blob(['self.__SGS_L={kor:"', window.SGS_OCR_KOR, '",eng:"', window.SGS_OCR_ENG, '"};', shim, window.SGS_OCR_CORE, '\n;', window.SGS_OCR_WORKER], {type:'application/javascript'});
   const url = URL.createObjectURL(blob);
-  const w = await Tesseract.createWorker(['kor','eng'], 1, { workerPath: url, workerBlobURL: false, langPath: 'sgs-lang', gzip: true, cacheMethod: 'none', logger: ()=>{} });
+  const w = await Tesseract.createWorker(['kor','eng'], 1, { workerPath: url, workerBlobURL: false, langPath: 'https://sgs.invalid/sgs-lang', gzip: true, cacheMethod: 'none', logger: ()=>{} });
   await w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
   return w;
 }

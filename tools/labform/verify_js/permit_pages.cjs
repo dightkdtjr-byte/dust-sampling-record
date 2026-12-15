@@ -25,8 +25,16 @@ const PDF = `<!doctype html><meta charset="utf-8"><style>body{font-size:11px;mar
   await p.click('#pmAskGo'); await p.waitForFunction(() => pm.permit && pm.state === 'ready', null, { timeout: 120000 });
   const r = await p.evaluate(() => ({ site: pm.permit.site, st: pm.permit.stacks.map(s => s.code + ':' + s.items.map(i => i.name).join('/')) }));
   ok(r.st.length === 1 && /C07/.test(r.st[0]) && /먼지/.test(r.st[0]) && /벤젠/.test(r.st[0]), '「읽기」 → 고른 쪽에서 배출구·물질을 읽음', r);
-  const pmv = await p.evaluate(() => { const e = document.querySelector('.rv-pm'); return e ? e.innerText.replace(/\s+/g, ' ') : ''; });
-  ok(/허가증 대조/.test(pmv) && /8\(12\)/.test(pmv) && /벤젠/.test(pmv), '배출구 칸에 허가증 대조 (물질 · 허가배출기준)', pmv);
+  await p.waitForFunction(() => document.querySelector('#pmvBox canvas'), null, { timeout: 30000 }).catch(() => {});
+  const pmv = await p.evaluate(() => { const e = document.querySelector('.pmc-list'), cv = document.querySelector('#pmvBox canvas'); return { t: e ? e.innerText.replace(/\s+/g, ' ') : '', lim: [...document.querySelectorAll('[data-pm-lim]')].map(x => x.value), cv: cv ? cv.width : 0, lb: (document.querySelector('#pmvLb') || {}).textContent || '', step: (document.querySelector('.rv-stp.on') || {}).innerText || '', rest: !!document.querySelector('#home') && getComputedStyle(document.querySelector('#home')).display !== 'none' }; });
+  ok(/허가증 대조/.test(pmv.step) && pmv.lim.includes('8(12)') && /벤젠/.test(pmv.t) && !pmv.rest, '읽은 뒤 「허가증 대조」 단계만 보임 (물질 · 허가배출기준)', pmv);
+  ok(pmv.cv > 200 && /PDF 2 \/ 3쪽/.test(pmv.lb), '옆에 허가증 PDF가 그 배출구 쪽으로 보임', pmv);
+  await p.fill('[data-pm-lim="#C07|1|0"]', '5'); await p.dispatchEvent('[data-pm-lim="#C07|1|0"]', 'change'); await p.click('[data-pmv="next"]'); await p.waitForTimeout(600);
+  const ed = await p.evaluate(() => ({ lim: pm.permit.stacks[0].items[1].limits[0], lb: document.querySelector('#pmvLb').textContent, info: JSON.stringify(window.__labTest.info().permit) }));
+  ok(ed.lim === '5' && /"5"/.test(ed.info) && /PDF 3 \/ 3쪽/.test(ed.lb), '허가배출기준을 고치면 기본정보에 반영 · 쪽 넘기기', ed);
+  await p.click('#rdStepNext'); await p.waitForTimeout(500);
+  const nx = await p.evaluate(() => ({ o: !!document.querySelector('[data-rd-o="#C07"]'), step: (document.querySelector('.rv-stp.on') || {}).innerText || '', pm: !!document.querySelector('.pmc'), strip: !!document.querySelector('[data-rd-o] .rd-tmsw') }));
+  ok(nx.o && /시험기록부/.test(nx.step) && !nx.pm && !nx.strip, '「다음」 → 시료채취·시험기록부 단계 (대조표는 빠짐)', nx);
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`permit_pages: 시험 통과 ${pass}/${pass + fail}`); await b.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(String(e).slice(0, 700)); process.exit(1); });
