@@ -148,6 +148,7 @@
     <button class="si" type="button" data-go="" data-nav-home><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.8.8 0 0 1-.8.8H9.6V10H6.4v3.8H3.3a.8.8 0 0 1-.8-.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="lbl">홈</span></button>
     <label class="si" id="newSide"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbl">새 측정 (허가증 넣기)</span><input type="file" id="newFile2" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     <button class="si" type="button" data-dl aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M2.8 12v1.5h10.4V12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">시험기록부 내려받기</span></button>
+    <button class="si" type="button" id="bkSide" title="서버 말고 다른 곳(D 드라이브·외장 하드·NAS)에 한 벌 더"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 6.5h11.6M6 9.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="lbl" id="bkLbl">백업 폴더 정하기</span></button>
     <div id="sideCur"></div>
     <div class="sh"><span>사업장</span><button class="add" type="button" id="newSiteSide" title="새 사업장 폴더" aria-label="새 사업장 폴더">+</button></div>
     <div id="sideTree"></div>
@@ -370,7 +371,7 @@ async function vaultFix() {   // 누른 그 순간에만 브라우저 창을 띄
     else if (VS.st !== 'ok' && VS.st !== 'nosupport') await LVShare.pick();
   } catch (e) { if (!(e && e.name === 'AbortError')) toast(e && e.name === 'WrongDir' ? e.message : '폴더를 열지 못함'); }
   await vaultState(); paintVault();
-  if (VS.st === 'ok') { toast('서버 연결됨'); try { const w = frames.labform && frames.labform.contentWindow; if (w && w.shRefresh) { await w.shRefresh(); if (w.shAuto) w.shAuto(300); } } catch (e) {} watch(); }
+  if (VS.st === 'ok') { toast('서버 연결됨'); try { const w = frames.labform && frames.labform.contentWindow; if (w && w.shRefresh) { await w.shRefresh(); if (w.shAuto) w.shAuto(300); } } catch (e) {} watch(); bkRun(false); }
   if (!document.body.classList.contains('app')) drawHome(where(), true);
 }
 document.addEventListener('click', e => {
@@ -486,7 +487,7 @@ function homeHtml() {
     + (!SITES ? (VS.st === 'nosupport' ? '' : '<p class="empty">서버를 연결하면 보입니다</p>') : !names.length ? '<p class="empty">비어 있음 — 「+ 새 폴더」로 사업장을 만들거나 허가증을 넣으세요</p>'
     : `<table class="tbl"><thead><tr><th>이름</th><th>최근 측정일</th><th>측정</th><th>예전 측정</th></tr></thead><tbody>${names.map(n => { const s = SITES[n], rs = Object.keys(s.rounds).sort(), last = rs[rs.length - 1];
       return `<tr class="rowlink" data-go="site:${esc(n)}"><td><button class="name site" type="button" data-go="site:${esc(n)}">${I.folder}${esc(n)}</button></td><td class="sub" data-l="최근 측정일">${last ? esc(roundDate(last)) : '—'}</td><td class="sub" data-l="측정">${rs.length}번</td><td class="sub"${s.old.length ? ' data-l="예전 측정"' : ''}>${s.old.length || ''}</td></tr>`; }).join('')}</tbody></table>`);
-  return `<div class="props" style="margin-top:0">${prop(I.srv, '서버', `<span>${esc(HOME_PATH)}</span>`)}${prop(I.eye, '상태', `<span class="tag ${VS.st === 'ok' ? 'ok' : 'warn'}">${esc((VTXT[VS.st] || ['', '—'])[1])}</span>`)}${prop(I.list, '자동 인식', VS.st === 'ok' ? '<span class="sub">켜짐 — 탐색기로 폴더에 넣은 허가증·채취기록부를 8초마다 확인</span>' : '<span class="sub">서버를 연결하면 켜짐</span>')}</div>
+  return `<div class="props" style="margin-top:0">${prop(I.srv, '서버', `<span>${esc(HOME_PATH)}</span>`)}${prop(I.eye, '상태', `<span class="tag ${VS.st === 'ok' ? 'ok' : 'warn'}">${esc((VTXT[VS.st] || ['', '—'])[1])}</span>`)}${prop(I.list, '백업', bkText(true))}${prop(I.list, '자동 인식', VS.st === 'ok' ? '<span class="sub">켜짐 — 탐색기로 폴더에 넣은 허가증·채취기록부를 8초마다 확인</span>' : '<span class="sub">서버를 연결하면 켜짐</span>')}</div>
     ${vaultHtml()}
     <label class="drop" id="newDrop">${I.page}<span><b>새 측정</b> — 허가증 PDF·사진을 여기에 끌어 놓거나 눌러서 고르기</span><input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${ap}${cur}${sites}`;
@@ -546,6 +547,54 @@ $('#home').addEventListener('dragover', e => { if ([...(e.dataTransfer?.types ||
 $('#home').addEventListener('dragleave', e => { const d = $('#newDrop'); if (d && !e.relatedTarget) d.classList.remove('over'); });
 $('#home').addEventListener('drop', e => { if (e.target.closest('#fsWin')) return; const fs = [...(e.dataTransfer?.files || [])]; const d = $('#newDrop'); if (d) d.classList.remove('over'); if (!fs.length) return; e.preventDefault(); takeFiles(fs); });
 
+// ── 백업: 서버(K:) 말고 다른 곳에 한 벌 더. 한 PC에서 폴더를 한 번 고르면 10분마다 서버 전체를 그대로 복사 (바뀐 파일만, 서버에서 지운 것도 남김)
+const BK = { st: 'none', name: '', at: '', n: 0, busy: false, err: '' };
+const bkDB = () => new Promise((ok, no) => { const r = indexedDB.open('lv-backup', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function bkGet() { try { const d = await bkDB(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+async function bkPut(h) { const d = await bkDB(); await new Promise((ok, no) => { const t = d.transaction('h', 'readwrite'); t.objectStore('h').put(h, 'dir'); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+async function bkHandle(ask) {
+  const h = await bkGet(); if (!h) { BK.st = 'none'; return null; } BK.name = h.name;
+  let p = 'granted'; try { p = await h.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+  BK.st = p === 'granted' ? 'ok' : 'prompt'; return p === 'granted' ? h : null;
+}
+function bkText(long) {
+  if (BK.st === 'none') return long ? '<span class="sub">안 함 — 왼쪽 「백업 폴더 정하기」로 D 드라이브·외장 하드·NAS 폴더를 한 번 고르면 10분마다 자동 복사</span>' : '백업 폴더 정하기';
+  if (BK.st === 'prompt') return long ? `<span class="tag warn">허락 필요</span> <span class="sub">${esc(BK.name)} — 아무 데나 누르면 이어서 백업</span>` : '백업: 허락 필요';
+  return long ? `<span>${esc(BK.name)}</span> <span class="sub">${BK.busy ? '복사 중…' : BK.at ? `마지막 ${esc(BK.at)}${BK.n ? ` · 새로 ${BK.n}개` : ''}` : ''}${BK.err ? ' · ' + esc(BK.err) : ''}</span>` : `백업: ${BK.name}${BK.at ? ' · ' + BK.at : ''}`;
+}
+function bkPaint() { const l = $('#bkLbl'); if (l) l.textContent = bkText(false); }
+async function bkPick() {
+  try {
+    const h = window.__lvTestBackup ? await window.__lvTestBackup() : await window.showDirectoryPicker({ id: 'lvbackup', mode: 'readwrite' });
+    const srv = window.LVShare ? await LVShare.ready(false) : null;
+    if (srv && (await srv.isSameEntry(h))) { toast('서버(LABVAULT)와 다른 곳을 고르세요'); return; }
+    await bkPut(h); BK.st = 'ok'; BK.name = h.name; toast(`백업 폴더: ${h.name} — 지금부터 자동 복사`); bkRun(true);
+  } catch (e) { if (!(e && e.name === 'AbortError')) toast('백업 폴더를 고르지 못함'); }
+}
+async function bkCopy(src, dst, path, rec, out) {   // 서버 폴더 → 백업 폴더 (같은 모양), 기록(rec)으로 바뀐 것만
+  for await (const [name, h] of src.entries()) {
+    if (h.kind === 'directory') { if (BK.skip && await BK.skip.isSameEntry(h).catch(() => false)) continue; await bkCopy(h, await dst.getDirectoryHandle(name, { create: true }), [...path, name], rec, out); continue; }
+    const f = await h.getFile().catch(() => null); if (!f) continue;
+    const k = [...path, name].join('/'), sig = f.size + '|' + f.lastModified; if (rec[k] === sig) continue;
+    try { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(f); await w.close(); rec[k] = sig; out.n++; } catch (e) { out.bad++; }
+  }
+}
+async function bkRun(ask) {
+  if (BK.busy || VS.st !== 'ok' || !window.LVShare) return; const dst = await bkHandle(!!ask); bkPaint(); if (!dst) return;
+  const src = await LVShare.ready(false); if (!src) return;
+  BK.busy = true; BK.err = ''; bkPaint();
+  try {
+    let rec = {}; try { rec = JSON.parse(await (await (await dst.getFileHandle('_백업기록.json')).getFile()).text()) || {}; } catch (e) {}
+    BK.skip = dst; const out = { n: 0, bad: 0 }; await bkCopy(src, dst, [], rec, out); BK.skip = null;
+    const w = await (await dst.getFileHandle('_백업기록.json', { create: true })).createWritable(); await w.write(JSON.stringify(rec)); await w.close();
+    const t = new Date(); BK.at = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; BK.n = out.n; if (out.bad) BK.err = `못 복사 ${out.bad}개`;
+  } catch (e) { BK.err = '복사 실패'; } finally { BK.busy = false; bkPaint(); if (where().v !== 'work') drawHome(where(), true); }
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#bkSide')) { BK.st === 'prompt' ? bkRun(true) : bkPick(); return; }
+  if (BK.st === 'prompt' && e.isTrusted && VS.st === 'ok') bkRun(true);   // 브라우저를 새로 열면 첫 누름에 백업 허락도
+}, true);
+bkHandle(false).then(bkPaint); setInterval(() => bkRun(false), 10 * 60000); setTimeout(() => bkRun(false), 5000);
 let SCENE = null, WM = null;
 try { if (window.StackpilotScene) SCENE = StackpilotScene.mount(document.getElementById('spSky'), { theme: 'basic', mode: 'auto', season: 'auto', scope: 'menu' }); } catch (e) {}
 try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }

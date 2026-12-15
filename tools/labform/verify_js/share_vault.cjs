@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const b64 = rel => fs.readFileSync(path.join(spDir, rel)).toString('base64');
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 860 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('dialog', d => d.accept('시험자'));
-  await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); });
+  await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__lvTestBackup = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('백업시험', { create: true }); });
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c || d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 240)));
   const frameBy = async title => { const h = await p.waitForSelector(`iframe[title="${title}"]`, { state: 'attached', timeout: 120000 }); return h.contentFrame(); };
   const waitIn = async (title, src, ms = 60000) => { const f = await frameBy(title); const t = Date.now(); while (Date.now() - t < ms) { try { const v = await f.evaluate(new Function('return (' + src + ')')); if (v) return v; } catch (e) {} await p.waitForTimeout(300); } return null; };
@@ -95,6 +95,23 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.click('.rounds [data-open-old="0"]');
   const r3 = await waitIn('시험기록부', "info.stack === 'S7' && SHV.path && SHV.path.join('/')");
   chk(r3 === '견본산업(주)/시험기록부/2026-10-02 S7', '예전 판 측정 열기', r3);
+  // 고친 기준은 서버 _공통\기준.json 하나 (모든 PC가 같이 씀)
+  const lf = await frameBy('시험기록부');
+  const ek = await lf.evaluate(() => { const k = key(DATA[0]); edits = cleanEdits({ [k]: { unit: 'TEST단위' } }); save(); return k; });
+  await p.waitForTimeout(2500);
+  const sj = await p.evaluate(async () => { try { const r = await navigator.storage.getDirectory(); const f = await (await (await r.getDirectoryHandle('_공통')).getFileHandle('기준.json')).getFile(); return JSON.parse(await f.text()); } catch (e) { return null; } });
+  chk(sj && sj.edits && sj.edits[ek] && sj.edits[ek].unit === 'TEST단위', '고친 기준 → 서버 _공통\\기준.json에 저장', sj && Object.keys(sj.edits || {}));
+  await p.evaluate(async k => { const r = await navigator.storage.getDirectory(); const w = await (await (await r.getDirectoryHandle('_공통')).getFileHandle('기준.json')).createWritable(); await w.write(JSON.stringify({ saved: '2999-01-01T00:00:00Z', edits: { [k]: { unit: '다른PC단위' } }, editions: [] })); await w.close(); }, ek);
+  const pulled = await lf.evaluate(async k => { await cfgPull(); return edits[k] && edits[k].unit; }, ek);
+  chk(pulled === '다른PC단위', '다른 PC가 고친 기준 → 이 PC도 가져옴', pulled);
+  const sitesNow = await p.evaluate(() => Object.keys(SITES || {}));
+  chk(!sitesNow.includes('_공통'), '_공통 폴더는 사업장 목록에 안 뜸', sitesNow);
+  // 백업 폴더 (서버 말고 한 벌 더)
+  await p.click('#bkSide');
+  let bk = null; for (let t = 0; t < 60 && !bk; t++) { bk = await p.evaluate(async () => { try { const r = await navigator.storage.getDirectory(), b = await r.getDirectoryHandle('백업시험'); const d = await (await (await b.getDirectoryHandle('견본산업(주)')).getDirectoryHandle('2026-11-20 회차')).getDirectoryHandle('_프로그램용'); await d.getFileHandle('회차.json'); let self = false; try { await b.getDirectoryHandle('백업시험'); self = true; } catch (e) {} await b.getFileHandle('_백업기록.json'); return { self }; } catch (e) { return false; } }); if (!bk) await p.waitForTimeout(1000); }
+  chk(bk && !bk.self, '「백업 폴더 정하기」 → 서버 전체가 백업 폴더로 복사 (백업 폴더 자신은 안 넣음)', bk);
+  const bl = await p.$eval('#bkLbl', e => e.textContent);
+  chk(/^백업: 백업시험/.test(bl), '왼쪽에 백업 상태', bl);
   chk(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(ok.map(x => '✔ ' + x).join('\n')); if (bad.length) console.log(bad.map(x => '✖ ' + x).join('\n'));
   console.log(`share_vault: 시험 통과 ${ok.length}/${ok.length + bad.length}`);

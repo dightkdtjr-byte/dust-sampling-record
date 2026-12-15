@@ -428,7 +428,7 @@ function cleanEdits(o) { // 저장·백업 값: 기준 줄 키와 고칠 수 있
   return out;
 }
 try { edits = cleanEdits(JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) { edits = {}; }
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify(edits)); } catch (e) {} };
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(edits)); } catch (e) {} cfgDirty(); };
 // 기본정보 (의뢰기관·측정대상·날짜·허가배출기준·분석 항목): 채운 칸만 내려받는 기록부에 넣는다. 빈칸은 양식 예시 값 그대로
 const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis', 'edition', 'tester', 'manager'];
 const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시각', analysis: '분석일자', edition: '공정시험기준 판', tester: '담당', manager: '기술책임자' };
@@ -454,7 +454,7 @@ function cleanInfo(o) {
   return out;
 }
 let userEditions = []; try { userEditions = cleanEditions(JSON.parse(localStorage.getItem(ESTORE) || '[]')); } catch (e) { userEditions = []; }   // 기본정보보다 먼저 (판 고르기 값 확인)
-const saveEditions = () => { try { localStorage.setItem(ESTORE, JSON.stringify(userEditions)); } catch (e) {} };
+const saveEditions = () => { try { localStorage.setItem(ESTORE, JSON.stringify(userEditions)); } catch (e) {} cfgDirty(); };
 let info = emptyInfo();
 try { info = cleanInfo(JSON.parse(localStorage.getItem(ISTORE) || '{}')); } catch (e) { info = emptyInfo(); }
 let saveInfo = () => { try { localStorage.setItem(ISTORE, JSON.stringify(info)); } catch (e) {} };
@@ -3045,10 +3045,30 @@ if (!SHV.saved) SHV.saved = {};
 function shKeep() { try { localStorage.setItem(SHSTORE, JSON.stringify({ path: SHV.path, id: SHV.id, saved: SHV.saved })); } catch (e) {} }
 function shSetPath(p) { SHV.path = p; if (!p) { SHV.id = null; SHV.saved = {}; SHV.at = null; SHV.lockOk = null; } shKeep(); }
 const shNewId = () => 'M' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+// ── 고친 기준·직접 더한 판은 LABVAULT 서버 한 곳(_공통\기준.json)에: 어느 PC에서 고쳐도 모든 PC가 같이 씀 (나중에 고친 것이 이김)
+var CFG_AT = 'labform-cfg-at', CFG_DIR = ['_공통'], CFG_FILE = '기준.json', cfgT = 0, cfgQuiet = false;   // var: 위쪽 save()가 먼저 불려도 됨
+function cfgDirty() { if (cfgQuiet) return; try { localStorage.setItem('labform-cfg-at', new Date().toISOString()); } catch (e) {} clearTimeout(cfgT); cfgT = setTimeout(cfgPush, 1500); }
+async function cfgPush() {
+  if (!window.LVShare) return false; const h = await LVShare.ready(false).catch(() => null); if (!h) return false;
+  const at = localStorage.getItem(CFG_AT) || new Date().toISOString();
+  try { await LVShare.write(h, CFG_DIR, CFG_FILE, JSON.stringify({ app: '시험기록부', version: '__VERSION__', saved: at, who: LVShare.who ? LVShare.who() : '', edits, editions: userEditions }, null, 1)); return true; } catch (e) { return false; }
+}
+async function cfgPull() {   // 서버 것이 더 새것이면 가져옴, 이 PC 것이 더 새것이면(또는 서버에 없으면) 올림
+  if (!window.LVShare) return; const h = await LVShare.ready(false).catch(() => null); if (!h) return;
+  const j = await LVShare.readJSON(h, CFG_DIR, CFG_FILE).catch(() => null), mine = localStorage.getItem(CFG_AT) || '';
+  if (j && j.saved && j.saved > mine) {
+    cfgQuiet = true;
+    try { edits = cleanEdits(j.edits || {}); save(); userEditions = cleanEditions(j.editions || []); saveEditions(); localStorage.setItem(CFG_AT, j.saved); } catch (e) {} finally { cfgQuiet = false; }
+    render();
+  } else if (mine && (!j || mine > (j.saved || ''))) await cfgPush();
+  else if (!j && (Object.keys(edits).length || userEditions.length)) { cfgDirty(); }
+}
+setInterval(() => { if (SHV.st === 'ok') cfgPull(); }, 30000);
 async function shRefresh() {
   if (!window.LVShare) { SHV.st = 'nosupport'; } else { try { SHV.st = (await LVShare.state()).st; } catch (e) { SHV.st = 'bad'; } }
   const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: 'LABVAULT 서버 연결됨 · 자동 저장', prompt: 'LABVAULT 서버: 다시 연결 필요', bad: 'LABVAULT 서버를 읽을 수 없음', none: 'LABVAULT 서버 연결 안 됨', nosupport: '이 브라우저는 폴더 연결을 못 함 (Edge·Chrome)' }[SHV.st]; }
   shPaint();
+  if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); }
 }
 const shAgo = t => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return !Number.isFinite(s) ? '' : s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
 const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
