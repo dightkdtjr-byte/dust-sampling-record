@@ -34,7 +34,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   chk(!home.cards && !home.words && /K:\\협업 문서함\\LABVAULT/.test(home.vault) && /서버/.test(home.vault) && /연결/.test(home.vault) && home.nw && home.bar === 'none' && home.round === 0, '처음 화면: 서버 K:\\협업 문서함\\LABVAULT · 새 측정 · 「공유 폴더」 화면·카드·동그라미 없음', home);
   // ②
   await p.click('#vault [data-vault]'); await p.waitForSelector('.site');
-  const sites = await p.$$eval('.site', x => x.map(e => e.textContent.trim())), vt = await p.$eval('.srvline[data-vault]', e => e.innerText) + (await p.$('#vault') ? ' · 줄 남음' : '');
+  const sites = await p.$$eval('.site', x => x.map(e => (e.querySelector('b') || e).textContent.trim())), vt = await p.$eval('.srvline[data-vault]', e => e.innerText) + (await p.$('#vault') ? ' · 줄 남음' : '');
   chk(sites.includes('견본산업(주)') && sites.includes('가람산업(주)') && vt === '서버 연결됨', '서버 연결 → 사업장 폴더 목록 · 왼쪽 「서버 연결됨」', { sites, vt });
   // 새 사업장 폴더 (이름은 prompt → 대화창 자동 응답 '시험자')
   await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
@@ -55,7 +55,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   chk(r1 && r1.st.join() === 'S9,S10' && /#work$/.test(p.url()), '회차 「열기」 → 시험기록부에 회차(배출구 2개)', r1);
   await p.waitForTimeout(400);
   const bar = await p.evaluate(() => ({ crumb: document.querySelector('#crumb').innerText.replace(/\s+/g, ' '), steps: document.querySelectorAll('.step, .whead').length, fw: !!document.querySelector('#fwOpen'), reps: [...document.querySelectorAll('.side [data-rep]')].map(b => b.dataset.rep).join() }));
-  chk(/견본산업\(주\)/.test(bar.crumb) && /2026-11-20 측정/.test(bar.crumb) && bar.steps === 0 && bar.fw && bar.reps === 'reports,permits,master,editions,config', '주소 칸: 홈 › 사업장 › 측정 · 단계 탭 없음 · 왼쪽에 폴더·성적서 메뉴', bar);
+  chk(/견본산업\(주\)/.test(bar.crumb) && /2026-11-20 측정/.test(bar.crumb) && bar.steps === 0 && bar.fw && bar.reps === 'reports,permits,master,editions', '주소 칸: 홈 › 사업장 › 측정 · 단계 탭 없음 · 왼쪽에 폴더·성적서 메뉴', bar);
   const hid = await (await frameBy('시험기록부')).evaluate(() => { const b = document.querySelector('#btnShare'); return !b || !b.offsetParent; });
   chk(hid, '틀 안 시험기록부의 따로 된 폴더 단추 숨김');
   // ④
@@ -123,11 +123,14 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const sitesNow = await p.evaluate(() => Object.keys(SITES || {}));
   chk(!sitesNow.includes('_공통'), '_공통 폴더는 사업장 목록에 안 뜸', sitesNow);
   // 백업 폴더 (서버 말고 한 벌 더)
+  await p.evaluate(() => { location.hash = '#set'; }); await p.waitForSelector('#bkSide');
+  const setTxt = await p.$eval('#lv', e => e.innerText.replace(/\s+/g, ' '));
+  chk(/설정/.test(setTxt) && /백업 폴더/.test(setTxt) && /사용자 이름/.test(setTxt) && /성적서 미리보기 자동/.test(setTxt) && /개정 이력/.test(setTxt), '설정 화면: 서버 · 백업 폴더 · 화면 · 성적서·기준', setTxt.slice(0, 200));
   await p.click('#bkSide');
   let bk = null; for (let t = 0; t < 60 && !bk; t++) { bk = await p.evaluate(async () => { try { const r = await navigator.storage.getDirectory(), b = await r.getDirectoryHandle('백업시험'); const d = await (await (await b.getDirectoryHandle('견본산업(주)')).getDirectoryHandle('2026-11-20 회차')).getDirectoryHandle('_프로그램용'); await d.getFileHandle('회차.json'); let self = false; try { await b.getDirectoryHandle('백업시험'); self = true; } catch (e) {} await b.getFileHandle('_백업기록.json'); return { self }; } catch (e) { return false; } }); if (!bk) await p.waitForTimeout(1000); }
   chk(bk && !bk.self, '「백업 폴더 정하기」 → 서버 전체가 백업 폴더로 복사 (백업 폴더 자신은 안 넣음)', bk);
-  const bl = await p.$eval('#bkLbl', e => e.textContent);
-  chk(/^백업: 백업시험/.test(bl), '왼쪽에 백업 상태', bl);
+  await p.waitForSelector('#bkLbl'); const bl = await p.$eval('#bkLbl', e => e.textContent);
+  chk(/^백업: 백업시험/.test(bl), '설정에 백업 상태', bl);
   chk(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(ok.map(x => '✔ ' + x).join('\n')); if (bad.length) console.log(bad.map(x => '✖ ' + x).join('\n'));
   console.log(`share_vault: 시험 통과 ${ok.length}/${ok.length + bad.length}`);

@@ -673,7 +673,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <!-- ============ 공정시험기준 개정 이력 ============ -->
 <section id="v-editions" class="view" hidden>
-  <div class="skyhead" style="margin-bottom:10px"><h1>공정시험기준 개정 이력</h1><p class="sub" style="margin:0">개정마다 물질목록 측정분석방법의 ES 번호입니다. 성적서에는 시료채취일에 시행 중이던 판의 번호를 적고, 색 칸이 그 판에서 바뀐 번호입니다. 회차의 「공정시험기준 판」에서 판을 직접 고를 수도 있습니다.</p></div>
+  <div class="skyhead" style="margin-bottom:10px"><h1>공정시험기준 개정 이력</h1><p class="sub" style="margin:0">개정마다 물질목록 측정분석방법의 ES 번호입니다. 성적서에는 시료채취일에 시행 중이던 판의 번호를 적고, 색 칸이 그 판에서 바뀐 번호입니다. 회차의 「적용 공정시험기준」에서 개정을 직접 고를 수도 있습니다.</p></div>
   <div class="panel tablewrap"><table class="list edm" id="edMatrix"></table></div>
   <div class="panel tablewrap" style="margin-top:14px"><h3 style="margin:0 0 8px">판별 변경 내역 <span class="muted" style="font-size:12px;font-weight:400">(대비표 기준 · 물질목록에 없는 방법 포함)</span></h3><table class="list edl"><thead><tr><th>시행일</th><th>옛 번호</th><th>바뀐 번호</th><th>개정 요지</th><th></th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></div>
   <div class="panel" style="margin-top:14px"><h3 style="margin:0 0 8px">새 개정 추가</h3>
@@ -5101,7 +5101,7 @@ function renderEditions(){
   const mx=$('#edMatrix'); if(mx) mx.innerHTML = `<thead><tr><th>측정항목</th>${eds.map(e=>`<th>${esc(e.date)}<small>${esc(e.name)}</small></th>`).join('')}</tr></thead><tbody>`+
     rows.map(x=>{ let prev=null; return `<tr><td style="white-space:normal">${esc(x.names.join(', '))}</td>${eds.map(e=>{ const c=SGS.methodCodeAt(x.root,e.date); const ch=prev!==null&&c!==prev; prev=c; return `<td class="${ch?'chg':''}">ES ${esc(c)}</td>`; }).join('')}</tr>`; }).join('')+'</tbody>';
   const rb = document.getElementById('methodRevisionsBody'); if(!rb) return;
-  rb.innerHTML = eds.filter(e=>e.changes.length).map(e=> e.changes.map((c,ci)=>`<tr><td>${ci===0?`<b>${esc(e.date)}</b>`:''}</td><td>ES ${esc(c[0])}</td><td>${c[1]?'ES '+esc(c[1]):'폐지'}</td><td class="why">${esc(c[2]||'')}</td><td>${ci===0&&e.changes.some(x=>x[3])?`<button class="small danger" data-ed-del="${esc(e.date)}" title="이 시행일에 직접 더한 번호 변경 지우기">이 판 지우기</button>`:''}</td></tr>`).join('')).join('') || '<tr><td colspan="5">변경 없음</td></tr>';
+  rb.innerHTML = eds.filter(e=>e.changes.length).map(e=> e.changes.map((c,ci)=>`<tr><td>${ci===0?`<b>${esc(e.date)}</b>`:''}</td><td>ES ${esc(c[0])}</td><td>${c[1]?'ES '+esc(c[1]):'폐지'}</td><td class="why">${esc(c[2]||'')}</td><td>${ci===0&&e.changes.some(x=>x[3])?`<button class="small danger" data-ed-del="${esc(e.date)}" title="이 시행일에 직접 더한 번호 변경 지우기">이 개정 지우기</button>`:''}</td></tr>`).join('')).join('') || '<tr><td colspan="5">변경 없음</td></tr>';
   $$('[data-ed-del]',rb).forEach(b=>b.onclick=async()=>{ if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; } if(!confirm(`${b.dataset.edDel} 시행 판에 직접 더한 번호 변경을 지울까요?`)) return;
     const s=Object.assign({}, settings()); s.methodEditions=(s.methodEditions||[]).filter(x=>x.date!==b.dataset.edDel); s.updatedAt=new Date().toISOString();
     try{ await Store.set('settings','main',s); state.settings=s; renderEditions(); toast('지웠습니다'); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
@@ -5551,6 +5551,17 @@ async function inboxAuto(){
 }
 window.__lvOpenReport=(id)=>{ if(!state.reports[id]) return false; openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
 window.__sgsTest={ computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
+// LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
+window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return false;
+  const same=(x)=>x && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'');
+  const cur=state.cur, curHit=!!cur && (cur.id===rep.id || same(cur));
+  if(curHit && state.curDirty) return 'dirty';   // 지금 수정 중이면 건드리지 않음 (저장하면 그 값이 올라감)
+  if(o.permit && o.permit.id && !state.permits[o.permit.id]){ await Store.set('permits', o.permit.id, o.permit); state.permits[o.permit.id]=JSON.parse(JSON.stringify(o.permit)); }
+  for(const x of Object.values(state.reports)){ if(x && x.id!==rep.id && same(x)){ await Store.del('reports', x.id); delete state.reports[x.id]; } }
+  await Store.set('reports', rep.id, rep); state.reports[rep.id]=JSON.parse(JSON.stringify(rep));
+  if(curHit){ state.cur=JSON.parse(JSON.stringify(rep)); state.curDirty=false; if(state.view==='edit') renderEditor(); }
+  else if(state.view==='reports') renderReports();
+  return true; };
 window.__inboxState=()=>JSON.parse(JSON.stringify({ ready:inbox.ready, batches:inbox.batches.map(b=>b.id), busy:inbox.busy, canWrite:Store.canWrite, mode:Store.mode, held:inboxHeld(), done:inboxDoneList(), reports:state.reports, permits:state.permits }));   // 시험용 (읽기만)
 $('#inboxBar').addEventListener('click',(e)=>{ const b=e.target.closest('[data-inbox]'); const p=inbox.show; if(!b||!p) return; if(b.dataset.inbox==='close'){ inboxMark(p.id,true); inboxRender(); } else inboxOpen(p); });
 window.addEventListener('storage',(e)=>{ if(e.key===INBOX_KEY||e.key===INBOX2_KEY||e.key===INBOX_DONE||e.key===INBOX_HOLD||e.key===null) inboxCheck(); });

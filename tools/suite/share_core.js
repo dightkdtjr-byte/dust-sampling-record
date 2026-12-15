@@ -4,9 +4,31 @@
   if (window.LVShare) return;
   const DBN = 'suite-share', WHO = 'suite-share-who', P = '_프로그램용';
   const db = () => new Promise((ok, no) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  async function getDir() { try { const d = await db(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+  // ── 실행 파일(LABVAULT 실행.bat)로 열었을 때: 이 PC의 작은 도우미(localhost)가 K:\협업 문서함\LABVAULT 를 대신 읽고 씀 → 폴더를 고를 필요가 없음
+  //    브라우저 폴더 연결(FileSystemDirectoryHandle)과 같은 모양의 물건을 만들어, 나머지 코드는 그대로 씀
+  const NET = (() => { try { const T = window.top || window; let k = new URLSearchParams(T.location.search).get('k'); if (k && /^https?:$/.test(T.location.protocol)) { sessionStorage.setItem('lv-net-key', k); try { T.history.replaceState(null, '', T.location.pathname + T.location.hash); } catch (e) {} } k = sessionStorage.getItem('lv-net-key'); return k && /^https?:$/.test(T.location.protocol) ? { key: k, base: T.location.origin + '/__lv/' } : null; } catch (e) { return null; } })();
+  const nerr = (name, msg) => { const e = new Error(msg || name); e.name = name; return e; };
+  async function ncall(op, path, opt) { const r = await fetch(NET.base + op + '?p=' + encodeURIComponent(path.join('/')) + ((opt && opt.q) || ''), { method: (opt && opt.method) || 'GET', body: opt && opt.body, headers: { 'X-LV-Key': NET.key }, cache: 'no-store' }); if (r.status === 404) throw nerr('NotFoundError'); if (!r.ok) throw nerr('NotAllowedError', '도우미 응답 ' + r.status); return r; }
+  class NetFile { constructor(path) { this.kind = 'file'; this.path = path; this.name = path[path.length - 1]; }
+    async getFile() { const r = await ncall('file', this.path); return new File([await r.blob()], this.name, { lastModified: Number(r.headers.get('X-LV-Mtime')) || Date.now() }); }
+    async createWritable() { const parts = [], path = this.path; return { write: async d => { parts.push(d); }, close: async () => { await ncall('file', path, { method: 'PUT', body: new Blob(parts) }); } }; }
+    async isSameEntry(o) { return !!o && o.kind === 'file' && o.path && o.path.join('/') === this.path.join('/'); }
+    async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
+  class NetDir { constructor(path, name) { this.kind = 'directory'; this.path = path; this.name = name || path[path.length - 1] || HOME_NAME; }
+    async _stat(name) { try { return (await (await ncall('stat', [...this.path, name])).json()).kind; } catch (e) { if (e.name === 'NotFoundError') return ''; throw e; } }
+    async getDirectoryHandle(name, o) { const k = await this._stat(name); if (k === 'file') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('mkdir', [...this.path, name], { method: 'POST' }); } return new NetDir([...this.path, name]); }
+    async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', body: new Blob([]) }); } return new NetFile([...this.path, name]); }
+    async removeEntry(name, o) { await ncall('rm', [...this.path, name], { method: 'DELETE', q: o && o.recursive ? '&r=1' : '' }); }
+    async * entries() { const xs = await (await ncall('list', this.path)).json(); for (const x of xs) yield [x.name, x.kind === 'directory' ? new NetDir([...this.path, x.name]) : new NetFile([...this.path, x.name])]; }
+    async * values() { for await (const [, h] of this.entries()) yield h; }
+    async * keys() { for await (const [n] of this.entries()) yield n; }
+    async isSameEntry(o) { return !!o && o.kind === 'directory' && o.path && o.path.join('/') === this.path.join('/'); }
+    async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
+  let netRoot = null, netOk = null;
+  async function netDir() { if (!NET) return null; if (netOk === null) netOk = ncall('ping', []).then(r => r.ok, () => false); if (!(await netOk)) return null; return netRoot || (netRoot = new NetDir([], HOME_NAME)); }
+  async function getDir() { const n = await netDir(); if (n) return n; try { const d = await db(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
   async function putDir(h) { try { const d = await db(); await new Promise(ok => { const tx = d.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = ok; tx.onerror = ok; }); } catch (e) {} }
-  const supported = () => !!(window.indexedDB && (window.showDirectoryPicker || window.__lvTestDir));
+  const supported = () => !!NET || !!(window.indexedDB && (window.showDirectoryPicker || window.__lvTestDir));
   async function perm(h, ask) {   // 'granted' | 'prompt' | 'denied'
     if (!h) return 'denied';
     if (typeof h.queryPermission !== 'function') return 'granted';   // 시험용 폴더(OPFS)
@@ -14,7 +36,7 @@
   }
   // 저장 위치는 하나로 정해져 있음: K:\협업 문서함\LABVAULT (브라우저 규칙상 처음 한 번 그 폴더를 골라 허락해야 함). 다른 이름의 폴더는 받지 않음
   const HOME_NAME = 'LABVAULT', HOME_PATH = 'K:\\협업 문서함\\LABVAULT';
-  const homeOk = h => !!h && (!!window.__lvTestDir || h.name === HOME_NAME);
+  const homeOk = h => !!h && (!!window.__lvTestDir || h instanceof NetDir || h.name === HOME_NAME);
   async function state() {   // none · ok · prompt · bad · nosupport  (wrong: 예전에 다른 폴더를 골라 둠 → none)
     if (!supported()) return { st: 'nosupport', dir: null };
     const h = await getDir(); if (!h) return { st: 'none', dir: null };
@@ -22,6 +44,7 @@
     const p = await perm(h, false); return { st: p === 'granted' ? 'ok' : p === 'prompt' ? 'prompt' : 'bad', dir: h };
   }
   async function pick() {   // 단추 누를 때만 (브라우저 규칙)
+    const n = await netDir(); if (n) { await readme(n); return n; }
     let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir()) || 'documents' });
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
