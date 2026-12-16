@@ -192,6 +192,7 @@
   .hm-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; }
   .hm-site { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; border:1px solid var(--line-2); border-radius:12px; background:#fff; padding:14px 16px; font:inherit; color:inherit; cursor:pointer; min-width:0; transition:.12s; } .hm-site:hover { border-color:#b9d0f2; background:#f8fbff; box-shadow:0 2px 10px rgba(22,104,227,.08); }
   .hm-site svg { width:28px; height:28px; color:#5c9be0; fill:#d7e7fb; margin-bottom:8px; } .hm-site b { font-size:15px; overflow-wrap:anywhere; } .hm-site span { font-size:12.5px; color:var(--soft); }
+  @media (min-width:761px) { body.athome .mtop { display:none; } body.athome #home { top:0; } }   /* 홈: 위 막대 없음 (좁은 화면은 메뉴 단추 때문에 둠) */
   body.inner #spSky { display:none; } body.inner #home { background:#fff; } body.inner .brand { display:none; }
   .set-g { border:1px solid var(--line-2); border-radius:12px; margin-top:18px; overflow:hidden; background:#fff; } .set-g h2 { margin:0; padding:12px 18px; font-size:13px; color:var(--soft); font-weight:600; background:#fafaf8; border-bottom:1px solid var(--line); }
   .set-r { display:flex; align-items:center; gap:16px; padding:14px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap; } .set-r:last-child { border-bottom:0; } .set-t { flex:1 1 260px; min-width:0; display:flex; flex-direction:column; gap:2px; } .set-t b { font-size:15px; font-weight:600; } .set-t span { font-size:13px; color:var(--soft); overflow-wrap:anywhere; }
@@ -345,7 +346,7 @@ function where() {
 function show() {
   const r = where(), qa = r.v === 'qa', work = r.v === 'work' || qa, rp = r.v === 'rep';
   document.body.classList.toggle('app', work || rp); document.body.classList.toggle('repfull', rp); document.body.classList.remove('sideon');
-  $('#home').style.display = work || rp ? 'none' : 'block'; document.body.classList.toggle('inner', r.v === 'set' || r.v === 'site');
+  $('#home').style.display = work || rp ? 'none' : 'block'; document.body.classList.toggle('athome', r.v === 'home'); document.body.classList.toggle('inner', r.v === 'set' || r.v === 'site');
   Object.values(frames).forEach(f => f.classList.remove('on'));
   dlClose();
   if (rp) {   // 발급한 성적서 · 허가증 · 항목표 · 개정 이력 · 설정 (성적서 프로그램 화면을 그대로)
