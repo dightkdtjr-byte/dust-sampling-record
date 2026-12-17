@@ -2903,9 +2903,26 @@ const PRESET_HISTORY_KINDS = {
   gas: { label: '가스 샘플러', name: (item) => `가스 샘플러 ${item.id}${item.sn ? ` (${item.sn})` : ''}`, detail: (item) => `Yd ${item.yd || '-'}`, filled: (item) => !!item.yd },
   pitot: {
     label: '피토관', name: (item) => item.sn || `피토관 ${item.id}`,
-    detail: (item) => `Cp ${item.factor || '-'}${(item.cpByVelocity || []).length ? ` / 유속별 ${(item.cpByVelocity || []).map((row) => `${row.v}:${row.cp}`).join(', ')}` : ''}`,
+    detail: (item) => `길이 ${item.length || '-'} cm / 용도 ${item.usage || '-'} / Cp ${item.factor || '-'}${(item.cpByVelocity || []).length ? ` / 유속별 ${(item.cpByVelocity || []).map((row) => `${row.v}:${row.cp}`).join(', ')}` : ''}`,
+    // 길이·용도를 적기 전에 쌓인 줄과 견줄 때 쓰는 예전 꼴 (꼴만 달라졌다고 새 줄이 생기지 않게)
+    legacyDetail: (item) => `Cp ${item.factor || '-'}${(item.cpByVelocity || []).length ? ` / 유속별 ${(item.cpByVelocity || []).map((row) => `${row.v}:${row.cp}`).join(', ')}` : ''}`,
     filled: (item) => !!(item.sn && item.factor),
   },
+  // 노즐: 세트(먼지·금속·유량 / 수은 / PAHs)마다 번호별 직경
+  nozzle: { label: '노즐', name: (item) => item.name, detail: (item) => `직경 ${item.d || '-'} mm`, filled: (item) => !!(String(item.num ?? '').trim() && String(item.d ?? '').trim()) },
+};
+// 노즐 세트들을 연혁에 넣을 꼴로: 세트와 번호로 한 줄씩
+const nozzleHistoryItems = (dustSet, groupSets) => [['dust', dustSet], ['mercury', groupSets?.mercury], ['pahs', groupSets?.pahs]]
+  .flatMap(([group, list]) => (Array.isArray(list) ? list : []).map((item) => ({ id: `${group}-${item.num}`, num: item.num, d: item.d, name: `${NOZZLE_GROUP_LABELS[group]} 노즐 ${item.num}번` })));
+// 연혁의 줄마다 같은 장비의 바로 앞 줄 값을 붙인다 (바꾸기 전 값을 보여 주려고)
+const withPresetHistoryPrev = (history) => {
+  const lastByKey = new Map();
+  return (history || []).map((row) => {
+    const key = `${row.kind}|${row.id}`;
+    const prev = lastByKey.get(key);
+    lastByKey.set(key, row);
+    return { ...row, prevDetail: prev ? `${prev.detail}${prev.calDate && prev.calDate !== row.calDate ? ` (교정일 ${prev.calDate})` : ''}` : '' };
+  });
 };
 const readPresetHistory = () => {
   try {
@@ -2927,7 +2944,7 @@ const appendPresetHistory = (kind, _prevList, nextList, user = '', note = '') =>
     if (!def.filled(item)) return;
     const last = history.filter((row) => row.kind === kind && String(row.id) === String(item.id)).pop();
     const row = presetHistoryRow(kind, item, now, last ? '' : note);
-    if (last && last.name === row.name && last.calDate === row.calDate && last.detail === row.detail) return;
+    if (last && last.name === row.name && last.calDate === row.calDate && (last.detail === row.detail || (def.legacyDetail && last.detail === def.legacyDetail(item)))) return;
     added.push({ ...row, user });
   });
   if (added.length === 0) return history;
@@ -4899,6 +4916,20 @@ export default function App() {
       .sort((a, b) => a.num - b.num);
   };
 
+  useEffect(() => {
+    if (!isStorageHydrated || !isUserUnlocked || !activeUser) return undefined;
+    const timer = setTimeout(() => {
+      if (isPresetHydratingRef.current) return;
+      // 샘플러·피토관도 고치면 저절로 저장되므로 같이 남긴다 (저장 단추를 누르지 않아도 연혁에서 빠지지 않게)
+      appendPresetHistory('sampler', null, sanitizeSamplers(samplers) || [], activeUser, '처음 등록값');
+      appendPresetHistory('gas', null, sanitizeGasSamplers(gasSamplers) || [], activeUser, '처음 등록값');
+      appendPresetHistory('pitot', null, sanitizePitotPresets(pitotPresets) || [], activeUser, '처음 등록값');
+      const next = appendPresetHistory('nozzle', null, nozzleHistoryItems(nozzleSet, groupNozzleSets), activeUser, '처음 등록값');
+      setPresetHistory((prev) => (prev.length === next.length ? prev : next));
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [nozzleSet, groupNozzleSets, samplers, gasSamplers, pitotPresets, isStorageHydrated, isUserUnlocked, activeUser]);
+
   const saveNozzlePresets = () => {
     const sanitized = sanitizeNozzleSet(activeNozzleSet) || [];
     try {
@@ -5906,7 +5937,7 @@ export default function App() {
       const sheets = buildPresetSheets({
         nozzles: { '먼지·금속': nozzleSet || [], 수은: groupNozzleSets?.mercury || [], PAHs: groupNozzleSets?.pahs || [] },
         samplers, gasSamplers, pitotPresets,
-        history: presetHistory.map((row) => ({ ...row, kindLabel: PRESET_HISTORY_KINDS[row.kind]?.label || row.kind })),
+        history: withPresetHistoryPrev(presetHistory).map((row) => ({ ...row, kindLabel: PRESET_HISTORY_KINDS[row.kind]?.label || row.kind })),
       });
       const buffer = await buildWorkbook(sheets);
       const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -11810,20 +11841,21 @@ export default function App() {
                           </button>
                           <button type="button" onClick={exportPresetsExcel} className="mt-2 w-full px-3 py-2 rounded border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 font-bold text-sm">프리셋 엑셀 추출</button>
                           <details className="mt-2">
-                            <summary className="cursor-pointer text-[11px] font-bold text-slate-700">교정 이력 {presetHistory.length}건</summary>
-                            <p className="text-[11px] text-slate-500 mt-1">샘플러·가스 샘플러·피토관의 교정일이나 교정값을 바꿔 저장할 때마다 한 줄씩 남습니다. 엑셀 추출 파일의 "교정 이력" 시트에도 들어갑니다.</p>
+                            <summary className="cursor-pointer text-[11px] font-bold text-slate-700">프리셋 변경 연혁 {presetHistory.length}건</summary>
+                            <p className="text-[11px] text-slate-500 mt-1">샘플러·가스 샘플러·피토관(길이 포함)의 값이나 노즐 직경을 바꾸면 한 줄씩 남습니다 (바꾸기 전 값도 함께). 엑셀 추출 파일의 "교정 이력" 시트에도 들어갑니다.</p>
                             {presetHistory.length > 0 && (
                               <div className="mt-2 max-h-56 overflow-auto border border-slate-200 rounded bg-white">
                                 <table className="w-full text-[11px] text-center">
-                                  <thead className="bg-slate-100 text-slate-700 sticky top-0"><tr><th className="p-1">저장일</th><th className="p-1">구분</th><th className="p-1">장비</th><th className="p-1">교정일</th><th className="p-1">교정값</th></tr></thead>
+                                  <thead className="bg-slate-100 text-slate-700 sticky top-0"><tr><th className="p-1">저장일</th><th className="p-1">구분</th><th className="p-1">장비</th><th className="p-1">교정일</th><th className="p-1">바꾼 값</th><th className="p-1">바꾸기 전</th></tr></thead>
                                   <tbody>
-                                    {[...presetHistory].reverse().map((row, i) => (
+                                    {withPresetHistoryPrev(presetHistory).reverse().map((row, i) => (
                                       <tr key={i} className="border-t border-slate-100">
                                         <td className="p-1 whitespace-nowrap">{String(row.at || '').slice(0, 10)}</td>
                                         <td className="p-1 whitespace-nowrap">{PRESET_HISTORY_KINDS[row.kind]?.label || row.kind}</td>
                                         <td className="p-1">{row.name}</td>
                                         <td className="p-1 whitespace-nowrap">{row.calDate || '-'}</td>
                                         <td className="p-1 text-left">{row.detail}{row.note ? ` (${row.note})` : ''}</td>
+                                        <td className="p-1 text-left text-slate-500">{row.prevDetail || '-'}</td>
                                       </tr>
                                     ))}
                                   </tbody>
