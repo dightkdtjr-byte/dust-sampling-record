@@ -9005,15 +9005,16 @@ export default function App() {
       addUpdate('노즐산정', 'D15', toNumber(sourceData.traverseTmIn));
       addUpdate('노즐산정', 'F15', toNumber(sourceData.traverseTmOut));
       // 스택온도 평균: 측정점이 5개 이하이면 아래 표(G17:G21)의 평균을 엑셀이 계산한다 (6개 이상이면 표에 다 못 적으므로 값으로)
-      // 6번째 지점부터(사각 굴뚝은 20점까지)는 양식의 5줄짜리 표에 다 못 적는다 → 인쇄 영역 바로 아래에 표를 하나 더 두고
+      // 6번째 지점부터(사각 굴뚝은 20점까지)는 양식의 5줄짜리 표에 다 못 적는다 → 문서번호(꼬리말) 줄 자리부터 표를 하나 더 두고,
+      // 문서번호 줄은 그 표 아래로 옮긴다 (문서번호가 늘 맨 아래에 오게)
       // (왼쪽 A~D·F열에 6~13지점 (E열은 양식에서 숨긴 열), 오른쪽 G~K열에 14~20지점), 인쇄 영역을 거기까지 늘린다. 평균 수식은 세 곳을 모두 읽는다
       const extraPoints = sourcePoints.length > 5;
       let extraPointRows = null;
       if (extraPoints) {
         const areaEnd = Number((workbookXml.match(/<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>'?노즐산정'?!\$A\$1:\$K\$(\d+)<\/definedName>/) || [])[1]) || 59;
         const count = Math.min(RECT_PLAN_MAX_POINTS, sourcePoints.length) - 5;
-        const first = areaEnd + 4, last = first + Math.min(8, count) - 1;
-        extraPointRows = { areaEnd, title: areaEnd + 2, first, last };
+        const first = areaEnd + 3, last = first + Math.min(8, count) - 1;
+        extraPointRows = { areaEnd, title: areaEnd + 1, first, last, footer: last + 2, printEnd: last };
       }
       const avgOfPoints = (col, leftCol) => `AVERAGE(${col}17:${col}21${extraPointRows ? `,${leftCol}${extraPointRows.first}:${leftCol}${extraPointRows.first + 7},${col}${extraPointRows.first}:${col}${extraPointRows.first + 7}` : ''})`;
       addUpdate('노즐산정', 'G15', { formula: `IFERROR(${avgOfPoints('G', 'A')},"")` });
@@ -9509,6 +9510,14 @@ export default function App() {
       //  - 없으면 해당이 없으므로 묶음을 숨긴다 → 계산식은 보정 없는 배출가스 유량 Qa까지만 (값은 위 수식이 Q = Qa로 계산)
       //  - 있으면 먼지·중금속·수은·PAHs 양식은 묶음이 꼬리말 아래(인쇄 범위 밖)에 있으므로, 꼬리말을 묶음 아래로 옮기고
       //    인쇄 범위를 늘려 유량 양식처럼 Qa 다음에 표준산소 환산 유량까지 한 장에 나오게 한다
+      // 노즐산정: 6번째 지점부터의 표를 문서번호 줄 위에 두려고, 문서번호 줄을 표 아래로 옮긴다 (원래 줄은 숨겨진다)
+      if (extraPointRows && sheetPathMap.has('노즐산정')) {
+        try {
+          const nozzlePath = sheetPathMap.get('노즐산정');
+          const footerText = await readSheetCellText(zip, nozzlePath, `A${extraPointRows.areaEnd}`);
+          if (footerText.trim().startsWith('■') && await moveRowCells(zip, nozzlePath, extraPointRows.areaEnd, extraPointRows.footer)) extraPointRows.printEnd = extraPointRows.footer;
+        } catch (error) { console.error('노즐산정 문서번호 줄 옮기기 실패:', error); }
+      }
       let o2CalcPrintEndRow = null;
       if (sheetPathMap.has('계산식')) {
         const o2Layout = layout.o2 || O2_CALC_CELLS_A;
@@ -9777,7 +9786,7 @@ export default function App() {
           });
         }
         // 6번째 지점부터 적은 표까지 인쇄되게 노즐산정의 인쇄 영역을 늘린다
-        if (extraPointRows) wbXml = wbXml.replace(/(<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>'?노즐산정'?!\$A\$1:\$K\$)(\d+)(<\/definedName>)/, (full, open, end, close) => `${open}${extraPointRows.last}${close}`);
+        if (extraPointRows) wbXml = wbXml.replace(/(<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>'?노즐산정'?!\$A\$1:\$K\$)(\d+)(<\/definedName>)/, (full, open, end, close) => `${open}${extraPointRows.printEnd}${close}`);
         // 표준산소 환산 유량 묶음까지 인쇄할 때는 계산식 인쇄 범위의 끝 행을 옮긴 꼬리말 줄까지 늘린다
         if (o2CalcPrintEndRow) {
           wbXml = wbXml.replace(/(<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>)([^<]*)(<\/definedName>)/g, (full, open, body, close) => {
