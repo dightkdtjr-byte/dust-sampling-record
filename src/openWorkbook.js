@@ -767,7 +767,7 @@ export const buildPresetSheets = (data) => {
     (data.pitotPresets || []).map((item) => [item.id, item.sn, item.usage, item.length, item.calDate, item.factor,
       (Array.isArray(item.cpByVelocity) ? item.cpByVelocity : []).filter((row) => String(row.v ?? '').trim() !== '').map((row) => `${row.v} : ${row.cp}`).join('   ')])));
   // 교정 이력: 교정일·교정값을 바꿔 저장할 때마다 쌓인 줄 (오래된 것부터)
-  sheets.push(table('교정 이력', '장비 교정 이력', ['저장일', '구분', '장비', '교정일', '교정값', '비고'], [13, 12, 26, 13, 70, 12],
-    (data.history || []).map((row) => [String(row.at || '').slice(0, 10), row.kindLabel || row.kind, row.name, row.calDate || '', row.detail, row.note || ''])));
+  sheets.push(table('교정 이력', '프리셋 변경 연혁 (교정 이력)', ['저장일', '구분', '장비', '교정일', '바꾼 값', '바꾸기 전', '비고'], [13, 12, 26, 13, 60, 60, 12],
+    (data.history || []).map((row) => [String(row.at || '').slice(0, 10), row.kindLabel || row.kind, row.name, row.calDate || '', row.detail, row.prevDetail || '', row.note || ''])));
   return sheets;
 };
