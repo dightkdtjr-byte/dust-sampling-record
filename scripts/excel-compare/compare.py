@@ -53,7 +53,14 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
             for c in row:
                 if isinstance(c.value, str) and re.fullmatch(r'#(DIV/0!|VALUE!|REF!|NAME\?|N/A|NUM!|NULL!)|Err:\d+', c.value) and not rs.row_dimensions[c.row].hidden:
                     cmp(tag, '오류칸', f'{s.title}!{c.coordinate}', c.value, None)
-    nz = wv['노즐산정']; g = D['gas']; P = F['pre']
+    # 측정점이 6개 이상이면 노즐산정의 지점 표(17~21행)에 줄이 끼워져 20행 아래가 그만큼 밀린다 → 양식 기준 주소로 읽게 맞춘다
+    npt = len(json.load(open(f'{d}/{tag}.input.json'))['data']['points']); nshift = max(0, min(20, npt) - 5)
+    class Shifted:
+        def __init__(self, ws): self.ws = ws
+        def __getitem__(self, ref):
+            col, row = re.match(r'([A-Z]+)(\d+)$', ref).groups(); row = int(row)
+            return self.ws[f'{col}{row + nshift if row > 20 else row}']
+    nz = Shifted(wv['노즐산정']); g = D['gas']; P = F['pre']
     # ── 가스 조성·분자량·밀도
     for name, cell, a in [('O2 평균', 'D26', g['o2']), ('CO2 평균', 'D27', g['co2']), ('CO vol%', 'D28', g['co'] / 10000), ('N2', 'D29', g['n2']), ('건조가스 분자량', 'H8', g['Md']),
                           ('습가스 분자량', 'I8', g['Ms']), ('밀도 r0', 'H26', g['r0']), ('사전 수분량', 'C15', g['Xw'])]:

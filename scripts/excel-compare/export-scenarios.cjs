@@ -25,6 +25,7 @@ const S = [
   // 측정점이 한 줄에 6개 이상인 큰 사각 굴뚝(가로 6칸 × 세로 4칸), 세로로 긴 사각 굴뚝(가로 2칸 × 세로 6칸)
   { n: 'dust-auto-rect6', sheet: 'dust', method: 'auto', shape: 'rect6', reduce: 'quarter', sp: 'diff', o2: true, rowsPer: 1 },
   { n: 'dust-auto-rectwide', sheet: 'dust', method: 'auto', shape: 'rectwide', sp: 'blank', o2: false, rowsPer: 2 },
+  { n: 'dust-auto-rect20', sheet: 'dust', method: 'auto', shape: 'rect6', sp: 'same', o2: true, rowsPer: 1 },
   { n: 'flow-auto-rect6', sheet: 'flow', method: 'auto', shape: 'rect6', sp: 'same', o2: true, rowsPer: 1 },
   { n: 'flow-auto-rect8', sheet: 'flow', method: 'auto', shape: 'rect8', reduce: 'half', sp: 'same', o2: false, rowsPer: 1 },
   // 개정 전 기준(ES 01301.1e)으로 뽑는 기록부: 상수 8.001×10⁻⁵, 예전 기록지 배열
