@@ -12307,11 +12307,9 @@ export default function App() {
                 <tbody>
                   {SAMPLING_LOG_GROUPS.map((group) => {
                     const members = SAMPLING_LOG_SUBSTANCES.filter((sub) => group.kinds.includes(sub.kind));
-                    // 다른 줄과 한 번에 채취하는 줄(비소 가스상)은 화면에 따로 두지 않는다: 비소 한 줄만 보이고, 엑셀 양식의 두 줄에는 같은 값이 들어간다
-                    const shown = members.filter((sub) => !sub.sameAs);
                     const visible = samplingLogDayOnly !== null
-                      ? shown.filter((sub) => log.rows[String(sub.row)]?.requested && Number(log.rows[String(sub.row)].dayIndex) === samplingLogDayOnly)
-                      : samplingLogRequestedOnly ? shown.filter((sub) => log.rows[String(sub.row)]?.requested) : shown;
+                      ? members.filter((sub) => log.rows[String(sub.row)]?.requested && Number(log.rows[String(sub.row)].dayIndex) === samplingLogDayOnly)
+                      : samplingLogRequestedOnly ? members.filter((sub) => log.rows[String(sub.row)]?.requested) : members;
                     // 줄 수가 아니라 물질 수로 센다 (비소 입자상·가스상은 한 물질)
                     const requestedInGroup = countSpecies(members.filter((sub) => log.rows[String(sub.row)]?.requested), log);
                     const speciesInGroup = countSpecies(members);
@@ -12365,7 +12363,7 @@ export default function App() {
                                     <div className="sp-log-name">
                                       <div className="sp-log-name-line">
                                         <span className={`font-bold ${on ? 'text-slate-900' : 'text-slate-500'}`}>{isAldehyde ? (on && pickedSpecies.length === 1 ? pickedSpecies[0] : '알데하이드') : (sub.species || sub.name)}</span>
-                                        {sub.part && !SAMPLING_LOG_SUBSTANCES.some((item) => item.sameAs === sub.row) && <span className="text-[10px] text-slate-500">{sub.part}</span>}
+                                        {sub.part && <span className="text-[10px] text-slate-500">{sub.part}</span>}
                                         {!hasPick && badge}
                                         {on && (
                                     <span className="sp-done-mark" data-done={timeDone ? '1' : '0'} title={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'} aria-label={timeDone ? '시각 입력 완료' : '시작/종료 시각 미입력'}>{timeDone ? '✓' : ''}</span>
