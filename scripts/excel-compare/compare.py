@@ -60,7 +60,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
         cmp(tag, '가스·수분', name, nz[cell].value, a)
     # ── 예비조사(측정점) 평균과 유속
     npt = len(json.load(open(f'{d}/{tag}.input.json'))['data']['points'])
-    if npt <= 5:
+    if npt <= 20:
         for name, cell, a in [('평균 온도', 'G15', P['avgTs']), ('평균 전압', 'H15', P['avgTp']), ('평균 정압', 'I15', P['avgSp']), ('평균 동압', 'J15', P['avgDp'])]:
             cmp(tag, '예비조사', name, nz[cell].value, a)
     cmp(tag, '예비조사', '밀도 r', nz['K15'].value, P['density']); cmp(tag, '예비조사', '밀도 r(위 칸)', nz['K8'].value, P['density'])
