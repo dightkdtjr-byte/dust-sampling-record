@@ -9005,22 +9005,34 @@ export default function App() {
       addUpdate('노즐산정', 'D15', toNumber(sourceData.traverseTmIn));
       addUpdate('노즐산정', 'F15', toNumber(sourceData.traverseTmOut));
       // 스택온도 평균: 측정점이 5개 이하이면 아래 표(G17:G21)의 평균을 엑셀이 계산한다 (6개 이상이면 표에 다 못 적으므로 값으로)
-      // 6번째 지점부터(사각 굴뚝은 20점까지)는 표 오른쪽 O~S열 6~20행에 적고, 평균은 두 곳을 모두 읽는다
+      // 6번째 지점부터(사각 굴뚝은 20점까지)는 양식의 5줄짜리 표에 다 못 적는다 → 인쇄 영역 바로 아래에 표를 하나 더 두고
+      // (왼쪽 A~D·F열에 6~13지점 (E열은 양식에서 숨긴 열), 오른쪽 G~K열에 14~20지점), 인쇄 영역을 거기까지 늘린다. 평균 수식은 세 곳을 모두 읽는다
       const extraPoints = sourcePoints.length > 5;
-      addUpdate('노즐산정', 'G15', { formula: `IFERROR(AVERAGE(G17:G21${extraPoints ? ',P6:P20' : ''}),"")` });
+      let extraPointRows = null;
       if (extraPoints) {
-        addUpdate('노즐산정', 'H15', { formula: 'AVERAGE(H17:H21,Q6:Q20)' });
-        addUpdate('노즐산정', 'I15', { formula: 'AVERAGE(I17:I21,R6:R20)' });
-        addUpdate('노즐산정', 'J15', { formula: 'AVERAGE(J17:J21,S6:S20)' });
-        ['6지점부터', '스택온도(℃)', '전압', '정압', '동압'].forEach((text, k) => addUpdate('노즐산정', `${'OPQRS'[k]}5`, text, 'G13'));
-        for (let i = 5; i < RECT_PLAN_MAX_POINTS; i++) {
-          const point = sourcePoints[i]; const row = 6 + (i - 5);
-          if (!point) continue;
-          addUpdate('노즐산정', `O${row}`, `${i + 1}지점`, 'K17');
-          addUpdate('노즐산정', `P${row}`, toNumber(point.ts), 'G17');
-          addUpdate('노즐산정', `Q${row}`, toNumber(point.tp), 'H17');
-          addUpdate('노즐산정', `R${row}`, toNumber(point.sp), 'I17');
-          addUpdate('노즐산정', `S${row}`, toNumber(point.dp), 'J17');
+        const areaEnd = Number((workbookXml.match(/<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>'?노즐산정'?!\$A\$1:\$K\$(\d+)<\/definedName>/) || [])[1]) || 59;
+        const count = Math.min(RECT_PLAN_MAX_POINTS, sourcePoints.length) - 5;
+        const first = areaEnd + 4, last = first + Math.min(8, count) - 1;
+        extraPointRows = { areaEnd, title: areaEnd + 2, first, last };
+      }
+      const avgOfPoints = (col, leftCol) => `AVERAGE(${col}17:${col}21${extraPointRows ? `,${leftCol}${extraPointRows.first}:${leftCol}${extraPointRows.first + 7},${col}${extraPointRows.first}:${col}${extraPointRows.first + 7}` : ''})`;
+      addUpdate('노즐산정', 'G15', { formula: `IFERROR(${avgOfPoints('G', 'A')},"")` });
+      if (extraPointRows) {
+        addUpdate('노즐산정', 'H15', { formula: avgOfPoints('H', 'B') });
+        addUpdate('노즐산정', 'I15', { formula: avgOfPoints('I', 'C') });
+        addUpdate('노즐산정', 'J15', { formula: avgOfPoints('J', 'D') });
+        addUpdate('노즐산정', `A${extraPointRows.title}`, '▶ 측정점별 측정값 (6지점부터)', 'A22');
+        const blocks = sourcePoints.length > 13 ? ['ABCDF', 'GHIJK'] : ['ABCDF'];
+        blocks.forEach((cols) => ['스택온도(℃)', '전압', '정압', '동압', '지점'].forEach((text, k) => addUpdate('노즐산정', `${cols[k]}${extraPointRows.title + 1}`, text, 'G13')));
+        for (let i = 5; i < Math.min(RECT_PLAN_MAX_POINTS, sourcePoints.length); i++) {
+          const point = sourcePoints[i] || {};
+          const cols = i < 13 ? 'ABCDF' : 'GHIJK';
+          const row = extraPointRows.first + (i < 13 ? i - 5 : i - 13);
+          addUpdate('노즐산정', `${cols[0]}${row}`, toNumber(point.ts), 'G17');
+          addUpdate('노즐산정', `${cols[1]}${row}`, toNumber(point.tp), 'H17');
+          addUpdate('노즐산정', `${cols[2]}${row}`, toNumber(point.sp), 'I17');
+          addUpdate('노즐산정', `${cols[3]}${row}`, toNumber(point.dp), 'J17');
+          addUpdate('노즐산정', `${cols[4]}${row}`, `${i + 1}지점`, 'K17');
         }
       }
       // K factor의 온도비는 (가스미터 평균온도+273)/(굴뚝온도+273)이다. 양식은 (가스미터 출구)/(가스미터 입구)로 잘못 걸려 있어
@@ -9764,6 +9776,8 @@ export default function App() {
             return `${open}${nextBody}${close}`;
           });
         }
+        // 6번째 지점부터 적은 표까지 인쇄되게 노즐산정의 인쇄 영역을 늘린다
+        if (extraPointRows) wbXml = wbXml.replace(/(<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>'?노즐산정'?!\$A\$1:\$K\$)(\d+)(<\/definedName>)/, (full, open, end, close) => `${open}${extraPointRows.last}${close}`);
         // 표준산소 환산 유량 묶음까지 인쇄할 때는 계산식 인쇄 범위의 끝 행을 옮긴 꼬리말 줄까지 늘린다
         if (o2CalcPrintEndRow) {
           wbXml = wbXml.replace(/(<definedName\b[^>]*name="_xlnm\.Print_Area"[^>]*>)([^<]*)(<\/definedName>)/g, (full, open, body, close) => {
@@ -9921,7 +9935,7 @@ export default function App() {
               numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'H34', code: '0.00' }, { range: 'O39:P43', code: '0.0000' },
                 // 같은 값은 어느 시트에서나 같은 자리수로: 기압(B8)·스택온도 평균(G15)은 소수 첫째 자리,
                 // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1f 5.2.4 '0.1 mmH2O의 단위까지 구한다')
-                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: 'H15:I21', code: '0.0' }, { range: 'P6:S20', code: '0.0' }],
+                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: 'H15:I21', code: '0.0' }, ...(extraPointRows ? [{ range: `A${extraPointRows.first}:D${extraPointRows.last}`, code: '0.0' }, { range: `G${extraPointRows.first}:J${extraPointRows.last}`, code: '0.0' }] : [])],
             },
             [recordSheet]: {
               // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
