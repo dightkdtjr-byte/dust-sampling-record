@@ -2370,6 +2370,99 @@ export async function deleteSheetRows(zip, sheetName, from, to) {
   return count;
 }
 
+// ── 시트에 줄을 실제로 끼워 넣는다 (엑셀의 '행 삽입'과 같게) ──
+// sheetName 시트의 after 행 바로 아래에 count 줄을 넣고 아래 줄을 밀어 내린다. 새 줄은 after 행의 서식·높이를 그대로 따르고,
+// fill(i)이 준 { 열: 값 }을 적는다 (숫자는 숫자로, 글자는 글자로). 함께 고치는 것은 deleteSheetRows와 같다:
+//  그 시트의 행·칸 번호, 병합·조건부 서식 등 범위, 그림 위치, 모든 시트의 수식과 이름 정의(인쇄 영역 포함)에서 그 시트를 가리키는 참조.
+// after 행을 걸치는 범위(예: AVERAGE(G17:G21), after = 20)는 끝 행이 밀리므로 새 줄까지 저절로 늘어난다.
+// 줄이 늘어난 만큼 인쇄 배율(scale)을 줄여 전과 같은 쪽 수에 들어가게 한다
+export async function insertSheetRows(zip, sheetName, after, count, fill = null) {
+  if (!(count > 0)) return 0;
+  const wbFile = zip.file('xl/workbook.xml'); const relsFile = zip.file('xl/_rels/workbook.xml.rels');
+  if (!wbFile || !relsFile) return 0;
+  let wb = await wbFile.async('string'); const rels = await relsFile.async('string');
+  const sheets = [...wb.matchAll(/<sheet\b[^>]*\bname="([^"]+)"[^>]*\br:id="([^"]+)"/g)].map((m) => {
+    const target = (new RegExp(`Id="${m[2]}"[^>]*Target="([^"]+)"`).exec(rels) || new RegExp(`Target="([^"]+)"[^>]*Id="${m[2]}"`).exec(rels) || [])[1];
+    return { name: decodeXml(m[1]), path: target ? `xl/${target.replace(/^\/?xl\//, '')}` : '' };
+  }).filter((item) => item.path && zip.file(item.path));
+  const self = sheets.find((item) => item.name === sheetName);
+  if (!self) return 0;
+  if (!new RegExp(`<row\\b(?=[^>]*\\br="${after}")`).test(await zip.file(self.path).async('string'))) return 0;
+  const shiftRow = (row) => (row > after ? row + count : row);
+  const fixFormula = (text, own) => text.split(/("(?:[^"]|"")*")/).map((part, i) => (i % 2 === 1 ? part
+    : part.replace(/((?:'[^']+'|[A-Za-z0-9_.가-힣]+)!)?(\$?[A-Z]{1,3}\$?)(\d+)(?::(\$?[A-Z]{1,3}\$?)(\d+))?(?![\d(A-Za-z_])/g, (whole, prefix, c1, r1, c2, r2, offset, str) => {
+      if (!prefix && /[A-Za-z0-9_.가-힣]/.test(str[offset - 1] || '')) return whole;
+      const target = prefix ? prefix.slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'") : null;
+      if (target === null ? !own : target !== sheetName) return whole;
+      return `${prefix || ''}${c1}${shiftRow(Number(r1))}${c2 ? `:${c2}${shiftRow(Number(r2))}` : ''}`;
+    }))).join('');
+  const encodeXml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fixXmlFormula = (encoded, own) => {
+    const plain = decodeXml(encoded); const next = fixFormula(plain, own);
+    return next === plain ? encoded : encodeXml(next);
+  };
+  const fixRange = (ref) => ref.split(' ').map((one) => one.replace(/(\$?[A-Z]{1,3}\$?)(\d+)/g, (w, c, r) => `${c}${shiftRow(Number(r))}`)).join(' ');
+  for (const sheet of sheets) {
+    let xml = await zip.file(sheet.path).async('string');
+    const own = sheet.name === sheetName;
+    if (own) {
+      let visibleHeight = 0; let addedHeight = 0;
+      const fmt = /<sheetFormatPr\b([^>]*)\/?>/.exec(xml);
+      const defaultHt = Number((fmt && attr(fmt[1], 'defaultRowHeight')) || 15);
+      xml = xml.replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, (whole, attrs, inner) => {
+        const row = Number(attr(attrs, 'r'));
+        const ht = attr(attrs, 'hidden') === '1' ? 0 : Number(attr(attrs, 'ht') ?? defaultHt);
+        visibleHeight += ht;
+        if (row === after) {
+          // 새 줄: after 행의 칸 서식만 따르고 값은 fill이 준 것
+          const cells = [...(inner || '').matchAll(/<c\b([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g)].map((m) => ({ col: (/\br="([A-Z]+)\d+"/.exec(m[1]) || [])[1], style: attr(m[1], 's') })).filter((cell) => cell.col);
+          let added = '';
+          for (let i = 0; i < count; i += 1) {
+            const values = (fill && fill(i)) || {};
+            const rowNo = after + 1 + i;
+            const body = cells.map(({ col, style }) => {
+              const value = values[col]; const s = style !== null ? ` s="${style}"` : '';
+              if (value === null || value === undefined || value === '') return `<c r="${col}${rowNo}"${s}/>`;
+              if (typeof value === 'number') return `<c r="${col}${rowNo}"${s}><v>${value}</v></c>`;
+              return `<c r="${col}${rowNo}"${s} t="inlineStr"><is><t>${encodeXml(value)}</t></is></c>`;
+            }).join('');
+            added += `<row${attrs.replace(/\br="\d+"/, `r="${rowNo}"`)}>${body}</row>`;
+            addedHeight += ht;
+          }
+          return whole + added;
+        }
+        if (row < after) return whole;
+        const next = row + count;
+        const newAttrs = attrs.replace(/\br="\d+"/, `r="${next}"`);
+        if (inner === undefined) return `<row${newAttrs}/>`;
+        return `<row${newAttrs}>${inner.replace(/(<c\b[^>]*?\br=")([A-Z]+)\d+(")/g, (w, a, col, b) => `${a}${col}${next}${b}`)}</row>`;
+      });
+      xml = xml.replace(/(<f\b[^>]*?\bref=")([^"]+)(")/g, (w, a, ref, b) => `${a}${fixRange(ref)}${b}`)
+        .replace(/(<mergeCell\b[^>]*?\bref=")([^"]+)(")/g, (w, a, ref, b) => `${a}${fixRange(ref)}${b}`)
+        .replace(/(\bsqref=")([^"]+)(")/g, (w, a, ref, b) => `${a}${fixRange(ref)}${b}`)
+        .replace(/(<dimension\b[^>]*?\bref=")([^"]+)(")/g, (w, a, ref, b) => `${a}${fixRange(ref)}${b}`)
+        .replace(/(<brk\b[^>]*?\bid=")(\d+)(")/g, (w, a, id, b) => `${a}${shiftRow(Number(id))}${b}`);
+      // 늘어난 높이만큼 인쇄 배율을 줄인다
+      if (visibleHeight > 0 && addedHeight > 0) {
+        xml = xml.replace(/(<pageSetup\b[^>]*?\bscale=")(\d+)(")/, (w, a, scale, b) => `${a}${Math.max(10, Math.floor(Number(scale) * visibleHeight / (visibleHeight + addedHeight)))}${b}`);
+      }
+    }
+    xml = xml.replace(/(<f\b[^>]*>)([^<]+)(<\/f>)/g, (w, open, body, close) => `${open}${fixXmlFormula(body, own)}${close}`)
+      .replace(/(<formula[12]?>)([^<]+)(<\/formula[12]?>)/g, (w, open, body, close) => `${open}${fixXmlFormula(body, own)}${close}`);
+    zip.file(sheet.path, xml);
+  }
+  wb = wb.replace(/(<definedName\b[^>]*>)([^<]*)(<\/definedName>)/g, (w, open, body, close) => `${open}${fixXmlFormula(body, false)}${close}`);
+  zip.file('xl/workbook.xml', wb);
+  for (const path of await readSheetDrawingPaths(zip, self.path)) {
+    const drawingFile = zip.file(path);
+    if (!drawingFile) continue;
+    const drawing = await drawingFile.async('string');
+    const next = drawing.replace(/(<xdr:row>)(\d+)(<\/xdr:row>)/g, (w, a, row0, b) => `${a}${Number(row0) + 1 > after ? Number(row0) + count : row0}${b}`);
+    if (next !== drawing) zip.file(path, next);
+  }
+  return count;
+}
+
 // ── 그림 원본 시트의 그림 바꾸기: 0부터 센 열 번호 순서대로 그 칸의 그림 파일 내용을 pngs[열]로 바꾼다 (PNG 그림만) ──
 export async function replaceSourcePictures(zip, sheetPath, pngs) {
   const relsPath = sheetPath.replace(/([^/]+)$/, '_rels/$1.rels');
