@@ -35,14 +35,14 @@ const S = [
   { n: 'pahs-auto-rect-1e', sheet: 'pahs', method: 'auto', shape: 'rect', sp: 'diff', o2: true, rowsPer: 1, rev: '1e' },
   { n: 'flow-auto-c2-1e', sheet: 'flow', method: 'auto', shape: 'circle', sp: 'same', o2: true, rowsPer: 1, rev: '1e' },
 ];
-const build = (sc) => {
+const build = (sc, ptsOverride) => {
   const geo = { circle: { total: '1.45', flange: '0.25', shape: 'circle', orient: 'vertical', pts: 2 }, big: { total: '4.95', flange: '0.25', shape: 'circle', orient: 'vertical', pts: 5 },
     small: { total: '0.75', flange: '0.25', shape: 'circle', orient: 'vertical', pts: 1 }, horizontal: { total: '2.35', flange: '0.25', shape: 'circle', orient: 'horizontal', pts: 3 },
     rect: { total: '1.75', flange: '0.25', shape: 'rect', orient: 'vertical', side: '1.3', pts: 3 },
     rect6: { total: '6.05', flange: '0.25', shape: 'rect', orient: 'vertical', side: '4.0', pts: 5 },
     rect8: { total: '8.25', flange: '0.25', shape: 'rect', orient: 'vertical', side: '7.2', pts: 5 },
     rectwide: { total: '1.75', flange: '0.25', shape: 'rect', orient: 'vertical', side: '5.6', pts: 2 } }[sc.shape];
-  const pts = Array.from({ length: geo.pts }, (_, i) => { const sp = Number(r(-6, -1, 1)); const dp = Number(r(4, 12, 1)); return { id: i + 1, tp: (sp + dp).toFixed(1), sp: String(sp), dp: String(dp), ts: r(120, 180, 1) }; });
+  const pts = Array.from({ length: ptsOverride || geo.pts }, (_, i) => { const sp = Number(r(-6, -1, 1)); const dp = Number(r(4, 12, 1)); return { id: i + 1, tp: (sp + dp).toFixed(1), sp: String(sp), dp: String(dp), ts: r(120, 180, 1) }; });
   const meters = [{ id: 0, pointNum: '시작', time: '0', stackTemp: '', dp: '', sp: '', pressure: '', volume: '1250.37', tmIn: '', tmOut: '', vacuum: '', impingerTemp: '' }];
   let vol = 1250.37, t = 0, id = 1;
   pts.forEach((p, i) => { for (let k = 0; k < sc.rowsPer; k++) { t += 7; vol += Number(r(90, 140, 2)); meters.push({ id: id++, pointNum: String(i + 1), time: String(t), stackTemp: r(120, 180, 1), dp: r(4, 12, 1),
@@ -77,8 +77,14 @@ const build = (sc) => {
   for (const sc of S) {
     if (only.length && !only.includes(sc.n)) { build(sc); continue; }
     await p.goto('http://localhost:4179/#sheet=' + sc.sheet); await p.waitForTimeout(2500);
-    const data = build(sc);
+    let data = build(sc);
     await p.evaluate((d) => window.__stackpilotLoadForTest(d), JSON.parse(JSON.stringify(data))); await p.waitForTimeout(1200);
+    if (/^rect/.test(sc.shape)) {
+      // 사각 굴뚝: 측정점 표의 지점 수는 실제로 잴 점 수다 (측정공 수 × 측정공마다 잴 점) → 그 수만큼 값을 채워 다시 넣는다
+      const der1 = await p.evaluate(() => window.__stackpilotDerivedForTest());
+      const count = Math.min(20, der1.points.reduced || der1.points.total || 0);
+      if (count > 0) { Object.assign(data, build(sc, count)); await p.evaluate((d) => window.__stackpilotLoadForTest(d), JSON.parse(JSON.stringify(data))); await p.waitForTimeout(1200); }
+    }
     if (sc.sheet !== 'flow') {
       // 실제 사용처럼: 노즐 세트에서 하나를 골라 그 노즐의 K를 적용한다
       const der0 = await p.evaluate(() => window.__stackpilotDerivedForTest());

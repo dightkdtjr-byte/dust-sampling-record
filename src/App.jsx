@@ -1191,6 +1191,24 @@ const DEFAULT_MEASURE_ROW_COUNT = 12;
 const DEFAULT_SLOT_MINUTES = DEFAULT_MEASURE_TOTAL_MINUTES / DEFAULT_MEASURE_ROW_COUNT;
 const PITOT_BASE_CP = 0.84; // 피토계수 자동 선정 시 유속 가계산에 쓰는 기준계수
 const TABLE_PLAN_MAX_POINTS = 5; // 반경당 측정점 최대 개수
+const RECT_PLAN_MAX_POINTS = 20; // 사각 굴뚝의 측정점 최대 개수 (ES 01114 표 2)
+// 측정점 표에 둘 지점 수: 원형은 반경당 측정점 수(1~5), 사각은 실제로 잴 점 수(측정공 수 × 측정공마다 잴 점, 최대 20)
+const plannedPointCount = (sp) => {
+  if (!sp) return 0;
+  if (sp.rect) return Math.min(RECT_PLAN_MAX_POINTS, Math.max(1, Math.round(Number(sp.reduced) || Number(sp.total) || 1)));
+  return Math.min(TABLE_PLAN_MAX_POINTS, Math.max(1, sp.perRadius));
+};
+// 값이 적힌 마지막 지점까지의 개수 (표를 다시 만들어도 적어 둔 지점은 지우지 않는다)
+const filledPointCount = (points) => {
+  let last = 0;
+  (points || []).forEach((point, i) => { if (['tp', 'sp', 'dp', 'ts'].some((k) => String(point?.[k] ?? '').trim() !== '')) last = i + 1; });
+  return Math.min(RECT_PLAN_MAX_POINTS, last);
+};
+// 사각 굴뚝의 k번째 지점이 몇 번 측정공의 몇 번째 점인지 (측정공 1번의 점들부터 차례로)
+const rectPointLabel = (sp, index) => {
+  if (!sp || !sp.rect || !(sp.keepDepth > 0) || index >= sp.keepDepth * sp.keepPorts) return '';
+  return `측정공 ${Math.floor(index / sp.keepDepth) + 1} · ${(index % sp.keepDepth) + 1}번`;
+};
 // 지점 수별 권장 지점당 행 수: 지점이 적으면 촘촘히(1점 6행), 많으면 지점당 3행
 const RECOMMENDED_ROWS_PER_POINT = { 1: 6, 2: 4, 3: 4, 4: 3, 5: 3 };
 // 기록표의 줄 시각: 측정점을 옮긴 직후에는 촘촘히, 그 지점에서 흐름이 잡힌 뒤로는 띄엄띄엄. 지점마다 같은 시간을 쓴다.
@@ -6559,7 +6577,7 @@ export default function App() {
   const getTableGenerationPlan = () => {
     const spData = getSamplingPoints();
     if (!spData) return null;
-    const pointCount = Math.min(TABLE_PLAN_MAX_POINTS, Math.max(1, spData.perRadius));
+    const pointCount = Math.max(plannedPointCount(spData), filledPointCount(formData.points));
     const requestedRaw = parseFloat(tableTotalMinutes);
     const planTotal = parseFloat(formData.planSamplingTime);
     const requestedTotal = Number.isFinite(requestedRaw) && requestedRaw > 0
@@ -8987,7 +9005,24 @@ export default function App() {
       addUpdate('노즐산정', 'D15', toNumber(sourceData.traverseTmIn));
       addUpdate('노즐산정', 'F15', toNumber(sourceData.traverseTmOut));
       // 스택온도 평균: 측정점이 5개 이하이면 아래 표(G17:G21)의 평균을 엑셀이 계산한다 (6개 이상이면 표에 다 못 적으므로 값으로)
-      addUpdate('노즐산정', 'G15', sourcePoints.length <= 5 ? { formula: 'IFERROR(AVERAGE(G17:G21),"")' } : (Number.isFinite(avgTs) ? avgTs : null));
+      // 6번째 지점부터(사각 굴뚝은 20점까지)는 표 오른쪽 O~S열 6~20행에 적고, 평균은 두 곳을 모두 읽는다
+      const extraPoints = sourcePoints.length > 5;
+      addUpdate('노즐산정', 'G15', { formula: `IFERROR(AVERAGE(G17:G21${extraPoints ? ',P6:P20' : ''}),"")` });
+      if (extraPoints) {
+        addUpdate('노즐산정', 'H15', { formula: 'AVERAGE(H17:H21,Q6:Q20)' });
+        addUpdate('노즐산정', 'I15', { formula: 'AVERAGE(I17:I21,R6:R20)' });
+        addUpdate('노즐산정', 'J15', { formula: 'AVERAGE(J17:J21,S6:S20)' });
+        ['6지점부터', '스택온도(℃)', '전압', '정압', '동압'].forEach((text, k) => addUpdate('노즐산정', `${'OPQRS'[k]}5`, text, 'G13'));
+        for (let i = 5; i < RECT_PLAN_MAX_POINTS; i++) {
+          const point = sourcePoints[i]; const row = 6 + (i - 5);
+          if (!point) continue;
+          addUpdate('노즐산정', `O${row}`, `${i + 1}지점`, 'K17');
+          addUpdate('노즐산정', `P${row}`, toNumber(point.ts), 'G17');
+          addUpdate('노즐산정', `Q${row}`, toNumber(point.tp), 'H17');
+          addUpdate('노즐산정', `R${row}`, toNumber(point.sp), 'I17');
+          addUpdate('노즐산정', `S${row}`, toNumber(point.dp), 'J17');
+        }
+      }
       // K factor의 온도비는 (가스미터 평균온도+273)/(굴뚝온도+273)이다. 양식은 (가스미터 출구)/(가스미터 입구)로 잘못 걸려 있어
       // K와 ΔH가 실제보다 크게 나왔다 (프로그램 화면의 계산은 원래 Tm/Ts를 쓴다)
       // 노즐별 예상 채취량: 프로그램의 노즐 예측표와 같은 식으로 계산한다.
@@ -9423,7 +9458,7 @@ export default function App() {
                 centerCells: EXPORT_CENTER_CELLS(layout)[sheetName] || [],
                 // 결과보고서의 산소 농도 칸: 값이 없으면 '-'(글자)가 왼쪽에 붙으므로, 숫자처럼 단위 '(%)' 옆에 오게 오른쪽 정렬
                 rightCells: sheetName === '먼지측정결과보고서' ? ['C10', 'G10'] : [],
-                ...(sheetName === '노즐산정' ? { numberFormats: [{ range: `J15:J${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }, { range: 'A34:A34', code: '0.000' }] } : {}),
+                ...(sheetName === '노즐산정' ? { numberFormats: [{ range: 'J15:J21', code: '0.0' }, { range: 'A34:A34', code: '0.000' }] } : {}),
               }
         );
         // 유량 양식은 수분량 시트의 무게법 표(18~29행)를 숨겨 두었다 → 흡습관법·임핀저법을 골랐으면 그 표를 보이게 한다
@@ -9886,7 +9921,7 @@ export default function App() {
               numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'H34', code: '0.00' }, { range: 'O39:P43', code: '0.0000' },
                 // 같은 값은 어느 시트에서나 같은 자리수로: 기압(B8)·스택온도 평균(G15)은 소수 첫째 자리,
                 // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1f 5.2.4 '0.1 mmH2O의 단위까지 구한다')
-                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: `H15:I${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }],
+                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: 'H15:I21', code: '0.0' }, { range: 'P6:S20', code: '0.0' }],
             },
             [recordSheet]: {
               // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
@@ -11178,12 +11213,14 @@ export default function App() {
   const r = (!isNaN(r0) && !isNaN(currentTs) && !isNaN(currentPs)) ? r0 * (273 / (273 + currentTs)) * (currentPs / 760) : NaN;
   const samplingPointsData = getSamplingPoints();
   // 4번 섹션 측정점 행 수를 굴뚝 내경으로 정해진 측정점 수(반경당 1~5점)에 맞춤
-  const samplingPointCount = samplingPointsData ? samplingPointsData.perRadius : 0;
+  const samplingPointCount = samplingPointsData && samplingPointsData.perRadius ? plannedPointCount(samplingPointsData) : 0;
   useEffect(() => {
     if (!samplingPointCount) return;
     setFormData(prev => {
-      if (prev.points.length === samplingPointCount) return prev;
-      const nextPoints = Array.from({ length: samplingPointCount }, (_, i) => ({
+      // 적어 둔 값이 있는 지점은 지우지 않는다
+      const keep = Math.max(samplingPointCount, filledPointCount(prev.points));
+      if (prev.points.length === keep) return prev;
+      const nextPoints = Array.from({ length: keep }, (_, i) => ({
         ...(prev.points[i] || { tp: '', sp: '', dp: '', ts: '' }),
         id: i + 1,
       }));
@@ -13510,7 +13547,7 @@ export default function App() {
                   <tbody>
                     {formData.points.map((point, idx) => (
                       <tr key={point.id} className="hover:bg-slate-100/30">
-                        <td className="py-1 font-bold text-slate-700">{point.id}</td>
+                        <td className="py-1 font-bold text-slate-700">{point.id}{rectPointLabel(samplingPointsData, idx) && <span className="block text-[9px] font-normal text-slate-500 whitespace-nowrap">{rectPointLabel(samplingPointsData, idx)}</span>}</td>
                         <td className="py-1"><input type="number" step="0.1" value={point.tp !== undefined ? point.tp : ''} onChange={(e) => handlePointChange(idx, 'tp', e.target.value)} className="w-16 p-1 border border-slate-300 rounded text-center text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
                         <td className="py-1"><input type="number" step="0.1" value={point.sp !== undefined ? point.sp : ''} onChange={(e) => handlePointChange(idx, 'sp', e.target.value)} className="w-16 p-1 border border-slate-300 rounded text-center text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
                         <td className="py-1"><input type="number" step="0.1" value={point.dp} onChange={(e) => handlePointChange(idx, 'dp', e.target.value)} className="w-16 p-1 border border-emerald-300 bg-emerald-50 rounded text-center font-black text-emerald-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
