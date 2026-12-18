@@ -8844,23 +8844,23 @@ export default function App() {
         L(`A${r}`, '사각 굴뚝(최대 20점): 단면적에 따라 한 변의 길이 l 이하(1 ㎡ 이하 0.5 m, 1~4 ㎡ 0.667 m, 4 ㎡ 초과 1 m)의 4개 이상 등면적 사각형으로 나누고 각 중심에서 측정한다. 단면적 0.25 ㎡ 이하는 형태와 관계없이 단면 중심 1점.', 'A5');
         blankRow(r, 'A5', ['A']); blankRow(r + 1, 'A5'); blankRow(r + 2, 'A5'); leakMerges.push(`A${r}:F${r + 2}`);
         const methodLast = r + 2; r += 4;
-        // 형태 선택 표: 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각)
+        // 형태 선택 표: 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각 수직 / 4 사각 수평)
         L(`A${r}`, '번호', 'A12'); L(`B${r}`, '굴뚝 형태', 'A12'); L(`C${r}`, '선택번호', 'A12');
         // (청) 플랜지는 프로그램에 없는 값이라 쓰지 않는다. 최종 샘플링 위치 = Sampling Location + Lnw
         L(`D${r}`, '전체길이 (m)', 'A12'); L(`E${r}`, '외벽+플랜지 (설치 포함) (cm)', 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`);
         const selRow = r + 1; const S = `$C$${selRow}`;
         const totalDepth = toNumber(sourceData.totalStackDepth); const flangeM = toNumber(sourceData.flangeLength);
         const lengthValues = { D: totalDepth, E: flangeM === null ? 0 : flangeM * 100, F: null };
-        [0, 1, 2].forEach((k) => ['D', 'E', 'F'].forEach((c) => L(`${c}${selRow + k}`, k === 0 ? lengthValues[c] : null, 'B14')));
-        leakMerges.push(`D${selRow}:D${selRow + 2}`, `E${selRow}:F${selRow + 2}`);
-        [['원형 (수직)'], ['원형 (수평)'], ['사각']].forEach(([name], i) => { L(`A${selRow + i}`, i + 1, 'B14'); L(`B${selRow + i}`, name, 'B14'); L(`C${selRow + i}`, i === 0 ? (rect ? 3 : (sourceData.stackOrientation === 'horizontal' ? 2 : 1)) : null, 'B14'); });
-        leakMerges.push(`C${selRow}:C${selRow + 2}`); r = selRow + 4;
+        [0, 1, 2, 3].forEach((k) => ['D', 'E', 'F'].forEach((c) => L(`${c}${selRow + k}`, k === 0 ? lengthValues[c] : null, 'B14')));
+        leakMerges.push(`D${selRow}:D${selRow + 3}`, `E${selRow}:F${selRow + 3}`);
+        [['원형 (수직)'], ['원형 (수평)'], ['사각 (수직)'], ['사각 (수평)']].forEach(([name], i) => { L(`A${selRow + i}`, i + 1, 'B14'); L(`B${selRow + i}`, name, 'B14'); L(`C${selRow + i}`, i === 0 ? (rect ? (sourceData.rectReduce === 'quarter' ? 3 : (sourceData.rectReduce === 'half' || sourceData.stackOrientation === 'horizontal') ? 4 : 3) : (sourceData.stackOrientation === 'horizontal' ? 2 : 1)) : null, 'B14'); });
+        leakMerges.push(`C${selRow}:C${selRow + 3}`); r = selRow + 5;
         // 굴뚝 제원
         // 전체길이·Lnw는 위 표로 옮겼다. 앞의 두 칸은 고른 굴뚝 형태를 글자로 보여 준다
         L(`A${r}`, '굴뚝 형태', 'A12'); L(`B${r}`, null, 'A12'); leakMerges.push(`A${r}:B${r}`);
         ['D (m)', 'W (m, 사각)', '단면적 (㎡)', '측정점수'].forEach((text, i) => L(`${cols[i + 2]}${r}`, text, 'A12')); r += 1;
         const dimRow = r; const Dc = `$C$${dimRow}`; const Wc = `$D$${dimRow}`; const Ac = `$E$${dimRow}`; const Lnw = `$E$${selRow}`;
-        L(`A${dimRow}`, { formula: `IF(${S}=3,"사각",IF(${S}=2,"원형 (수평)","원형 (수직)"))` }, 'B14'); L(`B${dimRow}`, null, 'B14'); leakMerges.push(`A${dimRow}:B${dimRow}`);
+        L(`A${dimRow}`, { formula: `IF(${S}=4,"사각 (수평)",IF(${S}>=3,"사각 (수직)",IF(${S}=2,"원형 (수평)","원형 (수직)")))` }, 'B14'); L(`B${dimRow}`, null, 'B14'); leakMerges.push(`A${dimRow}:B${dimRow}`);
         {
           const appDiameter = toNumber(sourceData.stackDiameter);
           const fromLengths = totalDepth !== null ? totalDepth - (flangeM === null ? 0 : flangeM) : null;
@@ -8868,7 +8868,7 @@ export default function App() {
           L(`C${dimRow}`, sameAsLengths ? { formula: `$D$${selRow}-$E$${selRow}/100` } : appDiameter, 'B14');
         }
         L(`D${dimRow}`, toNumber(sourceData.stackSide), 'B14');
-        L(`E${dimRow}`, { formula: `IF(${S}=3,${Dc}*N(${Wc}),PI()/4*${Dc}^2)` }, 'B14');
+        L(`E${dimRow}`, { formula: `IF(${S}>=3,${Dc}*N(${Wc}),PI()/4*${Dc}^2)` }, 'B14');
         // 구분 수: 원형은 반경 구분 수, 사각은 깊이 방향(n)·다른 변 방향(m) 구분 수
         const lim = `IF(${Ac}<=1,0.5,IF(${Ac}<=4,0.667,1))`;
         const nCirc = `IF(${Ac}<=0.25,1,IF(${Dc}>4.5,5,IF(${Dc}>4,4,IF(${Dc}>2,3,IF(${Dc}>1,2,1)))))`;
@@ -8879,25 +8879,26 @@ export default function App() {
         const overRect = `(${nRect})*(${mRect})>20`;
         const nRectCap = `IF(${overRect},MAX(2,MIN(${nRect},10,INT(SQRT(20*${Dc}/N(${Wc}))+0.000001))),${nRect})`;
         const mRectCap = `IF(${overRect},MAX(2,MIN(${mRect},INT(20/$H$${dimRow}))),${mRect})`;
-        L(`H${dimRow}`, { formula: `IF(${S}=3,${nRectCap},${nCirc})` }, 'B14'); L(`I${dimRow}`, { formula: `IF(${S}=3,${mRectCap},1)` }, 'B14');
+        L(`H${dimRow}`, { formula: `IF(${S}>=3,${nRectCap},${nCirc})` }, 'B14'); L(`I${dimRow}`, { formula: `IF(${S}>=3,${mRectCap},1)` }, 'B14');
         // 사각 굴뚝 측정점 축소 배수(1: 모든 측정점, 2: 수평 덕트 1/2, 4: 수직 1/4): 인쇄 범위 밖 보조 칸에 적어 엑셀에서 고칠 수 있게 한다
         const reduce = sourceData.rectReduce === 'quarter' ? 4 : sourceData.rectReduce === 'half' ? 2 : 1;
         // 인쇄 범위 밖 보조 칸에도 이름과 표 서식을 준다 (이름 없는 숫자만 떠 있지 않게)
-        L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, reduce, 'B14');
+        L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, { formula: `IF(N($K$${dimRow})=1,IF(${S}=4,2,4),1)` }, 'B14');
+        L(`K${dimRow - 1}`, '줄이기 (1 줄임, 0 모든 점)', 'A12'); L(`K${dimRow}`, reduce > 1 ? 1 : 0, 'B14');
         // 줄인 측정점 수: 측정공 m개는 모두 쓰고, 측정공마다 1/2은 올림(n÷2)점, 1/4은 올림(n÷4)점
         const rectCount = `IF(N($J$${dimRow})=4,-INT(-${nCell}/4)*${mCell},IF(N($J$${dimRow})=2,-INT(-${nCell}/2)*${mCell},${nCell}*${mCell}))`;
         // 단면적이 20 m²를 넘으면 측정점은 최대 20점 (ES 01114 2.4. ES 01301.1f 5.2.1은 측정점을 ES 01114 2.0에 따라 정한다)
-        L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
+        L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}>=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
         r += 2;
         // 측정점 표: 번호 · 중심 거리 · Sampling Location · Lnw 포함 · 최종 샘플링 위치 · 반대편
         // 사각 굴뚝의 측정공은 옆면 한쪽에 줄지어 뚫는다 (시험법은 어느 면인지 정하지 않고 각 칸의 중심에서 재라고만 한다).
         // D열은 측정공에서 넣는 깊이, E열은 그 측정공이 모서리에서 얼마나 떨어져 있는지다 (원형일 때 E열은 반대편)
         // 머리말은 굴뚝 형태에 맞춰 바뀐다: 사각은 중심 거리·반대편이 없으므로 측정 여부·벽에서 거리·넣는 깊이·측정공 위치로 적는다
-        L(`A${r}`, { formula: `IF(${S}=3,"측정점 (측정공마다)","번호")` }, 'A12');
-        L(`B${r}`, { formula: `IF(${S}=3,"측정 여부","중심 거리 (cm)")` }, 'A12');
-        L(`C${r}`, { formula: `IF(${S}=3,"벽에서 거리 (cm)","Sampling Location (cm)")` }, 'A12');
-        L(`D${r}`, { formula: `IF(${S}=3,"넣는 깊이 (cm)","최종 샘플링 위치")` }, 'A12');
-        L(`E${r}`, { formula: `IF(${S}=3,"측정공 위치 (모서리에서)","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
+        L(`A${r}`, { formula: `IF(${S}>=3,"측정점 (측정공마다)","번호")` }, 'A12');
+        L(`B${r}`, '중심 거리 (cm)', 'A12');
+        L(`C${r}`, { formula: `IF(${S}>=3,"벽에서 거리 (cm)","Sampling Location (cm)")` }, 'A12');
+        L(`D${r}`, { formula: `IF(${S}>=3,"넣는 깊이 (cm)","최종 샘플링 위치")` }, 'A12');
+        L(`E${r}`, { formula: `IF(${S}>=3,"측정공 위치 (모서리에서)","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
         const rowsCount = Math.max(5, sp && sp.rect ? Math.min(12, Math.max(sp.perRadius, sp.lines || 0)) : 0);
         const pointFirstRow = r;
         // 실제 측정점보다 남는 빈 줄은 숨긴다 (테두리만 있는 빈 줄이 표 아래에 늘어서지 않게. 수식은 그대로라 숨기기를 풀면 다시 쓸 수 있다)
@@ -8908,20 +8909,20 @@ export default function App() {
           const table = [[0.707], [0.866, 0.5], [0.913, 0.707, 0.408], [0.935, 0.791, 0.612, 0.354], [0.949, 0.837, 0.707, 0.548, 0.316]];
           const c = table.map((list) => list[i - 1] ?? 0);
           const coeff = `IF(${nCell}=1,${c[0]},IF(${nCell}=2,${c[1]},IF(${nCell}=3,${c[2]},IF(${nCell}=4,${c[3]},${c[4]}))))`;
-          const wall = `IF(${i}>${nCell},"",IF(${Ac}<=0.25,${Dc}*50,IF(${S}=3,(${i}-0.5)*${Dc}/${nCell}*100,(1-${coeff})*${Dc}*50)))`;
-          L(`A${r}`, { formula: `IF(${i}>IF(${S}=3,MAX(${nCell},${mCell}),${nCell}),"","# ${i}")` }, 'B14');
-          L(`B${r}`, { formula: `IF(C${r}="","",IF(${S}=3,IF(${i}>-INT(-${nCell}/IF(N($J$${dimRow})=4,4,IF(N($J$${dimRow})=2,2,1))),"줄임 (안 잼)","측정"),ABS(${Dc}*50-C${r})))` }, 'B14');
+          const wall = `IF(${i}>${nCell},"",IF(${Ac}<=0.25,${Dc}*50,IF(${S}>=3,(${i}-0.5)*${Dc}/${nCell}*100,(1-${coeff})*${Dc}*50)))`;
+          L(`A${r}`, { formula: `IF(${i}>IF(${S}>=3,MAX(${nCell},${mCell}),${nCell}),"","# ${i}")` }, 'B14');
+          L(`B${r}`, { formula: `IF(C${r}="","",ABS(${Dc}*50-C${r}))` }, 'B14');
           L(`C${r}`, { formula: wall }, 'B14');
           L(`D${r}`, { formula: `IF(C${r}="","",C${r}+${Lnw})` }, 'B14');
-          L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"","측정공 ${i} : "&TEXT((${i}-0.5)*N(${Wc})/${mCell}*100,"0.00")),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
+          L(`E${r}`, { formula: `IF(${S}>=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"","측정공 ${i} : "&TEXT((${i}-0.5)*N(${Wc})/${mCell}*100,"0.00")),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
           L(`F${r}`, null, 'B14'); leakMerges.push(`E${r}:F${r}`);
           r += 1;
         }
         // 사각 굴뚝: 측정공 안내와 줄여서 잴 때의 범위
         r += 1;
-        L(`A${r}`, { formula: `IF(${S}=3,"측정공: 폭(W) 쪽 옆면에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm) · 측정공마다 깊이 방향 "&${nCell}&"점","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(${S}>=3,"측정공: 폭(W) 쪽 옆면에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm) · 측정공마다 깊이 방향 "&${nCell}&"점","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
-        L(`A${r}`, { formula: `IF(AND(${S}=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공 "&${mCell}&"개 모두, 측정공마다 벽에서 가까운 "&-INT(-${nCell}/IF(N($J$${dimRow})=4,4,2))&"점만 측정","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(AND(${S}>=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공 "&${mCell}&"개 모두, 측정공마다 벽에서 가까운 "&-INT(-${nCell}/IF(N($J$${dimRow})=4,4,2))&"점만 측정","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
         leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
         leakFooterRow = r + 1;
@@ -9649,7 +9650,7 @@ export default function App() {
               const keep = `-INT(-${n}/IF(${red}=4,4,IF(${red}=2,2,1)))`;
               const rectText = `"x${i} (m) : "&IF(${i}>${keep},"",TEXT(INDEX(${pos}$C$${first}:$C$${first + 4},${i})/100,"0.000"))`;
               const circText = `"${label}"&IF(OR(${pos}$E$${leakPositionCells.dimRow}<=0.25,${i}>${n}),"",TEXT(INDEX(${pos}$B$${first}:$B$${first + 4},${n}+1-${i})/100,"0.000"))`;
-              return { formula: `IF(${sel}=3,${rectText},${circText})` };
+              return { formula: `IF(${sel}>=3,${rectText},${circText})` };
             }
             if (sp && sp.rect) {
               const nn = Math.max(1, sp.perRadius || 1); const keepN = Math.ceil(nn / (sp.reduceFactor === 4 ? 4 : sp.reduceFactor === 2 ? 2 : 1));
@@ -9661,7 +9662,7 @@ export default function App() {
           };
           const rectNoteText = 'x : 측정공 벽에서 거리';
           const rectNote = pos
-            ? { formula: `IF(${pos}$C$${leakPositionCells.selRow}=3,"${rectNoteText}"&IF(${pos}$H$${leakPositionCells.dimRow}>5," (6번부터는 측정위치 표)",""),"")` }
+            ? { formula: `IF(${pos}$C$${leakPositionCells.selRow}>=3,"${rectNoteText}"&IF(${pos}$H$${leakPositionCells.dimRow}>5," (6번부터는 측정위치 표)",""),"")` }
             : (sp && sp.rect ? rectNoteText : '');
           const flange = pos ? { formula: `IFERROR(${pos}$E$${leakPositionCells.selRow}/100,"")` } : toNumber(sourceData.flangeLength);
           const updates = [
@@ -9852,7 +9853,7 @@ export default function App() {
             .replace(/(<definedName\b[^>]*\bname="ShowPic"[^>]*>)([^<]*)/, (w, open, body) => `${open}${body.replace(/'?시료측정위치'?!\$G\$38/, () => `MIN(5,MAX(1,${pos}$H$${leakPositionCells.dimRow}))`)}`);
           wbXml = await removeWorkbookSheet(zip, wbXml, '시료측정위치');
           // 사각 굴뚝·수평 원형 굴뚝의 측정점 그림: 양식에는 원형 수직 그림만 있으므로 만들어서 '지점 사진' 시트의 G1·H1 칸에 넣고,
-          // 굴뚝 형태 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각)에 따라 ShowPic이 골라 보여 주게 한다
+          // 굴뚝 형태 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각 수직 / 4 사각 수평)에 따라 ShowPic이 골라 보여 주게 한다
           try {
             const picSheetPath = sheetPathMap.get('지점 사진');
             if (picSheetPath) {
@@ -9870,7 +9871,7 @@ export default function App() {
               if (added === 2) {
                 const sel = `${pos}$C$${leakPositionCells.selRow}`;
                 wbXml = wbXml
-                  .replace(/(<definedName\b[^>]*\bname="ShowPic"[^>]*>)([^<]*)/, (w, open, body) => `${open}IF(${sel}=3,지점사각,IF(AND(${sel}=2,${pos}$E$${leakPositionCells.dimRow}&gt;0.25),지점수평,${body}))`)
+                  .replace(/(<definedName\b[^>]*\bname="ShowPic"[^>]*>)([^<]*)/, (w, open, body) => `${open}IF(${sel}&gt;=3,지점사각,IF(AND(${sel}=2,${pos}$E$${leakPositionCells.dimRow}&gt;0.25),지점수평,${body}))`)
                   .replace(/(<definedName\b[^>]*\bname="지점5"[^>]*>[^<]*<\/definedName>)/, (w) => `${w}<definedName name="지점사각">'지점 사진'!$G$1</definedName><definedName name="지점수평">'지점 사진'!$H$1</definedName>`);
               }
             }
