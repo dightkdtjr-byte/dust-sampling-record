@@ -8913,7 +8913,7 @@ export default function App() {
           L(`B${r}`, { formula: `IF(C${r}="","",IF(${S}=3,IF(${i}>-INT(-${nCell}/IF(N($J$${dimRow})=4,4,IF(N($J$${dimRow})=2,2,1))),"줄임 (안 잼)","측정"),ABS(${Dc}*50-C${r})))` }, 'B14');
           L(`C${r}`, { formula: wall }, 'B14');
           L(`D${r}`, { formula: `IF(C${r}="","",C${r}+${Lnw})` }, 'B14');
-          L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"",(${i}-0.5)*N(${Wc})/${mCell}*100),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
+          L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"","측정공 ${i} : "&TEXT((${i}-0.5)*N(${Wc})/${mCell}*100,"0.00")),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
           L(`F${r}`, null, 'B14'); leakMerges.push(`E${r}:F${r}`);
           r += 1;
         }
