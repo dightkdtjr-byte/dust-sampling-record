@@ -11160,18 +11160,23 @@ export default function App() {
     exportToTemplateExcel(null);
   };
 
-  const handleExportSelectedTemplateExcel = async () => {
+  const handleExportSelectedTemplateExcel = async (checkedKeys = null) => {
     if (!activeUser || !isUserUnlocked) {
       alert('로그인 후 추출할 수 있습니다.');
       return;
     }
-    if (sheetCheckedReportKeysValid.length === 0) {
+    // 첫 화면의 목록에서 부르면 그 목록에서 체크한 것을, 기록부 창에서 부르면 그 창의 목록에서 체크한 것을 추출한다
+    const keys = Array.isArray(checkedKeys) ? checkedKeys : sheetCheckedReportKeysValid;
+    if (keys.length === 0) {
       alert('템플릿으로 추출할 리포트를 먼저 선택해주세요.');
       return;
     }
 
-    const selectedSet = new Set(sheetCheckedReportKeysValid);
-    const targetReports = savedData.filter((item) => selectedSet.has(buildReportKey(item.id, item.savedAt)));
+    const selectedSet = new Set(keys);
+    // 첫 화면의 목록은 모든 기록부의 저장본(profileCombinedReports)을 보여 준다 → 거기서 찾는다
+    const targetReports = Array.isArray(checkedKeys)
+      ? profileCombinedReports.filter((item) => selectedSet.has(getReportKey(item)))
+      : savedData.filter((item) => selectedSet.has(buildReportKey(item.id, item.savedAt)));
     if (targetReports.length === 0) {
       alert('선택된 리포트를 찾지 못했습니다.');
       return;
@@ -11997,12 +12002,14 @@ export default function App() {
                       체크 선택: {menuCheckedReportKeysValid.length}건
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <label
-                        htmlFor="profile-csv-import"
-                        className="px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-bold text-[11px] cursor-pointer"
+                      {/* 전에는 이 단추가 CSV 불러오기 칸에 잘못 이어져 있어 '파일 열기' 창만 떴다 → 체크한 기록을 차례로 추출한다 */}
+                      <button
+                        type="button"
+                        onClick={() => handleExportSelectedTemplateExcel(menuCheckedReportKeysValid)}
+                        className="px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-bold text-[11px]"
                       >
                         선택 항목 엑셀로 추출
-                      </label>
+                      </button>
                       <input
                         id="profile-csv-import"
                         ref={csvImportInputRef}
