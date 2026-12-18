@@ -228,14 +228,20 @@ const TRAVERSE_COEFFS = [[0.707], [0.5, 0.866], [0.408, 0.707, 0.913], [0.354, 0
 const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption = '', reduce = 1 }) => {
   const ink = '#1d1d1f'; const blue = '#0a84ff'; const grey = '#8e8e93';
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="266" height="266" viewBox="0 0 266 266" font-family="'Malgun Gothic','맑은 고딕',sans-serif">`, '<rect width="266" height="266" fill="#ffffff"/>'];
-  const text = (x, y, t, { size = 10, anchor = 'middle', color = ink, bold = false } = {}) => parts.push(`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}"${bold ? ' font-weight="700"' : ''}>${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
+  // 글꼴에 따라 글자 폭이 달라도(윈도우의 맑은 고딕은 더 넓다) 그림 밖으로 나가지 않게, 어림한 폭이 넘치면 그 폭에 맞춰 줄인다
+  const fitLength = (t, size, anchor, x) => {
+    const est = [...String(t)].reduce((sum, ch) => sum + (/[\u1100-\uffff]/.test(ch) ? size : size * 0.58), 0) * 1.08;
+    const room = anchor === 'middle' ? 2 * Math.min(x, 266 - x) - 8 : (anchor === 'end' ? x - 4 : 266 - x - 4);
+    return est > room && room > 0 ? ` textLength="${Math.round(room)}" lengthAdjust="spacingAndGlyphs"` : '';
+  };
+  const text = (x, y, t, { size = 10, anchor = 'middle', color = ink, bold = false } = {}) => parts.push(`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}"${bold ? ' font-weight="700"' : ''}${fitLength(t, size, anchor, x)}>${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
   if (kind === 'rect') {
     const nn = Math.max(1, Math.min(12, Math.round(n) || 1)); const mm = Math.max(1, Math.min(12, Math.round(lines) || 1));
     // 굴뚝 단면의 가로(깊이, 측정공에서 안쪽으로)·세로(측정공이 늘어선 변) 비율을 살리되 너무 길쭉하지 않게
     const ratio = Math.max(0.5, Math.min(2, (Number(depth) > 0 && Number(side) > 0) ? Number(depth) / Number(side) : 1));
     const maxW = 170; const maxH = 150;
     const w = ratio >= maxW / maxH ? maxW : maxH * ratio; const h = ratio >= maxW / maxH ? maxW / ratio : maxH;
-    const x0 = 70 + (maxW - w) / 2; const y0 = 46 + (maxH - h) / 2;
+    const x0 = 133 + 7 - w / 2; const y0 = 40 + (maxH - h) / 2;
     const keepN = Math.ceil(nn / (reduce === 4 ? 4 : reduce === 2 ? 2 : 1)); const keepM = mm;
     const reducedNow = keepN * keepM < nn * mm;
     text(133, 22, `사각 굴뚝: ${nn} × ${mm} = ${nn * mm}점${reducedNow ? ` → ${keepN * keepM}점 측정` : ''}`, { size: 12, bold: true });
@@ -255,9 +261,12 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
     }
     text(x0 - 18, y0 - 6, '측정공', { size: 9, anchor: 'end' });
     for (let i = 0; i < nn && nn <= 8; i++) text(x0 + (w * (i + 0.5)) / nn, y0 + h + 13, String(i + 1), { size: 9, color: i < keepN ? blue : grey });
-    text(133, 238, caption || (reducedNow
-      ? `측정공 ${keepM}개 · 측정공마다 ${keepN}점 (● 잴 점, ○ 줄여서 안 재는 점)`
-      : `측정공 ${mm}개 · 측정공마다 ${nn}점 (각 칸의 중심에서 측정)`), { size: 9 });
+    // 설명은 두 줄로 나눠 그림 폭 안에 들어오게 한다
+    if (caption) text(133, 236, caption, { size: 9 });
+    else {
+      text(133, 230, `측정공 ${reducedNow ? keepM : mm}개 · 측정공마다 ${reducedNow ? keepN : nn}점`, { size: 9 });
+      text(133, 244, reducedNow ? '(● 잴 점, ○ 줄여서 안 재는 점)' : '(각 칸의 중심에서 측정)', { size: 9 });
+    }
   } else {
     // 원형: 'center'(중심 1점) · 'vertical'(측정공 1개, 한 지름) · 'horizontal'(측정공 2개, 두 지름)
     const red = '#d70015';
@@ -9632,18 +9641,32 @@ export default function App() {
             const label = `r${i} (m) : `;
             if (pos) {
               const n = `${pos}$H$${leakPositionCells.dimRow}`; const first = leakPositionCells.pointFirstRow;
-              return { formula: `"${label}"&IF(OR(${pos}$C$${leakPositionCells.selRow}=3,${pos}$E$${leakPositionCells.dimRow}<=0.25,${i}>${n}),"",TEXT(INDEX(${pos}$B$${first}:$B$${first + 4},${n}+1-${i})/100,"0.000"))` };
+              // 사각 굴뚝: 측정공 쪽 벽에서 i번째 측정점까지의 거리 x(m). 줄여서 잴 때는 재는 점까지만
+              const sel = `${pos}$C$${leakPositionCells.selRow}`; const red = `N(${pos}$J$${leakPositionCells.dimRow})`;
+              const keep = `-INT(-${n}/IF(${red}=4,4,IF(${red}=2,2,1)))`;
+              const rectText = `"x${i} (m) : "&IF(${i}>${keep},"",TEXT(INDEX(${pos}$C$${first}:$C$${first + 4},${i})/100,"0.000"))`;
+              const circText = `"${label}"&IF(OR(${pos}$E$${leakPositionCells.dimRow}<=0.25,${i}>${n}),"",TEXT(INDEX(${pos}$B$${first}:$B$${first + 4},${n}+1-${i})/100,"0.000"))`;
+              return { formula: `IF(${sel}=3,${rectText},${circText})` };
+            }
+            if (sp && sp.rect) {
+              const nn = Math.max(1, sp.perRadius || 1); const keepN = Math.ceil(nn / (sp.reduceFactor === 4 ? 4 : sp.reduceFactor === 2 ? 2 : 1));
+              const depthM = parseFloat(sourceData.stackDiameter);
+              return `x${i} (m) : ${i <= keepN && depthM > 0 ? (((i - 0.5) * depthM) / nn).toFixed(3) : ''}`;
             }
             const coeff = sp && !sp.rect && !sp.isCenterOnly ? sp.coeffs[i - 1] : undefined;
             return coeff === undefined ? label : `${label}${((parseFloat(sourceData.stackDiameter) / 2) * coeff).toFixed(3)}`;
           };
+          const rectNoteText = 'x : 측정공 벽에서 거리';
+          const rectNote = pos
+            ? { formula: `IF(${pos}$C$${leakPositionCells.selRow}=3,"${rectNoteText}"&IF(${pos}$H$${leakPositionCells.dimRow}>5," (6번부터는 측정위치 표)",""),"")` }
+            : (sp && sp.rect ? rectNoteText : '');
           const flange = pos ? { formula: `IFERROR(${pos}$E$${leakPositionCells.selRow}/100,"")` } : toNumber(sourceData.flangeLength);
           const updates = [
             { ref: 'A11', value: ' 오리피스상관계수\n (Kf) :' }, { ref: 'A12', value: ' 산소량 (%) :' },
             { ref: 'A14', value: ' 내경 (m) :', styleFrom: 'A13' }, { ref: 'B14', value: '', styleFrom: 'B13' }, { ref: 'D14', value: '', styleFrom: 'D13' },
             { ref: 'E11', value: radius(1) }, { ref: 'G11', value: radius(4), styleFrom: 'E11' },
             { ref: 'E12', value: radius(2) }, { ref: 'G12', value: radius(5), styleFrom: 'E11' },
-            { ref: 'E13', value: radius(3), styleFrom: 'E12' }, { ref: 'F13', value: '', styleFrom: 'F12' }, { ref: 'G13', value: '', styleFrom: 'E11' },
+            { ref: 'E13', value: radius(3), styleFrom: 'E12' }, { ref: 'F13', value: '', styleFrom: 'F12' }, { ref: 'G13', value: rectNote, styleFrom: 'E11' },
             { ref: 'E14', value: '굴뚝단면 및 측정점 배열', styleFrom: 'E12' }, { ref: 'F14', value: '', styleFrom: 'F12' }, { ref: 'G14', value: '', styleFrom: 'E11' },
             { ref: `A${sumRow}`, value: '합계' }, { ref: `A${sumRow + 1}`, value: '평균', styleFrom: `A${sumRow}` },
             ...avgCols.map((c) => ({ ref: `${c}${sumRow}`, value: '-' })),
