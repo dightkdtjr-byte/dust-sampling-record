@@ -8892,8 +8892,11 @@ export default function App() {
         // 측정점 표: 번호 · 중심 거리 · Sampling Location · Lnw 포함 · 최종 샘플링 위치 · 반대편
         // 사각 굴뚝의 측정공은 옆면 한쪽에 줄지어 뚫는다 (시험법은 어느 면인지 정하지 않고 각 칸의 중심에서 재라고만 한다).
         // D열은 측정공에서 넣는 깊이, E열은 그 측정공이 모서리에서 얼마나 떨어져 있는지다 (원형일 때 E열은 반대편)
-        ['번호', '중심 거리 (cm)', 'Sampling Location (cm)'].forEach((text, i) => L(`${cols[i]}${r}`, text, 'A12'));
-        L(`D${r}`, '최종 샘플링 위치', 'A12');
+        // 머리말은 굴뚝 형태에 맞춰 바뀐다: 사각은 중심 거리·반대편이 없으므로 측정 여부·벽에서 거리·넣는 깊이·측정공 위치로 적는다
+        L(`A${r}`, { formula: `IF(${S}=3,"측정점 (측정공마다)","번호")` }, 'A12');
+        L(`B${r}`, { formula: `IF(${S}=3,"측정 여부","중심 거리 (cm)")` }, 'A12');
+        L(`C${r}`, { formula: `IF(${S}=3,"벽에서 거리 (cm)","Sampling Location (cm)")` }, 'A12');
+        L(`D${r}`, { formula: `IF(${S}=3,"넣는 깊이 (cm)","최종 샘플링 위치")` }, 'A12');
         L(`E${r}`, { formula: `IF(${S}=3,"측정공 위치 (모서리에서)","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
         const rowsCount = Math.max(5, sp && sp.rect ? Math.min(12, Math.max(sp.perRadius, sp.lines || 0)) : 0);
         const pointFirstRow = r;
@@ -8907,7 +8910,7 @@ export default function App() {
           const coeff = `IF(${nCell}=1,${c[0]},IF(${nCell}=2,${c[1]},IF(${nCell}=3,${c[2]},IF(${nCell}=4,${c[3]},${c[4]}))))`;
           const wall = `IF(${i}>${nCell},"",IF(${Ac}<=0.25,${Dc}*50,IF(${S}=3,(${i}-0.5)*${Dc}/${nCell}*100,(1-${coeff})*${Dc}*50)))`;
           L(`A${r}`, { formula: `IF(${i}>IF(${S}=3,MAX(${nCell},${mCell}),${nCell}),"","# ${i}")` }, 'B14');
-          L(`B${r}`, { formula: `IF(C${r}="","",ABS(${Dc}*50-C${r}))` }, 'B14');
+          L(`B${r}`, { formula: `IF(C${r}="","",IF(${S}=3,IF(${i}>-INT(-${nCell}/IF(N($J$${dimRow})=4,4,IF(N($J$${dimRow})=2,2,1))),"줄임 (안 잼)","측정"),ABS(${Dc}*50-C${r})))` }, 'B14');
           L(`C${r}`, { formula: wall }, 'B14');
           L(`D${r}`, { formula: `IF(C${r}="","",C${r}+${Lnw})` }, 'B14');
           L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"",(${i}-0.5)*N(${Wc})/${mCell}*100),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
