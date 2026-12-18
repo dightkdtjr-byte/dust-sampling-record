@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('stackpilotDesktop', {
   getExportBase: () => ipcRenderer.invoke('desktop:get-export-base'),
   chooseExportBase: () => ipcRenderer.invoke('desktop:choose-export-base'),
   resetExportBase: () => ipcRenderer.invoke('desktop:reset-export-base'),
+  // 여러 건을 한 번에 추출: 저장할 폴더를 한 번만 묻는다 (고른 폴더 경로, 취소하면 빈 글자). 끝나면 알린다
+  beginExportBatch: (count) => ipcRenderer.invoke('desktop:begin-export-batch', Number(count) || 1),
+  endExportBatch: () => ipcRenderer.send('desktop:end-export-batch'),
   // 기상청 장소 검색과 동네 현재 날씨
   searchPlaces: (query) => ipcRenderer.invoke('desktop:search-places', String(query || '')),
   fetchLocalWeather: (dongCode) => ipcRenderer.invoke('desktop:fetch-local-weather', String(dongCode || '')),

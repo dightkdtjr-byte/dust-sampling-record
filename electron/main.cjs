@@ -255,6 +255,44 @@ ipcMain.handle('desktop:reset-export-base', () => {
   return readExportBase();
 });
 
+// 여러 건을 한 번에 추출할 때: 저장할 폴더를 한 번만 묻고, 그 뒤의 파일들은 저장 창 없이 그 폴더(의 묶음 폴더) 안에 넣는다.
+// count 건을 다 받으면 그 폴더를 열어 보여 주고 끝낸다. 중간에 실패해 건수가 모자라면 화면이 끝났다고 알린 뒤 잠시 후 끝낸다
+let exportBatch = null;
+const finishExportBatch = () => {
+  const batch = exportBatch;
+  exportBatch = null;
+  if (!batch) return;
+  clearTimeout(batch.timer);
+  if (batch.saved > 0) shell.openPath(batch.dir).catch((error) => console.error('open folder failed', error));
+};
+ipcMain.handle('desktop:begin-export-batch', async (event, count) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const total = Math.max(1, Math.floor(Number(count) || 1));
+  const result = await dialog.showOpenDialog(win || undefined, {
+    title: `${total}건을 저장할 폴더 선택`,
+    defaultPath: readExportBase(),
+    buttonLabel: '이 폴더에 저장',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (result.canceled || !result.filePaths || !result.filePaths[0]) return '';
+  if (exportBatch) clearTimeout(exportBatch.timer);
+  exportBatch = { dir: result.filePaths[0], total, started: 0, saved: 0, done: 0, timer: setTimeout(finishExportBatch, 15 * 60 * 1000) };
+  return exportBatch.dir;
+});
+ipcMain.on('desktop:end-export-batch', () => {
+  if (!exportBatch) return;
+  clearTimeout(exportBatch.timer);
+  // 마지막 파일의 내려받기가 아직 시작되지 않았을 수 있어 잠깐 기다린다
+  exportBatch.timer = setTimeout(finishExportBatch, 8000);
+});
+// 같은 이름의 파일이 있으면 덮어쓰지 않고 이름 뒤에 (2), (3)… 을 붙인다
+const uniqueFilePath = (dir, fileName) => {
+  const ext = path.extname(fileName); const base = path.basename(fileName, ext);
+  let candidate = path.join(dir, fileName);
+  for (let i = 2; fs.existsSync(candidate); i += 1) candidate = path.join(dir, `${base} (${i})${ext}`);
+  return candidate;
+};
+
 // 기상청 날씨누리 도시별관측 자료 가져오기 (인증키 없이 볼 수 있는 공식 페이지). 화면에서는 CORS로 막히므로 여기서 받는다
 ipcMain.handle('desktop:fetch-weather', async (event, tm) => {
   const text = String(tm || '');
@@ -315,6 +353,22 @@ app.whenReady().then(() => {
     try {
       const reported = item.getFilename();
       const { fileName, folderName } = takeDownloadNote(reported);
+      // 여러 건 한 번에 추출: 처음에 고른 폴더 안에 저장 창 없이 넣는다
+      if (exportBatch && exportBatch.started < exportBatch.total) {
+        const batch = exportBatch;
+        batch.started += 1;
+        let dir = batch.dir;
+        if (folderName) {
+          try { const sub = path.join(dir, folderName); fs.mkdirSync(sub, { recursive: true }); dir = sub; } catch (error) { console.error('export folder create failed', error); }
+        }
+        item.setSavePath(uniqueFilePath(dir, fileName || 'download.xlsx'));
+        item.once('done', (_event, state) => {
+          if (state === 'completed') batch.saved += 1;
+          batch.done += 1;
+          if (exportBatch === batch && batch.done >= batch.total) finishExportBatch();
+        });
+        return;
+      }
       // 묶음 폴더(날짜_사업장명_#배출구)를 미리 만들어 저장 창이 그 안에서 열리게 한다
       let targetDir = readExportBase();
       let createdDir = '';
