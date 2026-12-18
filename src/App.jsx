@@ -2921,7 +2921,18 @@ const withPresetHistoryPrev = (history) => {
     const key = `${row.kind}|${row.id}`;
     const prev = lastByKey.get(key);
     lastByKey.set(key, row);
-    return { ...row, prevDetail: prev ? `${prev.detail}${prev.calDate && prev.calDate !== row.calDate ? ` (교정일 ${prev.calDate})` : ''}` : '' };
+    // 화면에는 달라진 부분만 보여 준다 (피토관은 유속별 계수까지 한 줄이라 전부 적으면 너무 길다)
+    const parts = (text) => String(text || '').split(' / ');
+    const now = parts(row.detail); const before = prev ? parts(prev.detail) : [];
+    const changed = prev ? now.filter((part) => !before.includes(part)) : now;
+    const prevChanged = prev ? before.filter((part) => !now.includes(part)) : [];
+    if (prev && prev.calDate !== row.calDate) { changed.push(`교정일 ${row.calDate || '-'}`); prevChanged.push(`교정일 ${prev.calDate || '-'}`); }
+    if (prev && prev.name !== row.name) { changed.push(`이름 ${row.name}`); prevChanged.push(`이름 ${prev.name}`); }
+    return {
+      ...row,
+      prevDetail: prev ? `${prev.detail}${prev.calDate && prev.calDate !== row.calDate ? ` (교정일 ${prev.calDate})` : ''}` : '',
+      changedText: changed.join(' / '), prevChangedText: prevChanged.join(' / '),
+    };
   });
 };
 const readPresetHistory = () => {
@@ -11182,12 +11193,24 @@ export default function App() {
       return;
     }
 
-    for (const report of targetReports) {
-      // 선택된 리포트 내용을 기반으로 템플릿 파일을 순차 추출합니다.
-      // 파일명은 각 리포트의 기록부명+측정일자로 생성됩니다.
-      // eslint-disable-next-line no-await-in-loop
-      if (resolveReportSheetId(report) === 'samplinglog') await exportSamplingLogExcel(report);
-      else await exportToTemplateExcel(report);
+    // 설치형 프로그램: 여러 건이면 저장할 폴더를 한 번만 묻고, 파일마다 저장 창을 띄우지 않는다
+    const desktop = typeof window !== 'undefined' ? window.stackpilotDesktop : null;
+    const batch = Boolean(targetReports.length > 1 && desktop?.beginExportBatch);
+    if (batch) {
+      let dir = '';
+      try { dir = await desktop.beginExportBatch(targetReports.length); } catch (error) { console.error(error); }
+      if (!dir) return; // 폴더 고르기를 취소함
+    }
+    try {
+      for (const report of targetReports) {
+        // 선택된 리포트 내용을 기반으로 템플릿 파일을 순차 추출합니다.
+        // 파일명은 각 리포트의 기록부명+측정일자로 생성됩니다.
+        // eslint-disable-next-line no-await-in-loop
+        if (resolveReportSheetId(report) === 'samplinglog') await exportSamplingLogExcel(report);
+        else await exportToTemplateExcel(report);
+      }
+    } finally {
+      if (batch) { try { desktop.endExportBatch(); } catch (error) { console.error(error); } }
     }
   };
 
@@ -11847,20 +11870,22 @@ export default function App() {
                           <button type="button" onClick={exportPresetsExcel} className="mt-2 w-full px-3 py-2 rounded border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 font-bold text-sm">프리셋 엑셀 추출</button>
                           <details className="mt-2">
                             <summary className="cursor-pointer text-[11px] font-bold text-slate-700">프리셋 변경 연혁 {presetHistory.length}건</summary>
-                            <p className="text-[11px] text-slate-500 mt-1">샘플러·가스 샘플러·피토관(길이 포함)의 값이나 노즐 직경을 바꾸면 한 줄씩 남습니다 (바꾸기 전 값도 함께). 엑셀 추출 파일의 "교정 이력" 시트에도 들어갑니다.</p>
+                            <p className="text-[11px] text-slate-500 mt-1">샘플러·가스 샘플러·피토관(길이 포함)의 값이나 노즐 직경을 바꾸면 한 줄씩 남습니다. 달라진 부분만 보이고, 마우스를 올리면 전체 값이 보입니다. 엑셀 추출 파일의 "교정 이력" 시트에도 들어갑니다.</p>
                             {presetHistory.length > 0 && (
                               <div className="mt-2 max-h-56 overflow-auto border border-slate-200 rounded bg-white">
                                 <table className="w-full text-[11px] text-center">
-                                  <thead className="bg-slate-100 text-slate-700 sticky top-0"><tr><th className="p-1">저장일</th><th className="p-1">구분</th><th className="p-1">장비</th><th className="p-1">교정일</th><th className="p-1">바꾼 값</th><th className="p-1">바꾸기 전</th></tr></thead>
+                                  <thead className="bg-slate-100 text-slate-700 sticky top-0"><tr><th className="p-1">저장일</th><th className="p-1">구분</th><th className="p-1">장비</th><th className="p-1">교정일</th><th className="p-1 text-left">바뀐 내용</th></tr></thead>
                                   <tbody>
                                     {withPresetHistoryPrev(presetHistory).reverse().map((row, i) => (
                                       <tr key={i} className="border-t border-slate-100">
                                         <td className="p-1 whitespace-nowrap">{String(row.at || '').slice(0, 10)}</td>
                                         <td className="p-1 whitespace-nowrap">{PRESET_HISTORY_KINDS[row.kind]?.label || row.kind}</td>
-                                        <td className="p-1">{row.name}</td>
+                                        <td className="p-1 whitespace-nowrap">{row.name}</td>
                                         <td className="p-1 whitespace-nowrap">{row.calDate || '-'}</td>
-                                        <td className="p-1 text-left">{row.detail}{row.note ? ` (${row.note})` : ''}</td>
-                                        <td className="p-1 text-left text-slate-500">{row.prevDetail || '-'}</td>
+                                        <td className="p-1 text-left" title={row.prevDetail ? `바꾼 뒤: ${row.detail}\n바꾸기 전: ${row.prevDetail}` : row.detail}>
+                                          <div className="font-bold text-slate-800">{row.changedText || row.detail}{row.note ? ` (${row.note})` : ''}</div>
+                                          {row.prevChangedText && <div className="text-slate-500">이전: {row.prevChangedText}</div>}
+                                        </td>
                                       </tr>
                                     ))}
                                   </tbody>
