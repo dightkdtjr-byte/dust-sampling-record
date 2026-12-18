@@ -103,7 +103,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
             cmp(tag, '측정위치', f'{i+1}번 삽입 길이', pv[f'D{dr+3+i}'].value, w, 2)
         # 원형은 반대편 측정공에서의 삽입 길이, 사각은 측정공이 모서리에서 떨어진 거리
         for i, w in enumerate(pts['far']):
-            cmp(tag, '측정위치', f"{i+1}번 {'측정공 위치' if pts['rect'] else '반대편'}", pv[f'E{dr+3+i}'].value, w, 2)
+            cmp(tag, '측정위치', f"{i+1}번 {'측정공 위치' if pts['rect'] else '반대편'}", (lambda v: float(v.split(':')[1]) if isinstance(v, str) and ':' in v else v)(pv[f'E{dr+3+i}'].value), w, 2)
     # ── 수분량
     mv = wv['수분량']; M = F['moisture']
     if M['method'] == 'auto': cmp(tag, '수분량', '자동측정 평균', mv['B15'].value, M['pre'])
