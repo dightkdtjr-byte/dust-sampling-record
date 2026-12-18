@@ -6478,7 +6478,7 @@ export default function App() {
       if (name === 'totalStackDepth' || name === 'flangeLength') {
         const total = parseFloat(newData.totalStackDepth);
         const flange = parseFloat(newData.flangeLength) || 0; 
-        if (!isNaN(total)) newData.stackDiameter = String(Math.max(0, total - flange));
+        if (!isNaN(total)) newData.stackDiameter = String(Number(Math.max(0, total - flange).toFixed(6))); // 2.14 - 0.24 = 1.9000000000000001 같은 컴퓨터 계산 꼬리를 떼어 낸다
       }
       return newData;
     });
