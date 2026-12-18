@@ -8898,7 +8898,7 @@ export default function App() {
         L(`B${r}`, '중심 거리 (cm)', 'A12');
         L(`C${r}`, { formula: `IF(${S}>=3,"벽에서 거리 (cm)","Sampling Location (cm)")` }, 'A12');
         L(`D${r}`, { formula: `IF(${S}>=3,"넣는 깊이 (cm)","최종 샘플링 위치")` }, 'A12');
-        L(`E${r}`, { formula: `IF(${S}>=3,"측정공 위치 (모서리에서)","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
+        L(`E${r}`, { formula: `IF(${S}>=3,"측정공 위치","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
         const rowsCount = Math.max(5, sp && sp.rect ? Math.min(12, Math.max(sp.perRadius, sp.lines || 0)) : 0);
         const pointFirstRow = r;
         // 실제 측정점보다 남는 빈 줄은 숨긴다 (테두리만 있는 빈 줄이 표 아래에 늘어서지 않게. 수식은 그대로라 숨기기를 풀면 다시 쓸 수 있다)
