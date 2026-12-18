@@ -265,7 +265,7 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
     if (caption) text(133, 236, caption, { size: 9 });
     else {
       text(133, 230, `측정공 ${reducedNow ? keepM : mm}개 · 측정공마다 ${reducedNow ? keepN : nn}점`, { size: 9 });
-      text(133, 244, reducedNow ? '(● 잴 점, ○ 줄여서 안 재는 점)' : '(각 칸의 중심에서 측정)', { size: 9 });
+      text(133, 244, reducedNow ? '(● 측정점, ○ 생략점)' : '(각 칸의 중심에서 측정)', { size: 9 });
     }
   } else {
     // 원형: 'center'(중심 1점) · 'vertical'(측정공 1개, 한 지름) · 'horizontal'(측정공 2개, 두 지름)
