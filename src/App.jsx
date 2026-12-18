@@ -12976,7 +12976,7 @@ export default function App() {
                     <figcaption className="mt-1 text-[11px] text-slate-700 text-center leading-snug">
                       {samplingPointsData.rect ? (
                         <>그림. 옆면 측정공 {samplingPointsData.lines}개 · 측정공마다 {samplingPointsData.perRadius}점<br />
-                          <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 잴 점 <span className="text-slate-400">○</span> 줄여서 안 재는 점</span></>
+                          <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 측정점 <span className="text-slate-400">○</span> 생략점</span></>
                       ) : (
                         <>그림. 측정공 1개당 측정점 위치 (반경당 {samplingPointsData.perRadius}점)<br />
                           <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 정방향 측정점 1~{samplingPointsData.perRadius} <span className="text-[#d70015]">○</span> 역방향(반대편) 1′~{samplingPointsData.perRadius}′</span></>
