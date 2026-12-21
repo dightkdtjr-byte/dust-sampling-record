@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
-import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
+import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, insertSheetRows, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
 import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures, CALC_SHEET_EQUATIONS_1E } from './xlsxEquations.js';
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
 import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames, moveSheetComments } from './xlsxRecordHeader.js';
@@ -228,14 +228,20 @@ const TRAVERSE_COEFFS = [[0.707], [0.5, 0.866], [0.408, 0.707, 0.913], [0.354, 0
 const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption = '', reduce = 1 }) => {
   const ink = '#1d1d1f'; const blue = '#0a84ff'; const grey = '#8e8e93';
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="266" height="266" viewBox="0 0 266 266" font-family="'Malgun Gothic','맑은 고딕',sans-serif">`, '<rect width="266" height="266" fill="#ffffff"/>'];
-  const text = (x, y, t, { size = 10, anchor = 'middle', color = ink, bold = false } = {}) => parts.push(`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}"${bold ? ' font-weight="700"' : ''}>${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
+  // 글꼴에 따라 글자 폭이 달라도(윈도우의 맑은 고딕은 더 넓다) 그림 밖으로 나가지 않게, 어림한 폭이 넘치면 그 폭에 맞춰 줄인다
+  const fitLength = (t, size, anchor, x) => {
+    const est = [...String(t)].reduce((sum, ch) => sum + (/[\u1100-\uffff]/.test(ch) ? size : size * 0.58), 0) * 1.08;
+    const room = anchor === 'middle' ? 2 * Math.min(x, 266 - x) - 8 : (anchor === 'end' ? x - 4 : 266 - x - 4);
+    return est > room && room > 0 ? ` textLength="${Math.round(room)}" lengthAdjust="spacingAndGlyphs"` : '';
+  };
+  const text = (x, y, t, { size = 10, anchor = 'middle', color = ink, bold = false } = {}) => parts.push(`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}"${bold ? ' font-weight="700"' : ''}${fitLength(t, size, anchor, x)}>${String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
   if (kind === 'rect') {
     const nn = Math.max(1, Math.min(12, Math.round(n) || 1)); const mm = Math.max(1, Math.min(12, Math.round(lines) || 1));
     // 굴뚝 단면의 가로(깊이, 측정공에서 안쪽으로)·세로(측정공이 늘어선 변) 비율을 살리되 너무 길쭉하지 않게
     const ratio = Math.max(0.5, Math.min(2, (Number(depth) > 0 && Number(side) > 0) ? Number(depth) / Number(side) : 1));
     const maxW = 170; const maxH = 150;
     const w = ratio >= maxW / maxH ? maxW : maxH * ratio; const h = ratio >= maxW / maxH ? maxW / ratio : maxH;
-    const x0 = 70 + (maxW - w) / 2; const y0 = 46 + (maxH - h) / 2;
+    const x0 = 133 + 7 - w / 2; const y0 = 40 + (maxH - h) / 2;
     const keepN = Math.ceil(nn / (reduce === 4 ? 4 : reduce === 2 ? 2 : 1)); const keepM = mm;
     const reducedNow = keepN * keepM < nn * mm;
     text(133, 22, `사각 굴뚝: ${nn} × ${mm} = ${nn * mm}점${reducedNow ? ` → ${keepN * keepM}점 측정` : ''}`, { size: 12, bold: true });
@@ -255,9 +261,12 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
     }
     text(x0 - 18, y0 - 6, '측정공', { size: 9, anchor: 'end' });
     for (let i = 0; i < nn && nn <= 8; i++) text(x0 + (w * (i + 0.5)) / nn, y0 + h + 13, String(i + 1), { size: 9, color: i < keepN ? blue : grey });
-    text(133, 238, caption || (reducedNow
-      ? `측정공 ${keepM}개 · 측정공마다 ${keepN}점 (● 잴 점, ○ 줄여서 안 재는 점)`
-      : `측정공 ${mm}개 · 측정공마다 ${nn}점 (각 칸의 중심에서 측정)`), { size: 9 });
+    // 설명은 두 줄로 나눠 그림 폭 안에 들어오게 한다
+    if (caption) text(133, 236, caption, { size: 9 });
+    else {
+      text(133, 230, `측정공 ${reducedNow ? keepM : mm}개 · 측정공마다 ${reducedNow ? keepN : nn}점`, { size: 9 });
+      text(133, 244, reducedNow ? '(● 측정점, ○ 생략점)' : '(각 칸의 중심에서 측정)', { size: 9 });
+    }
   } else {
     // 원형: 'center'(중심 1점) · 'vertical'(측정공 1개, 한 지름) · 'horizontal'(측정공 2개, 두 지름)
     const red = '#d70015';
@@ -1191,6 +1200,24 @@ const DEFAULT_MEASURE_ROW_COUNT = 12;
 const DEFAULT_SLOT_MINUTES = DEFAULT_MEASURE_TOTAL_MINUTES / DEFAULT_MEASURE_ROW_COUNT;
 const PITOT_BASE_CP = 0.84; // 피토계수 자동 선정 시 유속 가계산에 쓰는 기준계수
 const TABLE_PLAN_MAX_POINTS = 5; // 반경당 측정점 최대 개수
+const RECT_PLAN_MAX_POINTS = 20; // 사각 굴뚝의 측정점 최대 개수 (ES 01114 표 2)
+// 측정점 표에 둘 지점 수: 원형은 반경당 측정점 수(1~5), 사각은 실제로 잴 점 수(측정공 수 × 측정공마다 잴 점, 최대 20)
+const plannedPointCount = (sp) => {
+  if (!sp) return 0;
+  if (sp.rect) return Math.min(RECT_PLAN_MAX_POINTS, Math.max(1, Math.round(Number(sp.reduced) || Number(sp.total) || 1)));
+  return Math.min(TABLE_PLAN_MAX_POINTS, Math.max(1, sp.perRadius));
+};
+// 값이 적힌 마지막 지점까지의 개수 (표를 다시 만들어도 적어 둔 지점은 지우지 않는다)
+const filledPointCount = (points) => {
+  let last = 0;
+  (points || []).forEach((point, i) => { if (['tp', 'sp', 'dp', 'ts'].some((k) => String(point?.[k] ?? '').trim() !== '')) last = i + 1; });
+  return Math.min(RECT_PLAN_MAX_POINTS, last);
+};
+// 사각 굴뚝의 k번째 지점이 몇 번 측정공의 몇 번째 점인지 (측정공 1번의 점들부터 차례로)
+const rectPointLabel = (sp, index) => {
+  if (!sp || !sp.rect || !(sp.keepDepth > 0) || index >= sp.keepDepth * sp.keepPorts) return '';
+  return `측정공 ${Math.floor(index / sp.keepDepth) + 1} · ${(index % sp.keepDepth) + 1}번`;
+};
 // 지점 수별 권장 지점당 행 수: 지점이 적으면 촘촘히(1점 6행), 많으면 지점당 3행
 const RECOMMENDED_ROWS_PER_POINT = { 1: 6, 2: 4, 3: 4, 4: 3, 5: 3 };
 // 기록표의 줄 시각: 측정점을 옮긴 직후에는 촘촘히, 그 지점에서 흐름이 잡힌 뒤로는 띄엄띄엄. 지점마다 같은 시간을 쓴다.
@@ -2885,9 +2912,37 @@ const PRESET_HISTORY_KINDS = {
   gas: { label: '가스 샘플러', name: (item) => `가스 샘플러 ${item.id}${item.sn ? ` (${item.sn})` : ''}`, detail: (item) => `Yd ${item.yd || '-'}`, filled: (item) => !!item.yd },
   pitot: {
     label: '피토관', name: (item) => item.sn || `피토관 ${item.id}`,
-    detail: (item) => `Cp ${item.factor || '-'}${(item.cpByVelocity || []).length ? ` / 유속별 ${(item.cpByVelocity || []).map((row) => `${row.v}:${row.cp}`).join(', ')}` : ''}`,
+    detail: (item) => `길이 ${item.length || '-'} cm / 용도 ${item.usage || '-'} / Cp ${item.factor || '-'}${(item.cpByVelocity || []).length ? ` / 유속별 ${(item.cpByVelocity || []).map((row) => `${row.v}:${row.cp}`).join(', ')}` : ''}`,
+    // 길이·용도를 적기 전에 쌓인 줄과 견줄 때 쓰는 예전 꼴 (꼴만 달라졌다고 새 줄이 생기지 않게)
+    legacyDetail: (item) => `Cp ${item.factor || '-'}${(item.cpByVelocity || []).length ? ` / 유속별 ${(item.cpByVelocity || []).map((row) => `${row.v}:${row.cp}`).join(', ')}` : ''}`,
     filled: (item) => !!(item.sn && item.factor),
   },
+  // 노즐: 세트(먼지·금속·유량 / 수은 / PAHs)마다 번호별 직경
+  nozzle: { label: '노즐', name: (item) => item.name, detail: (item) => `직경 ${item.d || '-'} mm`, filled: (item) => !!(String(item.num ?? '').trim() && String(item.d ?? '').trim()) },
+};
+// 노즐 세트들을 연혁에 넣을 꼴로: 세트와 번호로 한 줄씩
+const nozzleHistoryItems = (dustSet, groupSets) => [['dust', dustSet], ['mercury', groupSets?.mercury], ['pahs', groupSets?.pahs]]
+  .flatMap(([group, list]) => (Array.isArray(list) ? list : []).map((item) => ({ id: `${group}-${item.num}`, num: item.num, d: item.d, name: `${NOZZLE_GROUP_LABELS[group]} 노즐 ${item.num}번` })));
+// 연혁의 줄마다 같은 장비의 바로 앞 줄 값을 붙인다 (바꾸기 전 값을 보여 주려고)
+const withPresetHistoryPrev = (history) => {
+  const lastByKey = new Map();
+  return (history || []).map((row) => {
+    const key = `${row.kind}|${row.id}`;
+    const prev = lastByKey.get(key);
+    lastByKey.set(key, row);
+    // 화면에는 달라진 부분만 보여 준다 (피토관은 유속별 계수까지 한 줄이라 전부 적으면 너무 길다)
+    const parts = (text) => String(text || '').split(' / ');
+    const now = parts(row.detail); const before = prev ? parts(prev.detail) : [];
+    const changed = prev ? now.filter((part) => !before.includes(part)) : now;
+    const prevChanged = prev ? before.filter((part) => !now.includes(part)) : [];
+    if (prev && prev.calDate !== row.calDate) { changed.push(`교정일 ${row.calDate || '-'}`); prevChanged.push(`교정일 ${prev.calDate || '-'}`); }
+    if (prev && prev.name !== row.name) { changed.push(`이름 ${row.name}`); prevChanged.push(`이름 ${prev.name}`); }
+    return {
+      ...row,
+      prevDetail: prev ? `${prev.detail}${prev.calDate && prev.calDate !== row.calDate ? ` (교정일 ${prev.calDate})` : ''}` : '',
+      changedText: changed.join(' / '), prevChangedText: prevChanged.join(' / '),
+    };
+  });
 };
 const readPresetHistory = () => {
   try {
@@ -2909,7 +2964,7 @@ const appendPresetHistory = (kind, _prevList, nextList, user = '', note = '') =>
     if (!def.filled(item)) return;
     const last = history.filter((row) => row.kind === kind && String(row.id) === String(item.id)).pop();
     const row = presetHistoryRow(kind, item, now, last ? '' : note);
-    if (last && last.name === row.name && last.calDate === row.calDate && last.detail === row.detail) return;
+    if (last && last.name === row.name && last.calDate === row.calDate && (last.detail === row.detail || (def.legacyDetail && last.detail === def.legacyDetail(item)))) return;
     added.push({ ...row, user });
   });
   if (added.length === 0) return history;
@@ -4881,6 +4936,20 @@ export default function App() {
       .sort((a, b) => a.num - b.num);
   };
 
+  useEffect(() => {
+    if (!isStorageHydrated || !isUserUnlocked || !activeUser) return undefined;
+    const timer = setTimeout(() => {
+      if (isPresetHydratingRef.current) return;
+      // 샘플러·피토관도 고치면 저절로 저장되므로 같이 남긴다 (저장 단추를 누르지 않아도 연혁에서 빠지지 않게)
+      appendPresetHistory('sampler', null, sanitizeSamplers(samplers) || [], activeUser, '처음 등록값');
+      appendPresetHistory('gas', null, sanitizeGasSamplers(gasSamplers) || [], activeUser, '처음 등록값');
+      appendPresetHistory('pitot', null, sanitizePitotPresets(pitotPresets) || [], activeUser, '처음 등록값');
+      const next = appendPresetHistory('nozzle', null, nozzleHistoryItems(nozzleSet, groupNozzleSets), activeUser, '처음 등록값');
+      setPresetHistory((prev) => (prev.length === next.length ? prev : next));
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [nozzleSet, groupNozzleSets, samplers, gasSamplers, pitotPresets, isStorageHydrated, isUserUnlocked, activeUser]);
+
   const saveNozzlePresets = () => {
     const sanitized = sanitizeNozzleSet(activeNozzleSet) || [];
     try {
@@ -5888,7 +5957,7 @@ export default function App() {
       const sheets = buildPresetSheets({
         nozzles: { '먼지·금속': nozzleSet || [], 수은: groupNozzleSets?.mercury || [], PAHs: groupNozzleSets?.pahs || [] },
         samplers, gasSamplers, pitotPresets,
-        history: presetHistory.map((row) => ({ ...row, kindLabel: PRESET_HISTORY_KINDS[row.kind]?.label || row.kind })),
+        history: withPresetHistoryPrev(presetHistory).map((row) => ({ ...row, kindLabel: PRESET_HISTORY_KINDS[row.kind]?.label || row.kind })),
       });
       const buffer = await buildWorkbook(sheets);
       const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -6409,7 +6478,7 @@ export default function App() {
       if (name === 'totalStackDepth' || name === 'flangeLength') {
         const total = parseFloat(newData.totalStackDepth);
         const flange = parseFloat(newData.flangeLength) || 0; 
-        if (!isNaN(total)) newData.stackDiameter = String(Math.max(0, total - flange));
+        if (!isNaN(total)) newData.stackDiameter = String(Number(Math.max(0, total - flange).toFixed(6))); // 2.14 - 0.24 = 1.9000000000000001 같은 컴퓨터 계산 꼬리를 떼어 낸다
       }
       return newData;
     });
@@ -6559,7 +6628,7 @@ export default function App() {
   const getTableGenerationPlan = () => {
     const spData = getSamplingPoints();
     if (!spData) return null;
-    const pointCount = Math.min(TABLE_PLAN_MAX_POINTS, Math.max(1, spData.perRadius));
+    const pointCount = Math.max(plannedPointCount(spData), filledPointCount(formData.points));
     const requestedRaw = parseFloat(tableTotalMinutes);
     const planTotal = parseFloat(formData.planSamplingTime);
     const requestedTotal = Number.isFinite(requestedRaw) && requestedRaw > 0
@@ -8775,23 +8844,23 @@ export default function App() {
         L(`A${r}`, '사각 굴뚝(최대 20점): 단면적에 따라 한 변의 길이 l 이하(1 ㎡ 이하 0.5 m, 1~4 ㎡ 0.667 m, 4 ㎡ 초과 1 m)의 4개 이상 등면적 사각형으로 나누고 각 중심에서 측정한다. 단면적 0.25 ㎡ 이하는 형태와 관계없이 단면 중심 1점.', 'A5');
         blankRow(r, 'A5', ['A']); blankRow(r + 1, 'A5'); blankRow(r + 2, 'A5'); leakMerges.push(`A${r}:F${r + 2}`);
         const methodLast = r + 2; r += 4;
-        // 형태 선택 표: 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각)
+        // 형태 선택 표: 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각 수직 / 4 사각 수평)
         L(`A${r}`, '번호', 'A12'); L(`B${r}`, '굴뚝 형태', 'A12'); L(`C${r}`, '선택번호', 'A12');
         // (청) 플랜지는 프로그램에 없는 값이라 쓰지 않는다. 최종 샘플링 위치 = Sampling Location + Lnw
         L(`D${r}`, '전체길이 (m)', 'A12'); L(`E${r}`, '외벽+플랜지 (설치 포함) (cm)', 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`);
         const selRow = r + 1; const S = `$C$${selRow}`;
         const totalDepth = toNumber(sourceData.totalStackDepth); const flangeM = toNumber(sourceData.flangeLength);
         const lengthValues = { D: totalDepth, E: flangeM === null ? 0 : flangeM * 100, F: null };
-        [0, 1, 2].forEach((k) => ['D', 'E', 'F'].forEach((c) => L(`${c}${selRow + k}`, k === 0 ? lengthValues[c] : null, 'B14')));
-        leakMerges.push(`D${selRow}:D${selRow + 2}`, `E${selRow}:F${selRow + 2}`);
-        [['원형 (수직)'], ['원형 (수평)'], ['사각']].forEach(([name], i) => { L(`A${selRow + i}`, i + 1, 'B14'); L(`B${selRow + i}`, name, 'B14'); L(`C${selRow + i}`, i === 0 ? (rect ? 3 : (sourceData.stackOrientation === 'horizontal' ? 2 : 1)) : null, 'B14'); });
-        leakMerges.push(`C${selRow}:C${selRow + 2}`); r = selRow + 4;
+        [0, 1, 2, 3].forEach((k) => ['D', 'E', 'F'].forEach((c) => L(`${c}${selRow + k}`, k === 0 ? lengthValues[c] : null, 'B14')));
+        leakMerges.push(`D${selRow}:D${selRow + 3}`, `E${selRow}:F${selRow + 3}`);
+        [['원형 (수직)'], ['원형 (수평)'], ['사각 (수직)'], ['사각 (수평)']].forEach(([name], i) => { L(`A${selRow + i}`, i + 1, 'B14'); L(`B${selRow + i}`, name, 'B14'); L(`C${selRow + i}`, i === 0 ? (rect ? (sourceData.rectReduce === 'quarter' ? 3 : (sourceData.rectReduce === 'half' || sourceData.stackOrientation === 'horizontal') ? 4 : 3) : (sourceData.stackOrientation === 'horizontal' ? 2 : 1)) : null, 'B14'); });
+        leakMerges.push(`C${selRow}:C${selRow + 3}`); r = selRow + 5;
         // 굴뚝 제원
         // 전체길이·Lnw는 위 표로 옮겼다. 앞의 두 칸은 고른 굴뚝 형태를 글자로 보여 준다
         L(`A${r}`, '굴뚝 형태', 'A12'); L(`B${r}`, null, 'A12'); leakMerges.push(`A${r}:B${r}`);
         ['D (m)', 'W (m, 사각)', '단면적 (㎡)', '측정점수'].forEach((text, i) => L(`${cols[i + 2]}${r}`, text, 'A12')); r += 1;
         const dimRow = r; const Dc = `$C$${dimRow}`; const Wc = `$D$${dimRow}`; const Ac = `$E$${dimRow}`; const Lnw = `$E$${selRow}`;
-        L(`A${dimRow}`, { formula: `IF(${S}=3,"사각",IF(${S}=2,"원형 (수평)","원형 (수직)"))` }, 'B14'); L(`B${dimRow}`, null, 'B14'); leakMerges.push(`A${dimRow}:B${dimRow}`);
+        L(`A${dimRow}`, { formula: `IF(${S}=4,"사각 (수평)",IF(${S}>=3,"사각 (수직)",IF(${S}=2,"원형 (수평)","원형 (수직)")))` }, 'B14'); L(`B${dimRow}`, null, 'B14'); leakMerges.push(`A${dimRow}:B${dimRow}`);
         {
           const appDiameter = toNumber(sourceData.stackDiameter);
           const fromLengths = totalDepth !== null ? totalDepth - (flangeM === null ? 0 : flangeM) : null;
@@ -8799,7 +8868,7 @@ export default function App() {
           L(`C${dimRow}`, sameAsLengths ? { formula: `$D$${selRow}-$E$${selRow}/100` } : appDiameter, 'B14');
         }
         L(`D${dimRow}`, toNumber(sourceData.stackSide), 'B14');
-        L(`E${dimRow}`, { formula: `IF(${S}=3,${Dc}*N(${Wc}),PI()/4*${Dc}^2)` }, 'B14');
+        L(`E${dimRow}`, { formula: `IF(${S}>=3,${Dc}*N(${Wc}),PI()/4*${Dc}^2)` }, 'B14');
         // 구분 수: 원형은 반경 구분 수, 사각은 깊이 방향(n)·다른 변 방향(m) 구분 수
         const lim = `IF(${Ac}<=1,0.5,IF(${Ac}<=4,0.667,1))`;
         const nCirc = `IF(${Ac}<=0.25,1,IF(${Dc}>4.5,5,IF(${Dc}>4,4,IF(${Dc}>2,3,IF(${Dc}>1,2,1)))))`;
@@ -8810,22 +8879,26 @@ export default function App() {
         const overRect = `(${nRect})*(${mRect})>20`;
         const nRectCap = `IF(${overRect},MAX(2,MIN(${nRect},10,INT(SQRT(20*${Dc}/N(${Wc}))+0.000001))),${nRect})`;
         const mRectCap = `IF(${overRect},MAX(2,MIN(${mRect},INT(20/$H$${dimRow}))),${mRect})`;
-        L(`H${dimRow}`, { formula: `IF(${S}=3,${nRectCap},${nCirc})` }, 'B14'); L(`I${dimRow}`, { formula: `IF(${S}=3,${mRectCap},1)` }, 'B14');
+        L(`H${dimRow}`, { formula: `IF(${S}>=3,${nRectCap},${nCirc})` }, 'B14'); L(`I${dimRow}`, { formula: `IF(${S}>=3,${mRectCap},1)` }, 'B14');
         // 사각 굴뚝 측정점 축소 배수(1: 모든 측정점, 2: 수평 덕트 1/2, 4: 수직 1/4): 인쇄 범위 밖 보조 칸에 적어 엑셀에서 고칠 수 있게 한다
         const reduce = sourceData.rectReduce === 'quarter' ? 4 : sourceData.rectReduce === 'half' ? 2 : 1;
         // 인쇄 범위 밖 보조 칸에도 이름과 표 서식을 준다 (이름 없는 숫자만 떠 있지 않게)
-        L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, reduce, 'B14');
+        L(`H${dimRow - 1}`, '구분 수 n', 'A12'); L(`I${dimRow - 1}`, '구분 수 m', 'A12'); L(`J${dimRow - 1}`, '축소 배수', 'A12'); L(`J${dimRow}`, { formula: `IF(N($K$${dimRow})=1,IF(${S}=4,2,4),1)` }, 'B14');
+        L(`K${dimRow - 1}`, '줄이기 (1 줄임, 0 모든 점)', 'A12'); L(`K${dimRow}`, reduce > 1 ? 1 : 0, 'B14');
         // 줄인 측정점 수: 측정공 m개는 모두 쓰고, 측정공마다 1/2은 올림(n÷2)점, 1/4은 올림(n÷4)점
         const rectCount = `IF(N($J$${dimRow})=4,-INT(-${nCell}/4)*${mCell},IF(N($J$${dimRow})=2,-INT(-${nCell}/2)*${mCell},${nCell}*${mCell}))`;
         // 단면적이 20 m²를 넘으면 측정점은 최대 20점 (ES 01114 2.4. ES 01301.1f 5.2.1은 측정점을 ES 01114 2.0에 따라 정한다)
-        L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
+        L(`F${dimRow}`, { formula: `IF(${Ac}<=0.25,1,IF(${S}>=3,IF(${Ac}>20,MIN(20,${rectCount}),${rectCount}),IF(${S}=2,${nCell}*4,${nCell})))` }, 'B14');
         r += 2;
         // 측정점 표: 번호 · 중심 거리 · Sampling Location · Lnw 포함 · 최종 샘플링 위치 · 반대편
         // 사각 굴뚝의 측정공은 옆면 한쪽에 줄지어 뚫는다 (시험법은 어느 면인지 정하지 않고 각 칸의 중심에서 재라고만 한다).
         // D열은 측정공에서 넣는 깊이, E열은 그 측정공이 모서리에서 얼마나 떨어져 있는지다 (원형일 때 E열은 반대편)
-        ['번호', '중심 거리 (cm)', 'Sampling Location (cm)'].forEach((text, i) => L(`${cols[i]}${r}`, text, 'A12'));
-        L(`D${r}`, '최종 샘플링 위치', 'A12');
-        L(`E${r}`, { formula: `IF(${S}=3,"측정공 위치 (모서리에서)","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
+        // 머리말은 굴뚝 형태에 맞춰 바뀐다: 사각은 중심 거리·반대편이 없으므로 측정 여부·벽에서 거리·넣는 깊이·측정공 위치로 적는다
+        L(`A${r}`, { formula: `IF(${S}>=3,"측정점 (측정공마다)","번호")` }, 'A12');
+        L(`B${r}`, '중심 거리 (cm)', 'A12');
+        L(`C${r}`, { formula: `IF(${S}>=3,"벽에서 거리 (cm)","Sampling Location (cm)")` }, 'A12');
+        L(`D${r}`, { formula: `IF(${S}>=3,"넣는 깊이 (cm)","최종 샘플링 위치")` }, 'A12');
+        L(`E${r}`, { formula: `IF(${S}>=3,"측정공 위치","반대편")` }, 'A12'); L(`F${r}`, null, 'A12'); leakMerges.push(`E${r}:F${r}`); r += 1;
         const rowsCount = Math.max(5, sp && sp.rect ? Math.min(12, Math.max(sp.perRadius, sp.lines || 0)) : 0);
         const pointFirstRow = r;
         // 실제 측정점보다 남는 빈 줄은 숨긴다 (테두리만 있는 빈 줄이 표 아래에 늘어서지 않게. 수식은 그대로라 숨기기를 풀면 다시 쓸 수 있다)
@@ -8836,20 +8909,20 @@ export default function App() {
           const table = [[0.707], [0.866, 0.5], [0.913, 0.707, 0.408], [0.935, 0.791, 0.612, 0.354], [0.949, 0.837, 0.707, 0.548, 0.316]];
           const c = table.map((list) => list[i - 1] ?? 0);
           const coeff = `IF(${nCell}=1,${c[0]},IF(${nCell}=2,${c[1]},IF(${nCell}=3,${c[2]},IF(${nCell}=4,${c[3]},${c[4]}))))`;
-          const wall = `IF(${i}>${nCell},"",IF(${Ac}<=0.25,${Dc}*50,IF(${S}=3,(${i}-0.5)*${Dc}/${nCell}*100,(1-${coeff})*${Dc}*50)))`;
-          L(`A${r}`, { formula: `IF(${i}>IF(${S}=3,MAX(${nCell},${mCell}),${nCell}),"","# ${i}")` }, 'B14');
+          const wall = `IF(${i}>${nCell},"",IF(${Ac}<=0.25,${Dc}*50,IF(${S}>=3,(${i}-0.5)*${Dc}/${nCell}*100,(1-${coeff})*${Dc}*50)))`;
+          L(`A${r}`, { formula: `IF(${i}>IF(${S}>=3,MAX(${nCell},${mCell}),${nCell}),"","# ${i}")` }, 'B14');
           L(`B${r}`, { formula: `IF(C${r}="","",ABS(${Dc}*50-C${r}))` }, 'B14');
           L(`C${r}`, { formula: wall }, 'B14');
           L(`D${r}`, { formula: `IF(C${r}="","",C${r}+${Lnw})` }, 'B14');
-          L(`E${r}`, { formula: `IF(${S}=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"",(${i}-0.5)*N(${Wc})/${mCell}*100),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
+          L(`E${r}`, { formula: `IF(${S}>=3,IF(OR(${i}>${mCell},${Ac}<=0.25),"","측정공 ${i} : "&TEXT((${i}-0.5)*N(${Wc})/${mCell}*100,"0.00")),IF(OR(C${r}="",${Ac}<=0.25),"",${Dc}*100-C${r}+${Lnw}))` }, 'B14');
           L(`F${r}`, null, 'B14'); leakMerges.push(`E${r}:F${r}`);
           r += 1;
         }
         // 사각 굴뚝: 측정공 안내와 줄여서 잴 때의 범위
         r += 1;
-        L(`A${r}`, { formula: `IF(${S}=3,"측정공: 폭(W) 쪽 옆면에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm) · 측정공마다 깊이 방향 "&${nCell}&"점","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(${S}>=3,"측정공: 폭(W) 쪽 옆면에 "&${mCell}&"개, 간격 "&ROUND(${Wc}/${mCell}*100,1)&" cm (첫 측정공은 모서리에서 "&ROUND(${Wc}/${mCell}*50,1)&" cm) · 측정공마다 깊이 방향 "&${nCell}&"점","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
-        L(`A${r}`, { formula: `IF(AND(${S}=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공 "&${mCell}&"개 모두, 측정공마다 벽에서 가까운 "&-INT(-${nCell}/IF(N($J$${dimRow})=4,4,2))&"점만 측정","")` }, 'A5');
+        L(`A${r}`, { formula: `IF(AND(${S}>=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공 "&${mCell}&"개 모두, 측정공마다 벽에서 가까운 "&-INT(-${nCell}/IF(N($J$${dimRow})=4,4,2))&"점만 측정","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
         leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
         leakFooterRow = r + 1;
@@ -8987,7 +9060,12 @@ export default function App() {
       addUpdate('노즐산정', 'D15', toNumber(sourceData.traverseTmIn));
       addUpdate('노즐산정', 'F15', toNumber(sourceData.traverseTmOut));
       // 스택온도 평균: 측정점이 5개 이하이면 아래 표(G17:G21)의 평균을 엑셀이 계산한다 (6개 이상이면 표에 다 못 적으므로 값으로)
-      addUpdate('노즐산정', 'G15', sourcePoints.length <= 5 ? { formula: 'IFERROR(AVERAGE(G17:G21),"")' } : (Number.isFinite(avgTs) ? avgTs : null));
+      // 6번째 지점부터(사각 굴뚝은 20점까지)는 양식의 5줄짜리 표(17~21행)에 다 못 적는다
+      // → 추출 맨 끝에 20행 아래로 줄을 끼워 넣어 표를 늘린다 (엑셀의 '행 삽입'과 같게: 아래 줄과 모든 참조가 함께 밀린다).
+      //   17~20행 = 1~4지점, 끼운 줄 = 5지점부터, 21행(표의 마지막 줄) = 마지막 지점. 평균 수식(17:21)은 끼운 줄까지 저절로 늘어난다
+      const nozzlePointCount = Math.min(RECT_PLAN_MAX_POINTS, sourcePoints.length);
+      const nozzleExtraPointRows = Math.max(0, nozzlePointCount - 5);
+      addUpdate('노즐산정', 'G15', { formula: 'IFERROR(AVERAGE(G17:G21),"")' });
       // K factor의 온도비는 (가스미터 평균온도+273)/(굴뚝온도+273)이다. 양식은 (가스미터 출구)/(가스미터 입구)로 잘못 걸려 있어
       // K와 ΔH가 실제보다 크게 나왔다 (프로그램 화면의 계산은 원래 Tm/Ts를 쓴다)
       // 노즐별 예상 채취량: 프로그램의 노즐 예측표와 같은 식으로 계산한다.
@@ -9025,8 +9103,9 @@ export default function App() {
         for (let row = 51; row <= 58; row++) addUpdate('노즐산정', `Q${row}`, { formula: `IFERROR(CEILING(${targetVolume}/(${nozzleStdFlow(`O${row}`)}),1),"")` });
       }
       for (let i = 0; i < 5; i++) {
-        const point = sourcePoints[i] || {};
+        const point = (nozzleExtraPointRows > 0 && i === 4 ? sourcePoints[nozzlePointCount - 1] : sourcePoints[i]) || {};
         const row = 17 + i;
+        if (nozzleExtraPointRows > 0 && i === 4) addUpdate('노즐산정', 'K21', `${nozzlePointCount}지점`);
         addUpdate('노즐산정', `G${row}`, toNumber(point.ts));
         addUpdate('노즐산정', `H${row}`, toNumber(point.tp));
         addUpdate('노즐산정', `I${row}`, toNumber(point.sp));
@@ -9423,7 +9502,7 @@ export default function App() {
                 centerCells: EXPORT_CENTER_CELLS(layout)[sheetName] || [],
                 // 결과보고서의 산소 농도 칸: 값이 없으면 '-'(글자)가 왼쪽에 붙으므로, 숫자처럼 단위 '(%)' 옆에 오게 오른쪽 정렬
                 rightCells: sheetName === '먼지측정결과보고서' ? ['C10', 'G10'] : [],
-                ...(sheetName === '노즐산정' ? { numberFormats: [{ range: `J15:J${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }, { range: 'A34:A34', code: '0.000' }] } : {}),
+                ...(sheetName === '노즐산정' ? { numberFormats: [{ range: 'J15:J21', code: '0.0' }, { range: 'A34:A34', code: '0.000' }] } : {}),
               }
         );
         // 유량 양식은 수분량 시트의 무게법 표(18~29행)를 숨겨 두었다 → 흡습관법·임핀저법을 골랐으면 그 표를 보이게 한다
@@ -9566,18 +9645,32 @@ export default function App() {
             const label = `r${i} (m) : `;
             if (pos) {
               const n = `${pos}$H$${leakPositionCells.dimRow}`; const first = leakPositionCells.pointFirstRow;
-              return { formula: `"${label}"&IF(OR(${pos}$C$${leakPositionCells.selRow}=3,${pos}$E$${leakPositionCells.dimRow}<=0.25,${i}>${n}),"",TEXT(INDEX(${pos}$B$${first}:$B$${first + 4},${n}+1-${i})/100,"0.000"))` };
+              // 사각 굴뚝: 측정공 쪽 벽에서 i번째 측정점까지의 거리 x(m). 줄여서 잴 때는 재는 점까지만
+              const sel = `${pos}$C$${leakPositionCells.selRow}`; const red = `N(${pos}$J$${leakPositionCells.dimRow})`;
+              const keep = `-INT(-${n}/IF(${red}=4,4,IF(${red}=2,2,1)))`;
+              const rectText = `"x${i} (m) : "&IF(${i}>${keep},"",TEXT(INDEX(${pos}$C$${first}:$C$${first + 4},${i})/100,"0.000"))`;
+              const circText = `"${label}"&IF(OR(${pos}$E$${leakPositionCells.dimRow}<=0.25,${i}>${n}),"",TEXT(INDEX(${pos}$B$${first}:$B$${first + 4},${n}+1-${i})/100,"0.000"))`;
+              return { formula: `IF(${sel}>=3,${rectText},${circText})` };
+            }
+            if (sp && sp.rect) {
+              const nn = Math.max(1, sp.perRadius || 1); const keepN = Math.ceil(nn / (sp.reduceFactor === 4 ? 4 : sp.reduceFactor === 2 ? 2 : 1));
+              const depthM = parseFloat(sourceData.stackDiameter);
+              return `x${i} (m) : ${i <= keepN && depthM > 0 ? (((i - 0.5) * depthM) / nn).toFixed(3) : ''}`;
             }
             const coeff = sp && !sp.rect && !sp.isCenterOnly ? sp.coeffs[i - 1] : undefined;
             return coeff === undefined ? label : `${label}${((parseFloat(sourceData.stackDiameter) / 2) * coeff).toFixed(3)}`;
           };
+          const rectNoteText = 'x : 측정공 벽에서 거리';
+          const rectNote = pos
+            ? { formula: `IF(${pos}$C$${leakPositionCells.selRow}>=3,"${rectNoteText}"&IF(${pos}$H$${leakPositionCells.dimRow}>5," (6번부터는 측정위치 표)",""),"")` }
+            : (sp && sp.rect ? rectNoteText : '');
           const flange = pos ? { formula: `IFERROR(${pos}$E$${leakPositionCells.selRow}/100,"")` } : toNumber(sourceData.flangeLength);
           const updates = [
             { ref: 'A11', value: ' 오리피스상관계수\n (Kf) :' }, { ref: 'A12', value: ' 산소량 (%) :' },
             { ref: 'A14', value: ' 내경 (m) :', styleFrom: 'A13' }, { ref: 'B14', value: '', styleFrom: 'B13' }, { ref: 'D14', value: '', styleFrom: 'D13' },
             { ref: 'E11', value: radius(1) }, { ref: 'G11', value: radius(4), styleFrom: 'E11' },
             { ref: 'E12', value: radius(2) }, { ref: 'G12', value: radius(5), styleFrom: 'E11' },
-            { ref: 'E13', value: radius(3), styleFrom: 'E12' }, { ref: 'F13', value: '', styleFrom: 'F12' }, { ref: 'G13', value: '', styleFrom: 'E11' },
+            { ref: 'E13', value: radius(3), styleFrom: 'E12' }, { ref: 'F13', value: '', styleFrom: 'F12' }, { ref: 'G13', value: rectNote, styleFrom: 'E11' },
             { ref: 'E14', value: '굴뚝단면 및 측정점 배열', styleFrom: 'E12' }, { ref: 'F14', value: '', styleFrom: 'F12' }, { ref: 'G14', value: '', styleFrom: 'E11' },
             { ref: `A${sumRow}`, value: '합계' }, { ref: `A${sumRow + 1}`, value: '평균', styleFrom: `A${sumRow}` },
             ...avgCols.map((c) => ({ ref: `${c}${sumRow}`, value: '-' })),
@@ -9760,7 +9853,7 @@ export default function App() {
             .replace(/(<definedName\b[^>]*\bname="ShowPic"[^>]*>)([^<]*)/, (w, open, body) => `${open}${body.replace(/'?시료측정위치'?!\$G\$38/, () => `MIN(5,MAX(1,${pos}$H$${leakPositionCells.dimRow}))`)}`);
           wbXml = await removeWorkbookSheet(zip, wbXml, '시료측정위치');
           // 사각 굴뚝·수평 원형 굴뚝의 측정점 그림: 양식에는 원형 수직 그림만 있으므로 만들어서 '지점 사진' 시트의 G1·H1 칸에 넣고,
-          // 굴뚝 형태 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각)에 따라 ShowPic이 골라 보여 주게 한다
+          // 굴뚝 형태 선택번호(1 원형 수직 / 2 원형 수평 / 3 사각 수직 / 4 사각 수평)에 따라 ShowPic이 골라 보여 주게 한다
           try {
             const picSheetPath = sheetPathMap.get('지점 사진');
             if (picSheetPath) {
@@ -9778,7 +9871,7 @@ export default function App() {
               if (added === 2) {
                 const sel = `${pos}$C$${leakPositionCells.selRow}`;
                 wbXml = wbXml
-                  .replace(/(<definedName\b[^>]*\bname="ShowPic"[^>]*>)([^<]*)/, (w, open, body) => `${open}IF(${sel}=3,지점사각,IF(AND(${sel}=2,${pos}$E$${leakPositionCells.dimRow}&gt;0.25),지점수평,${body}))`)
+                  .replace(/(<definedName\b[^>]*\bname="ShowPic"[^>]*>)([^<]*)/, (w, open, body) => `${open}IF(${sel}&gt;=3,지점사각,IF(AND(${sel}=2,${pos}$E$${leakPositionCells.dimRow}&gt;0.25),지점수평,${body}))`)
                   .replace(/(<definedName\b[^>]*\bname="지점5"[^>]*>[^<]*<\/definedName>)/, (w) => `${w}<definedName name="지점사각">'지점 사진'!$G$1</definedName><definedName name="지점수평">'지점 사진'!$H$1</definedName>`);
               }
             }
@@ -9886,7 +9979,7 @@ export default function App() {
               numberFormats: [{ range: 'H26', code: '0.000' }, { range: 'C34', code: '0.000' }, { range: 'A34', code: '0.000' }, { range: 'H34', code: '0.00' }, { range: 'O39:P43', code: '0.0000' },
                 // 같은 값은 어느 시트에서나 같은 자리수로: 기압(B8)·스택온도 평균(G15)은 소수 첫째 자리,
                 // 전압·정압(mmH2O)은 동압과 같게 소수 첫째 자리 (동압은 ES 01301.1f 5.2.4 '0.1 mmH2O의 단위까지 구한다')
-                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: `H15:I${16 + Math.max(5, sourcePoints.length)}`, code: '0.0' }],
+                { range: 'B8', code: '0.0' }, { range: 'G15', code: '0.0' }, { range: 'H15:I21', code: '0.0' }],
             },
             [recordSheet]: {
               // 줄이 많아지면(지점·줄 수가 많은 측정) 작게 줄이지 않고 같은 폭으로 여러 쪽에 나눠 인쇄한다. 표 머리줄(두 줄)은 쪽마다 반복
@@ -10075,6 +10168,15 @@ export default function App() {
           if (/<sheetViews>[\s\S]*?<\/sheetViews>/.test(xml)) zip.file(path, xml.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/, () => view));
         }
       } catch (error) { console.error('시트 보기 정리 실패:', error); }
+      // 노즐산정의 지점 표 늘리기 (주소로 칸을 찾는 다른 처리가 모두 끝난 뒤에 한다)
+      if (nozzleExtraPointRows > 0) {
+        try {
+          await insertSheetRows(zip, '노즐산정', 20, nozzleExtraPointRows, (i) => {
+            const point = sourcePoints[4 + i] || {};
+            return { G: toNumber(point.ts), H: toNumber(point.tp), I: toNumber(point.sp), J: toNumber(point.dp), K: `${5 + i}지점` };
+          });
+        } catch (error) { console.error('노즐산정 지점 표 늘리기 실패:', error); }
+      }
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' });
       const url = URL.createObjectURL(blob);
@@ -11096,29 +11198,46 @@ export default function App() {
     exportToTemplateExcel(null);
   };
 
-  const handleExportSelectedTemplateExcel = async () => {
+  const handleExportSelectedTemplateExcel = async (checkedKeys = null) => {
     if (!activeUser || !isUserUnlocked) {
       alert('로그인 후 추출할 수 있습니다.');
       return;
     }
-    if (sheetCheckedReportKeysValid.length === 0) {
+    // 첫 화면의 목록에서 부르면 그 목록에서 체크한 것을, 기록부 창에서 부르면 그 창의 목록에서 체크한 것을 추출한다
+    const keys = Array.isArray(checkedKeys) ? checkedKeys : sheetCheckedReportKeysValid;
+    if (keys.length === 0) {
       alert('템플릿으로 추출할 리포트를 먼저 선택해주세요.');
       return;
     }
 
-    const selectedSet = new Set(sheetCheckedReportKeysValid);
-    const targetReports = savedData.filter((item) => selectedSet.has(buildReportKey(item.id, item.savedAt)));
+    const selectedSet = new Set(keys);
+    // 첫 화면의 목록은 모든 기록부의 저장본(profileCombinedReports)을 보여 준다 → 거기서 찾는다
+    const targetReports = Array.isArray(checkedKeys)
+      ? profileCombinedReports.filter((item) => selectedSet.has(getReportKey(item)))
+      : savedData.filter((item) => selectedSet.has(buildReportKey(item.id, item.savedAt)));
     if (targetReports.length === 0) {
       alert('선택된 리포트를 찾지 못했습니다.');
       return;
     }
 
-    for (const report of targetReports) {
-      // 선택된 리포트 내용을 기반으로 템플릿 파일을 순차 추출합니다.
-      // 파일명은 각 리포트의 기록부명+측정일자로 생성됩니다.
-      // eslint-disable-next-line no-await-in-loop
-      if (resolveReportSheetId(report) === 'samplinglog') await exportSamplingLogExcel(report);
-      else await exportToTemplateExcel(report);
+    // 설치형 프로그램: 여러 건이면 저장할 폴더를 한 번만 묻고, 파일마다 저장 창을 띄우지 않는다
+    const desktop = typeof window !== 'undefined' ? window.stackpilotDesktop : null;
+    const batch = Boolean(targetReports.length > 1 && desktop?.beginExportBatch);
+    if (batch) {
+      let dir = '';
+      try { dir = await desktop.beginExportBatch(targetReports.length); } catch (error) { console.error(error); }
+      if (!dir) return; // 폴더 고르기를 취소함
+    }
+    try {
+      for (const report of targetReports) {
+        // 선택된 리포트 내용을 기반으로 템플릿 파일을 순차 추출합니다.
+        // 파일명은 각 리포트의 기록부명+측정일자로 생성됩니다.
+        // eslint-disable-next-line no-await-in-loop
+        if (resolveReportSheetId(report) === 'samplinglog') await exportSamplingLogExcel(report);
+        else await exportToTemplateExcel(report);
+      }
+    } finally {
+      if (batch) { try { desktop.endExportBatch(); } catch (error) { console.error(error); } }
     }
   };
 
@@ -11178,12 +11297,14 @@ export default function App() {
   const r = (!isNaN(r0) && !isNaN(currentTs) && !isNaN(currentPs)) ? r0 * (273 / (273 + currentTs)) * (currentPs / 760) : NaN;
   const samplingPointsData = getSamplingPoints();
   // 4번 섹션 측정점 행 수를 굴뚝 내경으로 정해진 측정점 수(반경당 1~5점)에 맞춤
-  const samplingPointCount = samplingPointsData ? samplingPointsData.perRadius : 0;
+  const samplingPointCount = samplingPointsData && samplingPointsData.perRadius ? plannedPointCount(samplingPointsData) : 0;
   useEffect(() => {
     if (!samplingPointCount) return;
     setFormData(prev => {
-      if (prev.points.length === samplingPointCount) return prev;
-      const nextPoints = Array.from({ length: samplingPointCount }, (_, i) => ({
+      // 적어 둔 값이 있는 지점은 지우지 않는다
+      const keep = Math.max(samplingPointCount, filledPointCount(prev.points));
+      if (prev.points.length === keep) return prev;
+      const nextPoints = Array.from({ length: keep }, (_, i) => ({
         ...(prev.points[i] || { tp: '', sp: '', dp: '', ts: '' }),
         id: i + 1,
       }));
@@ -11775,20 +11896,23 @@ export default function App() {
                           </button>
                           <button type="button" onClick={exportPresetsExcel} className="mt-2 w-full px-3 py-2 rounded border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 font-bold text-sm">프리셋 엑셀 추출</button>
                           <details className="mt-2">
-                            <summary className="cursor-pointer text-[11px] font-bold text-slate-700">교정 이력 {presetHistory.length}건</summary>
-                            <p className="text-[11px] text-slate-500 mt-1">샘플러·가스 샘플러·피토관의 교정일이나 교정값을 바꿔 저장할 때마다 한 줄씩 남습니다. 엑셀 추출 파일의 "교정 이력" 시트에도 들어갑니다.</p>
+                            <summary className="cursor-pointer text-[11px] font-bold text-slate-700">프리셋 변경 연혁 {presetHistory.length}건</summary>
+                            <p className="text-[11px] text-slate-500 mt-1">샘플러·가스 샘플러·피토관(길이 포함)의 값이나 노즐 직경을 바꾸면 한 줄씩 남습니다. 달라진 부분만 보이고, 마우스를 올리면 전체 값이 보입니다. 엑셀 추출 파일의 "교정 이력" 시트에도 들어갑니다.</p>
                             {presetHistory.length > 0 && (
                               <div className="mt-2 max-h-56 overflow-auto border border-slate-200 rounded bg-white">
                                 <table className="w-full text-[11px] text-center">
-                                  <thead className="bg-slate-100 text-slate-700 sticky top-0"><tr><th className="p-1">저장일</th><th className="p-1">구분</th><th className="p-1">장비</th><th className="p-1">교정일</th><th className="p-1">교정값</th></tr></thead>
+                                  <thead className="bg-slate-100 text-slate-700 sticky top-0"><tr><th className="p-1">저장일</th><th className="p-1">구분</th><th className="p-1">장비</th><th className="p-1">교정일</th><th className="p-1 text-left">바뀐 내용</th></tr></thead>
                                   <tbody>
-                                    {[...presetHistory].reverse().map((row, i) => (
+                                    {withPresetHistoryPrev(presetHistory).reverse().map((row, i) => (
                                       <tr key={i} className="border-t border-slate-100">
                                         <td className="p-1 whitespace-nowrap">{String(row.at || '').slice(0, 10)}</td>
                                         <td className="p-1 whitespace-nowrap">{PRESET_HISTORY_KINDS[row.kind]?.label || row.kind}</td>
-                                        <td className="p-1">{row.name}</td>
+                                        <td className="p-1 whitespace-nowrap">{row.name}</td>
                                         <td className="p-1 whitespace-nowrap">{row.calDate || '-'}</td>
-                                        <td className="p-1 text-left">{row.detail}{row.note ? ` (${row.note})` : ''}</td>
+                                        <td className="p-1 text-left" title={row.prevDetail ? `바꾼 뒤: ${row.detail}\n바꾸기 전: ${row.prevDetail}` : row.detail}>
+                                          <div className="font-bold text-slate-800">{row.changedText || row.detail}{row.note ? ` (${row.note})` : ''}</div>
+                                          {row.prevChangedText && <div className="text-slate-500">이전: {row.prevChangedText}</div>}
+                                        </td>
                                       </tr>
                                     ))}
                                   </tbody>
@@ -11930,12 +12054,14 @@ export default function App() {
                       체크 선택: {menuCheckedReportKeysValid.length}건
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <label
-                        htmlFor="profile-csv-import"
-                        className="px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-bold text-[11px] cursor-pointer"
+                      {/* 전에는 이 단추가 CSV 불러오기 칸에 잘못 이어져 있어 '파일 열기' 창만 떴다 → 체크한 기록을 차례로 추출한다 */}
+                      <button
+                        type="button"
+                        onClick={() => handleExportSelectedTemplateExcel(menuCheckedReportKeysValid)}
+                        className="px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-bold text-[11px]"
                       >
                         선택 항목 엑셀로 추출
-                      </label>
+                      </button>
                       <input
                         id="profile-csv-import"
                         ref={csvImportInputRef}
@@ -12850,7 +12976,7 @@ export default function App() {
                     <figcaption className="mt-1 text-[11px] text-slate-700 text-center leading-snug">
                       {samplingPointsData.rect ? (
                         <>그림. 옆면 측정공 {samplingPointsData.lines}개 · 측정공마다 {samplingPointsData.perRadius}점<br />
-                          <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 잴 점 <span className="text-slate-400">○</span> 줄여서 안 재는 점</span></>
+                          <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 측정점 <span className="text-slate-400">○</span> 생략점</span></>
                       ) : (
                         <>그림. 측정공 1개당 측정점 위치 (반경당 {samplingPointsData.perRadius}점)<br />
                           <span className="text-slate-500"><span className="text-[#0a84ff]">●</span> 정방향 측정점 1~{samplingPointsData.perRadius} <span className="text-[#d70015]">○</span> 역방향(반대편) 1′~{samplingPointsData.perRadius}′</span></>
@@ -13510,7 +13636,7 @@ export default function App() {
                   <tbody>
                     {formData.points.map((point, idx) => (
                       <tr key={point.id} className="hover:bg-slate-100/30">
-                        <td className="py-1 font-bold text-slate-700">{point.id}</td>
+                        <td className="py-1 font-bold text-slate-700">{point.id}{rectPointLabel(samplingPointsData, idx) && <span className="block text-[9px] font-normal text-slate-500 whitespace-nowrap">{rectPointLabel(samplingPointsData, idx)}</span>}</td>
                         <td className="py-1"><input type="number" step="0.1" value={point.tp !== undefined ? point.tp : ''} onChange={(e) => handlePointChange(idx, 'tp', e.target.value)} className="w-16 p-1 border border-slate-300 rounded text-center text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
                         <td className="py-1"><input type="number" step="0.1" value={point.sp !== undefined ? point.sp : ''} onChange={(e) => handlePointChange(idx, 'sp', e.target.value)} className="w-16 p-1 border border-slate-300 rounded text-center text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
                         <td className="py-1"><input type="number" step="0.1" value={point.dp} onChange={(e) => handlePointChange(idx, 'dp', e.target.value)} className="w-16 p-1 border border-emerald-300 bg-emerald-50 rounded text-center font-black text-emerald-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>

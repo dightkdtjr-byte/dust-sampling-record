@@ -45,6 +45,7 @@ const STYLE_DEFS = [
   { key: 'formTitle', font: 8, fill: 0, border: 0, h: 'left' },
   { key: 'formLabel', font: 7, fill: 0, border: 0, h: 'left', wrap: true },
   { key: 'formValue', font: 7, fill: 0, border: 2, h: 'center' },
+  { key: 'formValue2', font: 7, fill: 0, border: 2, h: 'center', numFmt: 2 },
   { key: 'formHead', font: 9, fill: 0, border: 1, h: 'center', wrap: true },
   { key: 'formBox', font: 9, fill: 0, border: 1, h: 'center', wrap: true },
   { key: 'formCaption', font: 9, fill: 0, border: 0, h: 'center', wrap: true },
@@ -323,7 +324,7 @@ export const buildRecordSheets = (reportInput, meta) => {
   // 날씨 칸은 기록부 화면에서 뺐다 → 예전 저장본에 값이 남아 있을 때만 적는다
   pairs([...(String(report.weather || '').trim() ? [['날씨', report.weather]] : []), ['대기 온도 (측정공 주변, ℃)', numOrText(report.atmTemp)], ['대기압 (측정공 주변, mmHg)', numOrText(report.atmPressure)], ['표준산소농도 Os (%)', numOrText(report.standardO2) === '' ? '해당 없음' : numOrText(report.standardO2)]]);
   const diameter = toNum(report.stackDiameter);
-  pairs([['굴뚝 내경 D (m)', numOrText(report.stackDiameter)], ['단면적 A (㎡)', diameter === null ? '' : round(Math.PI * diameter * diameter / 4, 4), 'num4'], ['총 측정 깊이 (m)', numOrText(report.totalStackDepth)], ['플랜지 길이 (m)', numOrText(report.flangeLength)]]);
+  pairs([['굴뚝 내경 D (m)', numOrText(report.stackDiameter), 'num2'], ['단면적 A (㎡)', diameter === null ? '' : round(Math.PI * diameter * diameter / 4, 4), 'num4'], ['총 측정 깊이 (m)', numOrText(report.totalStackDepth), 'num2'], ['플랜지 길이 (m)', numOrText(report.flangeLength), 'num2']]);
 
   section('2. 사용 장비');
   pairs([['피토관', report.pitotInfo || ''], ['피토관 계수 Cp', numOrText(report.pitotFactor)], ['가스미터 보정계수 Yd', numOrText(report.gasMeterFactor)], ['오리피스 계수 ΔH@', numOrText(report.deltaHAt)]]);
@@ -537,20 +538,20 @@ const buildTable3Sheet = (report, meta, meters) => {
   const left = [
     ['사업장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', report.date || ''],
     ['측정번호', meta.measureNo || ''], ['오리피스미터계수\n(ΔH@)', numOrText(report.deltaHAt)], ['오리피스상관계수\n(Kf)', toNum(report.kFactor) === null ? '' : round(toNum(report.kFactor), 4)],
-    ['산소량(%)', round(o2, 2)], ['등속흡입계수(%)', numOrText(report.isokineticRate)], ['내경(m)', numOrText(report.stackDiameter)],
+    ['산소량(%)', round(o2, 2)], ['등속흡입계수(%)', numOrText(report.isokineticRate)], ['내경(m)', numOrText(report.stackDiameter), 'formValue2'],
   ];
   const right = [
     ['피토관계수(Cp)', numOrText(report.pitotFactor)], ['기온(℃)', numOrText(report.atmTemp)], ['측정공 기압(mmHg)', numOrText(report.atmPressure)], ['건식가스미터 기압\n(mmHg)', numOrText(report.atmPressure)],
     ['수분량(%)', numOrText(report.moisturePercent)], ['흡입관 길이(m)', meta.probeLengthM === null || meta.probeLengthM === undefined ? '' : meta.probeLengthM],
-    ['플랜지 길이(m)', numOrText(report.flangeLength)], ['흡입노즐 직경(cm)', nozzle === null ? '' : round(nozzle / 10, 3)],
+    ['플랜지 길이(m)', numOrText(report.flangeLength), 'formValue2'], ['흡입노즐 직경(cm)', nozzle === null ? '' : round(nozzle / 10, 3)],
     ['배출가스 정압\n(mmH₂O)', staticMmH2O === null ? '' : round(staticMmH2O, 1)], ['여과지 번호', report.filterId || ''],
   ];
   const top = r;
   left.forEach((item, i) => {
     const row = top + i;
     s.height(row, /\n/.test(item[0]) || /\n/.test(right[i][0]) ? 30 : 21);
-    s.put(row, 0, item[0], 'formLabel', 2); s.put(row, 2, item[1], 'formValue', 2);
-    s.put(row, 7, right[i][0], 'formLabel', 2); s.put(row, 9, right[i][1], 'formValue', 2);
+    s.put(row, 0, item[0], 'formLabel', 2); s.put(row, 2, item[1], item[2] || 'formValue', 2);
+    s.put(row, 7, right[i][0], 'formLabel', 2); s.put(row, 9, right[i][1], right[i][2] || 'formValue', 2);
   });
   // 가운데: 굴뚝단면 및 측정점 배열 그림(굴뚝 안지름에 맞춰 그린 것, 없으면 빈 칸) → r1~r5 → 그림 이름
   s.put(top, 4, '', 'formBox', 3, 6);
@@ -767,7 +768,7 @@ export const buildPresetSheets = (data) => {
     (data.pitotPresets || []).map((item) => [item.id, item.sn, item.usage, item.length, item.calDate, item.factor,
       (Array.isArray(item.cpByVelocity) ? item.cpByVelocity : []).filter((row) => String(row.v ?? '').trim() !== '').map((row) => `${row.v} : ${row.cp}`).join('   ')])));
   // 교정 이력: 교정일·교정값을 바꿔 저장할 때마다 쌓인 줄 (오래된 것부터)
-  sheets.push(table('교정 이력', '장비 교정 이력', ['저장일', '구분', '장비', '교정일', '교정값', '비고'], [13, 12, 26, 13, 70, 12],
-    (data.history || []).map((row) => [String(row.at || '').slice(0, 10), row.kindLabel || row.kind, row.name, row.calDate || '', row.detail, row.note || ''])));
+  sheets.push(table('교정 이력', '프리셋 변경 연혁 (교정 이력)', ['저장일', '구분', '장비', '교정일', '바꾼 값', '바꾸기 전', '비고'], [13, 12, 26, 13, 60, 60, 12],
+    (data.history || []).map((row) => [String(row.at || '').slice(0, 10), row.kindLabel || row.kind, row.name, row.calDate || '', row.detail, row.prevDetail || '', row.note || ''])));
   return sheets;
 };

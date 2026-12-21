@@ -53,14 +53,21 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
             for c in row:
                 if isinstance(c.value, str) and re.fullmatch(r'#(DIV/0!|VALUE!|REF!|NAME\?|N/A|NUM!|NULL!)|Err:\d+', c.value) and not rs.row_dimensions[c.row].hidden:
                     cmp(tag, '오류칸', f'{s.title}!{c.coordinate}', c.value, None)
-    nz = wv['노즐산정']; g = D['gas']; P = F['pre']
+    # 측정점이 6개 이상이면 노즐산정의 지점 표(17~21행)에 줄이 끼워져 20행 아래가 그만큼 밀린다 → 양식 기준 주소로 읽게 맞춘다
+    npt = len(json.load(open(f'{d}/{tag}.input.json'))['data']['points']); nshift = max(0, min(20, npt) - 5)
+    class Shifted:
+        def __init__(self, ws): self.ws = ws
+        def __getitem__(self, ref):
+            col, row = re.match(r'([A-Z]+)(\d+)$', ref).groups(); row = int(row)
+            return self.ws[f'{col}{row + nshift if row > 20 else row}']
+    nz = Shifted(wv['노즐산정']); g = D['gas']; P = F['pre']
     # ── 가스 조성·분자량·밀도
     for name, cell, a in [('O2 평균', 'D26', g['o2']), ('CO2 평균', 'D27', g['co2']), ('CO vol%', 'D28', g['co'] / 10000), ('N2', 'D29', g['n2']), ('건조가스 분자량', 'H8', g['Md']),
                           ('습가스 분자량', 'I8', g['Ms']), ('밀도 r0', 'H26', g['r0']), ('사전 수분량', 'C15', g['Xw'])]:
         cmp(tag, '가스·수분', name, nz[cell].value, a)
     # ── 예비조사(측정점) 평균과 유속
     npt = len(json.load(open(f'{d}/{tag}.input.json'))['data']['points'])
-    if npt <= 5:
+    if npt <= 20:
         for name, cell, a in [('평균 온도', 'G15', P['avgTs']), ('평균 전압', 'H15', P['avgTp']), ('평균 정압', 'I15', P['avgSp']), ('평균 동압', 'J15', P['avgDp'])]:
             cmp(tag, '예비조사', name, nz[cell].value, a)
     cmp(tag, '예비조사', '밀도 r', nz['K15'].value, P['density']); cmp(tag, '예비조사', '밀도 r(위 칸)', nz['K8'].value, P['density'])
@@ -96,7 +103,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
             cmp(tag, '측정위치', f'{i+1}번 삽입 길이', pv[f'D{dr+3+i}'].value, w, 2)
         # 원형은 반대편 측정공에서의 삽입 길이, 사각은 측정공이 모서리에서 떨어진 거리
         for i, w in enumerate(pts['far']):
-            cmp(tag, '측정위치', f"{i+1}번 {'측정공 위치' if pts['rect'] else '반대편'}", pv[f'E{dr+3+i}'].value, w, 2)
+            cmp(tag, '측정위치', f"{i+1}번 {'측정공 위치' if pts['rect'] else '반대편'}", (lambda v: float(v.split(':')[1]) if isinstance(v, str) and ':' in v else v)(pv[f'E{dr+3+i}'].value), w, 2)
     # ── 수분량
     mv = wv['수분량']; M = F['moisture']
     if M['method'] == 'auto': cmp(tag, '수분량', '자동측정 평균', mv['B15'].value, M['pre'])
