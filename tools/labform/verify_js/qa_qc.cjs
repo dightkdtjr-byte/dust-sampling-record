@@ -1,7 +1,7 @@
 // QA/QC: 실험자마다 따로 넣은 정확도·정밀도·방법바탕시료·방법검출한계·정량한계가 그 실험자의 기록부에 들어가는지
 //   node verify_js/qa_qc.cjs <LABVAULT.html> [스크린샷]
 const { chromium } = require('playwright'); const path = require('path'); const { pathToFileURL } = require('url');
-(async () => { const [lv, shot] = process.argv.slice(2); const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+(async () => { const [lv, shot] = process.argv.slice(2); const b = await chromium.launch(); const ctx0 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx0.addInitScript(() => { try { localStorage.setItem('lv-side', 'show'); } catch (e) {} }); const p = await ctx0.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   let pass = 0, fail = 0; const ok = (c, l, d) => { c ? pass++ : fail++; if (!c) console.log('  ✕ ' + l + (d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 500))); };
   await p.goto(pathToFileURL(path.resolve(lv)).href); await p.waitForSelector('#newDrop', { timeout: 60000 });

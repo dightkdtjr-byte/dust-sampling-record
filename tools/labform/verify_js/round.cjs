@@ -13,7 +13,7 @@ const P = { site: '견본산업(주)', permitNo: '', fileName: '허가증(견본
   ok(await p.$('#rdPermitDrop') !== null, '처음: 허가증 넣는 칸');
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.waitForTimeout(500);
   ok((await p.$$('[data-rd-stack]')).length === 3, '배출구 3개 칩');
-  await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(800); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(800);
+  await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(800); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(800); await p.evaluate(() => window.__labTest.step('in')); await p.waitForTimeout(300);
   let rd = await p.evaluate(() => window.__labTest.rd());
   ok(JSON.stringify(rd.stacks) === '["#1","#2"]' && rd.cur === '#1', '배출구 #1·#2 고름, 지금 #1 ' + JSON.stringify([rd.stacks, rd.cur]));
   const rowsOf = async code => p.$$eval(`.rd-stack`, (els, code) => { const el = els.find(e => e.querySelector('.rd-sh b').textContent === code); return el ? [...el.querySelectorAll('.rv-r:not(.hd) .rv-c1')].map(td => td.textContent) : null; }, code);

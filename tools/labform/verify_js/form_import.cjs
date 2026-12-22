@@ -50,7 +50,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }] }, { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust' }] }] };
   await p.evaluate(P => { newJob(true); window.__labTest.setPermit(P); }, P);
   await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(300);
-  await p.evaluate(async () => { await rdToggle('#1'); await rdToggle('#2'); await rdUse('#2'); }); await p.waitForTimeout(500);
+  await p.evaluate(async () => { await rdToggle('#1'); await rdToggle('#2'); await rdUse('#2'); window.__labTest.step('in'); }); await p.waitForTimeout(500);
   chk(await p.evaluate(() => RD && RD.cur) === '#2', '지금 배출구 #2', await p.evaluate(() => RD && [RD.cur, RD.stacks]));
   await p.waitForSelector('#rdSpFile', { state: 'attached' });
   await p.setInputFiles('#rdSpFile', [firstFile]);

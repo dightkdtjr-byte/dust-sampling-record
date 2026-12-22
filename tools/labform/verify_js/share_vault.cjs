@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const b64 = rel => fs.readFileSync(path.join(spDir, rel)).toString('base64');
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 860 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('dialog', d => d.accept('시험자'));
-  await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__lvTestBackup = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('백업시험', { create: true }); });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lv-side', 'show'); } catch (e) {} window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__lvTestBackup = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('백업시험', { create: true }); });
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c || d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 240)));
   const frameBy = async title => { const h = await p.waitForSelector(`iframe[title="${title}"]`, { state: 'attached', timeout: 120000 }); return h.contentFrame(); };
   const waitIn = async (title, src, ms = 60000) => { const f = await frameBy(title); const t = Date.now(); while (Date.now() - t < ms) { try { const v = await f.evaluate(new Function('return (' + src + ')')); if (v) return v; } catch (e) {} await p.waitForTimeout(300); } return null; };

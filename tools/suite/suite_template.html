@@ -139,6 +139,10 @@
     body.sideon .side { transform:none; }
     .main { left:0; } .menuBtn { display:inline-flex; } .auto, .tbtn .t { display:none; }
   }
+  /* 왼쪽 메뉴 숨기기 (PC마다 기억 · 홈에서는 늘 보임): 숨긴 동안은 위 막대의 메뉴 단추로 잠깐 꺼냄 */
+  .sidepin { position:absolute; top:14px; right:8px; border:0; background:none; padding:4px 6px; border-radius:5px; color:var(--faint); font-size:12px; } .sidepin:hover { background:var(--hover); color:inherit; }
+  @media (min-width:761px) { body.sideoff .side { transform:translateX(-100%); transition:transform .15s; } body.sideoff.sideon .side { transform:none; box-shadow:0 0 28px rgba(0,0,0,.22); } body.sideoff .main { left:0; } body.sideoff .menuBtn { display:inline-flex; } }
+  @media (max-width:760px) { .sidepin { display:none; } }
   /* ── v3.0: 한 화면 (왼쪽 메뉴 · 측정 화면 · 오른쪽 성적서 · 폴더 창) ── */
   .scroll { display:flex; flex-direction:column; } .sgrow { flex:1; min-height:18px; }
   .si.cur { min-height:44px; } .nt { display:flex; flex-direction:column; line-height:1.3; min-width:0; } .nt small { font-size:12px; font-weight:400; color:var(--soft); }
@@ -204,6 +208,7 @@
 </head>
 <body>
 <aside class="side" aria-label="LABVAULT">
+  <button class="sidepin" type="button" data-side-pin title="왼쪽 메뉴 숨기기" aria-label="왼쪽 메뉴 숨기기">‹ 숨기기</button>
   <button class="ws" type="button" data-go="" aria-label="LABVAULT 홈"><span id="brandSide"></span></button>
   <button class="srvline" type="button" data-vault title="서버 K:\협업 문서함\LABVAULT"><span class="d"></span><span class="vt">서버</span></button>
   <div class="scroll">
@@ -346,7 +351,7 @@ function where() {
 function show() {
   const r = where(), qa = r.v === 'qa', work = r.v === 'work' || qa, rp = r.v === 'rep';
   document.body.classList.toggle('app', work || rp); document.body.classList.toggle('repfull', rp); document.body.classList.remove('sideon');
-  $('#home').style.display = work || rp ? 'none' : 'block'; document.body.classList.toggle('athome', r.v === 'home'); document.body.classList.toggle('inner', r.v === 'set' || r.v === 'site');
+  $('#home').style.display = work || rp ? 'none' : 'block'; document.body.classList.toggle('athome', r.v === 'home'); document.body.classList.toggle('inner', r.v === 'set' || r.v === 'site'); sideApply();
   Object.values(frames).forEach(f => f.classList.remove('on'));
   dlClose();
   if (rp) {   // 발급한 성적서 · 허가증 · 항목표 · 개정 이력 · 설정 (성적서 프로그램 화면을 그대로)
@@ -371,7 +376,9 @@ function show() {
 window.addEventListener('hashchange', show);
 window.addEventListener('resize', () => { if (document.body.classList.contains('rep') && frames.report) repFit(frames.report.contentWindow); });
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-side-pin]')) { const off = document.body.classList.contains('sideoff'); try { localStorage.setItem('lv-side', off ? 'show' : 'hide'); } catch (x) {} document.body.classList.remove('sideon'); sideApply(); return; }
   if (e.target.closest('[data-side]')) { document.body.classList.toggle('sideon'); return; }
+  if (document.body.classList.contains('sideon') && !e.target.closest('.side')) document.body.classList.remove('sideon');
   const tw = e.target.closest('.tw'); if (tw) { e.preventDefault(); e.stopPropagation(); const n = tw.closest('[data-node]'); const o = readLS(OPENK, {}); o[n.dataset.node] = !n.classList.contains('open'); writeLS(OPENK, o); n.classList.toggle('open'); return; }
   const t = e.target.closest('[data-go]'); if (!t || t.disabled) return;
   const g = t.dataset.go;
@@ -578,7 +585,7 @@ setInterval(() => { if (where().v === 'work') repAuto(false); }, 1500);
 async function repAuto(force) {
   if (repBusy || where().v !== 'work') return; if ((REP.off || readLS('lv-rep-auto', true) === false) && !force) return; if (innerWidth <= 1100 && !force) return;
   const r = RD(); if (!r || !r.cur) { if (REP.code) repClose(); return; }
-  const s = r.sent && r.sent[r.cur]; if (!s && !force) { if (REP.code && !r.stacks.includes(REP.code)) repClose(); return; }
+  if (!force) { if (REP.code && !r.stacks.includes(REP.code)) repClose(); return; }   // 성적서는 마지막 「성적서」 단계에서만 열림 (그 전에는 시험기록부 미리보기)
   if (REP.code === r.cur && document.body.classList.contains('rep')) return;
   repBusy = true; try { const ok = await lvReport(r.cur, 'auto'); if (!ok && force) toast(`${r.cur} 성적서는 결과를 입력하면 바로 볼 수 있습니다`); } finally { repBusy = false; }
 }
@@ -613,6 +620,11 @@ document.addEventListener('click', e => {
   const k = e.target.closest('[data-dlk]'); if (k) { dlDo(k.dataset.dlk); return; }
   if (!e.target.closest('#dlMenu')) dlClose();
 });
+function sideApply() {   // 왼쪽 메뉴: 홈에서는 늘 보임 · 다른 화면은 PC마다 기억한 대로 (처음에는 측정 화면에서 숨김)
+  let v = null; try { v = localStorage.getItem('lv-side'); } catch (e) {}
+  const B = document.body.classList, off = !B.contains('athome') && (v === 'hide' || (v !== 'show' && B.contains('app')));
+  B.toggle('sideoff', off); const b = document.querySelector('[data-side-pin]'); if (b) { b.textContent = off ? '고정' : '‹ 숨기기'; b.title = off ? '왼쪽 메뉴를 계속 보이게' : '왼쪽 메뉴 숨기기'; b.setAttribute('aria-label', b.title); }
+}
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { dlClose(); document.body.classList.remove('sideon'); } });
 
 // ── 서버: K:\협업 문서함\LABVAULT 하나. 처음 한 번 고르면 다음부터 저절로 (브라우저가 허락을 물으면 첫 누름에)

@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   let pass = 0, fail = 0; const ok = (c, l, d) => { c ? pass++ : fail++; if (!c) console.log('  ✕ ' + l + (d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 500))); };
   await p.goto(pathToFileURL(path.resolve(process.argv[2])).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.setPermit, null, { timeout: 120000 });
   const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }, { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust' }] }] };
-  await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300);
+  await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300); await p.evaluate(() => window.__labTest.step('in')); await p.waitForTimeout(300);
   const st = () => p.evaluate(() => ({ steps: [...document.querySelectorAll('.rv-stp')].map(x => x.innerText.replace(/\s+/g, ' ').trim() + (x.classList.contains('on') ? '*' : '') + (x.disabled ? '-' : '')), cards: document.querySelectorAll('[data-rd-o]').length, pmc: !!document.querySelector('.pmc'), ck: [...document.querySelectorAll('.ck-s')].map(x => x.innerText.replace(/\s+/g, ' ')), top: (document.querySelector('.ck-top') || {}).innerText || '', home: document.querySelector('#home') ? getComputedStyle(document.querySelector('#home')).display : 'x', strip: !!document.querySelector('[data-rd-o] .rd-tmsw') }));
   let s = await st();
   ok(s.steps.length === 3 && /2 시료채취/.test(s.steps[1]) && /\*/.test(s.steps[1]) && s.cards === 2 && !s.strip, '입력 단계: 단계 막대 3개 · 배출구 칸 2개 · 대조 줄 없음', s);
@@ -16,11 +16,11 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   const h = await p.evaluate(() => [...document.querySelectorAll('.pmc-r:not(.hd)')].map(x => Math.round(x.getBoundingClientRect().height)));
   ok(h.length === 3 && new Set(h).size === 1, '대조표 줄 높이가 모두 같음 (TMS 줄만 커지지 않음)', h);
   await p.click('#rdStepNext'); await p.waitForTimeout(300); await p.click('[data-rd-step="ck"]'); await p.waitForTimeout(400); s = await st();
-  ok(s.ck.length === 2 && /고칠 곳/.test(s.top) && /미입력/.test(s.ck[0]) && /시료채취기록부 파일 없음/.test(s.ck[0]) && /황화수소/.test(s.ck[0]) && s.home === 'none', '검증 단계: 배출구별로 미입력·파일 없음을 짚음', s);
+  ok(s.ck.length === 2 && /고칠 곳/.test(s.top) && /값 없음/.test(s.ck[0]) && /시료채취기록부 파일 없음/.test(s.ck[0]) && /황화수소/.test(s.ck[0]) && s.home === 'none', '검증 단계: 배출구별로 미입력·파일 없음을 짚음', s);
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_ck.png' });
-  await p.click('.ck-s [data-rd-entry]'); await p.waitForTimeout(800);
+  await p.click('.ck-s .ck-a button'); await p.waitForTimeout(800);
   const en = await p.evaluate(() => ({ hash: location.hash, cls: document.body.classList.contains('rd-pm'), vis: [...document.querySelectorAll('#app > *')].filter(x => getComputedStyle(x).display !== 'none').length }));
-  ok(en.hash.length > 1 && !en.cls && en.vis > 0, '「입력」 → 그 기록부 입력 화면이 보임', en);
+  ok(!en.cls && en.vis > 0, '「입력」 → 값 넣는 화면으로 돌아감', en);
   await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(600); s = await st();
   ok(s.ck.length === 2, '돌아오면 검증 단계 그대로', s);
   // 인쇄용: 보이는 시트가 모두 선택됨 (숨긴 「기준」은 빼고), 보통 내려받기는 그대로
