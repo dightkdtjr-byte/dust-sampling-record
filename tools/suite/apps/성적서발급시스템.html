@@ -565,7 +565,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
     <div class="row">
       <button id="btnIssue">발급완료 처리</button>
       <button id="btnXlsx">엑셀 내려받기</button>
-      <button id="btnSplit" title="초과한 항목 등 일부만 먼저 발급: 발급번호 끝에 -1, -2 가 붙습니다">나눠 발급</button>
+      <button id="btnSplit" title="초과한 항목 등 일부만 먼저 발급: 발급번호 끝에 -1, -2 가 붙습니다">일부 먼저 발급</button>
       <button id="btnDup">복제</button>
       <button id="btnDel" class="danger">삭제</button>
       <button id="btnSave" class="primary">저장</button>
@@ -4280,7 +4280,7 @@ function suggestIssueNo(exceptId){
   const list = reportList().filter(r=>r.id!==exceptId && r.issueNo);
   const latest = list[0];
   let prefix = settings().issuePrefix || '';
-  const baseNo=(r)=>r.splitBase||r.issueNo;   // 나눠 발급한 성적서(-1, -2)는 원래 번호로 셈
+  const baseNo=(r)=>r.splitBase||r.issueNo;   // 일부 먼저 발급한 성적서(-1, -2)는 원래 번호로 셈
   let wd = 4;
   if(latest){ const m = String(baseNo(latest)).match(/^(.*?)(\d+)\s*$/); if(m){ prefix = m[1]; wd = m[2].length; } }
   const me = exceptId && (state.cur && state.cur.id===exceptId ? state.cur : state.reports[exceptId]);   // LABVAULT 측정 폴더 번호가 있으면 그 번호로 (폴더 「12 사업장 배출구」 → …-0012)
@@ -4937,7 +4937,7 @@ $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefau
 $('#btnIssue').addEventListener('click', async()=>{ const r=state.cur; if(!r) return; if(state.curDirty || !state.reports[r.id]) await saveReport(); await toggleIssued(state.cur); });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
 $('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
-// ── 나눠 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
+// ── 일부 먼저 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
 const itOver=(it)=>{ try{ return SGS.exceedFlag(it.result, it.dl, it.limit, it.unit)==='초과'; }catch(e){ return false; } };
 async function splitReport(pickIds){
   const r=state.cur; if(!r) return null; const ids=new Set(pickIds), keep=(r.items||[]).filter(it=>ids.has(it.id)), rest=(r.items||[]).filter(it=>!ids.has(it.id));
@@ -4949,14 +4949,14 @@ async function splitReport(pickIds){
   r.items=keep; r.splitBase=base; r.splitPart=r.splitPart||1; r.issueNo=`${base}-${r.splitPart}`; if(r.labVals) rest.forEach(it=>{ delete r.labVals[it.id]; });
   assignSortKeys(c); (c.pages||[]).forEach(x=>computeFlow(c, x)); c.deadline=SGS.computeDeadlines(c, master(), settings()).deadline||'';
   await Store.set('reports', c.id, c); state.reports[c.id]=JSON.parse(JSON.stringify(c));
-  state.curDirty=true; await saveReport(); renderEditor(); toast(`나눴습니다: ${r.issueNo} (${keep.length}항목) · ${c.issueNo} (${rest.length}항목)`); return c.id;
+  state.curDirty=true; await saveReport(); renderEditor(); toast(`일부 먼저 발급: ${r.issueNo} (${keep.length}항목) · ${c.issueNo} (${rest.length}항목)`); return c.id;
 }
 window.__splitReport=splitReport;
 $('#btnSplit').addEventListener('click', ()=>{ const r=state.cur; if(!r) return; if(!Store.canWrite){ toast('이 계정은 저장 권한이 없습니다(읽기 전용)'); return; }
   const its=r.items||[]; if(its.length<2){ toast('항목이 둘 이상일 때 나눌 수 있습니다'); return; }
   const anyOver=its.some(itOver), has=(it)=>String(esOn(it) ? (it.es&&it.es.result)||it.result||'' : it.result||'').trim()!=='';
   let d=$('#splitDlg'); if(!d){ d=document.createElement('dialog'); d.id='splitDlg'; d.style.cssText='border:1px solid #d5d9df;border-radius:10px;padding:18px 20px;max-width:420px;width:90vw;font:inherit'; document.body.appendChild(d); }
-  d.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px">나눠 발급</h3><p style="margin:0 0 12px;color:#667;font-size:13px">먼저 나갈 항목을 고르세요. 이 성적서는 ${esc((r.splitBase||r.issueNo||'번호')+'-'+(r.splitPart||1))}, 나머지는 다음 번호가 됩니다.</p>
+  d.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px">일부 먼저 발급</h3><p style="margin:0 0 12px;color:#667;font-size:13px">먼저 나갈 항목을 고르세요. 이 성적서는 ${esc((r.splitBase||r.issueNo||'번호')+'-'+(r.splitPart||1))}, 나머지는 다음 번호가 됩니다.</p>
     <div style="max-height:46vh;overflow:auto;display:grid;gap:6px">${its.map(it=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" value="${esc(it.id)}" ${(anyOver ? itOver(it) : has(it)) ? 'checked' : ''}><span>${esc(it.name||'')}</span>${itOver(it) ? '<b style="color:#b4232c;font-size:12px">초과</b>' : ''}</label>`).join('')}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" id="splitNo">취소</button><button type="button" id="splitOk" class="primary">나누기</button></div>`;
   d.querySelector('#splitNo').onclick=()=>d.close();
@@ -5538,7 +5538,7 @@ function inboxPermitFor(p){   // 이 묶음의 허가증: 저장된 검토 결�
 async function inboxAutoOne(p, only){
   const live=inboxLive(), sk=inboxKey(p.stack);
   const cands=inboxCands();
-  if(!only){ const parts=cands.filter(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk && x.splitBase);   // 나눠 발급한 성적서: 발급 안 한 쪽마다 자기 항목만 넣음
+  if(!only){ const parts=cands.filter(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk && x.splitBase);   // 일부 먼저 발급한 성적서: 발급 안 한 쪽마다 자기 항목만 넣음
     if(parts.length>1){ const outs=[]; for(const x of parts.filter(y=>!y.issued)){ const o=await inboxAutoOne(p, x.id); if(o) outs.push(o); }
       if(outs.some(o=>o.held)) inboxHold(p.id); else inboxMark(p.id,true);
       return outs.length ? { msg:outs.map(o=>o.msg).join(' / '), id:outs[0].id, held:outs.some(o=>o.held) } : null; } }

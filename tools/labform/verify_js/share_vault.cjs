@@ -89,18 +89,19 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   // 폴더 창: 아이콘 보기에서 폴더 안으로 들어감 · 정렬 · 검색 · 끌어 놓기 등록 · PC별 보기 설정
   await p.click('#fwOpen'); await p.waitForSelector('#fw:not([hidden]) .fw-it');
   await p.click('[data-fw-view="icons"]'); await p.waitForSelector('#fw .fw-grid .fw-it');
-  await p.dblclick('#fw .fw-grid .fw-it:has-text("견본산업(주)")'); await p.waitForFunction(() => /견본산업/.test(document.querySelector('#fwPath').innerText) && [...document.querySelectorAll('#fw .fw-grid .fw-it')].some(e => /2026-11-20/.test(e.innerText)));
+  await p.dblclick('#fw .fw-grid .fw-it:has-text("2026")'); await p.waitForFunction(() => /2026/.test(document.querySelector('#fwPath').innerText) && [...document.querySelectorAll('#fw .fw-grid .fw-it')].some(e => /견본산업\(주\) S9/.test(e.innerText)));
   chk(true, '폴더 창 아이콘 보기: 두 번 누르면 폴더 안으로 들어감');
   await p.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['abc'], 'memo_test.txt')); document.querySelector('#fwBody').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); });
-  let reg = false; for (let t = 0; t < 40 && !reg; t++) { reg = await p.evaluate(async () => { try { const r = LVShare.view(await navigator.storage.getDirectory()); await (await r.getDirectoryHandle('견본산업(주)')).getFileHandle('memo_test.txt'); return true; } catch (e) { return false; } }); if (!reg) await p.waitForTimeout(250); }
+  let reg = false; for (let t = 0; t < 40 && !reg; t++) { reg = await p.evaluate(async () => { try { const r = await navigator.storage.getDirectory(); await (await r.getDirectoryHandle('2026')).getFileHandle('memo_test.txt'); return true; } catch (e) { return false; } }); if (!reg) await p.waitForTimeout(250); }
   chk(reg, '폴더 창에 파일 끌어 놓기 → 보고 있던 서버 폴더에 등록', reg);
-  await p.fill('#fwQ', '폴더에넣음'); await p.waitForFunction(() => [...document.querySelectorAll('#fw .fw-it, #fw .fw-row')].some(e => /폴더에넣음\.xlsx/.test(e.innerText)), null, { timeout: 15000 }).catch(() => {});
+  await p.click('[data-fw-up="0"]'); await p.waitForTimeout(400);
+  await p.fill('#fwQ', 'memo_test'); await p.waitForFunction(() => [...document.querySelectorAll('#fw .fw-it, #fw .fw-row')].some(e => /memo_test\.txt/.test(e.innerText)), null, { timeout: 15000 }).catch(() => {});
   const fq = await p.$$eval('#fw .fw-it, #fw .fw-row:not(.hd)', x => x.map(e => e.innerText.replace(/\s+/g, ' ')));
-  chk(fq.some(t => /폴더에넣음\.xlsx/.test(t)), '폴더 창 검색: 아래 폴더까지 찾음', fq.slice(0, 5));
+  chk(fq.some(t => /memo_test\.txt/.test(t)), '폴더 창 검색: 아래 폴더까지 찾음', fq.slice(0, 5));
   await p.fill('#fwQ', ''); await p.selectOption('#fwSort', 'date'); await p.click('[data-fw-view="list"]'); await p.waitForSelector('#fw .fw-list');
   const pref = await p.evaluate(() => JSON.parse(localStorage.getItem('lv-folder-v1') || '{}'));
   chk(pref.view === 'list' && pref.sort === 'date' && await p.$$eval('#fwSort option', x => x.map(o => o.value).join()) === 'name,date,no', '폴더 창 보기·정렬(가나다·날짜·성적서 번호)은 이 PC에 기억', pref);
-  await p.click('#fwX');
+  if (await p.evaluate(() => !document.querySelector('#fw').classList.contains('dock'))) await p.click('#fwX');
   await p.evaluate(() => { location.hash = '#site=' + encodeURIComponent('견본산업(주)'); });
   // ⑥
   await p.waitForSelector('.rounds [data-files="0"]'); await p.click('.rounds [data-files="0"]');

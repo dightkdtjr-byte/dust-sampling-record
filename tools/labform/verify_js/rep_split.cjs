@@ -1,4 +1,4 @@
-// 나눠 발급 시험: 성적서를 항목으로 나누면 발급번호가 -1, -2 가 되고, 서버에 둘 다 올라가며, 시험기록부 결과는 각자 자기 항목에만 들어감
+// 일부 먼저 발급 시험: 성적서를 항목으로 나누면 발급번호가 -1, -2 가 되고, 서버에 둘 다 올라가며, 시험기록부 결과는 각자 자기 항목에만 들어감
 //   node verify_js/rep_split.cjs <LABVAULT.html>      서버 대신 브라우저 안 폴더(OPFS), 값은 모두 합성 (견본산업(주))
 const { chromium } = require('playwright'); const fs = require('fs'); const http = require('http');
 const [html, shot] = process.argv.slice(2);
@@ -40,7 +40,7 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   await B.click('#btnSplit'); await B.waitForSelector('#splitDlg[open]');
   if (shot) await p.screenshot({ path: shot });
   const pre = await B.$$eval('#splitDlg input', x => x.map(e => [e.parentElement.innerText.trim(), e.checked]));
-  ok(pre.length === 2 && pre.some(x => /먼지/.test(x[0]) && x[1]) && pre.some(x => /염화수소/.test(x[0]) && !x[1]), '나눠 발급 창: 값이 있는 항목이 먼저 나갈 쪽으로 골라져 있음', pre);
+  ok(pre.length === 2 && pre.some(x => /먼지/.test(x[0]) && x[1]) && pre.some(x => /염화수소/.test(x[0]) && !x[1]), '일부 먼저 발급 창: 값이 있는 항목이 먼저 나갈 쪽으로 골라져 있음', pre);
   await B.click('#splitOk'); await p.waitForTimeout(1500); reps = await W();
   const a = reps.find(x => x.part === 1), c = reps.find(x => x.part === 2);
   ok(reps.length === 2 && a && c && a.no === '견본-2026-0007-1' && c.no === '견본-2026-0007-2' && a.items.length === 1 && a.items[0][0] === '먼지' && c.items.length === 1 && c.items[0][0] === '염화수소', '나누면 발급번호 -1(먼지) · -2(염화수소)', reps);

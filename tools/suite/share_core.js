@@ -119,9 +119,9 @@
     }
     const base = (site, round) => [P, '회차', safe(site + ' ' + round)];
     async function permit(site, create) {   // 허가증\연도\사업장
-      const ys = (await names(['허가증'])).filter(n => /^\d{4}$/.test(n)).sort().reverse();
-      for (const y of ys) if (await has(['허가증', y, site])) return ['허가증', y, site];
-      return create ? ['허가증', String(new Date().getFullYear()), site] : null;
+      const ys = (await names([])).filter(n => /^\d{4}$/.test(n)).sort().reverse();   // 연도\허가증\사업장 (가장 최근 연도 것)
+      for (const y of ys) if (await has([y, '허가증', site])) return [y, '허가증', site];
+      return create ? [String(new Date().getFullYear()), '허가증', site] : null;
     }
     const mk = (name, o) => Object.assign({ kind: 'directory', name, __lv: true, __raw: null,
       async queryPermission(a) { return R.queryPermission ? R.queryPermission(a) : 'granted'; }, async requestPermission(a) { return R.requestPermission ? R.requestPermission(a) : 'granted'; },
@@ -164,7 +164,7 @@
         let d = null; try { d = await rsub(['기타', site], false); } catch (e) {} if (d) yield * d.entries(); } });
     const sites = async () => { const st = new Set((await items()).map(i => i.site));
       for (const n of await names([P, '회차'])) { const m = n.match(/^(.*) \d{4}-\d{2}-\d{2}/); if (m) st.add(m[1]); }
-      for (const y of await names(['허가증'])) for (const n of await names(['허가증', y])) st.add(n);
+      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const n of await names([y, '허가증'])) st.add(n);
       for (const n of await names(['기타'])) st.add(n); return [...st].sort((a, b) => a.localeCompare(b, 'ko')); };
     const root = mk(R.name, {
       async getDirectoryHandle(n, o) { if (/^[_.]/.test(n)) return R.getDirectoryHandle(n, o); if (!C(o) && !(await sites()).includes(n)) throw nf(); return siteDir(n); },
@@ -269,7 +269,7 @@
       '      채취기록부\\   스택파일럿 채취기록부 엑셀',
       '      시험기록부\\   시험기록부 엑셀 (값을 넣는 대로 자동 저장) · 로우데이터',
       '      성적서\\       발행한 성적서',
-      '  허가증\\「연도」\\「사업장」\\   허가증 원본',
+      '  「연도」\\허가증\\「사업장」\\   허가증 원본',
       '',
       '채취기록부·시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
       '측정 폴더 이름은 바꿔도 됩니다. 그 안의 채취기록부·시험기록부·성적서 폴더 이름은 그대로 두세요.',
