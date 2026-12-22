@@ -553,6 +553,8 @@
   .rv-fin > .rv-bar { flex:none; flex-wrap:wrap; gap:6px; padding:10px 10px 8px; min-height:0; background:#ecebe7; } .rv-fin > .rv-bar .rv-bs { order:9; flex-basis:100%; margin:0; padding-left:4px; } .rv-fin > .rv-tree { flex:1; min-height:0; position:static; border:0; background:#f4f4f1; overflow:auto; padding:0; display:flex; flex-direction:column; } .rv-fin .fb-list { min-height:0; }
   @media (max-width:900px) { .rv-fin { position:static; width:auto; height:auto; border:1px solid #dcdbd5; border-radius:12px; margin-bottom:12px; overflow:hidden; } body:has(#rdFin) { padding-left:0; } .rv-fin .fb-list { max-height:260px; overflow:auto; } }
   @media print { .rv-fin { display:none; } body:has(#rdFin) { padding-left:0; } }
+  .fb-r.open { cursor:pointer; } #rdPv .rp-h span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .rv-qh { flex-basis:100%; font-size:11.5px; color:var(--rv-faint); }
   .fb-ft { margin-top:8px; padding:8px; border-top:1px solid #e6e5df; font-size:11.5px; color:var(--rv-faint); line-height:1.5; } .fb-ft .linkbtn { display:block; font-size:12px; } #rdTree.over { background:#eaf1fb; }
   .rv-tw { width:10px; font-size:10px; color:var(--rv-faint); flex:none; } .rv-doc { width:16px; height:16px; flex:none; } button.rv-tf { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:6px; min-height:28px; width:100%; padding:0 8px 0 30px; border-radius:7px; cursor:pointer; color:#3d3c38; } button.rv-tf:hover { background:#ecebe7; } button.rv-tf:focus-visible { outline:2px solid var(--rv-blue); }
   .rv-tf.doc i { font-size:13px; } .rv-tf.doc em { font-size:12px; color:#3d3c38; font-weight:600; font-variant-numeric:tabular-nums; } .rv-tf.doc em.over { color:#c0392b; } .rv-tf.doc:not(.ok) .rv-doc rect { fill:#c9c8c2; } .rv-tf.file { padding-left:30px; } .rv-te0 { flex-basis:100%; font-size:11.5px; color:var(--rv-faint); line-height:1.4; }
@@ -3171,7 +3173,7 @@ function rdRowHtml(code, x) {
   const one = x.res.length === 1, lims = [...new Set(x.res.map(r => r.limit).filter(Boolean))];
   const val = r => `<b class="st-${r.st}">${esc(r.text)}</b>`;
   const qo2 = x.needO2 && !x.live ? `<span class="rv-qo"><i>실측산소</i><input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|o2" value="${esc(x.mo || '')}" placeholder="%" aria-label="${esc(plain(x.name))} 실측산소"${x.moAuto ? ' title="시료채취기록부에서 읽은 값"' : ''}>${x.moAuto ? '<em>채취기록부</em>' : ''}</span>` : '';
-  const qin = r => `<span class="rv-q${r.st === 'bad' || r.st === 'o2' ? ' bad' : r.warn ? ' warn' : ''}">${one ? '' : `<i>${chem(r.label)}</i>`}<input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|${esc(r.row)}" value="${esc(r.raw)}" placeholder="값" aria-label="${esc(plain(chem(r.label)) || plain(x.name))} 결과 값"><span class="rv-qu">${chem(r.unit || '')}</span>${one ? qo2 : ''}${r.text ? `<b class="st-${r.st}">${esc(r.text)}</b>` : ''}${r.warn ? `<span class="rv-qw">${esc(r.warn)}</span>` : ''}</span>`;
+  const qin = r => `<span class="rv-q${r.st === 'bad' || r.st === 'o2' ? ' bad' : r.warn ? ' warn' : ''}">${one ? '' : `<i>${chem(r.label)}</i>`}<input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|${esc(r.row)}" value="${esc(r.raw)}" placeholder="최종값" aria-label="${esc(plain(chem(r.label)) || plain(x.name))} 최종값"><span class="rv-qu">${chem(r.unit || '')}</span>${one ? qo2 : ''}${r.text ? `<b class="st-${r.st}">${esc(r.text)}</b>` : ''}${r.warn ? `<span class="rv-qw">${esc(r.warn)}</span>` : `<span class="rv-qh">${esc(quickRule(x.f, r.row))}</span>`}</span>`;
   const res = !x.live ? `<span class="rv-qs">${x.res.map(qin).join('')}${one ? '' : qo2}</span>` : one ? val(x.res[0]) : `<span class="rv-multi">${x.res.slice(0, 6).map(r => `<span><i>${chem(r.label)}</i> ${val(r)}</span>`).join('')}${x.res.length > 6 ? `<span class="rv-emp">외 ${x.res.length - 6}</span>` : ''}</span>`;
   const src = x.src ? `<span class="rv-src" title="${esc(x.src.name)}">${RVI(RV.doc)}<span>${esc(x.src.name)}</span></span>` : x.live || x.quick ? '<span class="rv-src plain">직접 입력</span>' : '<span class="rv-emp">—</span>';
   const raw = x.raw ? `<span class="rv-src raw">등록${x.rawN > 1 ? ` ${x.raw}/${x.rawN}` : ''}</span>` : x.rawN ? '<span class="rv-emp">—</span>' : '';
@@ -3194,7 +3196,7 @@ function rdStackHtml(code) {
   return `<section class="rd-stack rv-o ${S.cls}${code === RD.cur ? ' cur' : ''}" data-rd-o="${esc(code)}">
     <div class="rd-sh rv-oh"><b class="rv-num">${esc(code)}</b><span class="rv-oi">${esc(title2)}</span><span class="grow"></span><button type="button" class="rv-b ghost" data-rd-use="${esc(code)}">기본정보</button></div>
     <div class="rv-rail">${rdStage(s1, '시료채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '등록 전')}${rdStage(s2, '결과', v2, a2)}${rdStage(s3, '성적서', v3, a3)}</div>
-    <div class="rv-tb"><div class="rv-r hd"><div class="rv-c1">항목</div><div class="rv-c2">결과 값</div><div class="rv-c3">허가배출기준</div><div class="rv-c4">로우데이터</div><div class="rv-c6">시험기록부 파일</div><div class="rv-c5"></div></div>${S.items.map(x => rdRowHtml(code, x)).join('')}</div>
+    <div class="rv-tb"><div class="rv-r hd"><div class="rv-c1">항목</div><div class="rv-c2">최종값</div><div class="rv-c3">허가배출기준</div><div class="rv-c4">로우데이터</div><div class="rv-c6">시험기록부 파일</div><div class="rv-c5"></div></div>${S.items.map(x => rdRowHtml(code, x)).join('')}</div>
 
   </section>`;
 }
@@ -3448,6 +3450,7 @@ function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, 
   const warn = d > cd ? `소수 ${d}자리로 입력 · ${dgAt(cd)}까지만 씀` : d < fd && !ev.nd ? `소수 ${d}자리로 입력 · 표기는 ${dgAt(fd)}까지` : '';   // 자릿수 판독
   return { st: ev.nd ? 'nd' : ev.over ? 'over' : 'ok', text: ev.text, value: plainDec(trunc(x, cd)), warn, o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: corr ? String(mo).trim() : '' } : null, limit: String(info.permit[key(R)] ?? '').trim(), P };
 }
+function quickRule(f, row) { try { const R = rowOf(f, row), c = R && cur(R); if (!c || !digitOk(c.calc) || !digitOk(c.final)) return ''; return Number(c.calc) === Number(c.final) ? `${dgAt(c.final)}까지 적음` : `${dgAt(c.calc)}까지 자르고 ${dgAt(c.final)}로 표기`; } catch (e) { return ''; } }
 const isDeep = f => { const w = entry.wb[f]; return isLive(f) && !!(w.src || Object.keys(w.vals || {}).length || Object.keys(w.raw || {}).length); };   // 기록부 화면·엑셀로 값을 넣은 기록부 (채취기록부 값만 들어간 것은 아님)
 const quickFiles = () => rdFilesSafe().filter(f => ENTRY[f] && !isDeep(f) && Object.keys(entry.quick || {}).some(k => k.startsWith(f + '|') && !k.endsWith('|o2')));
 function spO2() { const fs = ((entry.job && entry.job.files) || []).filter(x => typeof x.o2 === 'number' && x.o2 >= 0 && x.o2 < 21); return fs.length ? plainDec(fs[fs.length - 1].o2) : ''; }   // 시료채취기록부의 실측산소
@@ -4062,35 +4065,39 @@ function rdTreeHtml() {
   const docs = !oc ? '' : rdState(oc).items.filter(x => !x.none).map(x => { const r = x.res.length === 1 ? x.res[0] : null, v = r && ['ok', 'over', 'nd'].includes(r.st) ? r.text : '', on = pvOn && oc === RD.cur && RDPV.f === x.f;
     return `<button type="button" class="fb-r file doc${x.done ? ' ok' : ''}${on ? ' sel' : ''}" data-fb-pv="${esc(oc)}|${esc(x.f)}" title="미리보기">${DOCI}<i>${chem(x.name)} 시험기록부</i><em class="${r && r.st === 'over' ? 'over' : ''}">${esc(v || (x.done ? '완료' : '값 없음'))}</em></button>`; }).join('');
   const rows = docs + FB.items.map((x, k) => { if (!x.dir && pvm[x.name]) return ''; const w = String(FSEEN[[...FB.path, x.name].join('/')] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
-    return `<div class="fb-r ${x.dir ? 'dir' : 'file'}" data-fb-i="${k}"${x.dir ? ' role="button" tabindex="0"' : ''} title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : xl ? DOCI : RVI(RV.doc)}<i>${esc(x.name)}</i><em>${x.dir ? '폴더' : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button></div>`; }).join('');
+    return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...FB.path, x.name].join('/') && pvOn ? ' sel' : ''}" data-fb-i="${k}" role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : xl ? DOCI : RVI(RV.doc)}<i>${esc(x.name)}</i><em>${x.dir ? '폴더' : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button></div>`; }).join('');
   return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1])}</span><span class="grow"></span><span class="rv-bs">넣은 엑셀은 자동으로 읽습니다</span><button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><div class="fb-hd"><span>이름</span><span>상태</span></div>
       <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '비어 있음 · 파일을 끌어다 놓으세요' : '여는 중…'}</p>`}</div>
       <div class="fb-path">${crumbs}</div><span hidden>${picks}</span></aside>`;
 }
 // ── 옆 칸: 시험기록부 미리보기 (입력·검증 단계). 성적서는 마지막 단계에서만
-const RDPV = { f: null, key: '', hide: false };
+const RDPV = { f: null, key: '', hide: false, file: null };
 function rdPvSync(force) {
   let el = document.getElementById('rdPv'); const B = document.body.classList;
   const S = RD && RD.cur && RD.stacks.includes(RD.cur) && !route() && (rdStep === 'in' || rdStep === 'ck') && !RDPV.hide && innerWidth >= 1100 && !/^#(editions|qaqc)/.test(location.hash) ? rdState(RD.cur) : null, its = S ? S.items.filter(x => !x.none) : [];
-  if (!its.length) { if (el && el.firstChild) { el.innerHTML = ''; RDPV.key = ''; } B.remove('rd-pvon'); return; }
-  if (!its.some(x => x.f === RDPV.f)) RDPV.f = its[0].f; const f = RDPV.f;
+  if (!S) RDPV.file = null;
+  if (!its.length && !RDPV.file) { if (el && el.firstChild) { el.innerHTML = ''; RDPV.key = ''; } B.remove('rd-pvon'); return; }
+  const F = RDPV.file; if (!its.some(x => x.f === RDPV.f)) RDPV.f = its.length ? its[0].f : null; const f = RDPV.f;
   if (!el) { el = document.createElement('aside'); el.id = 'rdPv'; el.setAttribute('aria-label', '시험기록부 미리보기'); document.body.appendChild(el); }
-  const head = `<b>시험기록부 미리보기</b><span>${esc(RD.cur)}</span><span class="grow"></span><button type="button" class="btn sm" data-rd-print-one="${esc(f)}">인쇄용</button><button type="button" class="btn sm" data-dl="${esc(f)}">내려받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>`;
-  const tabs = its.map(x => `<button type="button" class="${x.f === f ? 'on' : ''}" data-rdpv-f="${esc(x.f)}">${chem(x.name)}</button>`).join('');
+  const head = F ? `<b>파일 미리보기</b><span title="${esc(F.name)}">${esc(F.name)}</span><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>` : `<b>시험기록부 미리보기</b><span>${esc(RD.cur)}</span><span class="grow"></span><button type="button" class="btn sm" data-rd-print-one="${esc(f)}">인쇄용</button><button type="button" class="btn sm" data-dl="${esc(f)}">내려받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>`;
+  const tabs = its.map(x => `<button type="button" class="${!F && x.f === f ? 'on' : ''}" data-rdpv-f="${esc(x.f)}">${chem(x.name)}</button>`).join('');
   if (!el.firstChild) { el.innerHTML = `<div class="rp-h"></div><div class="rp-t"></div><section class="pv" data-pv-f=""><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중…</div></div></section>`; RDPV.key = ''; }
   const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.innerHTML !== head) hh.innerHTML = head; if (tt.dataset.h !== tabs) { tt.dataset.h = tabs; tt.innerHTML = tabs; }
-  el.querySelector('.pv').dataset.pvF = f; const was = B.contains('rd-pvon'); B.add('rd-pvon');
+  el.querySelector('.pv').dataset.pvF = f || ''; const was = B.contains('rd-pvon'); B.add('rd-pvon');
+  if (F) { const key = 'file|' + F.key + '|' + F.stamp; if (key !== RDPV.key) { RDPV.key = key; const gen = ++PV.gen; pvRead(F.bytes).then(Bk => { if (gen !== PV.gen) return; PV.f = key; PV.hash = F.stamp; PV.book = Bk; PV.cache = {}; PV.sheet = 0; return pvDrawSheet(gen); }).catch(e => { console.warn(e); const b = $('#pvBox'); if (b) b.innerHTML = '<div class="empty">이 파일은 미리 볼 수 없습니다</div>'; }); } else if (!was) pvZoom(); return; }
   const key = [RD.cur, f, entryHash(f), isLive(f) ? 1 : 0, JSON.stringify(info)].join('|'); if (key !== RDPV.key || force) { RDPV.key = key; pvLoad(f); } else if (!was) pvZoom();
 }
 setInterval(() => { try { rdPvSync(false); } catch (e) { console.warn(e); } }, 900);
 document.addEventListener('click', e => { const C = q => e.target.closest && e.target.closest(q);
   if (C('[data-rdpv-x]')) { RDPV.hide = true; rdPvSync(false); return; }
-  { const t = C('[data-rdpv-f]'); if (t) { RDPV.f = t.dataset.rdpvF; rdPvSync(false); rdFoldPaint(); return; } }
-  { const t = C('[data-fb-pv]'); if (t) { const [code, f] = t.dataset.fbPv.split('|'); RDPV.f = f; RDPV.hide = false;
+  { const t = C('[data-rdpv-f]'); if (t) { RDPV.file = null; RDPV.f = t.dataset.rdpvF; rdPvSync(false); rdFoldPaint(); return; } }
+  { const t = C('[data-fb-pv]'); if (t) { const [code, f] = t.dataset.fbPv.split('|'); RDPV.f = f; RDPV.file = null; RDPV.hide = false;
       (RD.cur !== code ? rdUse(code) : Promise.resolve()).then(() => { if (innerWidth < 1100 || !(rdStep === 'in' || rdStep === 'ck')) { location.hash = '#f=' + encodeURIComponent(f) + '&t=pv'; return; } rdPvSync(false); rdFoldPaint.h = ''; rdFoldPaint(); }); return; } }
   if (C('[data-rd-step="in"], [data-rd-step="ck"], #rdStepNext')) RDPV.hide = false; if (C('[data-rd-step="rep"], [data-rd-report]')) RDPV.hide = true; }, true);
-document.addEventListener('focusin', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.rdQ || !RD) return; const [c, f] = t.dataset.rdQ.split('|'); if (c === RD.cur && f && RDPV.f !== f) { RDPV.f = f; rdPvSync(false); } });
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.rdQ === undefined || !RD) return; const [c, f, row] = t.dataset.rdQ.split('|'); if (row === 'o2' || c !== RD.cur) return;
+  setTimeout(() => { try { const ev = quickEval(f, row); if (!ev) return; const m = ev.st === 'bad' || ev.st === 'o2' ? ev.text : ev.warn; if (m) toast(`${plain(title(f))}: ${m}`); } catch (x) {} }, 50); });
+document.addEventListener('focusin', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.rdQ || !RD) return; const [c, f] = t.dataset.rdQ.split('|'); if (c === RD.cur && f && (RDPV.f !== f || RDPV.file)) { RDPV.f = f; RDPV.file = null; rdPvSync(false); } });
 function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el || !bar || !RD || !RD.stacks.length) return; const h = rdTreeHtml(); if (rdFoldPaint.h !== h) { rdFoldPaint.h = h; bar.remove(); el.outerHTML = h; } }
 function fbGo(p) { FB.path = p; FB.items = []; FB.at = null; rdFoldPaint.h = ''; rdFoldPaint(); }
 async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 폴더에 그대로 (엑셀은 곧 자동으로 읽음)
@@ -4100,6 +4107,14 @@ async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 �
   } catch (e) { console.error(e); toast('넣지 못함'); }
   if (n) toast(`${dir[dir.length - 1]} 폴더에 ${n}개 넣음`); FB.at = null; await fbLoad();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setTimeout(rdFolderScan, 300); setTimeout(rdFolderScan, 6000);
+}
+async function fbOpen(dir, name) {   // 파일 열기: 엑셀 = 오른쪽 미리보기 · PDF·사진·글 = 새 탭 (브라우저는 엑셀 프로그램을 직접 띄울 수 없음)
+  try { const h = await LVShare.ready(false); if (!h) return; const d = await LVShare.sub(h, dir, false), file = await (await d.getFileHandle(name)).getFile();
+    if (/\.(xlsx|xlsm)$/i.test(name)) { if (innerWidth < 1100) { toast('화면이 좁아 미리보기를 열 수 없습니다'); return; }
+      RDPV.file = { key: [...dir, name].join('/'), name, bytes: new Uint8Array(await file.arrayBuffer()), stamp: file.lastModified + ':' + file.size }; RDPV.hide = false; RDPV.key = ''; rdPvSync(true); rdFoldPaint.h = ''; rdFoldPaint(); return; }
+    if (/\.(pdf|png|jpe?g|gif|webp|txt|csv)$/i.test(name)) { const u = URL.createObjectURL(/\.(txt|csv)$/i.test(name) ? new Blob([await file.arrayBuffer()], { type: 'text/plain;charset=utf-8' }) : file); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
+    toast('이 파일은 여기서 열 수 없습니다 · 폴더에서 직접 여세요');
+  } catch (e) { console.warn(e); toast('파일을 열지 못함'); }
 }
 async function fbRename(k) {
   const x = FB.items[k], root = fbRoot(); if (!x || !root) return; const dir = FB.path.slice(), h = await LVShare.ready(false); if (!h) return;
@@ -4117,7 +4132,8 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
   { const t = C('[data-fb-go]'); if (t) { fbGo(FB.path.slice(0, root.length + +t.dataset.fbGo)); return; } }
   if (C('[data-fb-up]')) { if (FB.path.length > root.length) fbGo(FB.path.slice(0, -1)); return; }
   if (C('[data-fb-new]')) { LVShare.ready(false).then(h => h && LVShare.mkdir(h, FB.path, toast)).then(n => { if (n) { FB.at = null; fbLoad(); } }); return; }
-  { const t = C('.fb-r.dir'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) fbGo([...FB.path, x.name]); } } });
+  { const t = C('.fb-r.dir'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) fbGo([...FB.path, x.name]); return; } }
+  { const t = C('.fb-r.open'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) fbOpen(FB.path.slice(), x.name); } } });
 document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.fb-r.dir'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } if (e.key === 'F2' && e.target.closest && e.target.closest('.fb-r')) { e.preventDefault(); fbRename(+e.target.closest('.fb-r').dataset.fbI); } });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPick') { const fs = Array.from(e.target.files || []); e.target.value = ''; if (FB.path) fbPut(fs, FB.path.slice()); } });
 { const hot = e => fbRoot() && e.target.closest && e.target.closest('#rdTree'), clear = () => document.querySelectorAll('#rdTree.over, .fb-r.over').forEach(x => x.classList.remove('over'));
