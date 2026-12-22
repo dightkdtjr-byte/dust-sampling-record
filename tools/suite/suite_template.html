@@ -430,7 +430,7 @@ window.lvReport = async (code, mode) => {
   const r = RD(); if (!r) return false;
   const w = await winOf('report', repReady); if (!w) { toast('성적서를 열지 못함'); return false; }
   let st = w.__inboxState(); for (let i = 0; i < 40 && st.busy; i++) { await new Promise(x => setTimeout(x, 250)); st = w.__inboxState(); }
-  const k = ckey(code), rep = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === k).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
+  const k = ckey(code), rep = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === k).sort((a, b) => (!!a.issued - !!b.issued) || ((a.splitPart || 0) - (b.splitPart || 0)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];   // 나눠 발급: 아직 발급 안 한 쪽 먼저
   if (!rep) { if (mode !== 'auto') toast(`${code} 성적서는 결과를 입력하면 바로 볼 수 있습니다`); return false; }
   if (mode !== 'auto' && mode !== 'xlsx') REP.off = false;
   if (mode === 'auto' && where().v !== 'work') return false;
@@ -571,11 +571,18 @@ async function repSync() {
   try {
     const h = await LVShare.ready(false); if (!h) return; const dir = [...p, '성적서', '_프로그램용'];
     const st = w.__inboxState(); if (st.busy) return;
-    const local = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) { const k = ckey(x.stackCode); if (!local[k] || String(x.updatedAt || '') > String(local[k].updatedAt || '')) local[k] = x; }
-    const server = {}; for (const e of await LVShare.list(h, dir)) { if (e.kind !== 'file' || !/^성적서_.*\.json$/.test(e.name)) continue; const j = await LVShare.readJSON(h, dir, e.name); if (j && j.report && j.report.labRound === r.id) server[ckey(j.report.stackCode)] = j; }
+    try { if (h.measures && typeof w.__lvFolderNo === 'function') { let ms = null;   // 성적서 번호는 측정 폴더 번호를 따름
+      for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
+        const m = ms.find(i => i.site === p[0] && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
+    const local = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) { const k = ckey(x.stackCode) + '|' + (x.splitPart || ''); if (!local[k] || String(x.updatedAt || '') > String(local[k].updatedAt || '')) local[k] = x; }
+    const server = {}, byId = {}; for (const e of await LVShare.list(h, dir)) { if (e.kind !== 'file' || !/^성적서_.*\.json$/.test(e.name)) continue; const j = await LVShare.readJSON(h, dir, e.name); if (!j || !j.report || j.report.labRound !== r.id) continue;
+      const k = ckey(j.report.stackCode) + '|' + (j.report.splitPart || ''), o = byId[j.report.id];   // 나눠 발급하면 같은 성적서가 「-1」 파일로 옮겨 감: 예전 파일은 지움
+      if (o && String(o.j.report.updatedAt || '') >= String(j.report.updatedAt || '')) { await LVShare.remove(h, dir, e.name).catch(() => {}); continue; }
+      if (o) { delete server[o.k]; await LVShare.remove(h, dir, o.name).catch(() => {}); }
+      server[k] = j; byId[j.report.id] = { j, k, name: e.name }; }
     let got = 0;
     for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (!L || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; } } }
-    for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (!S || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
+    for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (!S || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
     if (got) { toast(`다른 PC에서 수정한 성적서 ${got}건 반영`); if (document.body.classList.contains('rep')) repFit(w); }
   } catch (e) {} finally { repSyncBusy = false; }
 }
