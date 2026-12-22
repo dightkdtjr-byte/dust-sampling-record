@@ -2,7 +2,7 @@
 //   node verify_js/quick.cjs <시험기록부.html> [스크린샷]
 const { chromium } = require('playwright'); const { pathToFileURL } = require('url'); const path = require('path');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.on('dialog', d => d.accept());
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1900, height: 900 } }); p.on('dialog', d => d.accept());
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   let pass = 0, fail = 0; const ok = (c, l, d) => { c ? pass++ : fail++; if (!c) console.log('  ✕ ' + l + (d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 600))); };
   await p.goto(pathToFileURL(path.resolve(process.argv[2])).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.setPermit, null, { timeout: 120000 });
