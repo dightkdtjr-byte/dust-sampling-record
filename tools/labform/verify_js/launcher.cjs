@@ -9,7 +9,7 @@ let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; 
   fs.mkdirSync(path.join(root, '허가증', '2026', '견본산업(주)'), { recursive: true }); fs.writeFileSync(path.join(root, '허가증', '2026', '견본산업(주)', '허가증.pdf'), '%PDF-1.4 test');
   fs.copyFileSync(html, path.join(app, 'LABVAULT.html')); fs.copyFileSync(ps1, path.join(app, 'labvault_server.ps1'));
   const uf = path.join(tmp, 'url.txt');
-  const sv = spawn(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(app, 'labvault_server.ps1'), '-Root', root, '-NoBrowser'], { env: Object.assign({}, process.env, { LV_URL_FILE: uf, LV_AUTO_PAIR: '1' }), stdio: 'ignore' });
+  const sv = spawn(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(app, 'labvault_server.ps1'), '-Root', root, '-NoBrowser'], { env: Object.assign({}, process.env, { LV_URL_FILE: uf, LV_AUTO_PAIR: '1', LV_OPEN_LOG: path.join(tmp, 'open.log') }), stdio: 'ignore' });
   let url = ''; for (let i = 0; i < 100 && !url; i++) { await new Promise(r => setTimeout(r, 200)); try { url = fs.readFileSync(uf, 'utf8').trim(); } catch (e) {} }
   ok(/^http:\/\/localhost:\d+\/\?k=[0-9a-f]{64}$/.test(url), '도우미가 뜸 (이 PC 안에서만 듣는 주소 + 열쇠)', url.replace(/k=.*/, 'k=…'));
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 860 } }); const p = await ctx.newPage();
@@ -17,6 +17,11 @@ let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; 
   try {
     const base = url.replace(/\?.*/, '');
     const r0 = await ctx.request.get(base + '__lv/list?p=', { failOnStatusCode: false }); ok(r0.status() === 403, '열쇠 없이는 폴더를 못 봄', r0.status());
+    { const K = { 'X-LV-Key': url.split('k=')[1] }; fs.writeFileSync(path.join(root, '열기.hwp'), 'x'); fs.writeFileSync(path.join(root, '위험.bat'), 'x');
+      const a = await ctx.request.post(base + '__lv/open?p=' + encodeURIComponent('열기.hwp'), { headers: K, failOnStatusCode: false }), bb = await ctx.request.post(base + '__lv/open?p=' + encodeURIComponent('위험.bat'), { headers: K, failOnStatusCode: false });
+      let lg = ''; try { lg = fs.readFileSync(path.join(tmp, 'open.log'), 'utf8'); } catch (e) {}
+      ok(a.status() === 200 && /열기\.hwp/.test(lg) && bb.status() === 403 && !/위험/.test(lg), '두 번 눌러 열기: 어떤 파일이든 이 PC 기본 프로그램으로 (실행 파일은 거절)', [a.status(), bb.status(), lg]);
+      fs.rmSync(path.join(root, '열기.hwp')); fs.rmSync(path.join(root, '위험.bat')); }
     const r1 = await ctx.request.get(base + '__lv/list?p=' + encodeURIComponent('../'), { headers: { 'X-LV-Key': url.split('k=')[1] }, failOnStatusCode: false }); ok(r1.status() === 400, '서버 폴더 밖으로는 못 나감', r1.status());
     await p.goto(url); await p.waitForSelector('.site', { timeout: 60000 });
     const st = await p.evaluate(() => ({ vault: !!document.querySelector('#vault'), line: document.querySelector('.srvline[data-vault]').innerText, sites: [...document.querySelectorAll('.site')].map(e => e.innerText.replace(/\s+/g, ' ')), url: location.search }));

@@ -4141,10 +4141,19 @@ async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 �
   if (n) toast(`${dir[dir.length - 1] || LVShare.HOME_NAME} 폴더에 ${n}개 넣음`); FB.at = null; await fbLoad();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setTimeout(rdFolderScan, 300); setTimeout(rdFolderScan, 6000);
 }
-function fbExcel(dir, name) {   // 엑셀 프로그램으로 열기: 오피스 주소(ms-excel:)로 서버의 그 파일을 엶. 브라우저가 한 번 물어봄. 저장하면 프로그램이 다시 읽음
-  const path = [LVShare.HOME_PATH, ...dir, name].join('\\'), url = 'ms-excel:ofe|u|' + encodeURI('file:///' + path.replace(/\\/g, '/'));
-  try { const a = document.createElement('a'); a.href = url; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); toast('엑셀로 여는 중 · 안 열리면 경로를 복사했으니 탐색기에 붙여 넣으세요'); } catch (e) { toast('엑셀을 띄우지 못함'); }
+function fbExcel(dir, name, app) {   // 엑셀 프로그램으로 열기: 오피스 주소(ms-excel:)로 서버의 그 파일을 엶. 브라우저가 한 번 물어봄. 저장하면 프로그램이 다시 읽음
+  const path = [LVShare.HOME_PATH, ...dir, name].join('\\'), url = (app || 'ms-excel') + ':ofe|u|' + encodeURI('file:///' + path.replace(/\\/g, '/'));
+  try { const a = document.createElement('a'); a.href = url; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); toast(`${name} 여는 중 · 안 열리면 경로를 복사했으니 탐색기에 붙여 넣으세요`); } catch (e) { toast('파일을 열지 못함'); }
   try { navigator.clipboard && navigator.clipboard.writeText(path); } catch (e) {}
+}
+async function fbSys(dir, name) {   // 두 번 누름 = 그 파일을 원래 프로그램으로 엶 (파인더처럼). 도우미 → 오피스 주소 → 브라우저 새 탭 → 내려받기 순
+  try { const h = await LVShare.ready(false); if (h && await LVShare.osOpen(h, [...dir, name])) { toast(`${name} 여는 중`); return; } } catch (e) {}
+  const app = /\.(xlsx|xlsm|xls|csv)$/i.test(name) ? 'ms-excel' : /\.(docx?|rtf)$/i.test(name) ? 'ms-word' : /\.pptx?$/i.test(name) ? 'ms-powerpoint' : '';
+  if (app) return fbExcel(dir, name, app);
+  if (/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(name)) return fbOpen(dir, name);
+  try { const h = LVShare.raw(await LVShare.ready(false)), d = await LVShare.sub(h, dir, false), file = await (await d.getFileHandle(name)).getFile(), u = URL.createObjectURL(file), a = document.createElement('a');
+    a.href = u; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(`${name} 내려받음 · 받은 파일을 여세요`);
+  } catch (e) { console.warn(e); toast('파일을 열지 못함'); }
 }
 async function fbOpen(dir, name) {   // 파일 열기: 엑셀 = 오른쪽 미리보기 · PDF·사진·글 = 새 탭 (브라우저는 엑셀 프로그램을 직접 띄울 수 없음)
   try { const h = LVShare.raw(await LVShare.ready(false)); if (!h) return; const d = await LVShare.sub(h, dir, false), file = await (await d.getFileHandle(name)).getFile();
@@ -4174,9 +4183,9 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
   { const t = C('.fb-r.dir'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) { FB.sel = x.name; document.querySelectorAll('#rdTree .fb-r.sel').forEach(y => y.classList.remove('sel')); t.classList.add('sel'); } return; } }   // 한 번 = 고름 · 두 번 = 엶 (파인더처럼)
   { const t = C('.fb-r.open'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) fbOpen(FB.path.slice(), x.name); } } });
 document.addEventListener('dblclick', e => { const d = e.target.closest && e.target.closest('#rdTree [data-fb-pv]'); if (!d || !fbRoot()) return; const [code, f] = d.dataset.fbPv.split('|');
-  const nm = withJob(code, () => LVShare.safe(outName(f))); if (FB.items.some(x => x.name === nm)) fbExcel(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다 · 잠시 뒤 다시 눌러 주세요'); });
+  const nm = withJob(code, () => LVShare.safe(outName(f))); if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다 · 잠시 뒤 다시 눌러 주세요'); });
 document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); if (!t || e.target.closest('.fb-rn') || !fbRoot()) return; const x = FB.items[+t.dataset.fbI]; if (!x) return; e.preventDefault();
-  if (x.dir) { fbGo([...FB.path, x.name]); return; } if (/\.(xlsx|xlsm|xls|csv)$/i.test(x.name)) fbExcel(FB.path.slice(), x.name); else fbOpen(FB.path.slice(), x.name); });
+  if (x.dir) { fbGo([...FB.path, x.name]); return; } fbSys(FB.path.slice(), x.name); });
 document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.fb-r.dir'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const x = FB.items[+t.dataset.fbI]; if (x) fbGo([...FB.path, x.name]); } if (e.key === 'F2' && e.target.closest && e.target.closest('.fb-r')) { e.preventDefault(); fbRename(+e.target.closest('.fb-r').dataset.fbI); } });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPick') { const fs = Array.from(e.target.files || []); e.target.value = ''; if (FB.path) fbPut(fs, FB.path.slice()); } });
 { const hot = e => fbRoot() && e.target.closest && e.target.closest('#rdTree'), clear = () => document.querySelectorAll('#rdTree.over, .fb-r.over').forEach(x => x.classList.remove('over'));

@@ -78,6 +78,8 @@
   const VR = new WeakMap();
   const V = h => { if (!h || h.__lv) return h; let v = VR.get(h); if (!v) VR.set(h, v = vroot(h)); return v; };
   const raw = h => (h && h.__raw) || h;
+  // 이 PC의 기본 프로그램으로 열기 (도우미가 있을 때만 됨). parts = 실제 경로
+  async function osOpen(h, parts) { if (!NET || !(raw(h) instanceof NetDir)) return false; try { await ncall('open', parts, { method: 'POST' }); return true; } catch (e) { return false; } }
   function vroot(R) {
     const X = { items: null, at: 0 };
     const nf = () => nerr('NotFoundError'), C = o => !!(o && o.create);
@@ -478,5 +480,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V };
+  window.LVShare = { auto, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();

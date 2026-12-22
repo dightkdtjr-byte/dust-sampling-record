@@ -750,7 +750,8 @@ async function drawHome(r, quiet) {
   await vaultState(); paintVault();
   const box = $('#lv'); if (!quiet || !SITES) box.innerHTML = r.v === 'site' ? siteHtml(r.site) : r.v === 'set' ? setHtml() : homeHtml();
   SITES = await scan().catch(() => null); if (my !== homeSeq) return;
-  box.innerHTML = r.v === 'site' ? siteHtml(r.site) : r.v === 'set' ? setHtml() : homeHtml(); paintSide(); bkPaint();
+  { const old = $('#fsWin'), keep = r.v === 'site' && old && old.firstChild && old.dataset.site === r.site ? old : null;   // 열어 둔 파일 목록은 다시 그려도 그대로
+    box.innerHTML = r.v === 'site' ? siteHtml(r.site) : r.v === 'set' ? setHtml() : homeHtml(); if (keep && $('#fsWin')) $('#fsWin').replaceWith(keep); } paintSide(); bkPaint();
   if (r.v === 'site') sitePermit(r.site);
 }
 let SCHED = null, schedBusy = false;
@@ -841,7 +842,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.openRound != null) { const js = s.rounds[rn[+t.dataset.openRound]]; if (js && js[0]) { STEP = 2; await inLabform(w => w.shOpenPath(js[0].path)); } return; }
   if (t.dataset.openOld != null) { const j = s.old[+t.dataset.openOld]; if (j) { STEP = 2; await inLabform(w => w.shOpenPath(j.path)); } return; }
   if (t.dataset.files != null || t.dataset.filesSite != null) {   // 서버 폴더 안 파일 (탐색기와 같은 폴더)
-    const box = $('#fsWin'); if (!box) return; const start = t.dataset.filesSite != null ? [site] : [site, rn[+t.dataset.files]];
+    const box = $('#fsWin'); if (!box) return; box.dataset.site = site; const start = t.dataset.filesSite != null ? [site] : [site, rn[+t.dataset.files]];
     FS = LVShare.browse(box, { start, toast, onRead: files => inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, files))), onJob: path => { STEP = 2; return inLabform(w => w.shOpenPath(path)); } });
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
