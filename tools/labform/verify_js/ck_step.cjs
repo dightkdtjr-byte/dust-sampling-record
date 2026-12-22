@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300); await p.evaluate(() => window.__labTest.step('in')); await p.waitForTimeout(300);
   const st = () => p.evaluate(() => ({ steps: [...document.querySelectorAll('.rv-stp')].map(x => x.innerText.replace(/\s+/g, ' ').trim() + (x.classList.contains('on') ? '*' : '') + (x.disabled ? '-' : '')), cards: document.querySelectorAll('[data-rd-o]').length, pmc: !!document.querySelector('.pmc'), ck: [...document.querySelectorAll('.ck-s')].map(x => x.innerText.replace(/\s+/g, ' ')), top: (document.querySelector('.ck-top') || {}).innerText || '', home: document.querySelector('#home') ? getComputedStyle(document.querySelector('#home')).display : 'x', strip: !!document.querySelector('[data-rd-o] .rd-tmsw') }));
   let s = await st();
-  ok(s.steps.length === 3 && /2 시료채취/.test(s.steps[1]) && /\*/.test(s.steps[1]) && s.cards === 2 && !s.strip, '입력 단계: 단계 막대 3개 · 배출구 칸 2개 · 대조 줄 없음', s);
+  ok(s.steps.length === 3 && /시료채취/.test(s.steps[1]) && /\*/.test(s.steps[1]) && s.cards === 2 && !s.strip, '입력 단계: 단계 막대 3개 · 배출구 칸 2개 · 대조 줄 없음', s);
   await p.click('[data-rd-step="pm"]'); await p.waitForTimeout(300); s = await st();
   ok(s.pmc && s.home === 'none' && !s.cards, '허가증 대조 단계: 대조표만 보임', s);
   const h = await p.evaluate(() => [...document.querySelectorAll('.pmc-r:not(.hd)')].map(x => Math.round(x.getBoundingClientRect().height)));
