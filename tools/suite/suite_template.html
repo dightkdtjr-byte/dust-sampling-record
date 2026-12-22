@@ -879,7 +879,7 @@ function bkPaint() { const l = $('#bkLbl'); if (l) l.textContent = bkText(false)
 async function bkPick() {
   try {
     const h = window.__lvTestBackup ? await window.__lvTestBackup() : await window.showDirectoryPicker({ id: 'lvbackup', mode: 'readwrite' });
-    const srv = window.LVShare ? await LVShare.ready(false) : null;
+    const srv = window.LVShare ? LVShare.raw(await LVShare.ready(false)) : null;
     if (srv && (await srv.isSameEntry(h))) { toast('서버(LABVAULT)와 다른 곳을 고르세요'); return; }
     await bkPut(h); BK.st = 'ok'; BK.name = h.name; toast(`백업 폴더: ${h.name} — 지금부터 자동 복사`); bkRun(true);
   } catch (e) { if (!(e && e.name === 'AbortError')) toast('백업 폴더를 고르지 못함'); }
@@ -894,7 +894,7 @@ async function bkCopy(src, dst, path, rec, out) {   // 서버 폴더 → 백업 
 }
 async function bkRun(ask) {
   if (BK.busy || VS.st !== 'ok' || !window.LVShare) return; const dst = await bkHandle(!!ask); bkPaint(); if (!dst) return;
-  const src = await LVShare.ready(false); if (!src) return;
+  const src = LVShare.raw(await LVShare.ready(false)); if (!src) return;   // 백업은 서버의 실제 폴더 그대로
   BK.busy = true; BK.err = ''; bkPaint();
   try {
     let rec = {}; try { rec = JSON.parse(await (await (await dst.getFileHandle('_백업기록.json')).getFile()).text()) || {}; } catch (e) {}

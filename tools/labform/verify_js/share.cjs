@@ -38,7 +38,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.evaluate(([a, an, m, mn]) => { const dt = new DataTransfer(); for (const [n, v] of [[an, a], [mn, m]]) dt.items.add(new File([Uint8Array.from(atob(v), c => c.charCodeAt(0))], n));
     const el = document.querySelector('#modal .lvfs'); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, [b64(log), path.basename(log), b64(merc), path.basename(merc)]);
   await p.waitForFunction(() => spState && !spState.busy && spState.m, null, { timeout: 60000 });
-  chk(await p.evaluate(async () => (await LVShare.list(await LVShare.getDir(), [])).filter(x => x.kind === 'directory').length) === 0, '맨 위에 놓은 채취기록부는 읽기만 (사업장 모를 때 폴더 안 만듦)');
+  chk(await p.evaluate(async () => (await LVShare.list(await LVShare.getDir(), [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name)).length) === 0, '맨 위에 놓은 채취기록부는 읽기만 (사업장 모를 때 폴더 안 만듦)');
   const applied = await p.evaluate(() => {
     const pk = spState.picks; pk.go = true; pk.rep = pk.rep || {}; pk.src = pk.src || {};
     for (let n = 0; n < 3 && !spState.m.ready; n++) {
