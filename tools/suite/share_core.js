@@ -217,7 +217,11 @@
     return out;
   }
   const migrated = R => { if (!R) return Promise.resolve(null); let p = MIG.get(R); if (!p) MIG.set(R, p = migrate(R).catch(() => null)); return p; };
-  const state = async () => { const st = await state0(); if (st.st === 'ok' && st.dir) await migrated(st.dir); return { ...st, dir: V(st.dir) }; };
+  // 기본 폴더: 연결하면 프로그램이 만들어 둠 (올해\허가증 · 기타 · _공통) — 사람이 만들 필요 없음
+  const BASED = new WeakSet();
+  const baseDirs = async R => { if (BASED.has(R)) return; BASED.add(R); const y = String(new Date().getFullYear());
+    try { for (const q of [[y, '허가증'], ['기타'], ['_공통']]) { let d = R; for (const n of q) d = await d.getDirectoryHandle(n, { create: true }); } } catch (e) { BASED.delete(R); } };
+  const state = async () => { const st = await state0(); if (st.st === 'ok' && st.dir) { await migrated(st.dir); await baseDirs(st.dir); } return { ...st, dir: V(st.dir) }; };
   const pick = async () => V(await pick0());
   const ready = async ask => V(await ready0(ask));
   const phys = async (h, parts) => (h && h.phys ? h.phys(parts) : (parts || []).map(safe));

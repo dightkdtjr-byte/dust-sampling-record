@@ -15,7 +15,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }, { code: '#2', items: [{ name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }] };
   await p.waitForTimeout(1500); await p.evaluate(P => { closeModal(); window.__labTest.setPermit(P); }, P); await p.waitForTimeout(300); await p.evaluate(() => closeModal());
   ok(await p.locator('.pmc').count() === 1 && await p.locator('.rv-list').count() === 0, '배출구를 고르기 전에는 허가증 대조 화면이 먼저');
-  await p.click('.pmc-pick[data-rd-stack="#1"]'); await p.waitForTimeout(400); await p.click('#rdStepNext'); await p.waitForTimeout(400);
+  await p.click('.pmc-pick[data-rd-stack="#1"]'); await p.waitForTimeout(400); await p.click('#rdStepNext'); await p.waitForTimeout(250); await p.click('[data-rd-step="in"]'); await p.waitForTimeout(400);
   const q = frag => p.locator('[data-rd-o="#1"] .rv-r', { hasText: frag }).locator('input[data-rd-q]');
   const row = async frag => (await p.locator('[data-rd-o="#1"] .rv-r', { hasText: frag }).innerText()).replace(/\s+/g, ' ');
   // 채취기록부 실측산소

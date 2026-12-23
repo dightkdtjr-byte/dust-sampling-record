@@ -6,16 +6,24 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   let pass = 0, fail = 0; const ok = (c, l, d) => { c ? pass++ : fail++; if (!c) console.log('  ✕ ' + l + (d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 500))); };
   await p.goto(pathToFileURL(path.resolve(process.argv[2])).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.setPermit, null, { timeout: 120000 });
-  const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }, { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust' }] }] };
+  const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }, { code: '#2', pages: [2], items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust' }] }] };
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300); await p.evaluate(() => window.__labTest.step('in')); await p.waitForTimeout(300);
   const st = () => p.evaluate(() => ({ steps: [...document.querySelectorAll('.rv-stp')].map(x => x.innerText.replace(/\s+/g, ' ').trim() + (x.classList.contains('on') ? '*' : '') + (x.disabled ? '-' : '')), cards: document.querySelectorAll('[data-rd-o]').length, pmc: !!document.querySelector('.pmc'), ck: [...document.querySelectorAll('.ck-s')].map(x => x.innerText.replace(/\s+/g, ' ')), top: (document.querySelector('.ck-top') || {}).innerText || '', home: document.querySelector('#home') ? getComputedStyle(document.querySelector('#home')).display : 'x', strip: !!document.querySelector('[data-rd-o] .rd-tmsw') }));
   let s = await st();
-  ok(s.steps.length === 3 && /시료채취/.test(s.steps[1]) && /\*/.test(s.steps[1]) && s.cards === 2 && !s.strip, '입력 단계: 단계 막대 3개 · 배출구 칸 2개 · 대조 줄 없음', s);
+  ok(s.steps.length === 4 && /기본정보/.test(s.steps[1]) && /시료채취/.test(s.steps[2]) && /\*/.test(s.steps[2]) && s.cards === 2 && !s.strip, '입력 단계: 단계 막대 4개 · 배출구 칸 2개 · 대조 줄 없음', s);
   await p.click('[data-rd-step="pm"]'); await p.waitForTimeout(300); s = await st();
   ok(s.pmc && s.home === 'none' && !s.cards, '허가증 대조 단계: 대조표만 보임', s);
+  { await p.click('.pmc [data-rd-stack="#2"]'); await p.waitForTimeout(250); await p.click('.pmc [data-rd-stack="#2"]'); await p.waitForTimeout(250); const v2 = await p.evaluate(() => ({ sel: pmView.sel, page: pmView.page }));
+    await p.click('.pmc [data-rd-stack="#1"]'); await p.waitForTimeout(250); await p.click('.pmc [data-rd-stack="#1"]'); await p.waitForTimeout(250); const v1 = await p.evaluate(() => ({ sel: pmView.sel, page: pmView.page }));
+    ok(v2.sel === '#2' && v2.page === 2 && v1.sel === '#1' && v1.page === 1, '배출구를 체크하면 허가증이 그 배출구 쪽으로 넘어감', [v2, v1]); }
   const h = await p.evaluate(() => [...document.querySelectorAll('.pmc-r:not(.hd)')].map(x => Math.round(x.getBoundingClientRect().height)));
   ok(h.length === 3 && new Set(h).size === 1, '대조표 줄 높이가 모두 같음 (TMS 줄만 커지지 않음)', h);
-  await p.click('#rdStepNext'); await p.waitForTimeout(300); await p.click('[data-rd-step="ck"]'); await p.waitForTimeout(400); s = await st();
+  await p.click('#rdStepNext'); await p.waitForTimeout(300);
+  { const i = await p.evaluate(() => ({ on: (document.querySelector('.rv-stp.on') || {}).innerText || '', n: document.querySelectorAll('#infoPanel').length, in: !!document.querySelector('#round #infoPanel #ip-sample'), chips: document.querySelectorAll('.ri-st [data-rd-use]').length, cards: document.querySelectorAll('[data-rd-o]').length }));
+    ok(/기본정보/.test(i.on) && i.n === 1 && i.in && i.chips === 2 && !i.cards, '허가증 대조 「다음」 → 기본정보 단계 (기본정보 칸 · 배출구 고르기)', i);
+    await p.fill('#ip-tester', '시험자'); await p.dispatchEvent('#ip-tester', 'input'); await p.dispatchEvent('#ip-tester', 'change'); await p.waitForTimeout(200);
+    if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_info.png' }); }
+  await p.click('[data-rd-step="in"]'); await p.waitForTimeout(300); await p.click('[data-rd-step="ck"]'); await p.waitForTimeout(400); s = await st();
   ok(s.ck.length === 2 && /고칠 곳/.test(s.top) && /값 없음/.test(s.ck[0]) && /시료채취기록부 파일 없음/.test(s.ck[0]) && /황화수소/.test(s.ck[0]) && s.home === 'none', '검증 단계: 배출구별로 미입력·파일 없음을 짚음', s);
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_ck.png' });
   await p.click('.ck-s .ck-a button'); await p.waitForTimeout(800);

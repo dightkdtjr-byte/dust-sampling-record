@@ -171,7 +171,8 @@
   figcaption { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
   figcaption b { font-size:14px; }
   figcaption span { color:var(--soft); font-size:12.5px; }
-  .panel.info { padding:22px 26px; margin-top:18px; }   /* .pill.info(참고)에는 안 걸리게 */
+  .panel.info { padding:22px 26px; margin-top:18px; }
+  .rv .panel.info.slim { border:0; box-shadow:none; padding:0; margin:4px 0 0; background:none; max-width:860px; } .panel.info.slim .cols { display:block; } .ri-st { margin:0 0 14px; }   /* .pill.info(참고)에는 안 걸리게 */
   .info-h { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; margin-bottom:14px; }
   .info-h h2 { font-size:18px; font-weight:800; margin:0; }
   .info-h p { margin:0; color:var(--soft); font-size:13px; }
@@ -960,7 +961,7 @@ function renderHome() {
       <button class="stat" data-flt="changed" title="수정한 기록부만 보기"><div class="n">${nCh}</div><div class="t">수정 항목</div></button>
     </div>
   </section>
-  ${infoPanel()}
+  ${RD_STEP === 'info' ? '' : infoPanel()}
   ${RD ? '' : boardHtml()}
   <div class="bar">
     <h2>기록부</h2>
@@ -1309,12 +1310,12 @@ function infoActs() { const pf = permitFiles();
   return `${pf.length ? `<button class="btn fill" id="btnPermitZip">허가 물질 기록부 ${pf.length}종 내려받기 (ZIP)</button>` : ''}${infoFilled() ? '<button class="btn" id="btnInfoClear">기본정보 지우기</button>' : ''}${dateNote()}`; }
 function dateNote() { const w = []; if (info.sample && info.receipt && info.receipt < info.sample) w.push('시료인수일이 채취일보다 앞섬'); if (info.analysis && (info.receipt || info.sample) && info.analysis < (info.receipt || info.sample)) w.push('분석일자가 인수일보다 앞섬');
   return w.length ? `<span class="note" style="margin:0">${w.join(' · ')}</span>` : ''; }
-function infoPanel() {
+function infoPanel(slim) {
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis'].includes(f) && info[f] && !dateOk(info[f]));
   const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(itemLabel(r, cur(r)))}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
-  return `<section class="panel info" id="infoPanel">
+  return `<section class="panel info${slim ? ' slim' : ''}" id="infoPanel">
     <div class="info-h"><h2>기본정보</h2><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
     <div class="cols">
       <div>
@@ -1329,9 +1330,9 @@ function infoPanel() {
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
         ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
       </div>
-      <div class="drops">${spCard()}${comparePanel()}</div>
+      ${slim ? '' : `<div class="drops">${spCard()}${comparePanel()}</div>`}
     </div>
-    <div class="acts">${infoActs()}</div>
+    ${slim ? '' : `<div class="acts">${infoActs()}</div>`}
   </section>`;
 }
 // 허가물질 대조 (오른쪽): 허가증 배출기준 ↔ 기록부에 넣은 값
@@ -3266,6 +3267,14 @@ function rdStackHtml(code) {
   </section>`;
 }
 const rdKDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : (d || ''); };
+let RD_STEP = 'in';
+async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마다 서버에 측정 폴더(채취기록부·시험기록부·성적서)를 만들어 둠
+  if (!window.LVShare || !RD || !RD.stacks.length) return 0; const h = await LVShare.ready(false).catch(() => null); if (!h) return 0;
+  const H = shHead(), site = String(RD.site || H.site || '').trim(), round = rdRoundDate(); if (!site || !round) return 0;
+  let n = 0; for (const code of RD.stacks) { try { for (const k of ['채취기록부', '시험기록부', '성적서']) await LVShare.sub(h, LVShare.jobPath(round, site, code, k, round), true); n++; } catch (e) {} }
+  if (n) { try { if (h.rescan) await h.rescan(); } catch (e) {} try { window.parent !== window && window.parent.fwLoad && window.parent.fwLoad(); } catch (e) {} toast(`측정 폴더 ${n}개를 만들었습니다`); }
+  return n;
+}
 function roundHtml() {
   const P = pm.permit, reading = pm.state === 'reading';
   if (!RD && !P) { document.body.classList.remove('rd-pm'); return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2><p>허가증을 등록하면 배출구와 항목, 허가배출기준이 자동으로 채워집니다</p></div></div>
@@ -3278,7 +3287,11 @@ function roundHtml() {
     return `<button type="button" class="rd-chip${on ? ' on' : ''}" data-rd-stack="${esc(s.code)}" aria-pressed="${on}" title="${k}물질">${on ? RVI(RV.check) : ''}${esc(s.code || '번호 없음')}</button>`; }).join('') : '';
   const pname = (P && P.fileName) || (RD && RD.permit) || '';
   if (P && RD && !n && rdStep !== 'pm') { rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {} }   // 배출구를 고르기 전: 허가증 대조부터
-  const step = P && rdStep === 'pm' ? 'pm' : RD && RD.stacks.length && rdStep === 'ck' ? 'ck' : 'in'; document.body.classList.toggle('rd-pm', step !== 'in');
+  const step = P && rdStep === 'pm' ? 'pm' : RD && RD.stacks.length && rdStep === 'ck' ? 'ck' : RD && RD.stacks.length && rdStep === 'info' ? 'info' : 'in'; RD_STEP = step; document.body.classList.toggle('rd-pm', step !== 'in');
+  if (step === 'info') return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div></div>${rdStepsHtml('info')}
+    ${RD.stacks.length > 1 ? `<div class="rd-chips ri-st">${RD.stacks.map(c => `<button type="button" class="rd-chip${c === RD.cur ? ' on' : ''}" data-rd-use="${esc(c)}" aria-pressed="${c === RD.cur}">${esc(c)}</button>`).join('')}</div>` : ''}
+    ${infoPanel(true)}
+    <div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="pm"${P ? '' : ' disabled'}>이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="in" id="rdInfoSave">만들기</button></div></section>`;
   if (step === 'ck') return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div></div>${rdStepsHtml('ck')}${ckStepHtml()}</section>`;
   if (step === 'pm') return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(P.site || (RD && RD.site) || '허가증')}</h2><p>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div></div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
   return `<section class="panel round rv" id="round">
@@ -3289,7 +3302,7 @@ function roundHtml() {
     ${P && n ? '' : `<div class="rv-permit"><span class="rv-pdf">PDF</span><div class="rv-pt"><b>${esc(pname || '허가증')}</b><span>${P ? (n ? `배출구 ${P.stacks.length}곳 중 ${n}곳을 측정합니다.` : `배출구 ${P.stacks.length}곳을 인식했습니다. 이번에 측정할 배출구를 선택하세요.`) : '허가증을 다시 스캔하면 배출구를 고를 수 있습니다.'}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</span></div>
       <div class="rd-chips rv-pick">${chips}</div>${P ? '' : '<label class="rv-b ghost">다시 스캔<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>'}</div>`}
     ${n ? `<div class="rv-fx"><div class="rv-fin" id="rdFin">${rdTreeHtml()}</div><div class="rv-list">${RD.stacks.map(rdStackHtml).join('')}</div></div>` : '<div class="rv-list"></div>'}
-    ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="pm"' + (P ? '' : ' disabled') + '>이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="ck">검증</button></div>' : ''}
+    ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="info">이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="ck">검증</button></div>' : ''}
     <input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden><input type="file" id="rdAttachFile" accept=".xlsx,.xlsm" hidden>
     <div class="shauto" id="shAutoSt" hidden></div></section>`;
 }
@@ -3298,7 +3311,7 @@ function rdStepsHtml(step) {
   const sent = RD && RD.cur && RD.sent && RD.sent[RD.cur];
   const b = (k, n, t, on) => `<button type="button" class="rv-stp${step === k ? ' on' : ''}" data-rd-step="${k}"${step === k ? ' aria-current="step"' : ''}${on === false ? ' disabled' : ''}><i>${n}</i>${t}</button>`;
   const has = !!(RD && RD.stacks.length);
-  return `<nav class="rv-steps" aria-label="단계">${b('pm', 1, '허가증 대조', !!pm.permit)}${b('in', 2, '시료채취 · 시험기록부', has)}${b('ck', 3, '검증', has)}${rdInShell() ? b('rep', 4, '성적서', !!sent) : ''}</nav>`;
+  return `<nav class="rv-steps" aria-label="단계">${b('pm', 1, '허가증 대조', !!pm.permit)}${b('info', 2, '기본정보', has)}${b('in', 3, '시료채취 · 시험기록부', has)}${b('ck', 4, '검증', has)}${rdInShell() ? b('rep', 5, '성적서', !!sent) : ''}</nav>`;
 }
 function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 · 계산 · 허가배출기준 초과 · 날짜 · 파일
   const S = rdState(code), top = [], I = withJob(code, () => ({ sample: isoDate(info.sample), receipt: isoDate(info.receipt), analysis: isoDate(info.analysis) }));
@@ -3336,7 +3349,7 @@ function ckStepHtml() {   // 3단계: 배출구별 검증 결과
 function pmStackPage(S) { return (S.pages && S.pages[0]) || (S.items.find(i => i.page) || {}).page || 1; }
 function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · 허가배출기준 · TMS) + 오른쪽 허가증
   const P = pm.permit, n = RD ? RD.stacks.length : 0;
-  if (!pmView.sel || !P.stacks.some(s => s.code === pmView.sel)) { pmView.sel = (P.stacks[0] || {}).code || ''; if (P.stacks[0]) pmView.page = pmStackPage(P.stacks[0]); }
+  if (!pmView.sel || !P.stacks.some(s => s.code === pmView.sel)) { const S0 = P.stacks.find(s => RD && RD.cur === s.code) || P.stacks.find(s => RD && RD.stacks.includes(s.code)) || P.stacks[0]; pmView.sel = (S0 || {}).code || ''; if (S0) pmView.page = pmStackPage(S0); }   // 처음: 고른 배출구의 쪽
   const secs = P.stacks.map(S => { const on = !!(RD && RD.stacks.includes(S.code)), pidx = on ? withJob(S.code, () => pmPidx()) : pmPidx(), per = P.periods.length > 1 && P.periods[pidx] ? P.periods[pidx].label : '';
     const rows = S.items.map((i, k) => { const lim = (i.limits || [])[pidx] ?? (i.limits || [])[0] ?? '', nm = i.name || i.rawName || '?';
       return `<div class="pmc-r${i.skip ? ' off' : ''}${i.needsCheck ? ' chk' : ''}" data-pm-pg="${i.page || ''}"><span class="pmc-n">${esc(nm)}</span>
@@ -3433,12 +3446,13 @@ document.addEventListener('drop', e => { const d = e.target.closest && e.target.
   if (d.id === 'rdPermitDrop') readPermit(e.dataTransfer.files); else rdDropTo(d.dataset.rdO ?? d.dataset.rdDrop, e.dataTransfer.files); });
 document.addEventListener('click', e => {
   const C = q => e.target.closest && e.target.closest(q);
-  { const k = C('[data-rd-step], #rdStepNext'); if (k) { const v = k.id === 'rdStepNext' ? 'in' : k.dataset.rdStep;
-      if (v === 'rep') { try { window.parent.lvReport(RD.cur, 'view'); } catch (err) {} return; } rdSetStep(v); return; } }
+  { const k = C('[data-rd-step], #rdStepNext'); if (k) { const v = k.id === 'rdStepNext' ? 'info' : k.dataset.rdStep;
+      if (v === 'rep') { try { window.parent.lvReport(RD.cur, 'view'); } catch (err) {} return; } if (k.id === 'rdInfoSave') rdMakeFolders(); rdSetStep(v); return; } }
   { const k = C('[data-pm-ok]'); if (k) { const [c, i] = k.dataset.pmOk.split('|'), S = rdStackOf(c), it = S && S.items[+i]; if (it) { it.needsCheck = false; savePermit(); render(); } return; } }
   { const k = C('[data-pmv]'); if (k) { const a = k.dataset.pmv, Z = [1, 1.25, 1.5, 2, 3], zi = Math.max(0, Z.indexOf(pmView.zoom));
       if (a === 'prev') pmView.page--; else if (a === 'next') pmView.page++; else if (a === 'fit') pmView.zoom = 1; else pmView.zoom = Z[Math.max(0, Math.min(Z.length - 1, zi + (a === 'in' ? 1 : -1)))];
       pmvDraw(); return; } }
+  { const k = C('.pmc [data-rd-stack]'); if (k) { const S = rdStackOf(k.dataset.rdStack); if (S) { pmView.sel = S.code; pmView.page = pmStackPage(S); } } }   // 배출구를 체크하면 그 배출구가 있는 쪽을 보여 줌
   if (!C('[data-rd-skip], [data-rd-stack], input')) { const g = C('[data-pm-pg]'), sec = C('[data-pm-s]');
     if (sec) { const code = sec.dataset.pmS, S = rdStackOf(code), pg = g && +g.dataset.pmPg;
       if (S && (pg || code !== pmView.sel)) { pmView.sel = code; pmView.page = pg || pmStackPage(S); document.querySelectorAll('.pmc-s').forEach(x => x.classList.toggle('sel', x === sec)); pmvDraw(); }

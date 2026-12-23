@@ -32,7 +32,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.click('#btnShare'); await p.waitForSelector('#shConnect'); await p.click('#shConnect');
   await p.waitForFunction(() => document.querySelector('#btnShare').dataset.st === 'ok');
   chk(await p.evaluate(async () => !!(await LVShare.readText(await LVShare.getDir(), [], '읽어보기.txt'))), '읽어보기.txt');
-  await p.evaluate(() => { closeModal(); info.tester = '시험자'; saveInfo(); });
+  await p.waitForTimeout(800); await p.evaluate(() => { closeModal(); info.tester = '시험자'; saveInfo(); });
   // ② 폴더 화면 맨 위에 채취기록부 두 개 끌어 놓기 → 바로 읽음
   await p.waitForSelector('#spShared'); await p.click('#spShared'); await p.waitForSelector('#modal.open .lvfs .fs-drop');
   await p.evaluate(([a, an, m, mn]) => { const dt = new DataTransfer(); for (const [n, v] of [[an, a], [mn, m]]) dt.items.add(new File([Uint8Array.from(atob(v), c => c.charCodeAt(0))], n));
