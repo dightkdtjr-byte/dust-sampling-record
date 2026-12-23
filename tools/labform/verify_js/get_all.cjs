@@ -35,6 +35,13 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   // 시료채취·시험기록부 단계: 기본정보·기록부 목록은 안 보이고, 배출구 칸에 채취기록부 넣기·시험기록부 내려받기
   const s3 = await f.evaluate(() => { const vis = q => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; }; return { info: vis('#app > #infoPanel'), cards: vis('#app > #cards'), sp: !!document.querySelector('[data-rd-o] label[for="rdSpFile"]'), dl: !!document.querySelector('[data-rd-o] [data-rd-dl]') }; });
   chk(!s3.info && !s3.cards && s3.sp && s3.dl, '시료채취·시험기록부 단계: 기본정보·기록부 목록 없음 · 채취기록부 넣기·시험기록부 내려받기 있음', s3);
+  const lf = await f.evaluate(async () => { const h = await LVShare.ready(false), R = LVShare.raw(h); await fbGoJob('#1'); await new Promise(r => setTimeout(r, 800)); const base = FB.path.slice();
+    await LVShare.mkdir(R, base, () => {}, '임시폴더'); await LVShare.write(R, [...base, '임시폴더'], '메모.txt', new TextEncoder().encode('x')); FB.at = null; await fbLoad(); await new Promise(r => setTimeout(r, 600));
+    const btn = document.querySelectorAll('#rdTree [data-fb-del]').length, k = FB.items.findIndex(x => x.name === '임시폴더'), kk = FB.items.findIndex(x => x.name === '시험기록부');
+    document.querySelector(`#rdTree .fb-r[data-fb-i="${k}"]`).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 300 })); const menu = [...document.querySelectorAll('#fbMenu [data-m]')].map(b => b.dataset.m); return { btn, k, kk, menu }; });
+  if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_left.png' });
+  const lf2 = await f.evaluate(async ({ k, kk }) => { document.querySelector('#fbMenu [data-m="del"]').click(); await new Promise(r => setTimeout(r, 1500)); const gone = !FB.items.some(x => x.name === '임시폴더'); return { gone, kept: true }; }, lf);
+  chk(lf.btn > 0 && lf.k >= 0 && lf.menu.join() === 'open,rename,del,new' && lf2.gone && lf2.kept, '왼쪽 폴더 창: 오른쪽 단추 메뉴 · 삭제', { lf, lf2 });
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_in.png' });
   // 진행 중인 측정 삭제 (홈)
   await go('#'); await p.waitForSelector('[data-cur-del]', { timeout: 20000 });

@@ -174,7 +174,8 @@
   .fw-vs { display:flex; background:#e7e6e1; border-radius:8px; padding:2px; } .fw-vs button { width:30px; height:24px; border:0; background:none; border-radius:6px; display:grid; place-items:center; color:var(--soft); } .fw-vs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12); }
   #fwSize { width:70px; accent-color:#6f6e69; } #fwX { width:30px; height:30px; border:0; background:none; border-radius:7px; display:grid; place-items:center; color:var(--soft); } #fwX:hover { background:rgba(0,0,0,.07); color:var(--ink); }
   #fwBody { flex:1; min-height:0; display:flex; font-size:var(--fz); } #fwBody.drop { box-shadow:inset 0 0 0 2px #1668e3; background:#f5f9ff; }
-  #fwFoot { height:32px; flex:none; display:flex; align-items:center; padding:0 18px; border-top:1px solid var(--line); font-size:12px; color:var(--soft); }
+  .fw-tools { display:flex; gap:6px; } .fw-del { color:#b42318; } #fwMenu { position:fixed; z-index:9000; min-width:150px; padding:5px; background:#fff; border:1px solid var(--line-2); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.16); font-size:13.5px; } #fwMenu button { display:block; width:100%; text-align:left; padding:7px 10px; border:0; background:none; border-radius:6px; font:inherit; cursor:pointer; } #fwMenu button:hover { background:#f0efea; } #fwMenu button.d { color:#b42318; }
+  #fwFoot { min-height:38px; height:auto; gap:8px; flex:none; display:flex; align-items:center; padding:0 18px; border-top:1px solid var(--line); font-size:12px; color:var(--soft); }
   #fwGrip { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; }
   .fw-cols { flex:1; display:flex; min-width:0; overflow-x:auto; } .fw-col { width:calc(var(--fz) * 12.5); flex:none; border-right:1px solid var(--line); overflow-y:auto; padding:8px 6px; }
   .fw-it { display:flex; align-items:center; gap:8px; padding:calc(var(--fz) * .32) 8px; border-radius:7px; cursor:default; min-width:0; } .fw-it span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #fw .fw-it svg { width:calc(var(--fz) * 1.25); height:calc(var(--fz) * 1.25); }
@@ -539,7 +540,7 @@ function fwPaint() {
       : `<div class="fw-list"><div class="fw-row hd"><span></span><span class="n">이름</span><span class="t">성적서 번호</span><span class="t">날짜</span><span class="s">크기</span></div>${c.items.map(it => `<div class="fw-row${FW.file && FW.file.name === it.name ? ' on' : ''}" data-fw-p="${esc(JSON.stringify([...c.path, it.name]))}" data-fw-k="${it.kind}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span class="n">${esc(it.name)}</span><span class="t">${esc(fwNoOf(c.path, it) || '')}</span><span class="t">${fwWhen(fwDateOf(it))}</span><span class="s">${fwSize(it.size)}</span></div>`).join('')}</div>`;
     if (FW.view !== 'cols' && FW.file) html = `<div class="fw-split">${html}${fwPrev()}</div>`; }
   body.innerHTML = html;
-  $('#fwFoot').innerHTML = FW.err ? '' : `파일을 끌어 놓으면 ${FW.path.length ? '「' + esc(FW.path[FW.path.length - 1]) + '」 폴더' : '서버'}에 등록됩니다${fwJob(FW.path) ? '<button type="button" class="btn sm fill" data-fw-act="job">이 측정 열기</button>' : ''}`;
+  $('#fwFoot').innerHTML = FW.err ? '' : `파일을 끌어 놓으면 ${FW.path.length ? '「' + esc(FW.path[FW.path.length - 1]) + '」 폴더' : '서버'}에 등록됩니다${fwJob(FW.path) ? '<button type="button" class="btn sm fill" data-fw-act="job">이 측정 열기</button>' : ''}<span class="grow" style="flex:1"></span><span class="fw-tools"><button type="button" class="btn sm" data-fw-do="new">새 폴더</button>${FW.file || FW.path.length ? `<button type="button" class="btn sm" data-fw-do="rename">이름 바꾸기</button><button type="button" class="btn sm fw-del" data-fw-do="del">삭제</button>` : ''}</span>`;
   const cs = body.querySelector('.fw-cols'); if (cs) cs.scrollLeft = cs.scrollWidth;
 }
 function fwPrev() {
@@ -569,6 +570,41 @@ async function fwAct(act) {
   else if (act === 'read') { file.__lvFrom = [...FW.path, f.name]; FW.open = false; fwPaint(); await inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, [file]))); }
   else { const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; if (act === 'save') a.download = f.name; else a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 }
+// 파인더에서 직접: 새 폴더 · 이름 바꾸기 · 삭제 (오른쪽 단추 메뉴 · 아래 단추 · Delete / F2)
+const fwSel = () => FW.file ? { path: FW.path.slice(), name: FW.file.name, kind: 'file' } : FW.path.length ? { path: FW.path.slice(0, -1), name: FW.path[FW.path.length - 1], kind: 'directory' } : null;
+async function fwCopyTree(src, dst) { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await fwCopyTree(x, await dst.getDirectoryHandle(name, { create: true })); else { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } }
+async function fwAfter() { try { const h = await LVShare.ready(false); if (h && h.rescan) await h.rescan(); } catch (e) {} FW.file = null; FW.nos = null; await fwLoad(); try { watch(); homeRedraw(); } catch (e) {} }
+async function fwDo(act, t) {
+  const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('서버에 연결해야 합니다'); return; } const R = LVShare.raw(h);
+  if (act === 'new') { const at = t && t.kind === 'directory' ? [...t.path, t.name] : FW.path.slice(); const n = await LVShare.mkdir(R, at, toast); if (n) { FW.path = at; await fwAfter(); } return; }
+  t = t || fwSel(); if (!t) return; const isDir = t.kind === 'directory';
+  if ((act === 'del' || act === 'rename') && !t.path.length) { toast('맨 위 폴더와 파일은 프로그램이 쓰는 것이라 그대로 둡니다'); return; }
+  if (act === 'open') { if (isDir) { FW.path = [...t.path, t.name]; FW.file = null; fwLoad(); } else { const fh = await (await LVShare.sub(R, t.path, false)).getFileHandle(t.name); await fwSys(t.path, t.name, await fh.getFile()); } return; }
+  if (act === 'del') {
+    if (!confirm(`「${t.name}」${isDir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n서버에서 지워지며 되돌릴 수 없습니다.`)) return;
+    const ok = await LVShare.remove(R, t.path, t.name, true); if (!ok) { toast('삭제하지 못했습니다'); return; }
+    if (isDir && FW.path.slice(0, t.path.length + 1).join('/') === [...t.path, t.name].join('/')) FW.path = t.path.slice();
+    toast(`「${t.name}」 삭제함`); await fwAfter(); return; }
+  if (act === 'rename') {
+    let n = prompt('새 이름', t.name); if (n == null) return; n = LVShare.safe(String(n).trim()); if (!n || n === t.name) return;
+    try { const par = await LVShare.sub(R, t.path, false); let ex = false; try { isDir ? await par.getDirectoryHandle(n) : await par.getFileHandle(n); ex = true; } catch (e) {}
+      if (ex) { toast('같은 이름이 이미 있습니다'); return; }
+      if (isDir) await fwCopyTree(await par.getDirectoryHandle(t.name), await par.getDirectoryHandle(n, { create: true }));
+      else { const w = await (await par.getFileHandle(n, { create: true })).createWritable(); await w.write(await (await par.getFileHandle(t.name)).getFile()); await w.close(); }
+      await par.removeEntry(t.name, isDir ? { recursive: true } : undefined);
+      if (isDir && FW.path.slice(0, t.path.length + 1).join('/') === [...t.path, t.name].join('/')) FW.path = [...t.path, n, ...FW.path.slice(t.path.length + 1)];
+      toast(`이름을 「${n}」로 바꿈`); await fwAfter(); } catch (e) { toast('이름을 바꾸지 못했습니다'); } }
+}
+function fwMenuClose() { const m = $('#fwMenu'); if (m) m.remove(); }
+document.addEventListener('contextmenu', e => { const w = e.target.closest && e.target.closest('#fw'); if (!w || e.target.closest('input, select')) return; e.preventDefault(); fwMenuClose();
+  const it = e.target.closest('[data-fw-p]'); let t = null; if (it) { const p = JSON.parse(it.dataset.fwP); t = { path: p.slice(0, -1), name: p[p.length - 1], kind: it.dataset.fwK === 'directory' ? 'directory' : 'file' }; }
+  const m = document.createElement('div'); m.id = 'fwMenu'; m.__t = t;
+  m.innerHTML = (t ? `<button type="button" data-m="open">열기</button><button type="button" data-m="rename">이름 바꾸기</button><button type="button" class="d" data-m="del">삭제</button>` : '') + (!t || t.kind === 'directory' ? `<button type="button" data-m="new">새 폴더</button>` : '');
+  document.body.appendChild(m); m.style.left = Math.min(e.clientX, innerWidth - 170) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px'; });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fwMenu [data-m]'); const m = $('#fwMenu'); if (b && m) { const t = m.__t; fwMenuClose(); fwDo(b.dataset.m, t); return; } fwMenuClose();
+  const d = e.target.closest && e.target.closest('#fw [data-fw-do]'); if (d) fwDo(d.dataset.fwDo); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fwMenuClose(); const el = $('#fw'); if (!el || el.hidden || !FW.open || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') || !fwSel()) return; if (!el.contains(document.activeElement) && document.activeElement !== document.body) return;
+  if (e.key === 'Delete') { e.preventDefault(); fwDo('del'); } else if (e.key === 'F2') { e.preventDefault(); fwDo('rename'); } });
 async function fwDrop(files, path) {
   const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('서버에 연결해야 등록됩니다'); return; }
   if (!path.length) { toast('폴더 안에 놓아 주세요'); return; }

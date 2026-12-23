@@ -541,6 +541,7 @@
   .rv-ts .rv-tf, .rv-ts button.rv-tf { padding-left:26px; } .rv-ts .rv-te { padding-left:28px; }
   .fb-tb { display:flex; align-items:center; gap:6px; padding:2px 4px 8px; } .fb-tb b { font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .fb-b { all:unset; box-sizing:border-box; white-space:nowrap; flex:none; min-width:26px; height:26px; padding:0 8px; border-radius:6px; font-size:12.5px; text-align:center; cursor:pointer; color:#3d3c38; border:1px solid #dddcd6; background:#fff; } .fb-b:hover { background:#f0efeb; } .fb-b[disabled] { opacity:.35; pointer-events:none; } .fb-b:focus-visible { outline:2px solid var(--rv-blue); }
   .fb-list { min-height:150px; } .fb-r { display:flex; align-items:center; gap:10px; min-height:40px; padding:0 6px 0 10px; border-radius:8px; font-size:14.5px; } .fb-r .rv-fold { width:24px; height:24px; } .fb-r .rv-doc { width:20px; height:20px; } .fb-r.dir { cursor:pointer; } .fb-r:hover, .fb-r.over { background:#e9e8e3; } .fb-r.over { outline:2px solid var(--rv-blue); } .fb-r:focus-visible { outline:2px solid var(--rv-blue); } .fb-r > i, .fb-nm { font-style:normal; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .fb-r > .rv-i { width:16px; height:16px; color:var(--rv-faint); flex:none; } .fb-r em { font-style:normal; font-size:11.5px; color:var(--rv-faint); flex:none; }
+  .fb-rn.del:hover { color:#b42318; } #fbMenu { position:fixed; z-index:9000; min-width:150px; padding:5px; background:#fff; border:1px solid #dcdad3; border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.16); font-size:13.5px; } #fbMenu button { display:block; width:100%; text-align:left; padding:7px 10px; border:0; background:none; border-radius:6px; font:inherit; cursor:pointer; } #fbMenu button:hover { background:#f0efea; } #fbMenu button.d { color:#b42318; }
   .fb-nm { all:unset; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; } .fb-nm:hover { color:var(--rv-blue); text-decoration:underline; } .fb-rn { all:unset; display:inline-flex; padding:4px; border-radius:5px; cursor:pointer; color:var(--rv-faint); opacity:0; flex:none; } .fb-rn .rv-i { width:13px; height:13px; } .fb-r:hover .fb-rn, .fb-rn:focus-visible { opacity:1; } .fb-rn:hover { background:#dcdbd5; color:var(--rv-ink); }
   .fb-r.doc:not(.ok) .rv-doc rect { fill:#c9c8c2; } .fb-r em.over { color:#c0392b; }
   .rv-bar button { all:unset; cursor:pointer; padding:2px 5px; border-radius:5px; } .rv-bar button:hover { background:#e3e2dc; color:var(--rv-ink); } .rv-bar button:focus-visible { outline:2px solid var(--rv-blue); }
@@ -4183,7 +4184,7 @@ function rdTreeHtml() {
   const docs = !oc ? '' : rdState(oc).items.filter(x => !x.none).map(x => { const r = x.res.length === 1 ? x.res[0] : null, v = r && ['ok', 'over', 'nd'].includes(r.st) ? r.text : '', on = pvOn && oc === RD.cur && RDPV.f === x.f;
     return `<button type="button" class="fb-r file doc${x.done ? ' ok' : ''}${on ? ' sel' : ''}" data-fb-pv="${esc(oc)}|${esc(x.f)}" title="미리보기">${DOCI}<i>${chem(x.name)} 시험기록부</i><em class="${r && r.st === 'over' ? 'over' : ''}">${esc(v || (x.done ? '완료' : '값 없음'))}</em></button>`; }).join('');
   const rows = docs + FB.items.map((x, k) => { if (!x.dir && pvm[x.name]) return ''; if (x.dir && pvd[x.name]) return ''; const w = String(FSEEN[fbKey(FB.path, x.name)] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
-    return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...FB.path, x.name].join('/') && pvOn ? ' sel' : ''}" data-fb-i="${k}" role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : xl ? DOCI : RVI(RV.doc)}<i>${esc(x.name)}</i><em>${x.dir ? '폴더' : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button></div>`; }).join('');
+    return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...FB.path, x.name].join('/') && pvOn ? ' sel' : ''}" data-fb-i="${k}" role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : xl ? DOCI : RVI(RV.doc)}<i>${esc(x.name)}</i><em>${x.dir ? '폴더' : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button><button type="button" class="fb-rn del" data-fb-del="${k}" title="삭제" aria-label="${esc(x.name)} 삭제">${RVI('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button></div>`; }).join('');
   return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1] || LVShare.HOME_NAME)}</span><span class="grow"></span>${oc ? '<span class="rv-bs">넣은 엑셀은 자동으로 읽습니다</span>' : ''}<button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><div class="fb-hd"><span>이름</span><span>상태</span></div>
       <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '비어 있음 · 파일을 끌어다 놓으세요' : '여는 중…'}</p>`}</div>
@@ -4248,6 +4249,24 @@ async function fbOpen(dir, name) {   // 파일 열기: 엑셀 = 오른쪽 미리
     toast('이 파일은 여기서 열 수 없습니다 · 폴더에서 직접 여세요');
   } catch (e) { console.warn(e); toast('파일을 열지 못함'); }
 }
+async function fbDelete(k) {   // 왼쪽 폴더 창에서 바로 지움 (물어본 뒤 서버에서 삭제)
+  const x = FB.items[k], root = fbRoot(); if (!x || !root) return; const dir = FB.path.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
+  if (x.dir && (LVShare.RKINDS.includes(x.name) || !dir.length || /^_/.test(x.name))) { toast('프로그램이 쓰는 폴더는 지울 수 없습니다'); return; }
+  if (!dir.length) { toast('맨 위 파일은 그대로 둡니다'); return; }
+  if (!confirm(`「${x.name}」${x.dir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n서버에서 지워지며 되돌릴 수 없습니다.`)) return;
+  const ok = await LVShare.remove(h, dir, x.name, !!x.dir); if (!ok) { toast('삭제하지 못함'); return; }
+  delete FSEEN[fbKey(dir, x.name)]; try { const kk = [x.name, ...Object.keys(SHV.saved || {}).filter(n => n === x.name || n.startsWith(x.name + '/'))]; for (const n of kk) delete SHV.saved[n]; } catch (e) {}
+  if (x.dir && vh.rescan) await vh.rescan(); toast(`「${x.name}」 삭제함`); FB.at = null; fbLoad();
+}
+function fbMenuClose() { const m = document.getElementById('fbMenu'); if (m) m.remove(); }
+document.addEventListener('contextmenu', e => { const t = e.target.closest && e.target.closest('#rdTree'); if (!t || !fbRoot()) return; e.preventDefault(); fbMenuClose();
+  const r = e.target.closest('.fb-r[data-fb-i]'), k = r ? +r.dataset.fbI : -1, x = FB.items[k];
+  const m = document.createElement('div'); m.id = 'fbMenu'; m.innerHTML = (x ? `<button type="button" data-m="open">열기</button><button type="button" data-m="rename">이름 바꾸기</button><button type="button" class="d" data-m="del">삭제</button>` : '') + `<button type="button" data-m="new">새 폴더</button>`; m.__k = k;
+  document.body.appendChild(m); m.style.left = Math.min(e.clientX, innerWidth - 170) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px'; });
+document.addEventListener('click', e => { const m = document.getElementById('fbMenu'); if (!m) return; const b = e.target.closest && e.target.closest('#fbMenu [data-m]'), k = m.__k; fbMenuClose(); if (!b) return; e.stopPropagation(); const x = FB.items[k], a = b.dataset.m;
+  if (a === 'rename') fbRename(k); else if (a === 'del') fbDelete(k); else if (a === 'open' && x) { x.dir ? fbGo([...FB.path, x.name]) : fbSys(FB.path.slice(), x.name); }
+  else if (a === 'new') LVShare.ready(false).then(h => h && LVShare.mkdir(LVShare.raw(h), x && x.dir ? [...FB.path, x.name] : FB.path, toast)).then(n => { if (n) { FB.at = null; fbLoad(); } }); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fbMenuClose(); if (e.key === 'Delete' && e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]')) { e.preventDefault(); fbDelete(+e.target.closest('.fb-r').dataset.fbI); } });
 async function fbRename(k) {
   const x = FB.items[k], root = fbRoot(); if (!x || !root) return; const dir = FB.path.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
   if (x.dir && (LVShare.RKINDS.includes(x.name) || (!dir.length && /^(\d{4}|허가증|기타)$/.test(x.name)))) { toast('프로그램이 쓰는 폴더는 이름을 바꿀 수 없습니다'); return; }
@@ -4261,6 +4280,7 @@ async function fbRename(k) {
 }
 document.addEventListener('click', e => { const C = q => e.target.closest && e.target.closest(q); if (!C('#rdTree, #rdTreeBar')) return; const root = fbRoot(); if (!root) return;
   { const t = C('[data-fb-rename]'); if (t) { fbRename(+t.dataset.fbRename); return; } }
+  { const t = C('[data-fb-del]'); if (t) { fbDelete(+t.dataset.fbDel); return; } }
 
   { const t = C('[data-fb-go]'); if (t) { fbGo(FB.path.slice(0, +t.dataset.fbGo)); return; } }
   if (C('[data-fb-up]')) { if (FB.path.length) fbGo(FB.path.slice(0, -1)); return; }
