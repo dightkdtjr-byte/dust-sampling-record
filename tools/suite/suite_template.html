@@ -588,6 +588,7 @@ document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.so
 // 측정 화면에서는 지금 배출구 성적서를 누르지 않아도 오른쪽에 띄움 (닫으면 「보기」를 누를 때까지 그대로)
 // ── 성적서 서버 공유: 지금 측정의 성적서(발급번호·의뢰문서·수정한 값 포함)를 회차\성적서\_프로그램용 에 두고, 다른 PC가 저장한 것은 가져옴 (나중에 저장한 쪽이 남음)
 let repSyncBusy = false;
+const XLS = {}, XLN = {};
 async function repSync() {
   if (repSyncBusy || VS.st !== 'ok' || !window.LVShare) return; const r = RD(), f = frames.report, w = f && f.contentWindow; let p = r && rdPath(r);
   if (r && !p) { try { const sp = frames.labform.contentWindow.eval("typeof SHV !== 'undefined' && RD && RD.id === " + JSON.stringify(r.id) + " && SHV.path"); if (Array.isArray(sp) && /^\d{4}-\d{2}-\d{2} 회차$/.test(sp[1] || '')) p = sp.slice(0, 2); } catch (e) {} }   // 지금 열려 있는 배출구의 서버 위치는 시험기록부 화면이 알고 있음
@@ -610,6 +611,9 @@ async function repSync() {
     let got = 0;
     for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (!L || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; } } }
     for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (!S || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
+    if (typeof w.__lvXlsx === 'function') for (const L of Object.values(local)) {   // 발급한 성적서 엑셀 → 그 측정의 「성적서」 폴더 (고치면 다시 넣음)
+      if (!L.issued || !L.stackCode || XLS[L.id] === L.updatedAt) continue; XLS[L.id] = L.updatedAt;
+      try { const x = await w.__lvXlsx(L.id); if (x) { const d = [...p, '성적서', L.stackCode]; for (const e of await LVShare.list(h, d).catch(() => [])) if (e.kind === 'file' && /^시험성적서\(.*\)\.xlsx$/.test(e.name) && e.name !== x.name && XLN[L.id] === e.name) await LVShare.remove(h, d, e.name).catch(() => {}); await LVShare.write(h, d, x.name, x.blob); XLN[L.id] = x.name; } } catch (e) { delete XLS[L.id]; } }
     if (got) { toast(`다른 PC에서 수정한 성적서 ${got}건 반영`); if (document.body.classList.contains('rep')) repFit(w); }
   } catch (e) {} finally { repSyncBusy = false; }
 }
@@ -818,7 +822,7 @@ function homeHtml() {
     : `<div class="hm-grid">${names.map(n => { const s = SITES[n], rs = Object.keys(s.rounds).sort(), last = rs[rs.length - 1], cnt = rs.length + s.old.length;
       return `<button class="hm-site site" type="button" data-go="site:${esc(n)}">${I.folder.replace(/16/g, '26')}<b>${esc(n)}</b><span>${last ? `${esc(kdate(roundDate(last)))} · 측정 ${cnt}번` : cnt ? `측정 ${cnt}번` : '측정 없음'}</span></button>`; }).join('')}</div>`);
   return `${vaultHtml()}
-    <label class="drop hm-hero${VS.st === 'ok' ? ' slim' : ''}" id="newDrop">${I.page.replace(/16/g, '34')}<b>새 측정 시작</b><span>허가증 PDF나 사진을 여기에 끌어 놓으세요</span><span class="btn fill">파일 선택</span><input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
+    <label class="drop hm-hero${VS.st === 'ok' ? ' slim' : ''}" id="newDrop">${I.page}<b>새 측정 시작</b><span>허가증 PDF나 사진을 여기에 끌어 놓으세요</span><span class="btn fill">파일 선택</span><input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${VS.st === 'ok' ? '<div id="fwDock"></div>' : ''}${cur}${ap}${schedHtml()}${sites}`;
 }
 function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기준
@@ -876,9 +880,9 @@ document.addEventListener('click', async e => {
   if (t.dataset.openRound != null) { const js = s.rounds[rn[+t.dataset.openRound]]; if (js && js[0]) { STEP = 2; await inLabform(w => w.shOpenPath(js[0].path)); } return; }
   if (t.dataset.openOld != null) { const j = s.old[+t.dataset.openOld]; if (j) { STEP = 2; await inLabform(w => w.shOpenPath(j.path)); } return; }
   if (t.dataset.files != null || t.dataset.filesSite != null) {   // 서버 폴더 안 파일 (탐색기와 같은 폴더)
-    const box = $('#fsWin'); if (!box) return; box.dataset.site = site; const start = t.dataset.filesSite != null ? [site] : [site, rn[+t.dataset.files]];
-    FS = LVShare.browse(box, { start, toast, onRead: files => inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, files))), onJob: path => { STEP = 2; return inLabform(w => w.shOpenPath(path)); } });
-    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const hv = await LVShare.ready(false).catch(() => null), ms = hv && hv.measures ? await hv.measures() : [], rd = t.dataset.files != null ? rn[+t.dataset.files] : null;
+    const m = ms.filter(i => i.site === site && (!rd || i.round === rd)).sort((a, b) => String(b.y).localeCompare(String(a.y)) || (+b.no || 0) - (+a.no || 0))[0];
+    FW.q = ''; fwOpen(m ? (rd ? [m.y, m.dir] : [m.y]) : []); const el = $('#fw'); if (el) el.scrollIntoView({ block: 'nearest' });
   }
 });
 

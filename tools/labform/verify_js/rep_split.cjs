@@ -52,6 +52,11 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   const r2 = await B.evaluate(async (id) => { const T = window.__sgsTest; const p0 = { id: 'b' + Date.now(), round: Object.values(T.reports()).find(x => x.id === id).labRound, stack: '#1', site: '견본산업(주)', sampleDate: '2026-11-20', items: [{ item: '염화수소', masterId: 'hcl', value: '3.5', text: '3.5', unit: 'ppm' }, { item: '먼지', masterId: 'dust', value: '', text: '' }] }; try { const P1 = T.inboxParse(JSON.stringify(Object.assign({ v: 1, from: 'labform' }, p0))); if (!P1) return { err: 'parse' }; P1.round = p0.round; P1.auto = true; const o = await T.inboxAutoOne(P1); return { o, reps: Object.values(T.reports()).map(x => [x.splitPart, (x.items || []).map(i => [i.name, String(i.result || '')])]) }; } catch (e) { return { err: String(e) }; } }, c.id);
   const p2 = r2.reps && r2.reps.find(x => x[0] === 2), p1 = r2.reps && r2.reps.find(x => x[0] === 1);
   ok(p2 && p2[1].length === 1 && /^3\.5/.test(p2[1][0][1]) && p1 && p1[1].length === 1 && p1[1][0][0] === '먼지', '나중에 온 염화수소 결과는 -2 성적서에만 들어감', r2);
+  // 발급하면 성적서 엑셀이 그 측정의 「성적서」 폴더에 들어감
+  await B.evaluate(async () => { const T = window.__sgsTest, r = Object.values(T.reports()).find(x => x.splitPart === 1); await T.toggleIssued(r.id); });
+  const xl = async () => p.evaluate(async () => { const out = []; const walk = async (d, path) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, [...path, n]); else if (/^시험성적서\(.*\)\.xlsx$/.test(n)) out.push([...path, n].join('/') + ':' + (await h.getFile()).size); } }; await walk(await navigator.storage.getDirectory(), []); return out; });
+  let xs = []; for (let i = 0; i < 60 && !xs.length; i++) { xs = await xl(); if (!xs.length) await p.waitForTimeout(500); }
+  ok(xs.length === 1 && /^2026\/\d+\. 견본산업\(주\) #1\/성적서\/시험성적서\(견본-2026-0007-1\)\.xlsx:\d{4,}$/.test(xs[0]), '발급한 성적서 엑셀이 측정의 「성적서」 폴더에 자동으로 들어감', xs);
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`rep_split: 시험 통과 ${pass}/${pass + fail}`);
   await b.close(); srv.close(); process.exit(fail ? 1 : 0);

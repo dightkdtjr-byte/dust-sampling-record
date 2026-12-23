@@ -40,9 +40,9 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
   const ns = await p.evaluate(async () => { const r = LVShare.view(await navigator.storage.getDirectory()); try { const d = await r.getDirectoryHandle('시험자'); await d.getDirectoryHandle('허가증'); return true; } catch (e) { return false; } });
   chk(ns, '「+ 새 사업장 폴더」 → 서버에 사업장 폴더(안에 허가증)', ns);
-  await p.waitForSelector('[data-files-site]'); await p.click('[data-files-site]'); await p.waitForSelector('#fsWin [data-fs-act="mkdir"]');
-  await p.click('#fsWin [data-fs-act="mkdir"]'); await p.waitForFunction(() => [...document.querySelectorAll('#fsWin .fs-name span')].some(e => e.textContent === '시험자'));
-  chk(true, '폴더 보기 「새 폴더」 → 사업장 안에 새 폴더');
+  await p.waitForSelector('[data-files-site]'); await p.click('[data-files-site]'); await p.waitForSelector('#fw:not([hidden]) .fw-it, #fw:not([hidden]) .fw-row');
+  chk(await p.evaluate(() => !document.querySelector('#fw').hidden && !document.querySelector('#fsWin .lvfs')), '사업장 「파일」 → 예전 목록 대신 파인더가 열림');
+  if (await p.evaluate(() => !document.querySelector('#fw').classList.contains('dock'))) await p.click('#fwX');
   await p.click('#crumb button[data-go=""]'); await p.waitForSelector('.site');
   const rd = await p.evaluate(async () => { const r = await navigator.storage.getDirectory(); for await (const [n] of r.entries()) if (n === '읽어보기.txt') return true; return false; });
   chk(rd, '폴더 맨 위 읽어보기.txt (프로그램이 만듦)');
@@ -105,9 +105,9 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.evaluate(() => { location.hash = '#site=' + encodeURIComponent('견본산업(주)'); });
   // ⑥
   await p.waitForSelector('.rounds [data-files="0"]'); await p.click('.rounds [data-files="0"]');
-  await p.waitForSelector('#fsWin [data-fs-i]');
-  const fl = await p.$$eval('#fsWin .fs-name span', x => x.map(e => e.textContent));
-  chk(fl.includes('시험기록부'), '회차 「파일」 → 그 회차 폴더 (탐색기와 같은 폴더)', fl);
+  await p.waitForFunction(() => /\d+\. 견본산업\(주\)/.test(document.querySelector('#fwPath').innerText) && [...document.querySelectorAll('#fw .fw-it, #fw .fw-row')].some(e => /시험기록부/.test(e.innerText)));
+  chk(true, '회차 「파일」 → 파인더가 그 측정 폴더에서 열림 (탐색기와 같은 폴더)');
+  if (await p.evaluate(() => !document.querySelector('#fw').classList.contains('dock'))) await p.click('#fwX');
   // ⑦
   await p.click('.rounds [data-open-old="0"]');
   const r3 = await waitIn('시험기록부', "info.stack === 'S7' && SHV.path && SHV.path.join('/')");

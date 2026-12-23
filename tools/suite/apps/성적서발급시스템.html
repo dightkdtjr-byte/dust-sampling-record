@@ -4966,22 +4966,22 @@ let delArmed=false;
 $('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='정말 삭제(다시 클릭)'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ if(state.reports[id]) await Store.del('reports', id); delete state.reports[id]; state.cur=null; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제 실패'); } delArmed=false; $('#btnDel').textContent='삭제'; });
 let templateBuf = null;
 async function getTemplate(){ if(templateBuf) return templateBuf; if(window.SGS_TEMPLATE_B64){ const bin=atob(window.SGS_TEMPLATE_B64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); templateBuf=u.buffer; return templateBuf; } const r = await fetch('template.xlsx'); if(!r.ok) throw new Error('양식 파일을 불러오지 못했습니다'); templateBuf = await r.arrayBuffer(); return templateBuf; }
+async function reportXlsx(r, quiet){   // 성적서 엑셀 만들기 (원본 양식 → 안 되면 기본 양식)
+  let data;
+  try{
+    const tpl = await getTemplate();
+    const wb = await SGS.fillTemplateWorkbook(ExcelJS, tpl.slice(0), r, master(), settings());
+    const buf = await wb.xlsx.writeBuffer();
+    data = (typeof JSZip!=='undefined') ? await SGS.fixPrintAreas(buf, JSZip, wb._sgsSheetName, wb._sgsPrintRanges) : buf;
+  }catch(e){ console.warn('양식 채우기 실패, 기본 양식으로 생성:', e); if(!quiet) toast('원본 양식을 쓰지 못해 기본 양식으로 만듭니다: '+(e&&e.message||e)); const wb = await SGS.buildWorkbook(ExcelJS, r, master(), settings()); data = await wb.xlsx.writeBuffer(); }
+  return { name: `시험성적서(${(r.issueNo||'미정').replace(/[\\/:*?"<>|]/g,'-')}).xlsx`, blob: new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}) };
+}
+window.__lvXlsx = async id => { const r = state.reports[id]; return r ? reportXlsx(JSON.parse(JSON.stringify(r)), true) : null; };   // LABVAULT: 발급한 성적서를 측정의 「성적서」 폴더에 넣을 때
 $('#btnXlsx').addEventListener('click', async ()=>{
   const r=state.cur; if(!r) return;
   syncFlows(); { const miss=flowMissing(r); if(miss.length) toast(`${miss.join(', ')}회차: 허가배출기준에 산소보정 ( )가 있는데 산소보정 유량이 비어 있습니다`); }
   ensureIssueNo(); markDirty();
-  try{
-    let data;
-    try{
-      const tpl = await getTemplate();
-      const wb = await SGS.fillTemplateWorkbook(ExcelJS, tpl.slice(0), r, master(), settings());
-      const buf = await wb.xlsx.writeBuffer();
-      data = (typeof JSZip!=='undefined') ? await SGS.fixPrintAreas(buf, JSZip, wb._sgsSheetName, wb._sgsPrintRanges) : buf;
-    }catch(e){ console.warn('양식 채우기 실패, 기본 양식으로 생성:', e); toast('원본 양식을 쓰지 못해 기본 양식으로 만듭니다: '+(e&&e.message||e)); const wb = await SGS.buildWorkbook(ExcelJS, r, master(), settings()); data = await wb.xlsx.writeBuffer(); }
-    const blob = new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    const name = `시험성적서(${(r.issueNo||'미정').replace(/[\\/:*?"<>|]/g,'-')}).xlsx`;
-    await Store.download(name, blob);
-  }catch(e){ console.error(e); toast('엑셀 생성 실패: '+(e&&e.message||e)); }
+  try{ const x = await reportXlsx(r); await Store.download(x.name, x.blob); }catch(e){ console.error(e); toast('엑셀 생성 실패: '+(e&&e.message||e)); }
 });
 
 /* ---------------- 검토 결과서 ---------------- */
@@ -5600,7 +5600,7 @@ window.__lvSchedule=()=>reportList().filter(r=>!r.issued).map(r=>{ let d={pages:
   const sample=(d.pages||[]).map(x=>x.sampleDate).filter(Boolean).sort()[0]||''; return { id:r.id, no:r.issueNo||'', name:r.stackName||'', client:r.client||'', sample, sampleLeft: sample?SGS.daysUntil(sample):null, deadline:d.deadline||'', left: d.deadline?SGS.daysUntil(d.deadline):null }; });
 window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
 window.__lvOpenReport=(id)=>{ if(!state.reports[id]) return false; openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
-window.__sgsTest={ suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
+window.__sgsTest={ toggleIssued:(id)=>toggleIssued(state.reports[id]), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
 // LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
 window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return false;
   const same=(x)=>x && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'') && (x.splitPart||0)===(rep.splitPart||0);

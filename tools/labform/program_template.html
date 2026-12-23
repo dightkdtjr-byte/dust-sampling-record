@@ -673,6 +673,7 @@ function cleanInfo(o) {
   if (out.edition && !(REVISIONS.editions || []).some(e => e.date === out.edition) && !userEditions.some(e => e.date === out.edition)) out.edition = '';
   if (String(out.client).trim() === '') out.client = DEFAULT_CLIENT;
   if (typeof o.src === 'string') out.src = cut(o.src, 200);
+  if (o.ord && typeof o.ord === 'object') { out.ord = {}; for (const [f, a] of Object.entries(o.ord)) if (FILES[f] && Array.isArray(a)) out.ord[f] = a.filter(n => Number.isInteger(n) && n > 0 && n < 1000).slice(0, 80); }
   const keys = new Set(DATA.map(key));
   if (o.permit && typeof o.permit === 'object') for (const [k, v] of Object.entries(o.permit)) if (keys.has(k) && (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '') out.permit[k] = cut(v, 60);
   if (Array.isArray(o.files)) out.files = FILE_NAMES().filter(f => o.files.includes(f));
@@ -1275,7 +1276,7 @@ function limitFor(text, fromUnit, toUnit) {   // 돌려줌: { v } 또는 { skip:
 // 허가증(+성적서 회차)을 기본정보에 넣는다
 function importFrom(permit, stack, period) {
   const notes = [], next = cleanInfo(info);   // 날짜·의뢰기관·담당 등 허가증에 없는 칸은 그대로 둠
-  next.permit = {}; next.sel = {}; next.files = []; next.notes = [];
+  next.permit = {}; next.sel = {}; next.files = []; next.notes = []; next.ord = {};
   const siteOk = String(permit.site || '').trim() !== '', stackOk = /\d/.test(String(stack.code || '')) && !/미확인/.test(stack.code);
   if (siteOk) next.site = String(permit.site); else notes.push('사업장명을 허가증에서 못 읽음: 「사업장명」 칸에 직접 입력' + (next.site ? ` (지금 값 「${next.site}」 그대로 둠)` : ''));
   if (stackOk) next.stack = String(stack.code); else notes.push('배출구 번호를 허가증에서 못 읽음: 「배출구」 칸에 직접 입력' + (next.stack ? ` (지금 값 「${next.stack}」 그대로 둠)` : ''));
@@ -1287,6 +1288,7 @@ function importFrom(permit, stack, period) {
     if (!rows.length) { none.push(pi.name || pi.rawName || '?'); continue; }
     const lim = Array.isArray(pi.limits) ? pi.limits[pidx] ?? '' : '';
     if (pi.needsCheck) notes.push(`${it}: 인식 확인 필요 (허가증과 대조)`);
+    { const n = src.indexOf(pi) + 1; for (const f of new Set(rows.map(r => r.file))) { const a = next.ord[f] = next.ord[f] || []; if (!a.includes(n)) a.push(n); } }   // 성적서(허가증) 순 번호 → 기록부 파일 이름 앞
     for (const r of rows) {
       const t = INFO[r.file].tabs; if (t && t.sheets.some(x => x.row === String(r.row))) (next.sel[r.file] = next.sel[r.file] || []).push(String(r.row));
       const u = pi.unit, L = limitFor(lim, u, cur(r).unit);
@@ -2273,7 +2275,12 @@ function stamp() { const d = new Date(); const p = n => String(n).padStart(2, '0
 const safeName = v => cut(String(v || '').replace(/[\\/:*?"<>|\x00-\x1F]/g, '').replace(/\s+/g, ' ').trim(), 60);
 const ymd6 = () => { const d = [info.sample, info.receipt].find(x => x && dateOk(x)); return (d ? d.replace(/-/g, '') : stamp()).slice(2); };
 const stackTag = () => { const s = safeName(info.stack).replace(/^#+\s*/, ''); return s ? '#' + s : ''; };
-function outName(f) { return [ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
+function ordTag(f) {   // 「01.」 · 여러 물질 기록부(중금속·VOCs)는 「02.~05.,08.」처럼 모든 번호
+  const a = [...new Set((info.ord && info.ord[f]) || [])].sort((x, y) => x - y); if (!a.length) return ''; const z = n => String(n).padStart(2, '0') + '.', out = [];
+  for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? z(a[i]) + '~' + z(a[j]) : z(a[i])); i = j; }
+  return out.join(',') + ' ';
+}
+function outName(f) { return ordTag(f) + [ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 
 // 엑셀 '기준' 시트 칸 고치기

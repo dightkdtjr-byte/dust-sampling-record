@@ -70,7 +70,7 @@
 
   // ── 서버의 실제 폴더 배치 ↔ 프로그램이 쓰는 경로 (v3.0) ──
   //   프로그램 경로(그대로):  사업장\「채취일 회차」\종류\배출구\…        사업장\허가증\…
-  //   서버의 실제 폴더:       연도\「번호 사업장 배출구」\{채취기록부·시험기록부·성적서}\…     허가증\연도\사업장\…
+  //   서버의 실제 폴더:       연도\「번호. 사업장 배출구」\{채취기록부·시험기록부·성적서}\…     허가증\연도\사업장\…
   //   배출구 하나 = 측정 폴더 하나. 번호는 그 해에 만든 차례(1, 2, 3 …). 폴더 이름은 사람이 바꿔도 됨(안의 _프로그램용\폴더.json 으로 알아봄)
   //   회차에 딸린 프로그램 자료(회차.json·성적서 값)는 _프로그램용\회차\「사업장 회차」\ 에 둠. 그 밖의 사업장 자료는 기타\사업장\
   const IDX = '측정목록.json', MF = '폴더.json', MKINDS = ['채취기록부', '시험기록부', '성적서'];
@@ -111,7 +111,7 @@
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
       const y = round.slice(0, 4), no = Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1;
-      let dir = safe(`${no} ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${no} ${site} ${stack} (${k})`);
+      let dir = safe(`${no}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${no}. ${site} ${stack} (${k})`);
       for (const k of MKINDS) await rsub([y, dir, k], true);
       it = { y, dir, site, round, stack, no };
       await wjson([y, dir, P], MF, { site, round, stack, no, made: new Date().toISOString() });
@@ -265,7 +265,7 @@
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
       'LABVAULT 서버 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
-      '  「연도」\\「번호 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호는 그해 측정 순서)',
+      '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호는 그해 측정 순서)',
       '      채취기록부\\   스택파일럿 채취기록부 엑셀',
       '      시험기록부\\   시험기록부 엑셀 (값을 넣는 대로 자동 저장) · 로우데이터',
       '      성적서\\       발행한 성적서',

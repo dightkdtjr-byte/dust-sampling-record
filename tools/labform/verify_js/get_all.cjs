@@ -18,7 +18,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   let got = null; for (let i = 0; i < 80; i++) { got = await f.evaluate(async () => { try { const h = await LVShare.ready(false), pp = await LVShare.phys(h, rdFoldPath('#1')); if (!pp) return null; const xs = (await LVShare.list(LVShare.raw(h), pp)).filter(x => /\.xls[xm]$/i.test(x.name)); return { pp, names: xs.map(x => x.name), want: rdFilesSafe().length }; } catch (e) { return { err: String(e) }; } }); if (got && got.names && got.want && got.names.length >= got.want) break; await p.waitForTimeout(1000); }
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c ? '' : ' · ' + JSON.stringify(d).slice(0, 300)));
   chk(got && got.names && got.want > 0 && got.names.length >= got.want, '값 넣기 전에도 서버 측정 폴더에 항목별 시험기록부 엑셀이 있음', got);
-  chk(got && got.pp && /^\d{4}$/.test(got.pp[0]) && /^\d+ 가람산업\(주\) #1$/.test(got.pp[1]) && got.pp[2] === '시험기록부', '실제 폴더 = 연도\\「번호 사업장 배출구」\\시험기록부', got && got.pp);
+  chk(got && got.pp && /^\d{4}$/.test(got.pp[0]) && /^\d+\. 가람산업\(주\) #1$/.test(got.pp[1]) && got.pp[2] === '시험기록부', '실제 폴더 = 연도\\「번호 사업장 배출구」\\시험기록부', got && got.pp);
   const fin = await f.evaluate(async () => { await fbGoJob('#1'); await new Promise(r => setTimeout(r, 800)); return { path: FB.path, rows: document.querySelectorAll('#rdTree [data-fb-pv]').length }; });
   chk(fin.rows >= got.want && fin.path.join('/') === got.pp.join('/'), '파인더가 그 실제 폴더를 열고 기록부 줄을 보여 줌', fin);
   const up = await f.evaluate(async () => { fbGo([]); await fbLoad(); return FB.items.map(x => x.name); });
