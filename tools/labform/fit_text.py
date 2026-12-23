@@ -51,8 +51,43 @@ def layout(words, inner, size, bold):
     return None if got is None else got + tail
 
 
+def anchors(p):
+    """시트 이름 → [(첫 줄, 끝 줄, 첫 열, 끝 열)] : 그림·차트·도형 자리 (1부터 셈)"""
+    import zipfile, posixpath
+    out = {}
+    with zipfile.ZipFile(p) as z:
+        names = set(z.namelist()); wbx = z.read('xl/workbook.xml').decode('utf-8'); rels = z.read('xl/_rels/workbook.xml.rels').decode('utf-8')
+        tg = {}
+        for m in re.finditer(r'<Relationship\b[^>]*>', rels):
+            i, t = re.search(r'\bId="([^"]+)"', m.group(0)), re.search(r'\bTarget="([^"]+)"', m.group(0))
+            if i and t:
+                tg[i.group(1)] = t.group(1)
+        for m in re.finditer(r'<sheet\b[^>]*>', wbx):
+            nm, rid = re.search(r'\bname="([^"]+)"', m.group(0)), re.search(r'\br:id="([^"]+)"', m.group(0))
+            if not nm or not rid or rid.group(1) not in tg:
+                continue
+            t = tg[rid.group(1)]; sp = t.lstrip('/') if t.startswith('/') else 'xl/' + t
+            rp = posixpath.dirname(sp) + '/_rels/' + posixpath.basename(sp) + '.rels'
+            if rp not in names:
+                continue
+            title = nm.group(1).replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&apos;', "'")
+            for d in re.findall(r'Target="([^"]*drawings/drawing\d+\.xml)"', z.read(rp).decode('utf-8')):
+                dp = posixpath.normpath(posixpath.join(posixpath.dirname(sp), d)) if not d.startswith('/') else d.lstrip('/')
+                if dp not in names:
+                    continue
+                dx = z.read(dp).decode('utf-8')
+                for a in re.finditer(r'<xdr:(twoCellAnchor|oneCellAnchor)\b.*?</xdr:\1>', dx, re.S):
+                    f = re.search(r'<xdr:from>.*?<xdr:col>(\d+)</xdr:col>.*?<xdr:row>(\d+)</xdr:row>', a.group(0), re.S)
+                    t2 = re.search(r'<xdr:to>.*?<xdr:col>(\d+)</xdr:col>.*?<xdr:row>(\d+)</xdr:row>', a.group(0), re.S)
+                    if f:
+                        fc, fr = int(f.group(1)) + 1, int(f.group(2)) + 1
+                        e = re.search(r'<xdr:ext\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"', a.group(0))   # 한 칸에만 매인 도형은 크기로 끝 줄을 어림 (한 줄 ≈ 20pt)
+                        out.setdefault(title, []).append((fr, int(t2.group(2)) + 1 if t2 else fr + (int(e.group(2)) // 254000 if e else 3), fc, int(t2.group(1)) + 1 if t2 else fc + (int(e.group(1)) // 600000 if e else 3)))
+    return out
+
+
 def run(p, dry):
-    absorbed = set()
+    absorbed = set(); ANCH = anchors(p)
     wb = openpyxl.load_workbook(p, keep_vba=p.endswith('.xlsm'), rich_text=True); b = Book(p); S = Styles(b); notes = []
     for ws in wb.worksheets:
         if ws.sheet_state != 'visible' or not ws.print_area:
@@ -204,14 +239,28 @@ def run(p, dry):
                 if want > have + 0.5:
                     grow[er] = max(grow.get(er, 0), want - have)
         hide = []
+        drawn = {k for (ra, rb, ca, cb) in ANCH.get(ws.title, []) if ca <= c2 and cb >= c1 for k in range(ra, rb + 1)}   # 그림·차트·도형이 놓인 줄
+        def blank(k):
+            if k <= r1 or ws.row_dimensions[k].hidden or k in drawn or (ws.title, k) in absorbed:
+                return False
+            if any(ws.cell(k, c).value is not None for c in range(c1, c2 + 1)):
+                return False
+            return not any(m.min_row <= k <= m.max_row and m.min_col <= c2 and m.max_col >= c1 and ws.cell(m.min_row, m.min_col).value is not None for m in ws.merged_cells.ranges)
         for r in sorted({r2} | {k.id for k in ws.row_breaks.brk if r1 < k.id <= r2}):
-            if ws.row_dimensions[r].hidden or H(r) > 21 or r - 1 < r1 or (ws.title, r) in absorbed or any(m.min_row < r == m.max_row and re.sub(r'\s', '', str(ws.cell(m.min_row, m.min_col).value or '')) == '(여백)' for m in ws.merged_cells.ranges):
+            top = r + 1
+            while blank(top - 1):
+                top -= 1
+            run_ = list(range(top, r + 1))
+            if len(run_) != 1 or top - 1 < r1:
+                continue                                 # 표 끝(쪽 끝)에 의미 없이 남은 빈 한 줄만 없앤다 (여러 줄 빈칸은 적는 자리라 그대로)
+            if H(r) > 25:
                 continue
-            if any(ws.cell(r, c).value is not None for c in range(c1, c2 + 1)) or any(m.min_row <= r <= m.max_row and m.min_row != m.max_row and m.min_col <= c2 and m.max_col >= c1 for m in ws.merged_cells.ranges):
+            if not any(ws.cell(top - 1, c).value is not None or type(ws.cell(top - 1, c)).__name__ == 'MergedCell' for c in range(c1, c2 + 1)):
                 continue
-            if not any(ws.cell(r - 1, c).value is not None or type(ws.cell(r - 1, c)).__name__ == 'MergedCell' for c in range(c1, c2 + 1)):
-                continue
-            hide.append(r)
+            if len(run_) > 2 and re.fullmatch(r'\d{1,2}', str(ws.cell(top - 1, c1).value or '').strip()):
+                run_ = run_[2:]                          # 바로 위가 「14 전처리 및 기타 참고사항」 같은 제목 줄이면 적을 자리 두 줄은 남긴다
+            for k in run_:
+                hide.append(k); ws.row_dimensions[k].hidden = True
         if not grow and not hide:
             continue
         x = b.sx(ws.title); S = Styles(b); new = {}

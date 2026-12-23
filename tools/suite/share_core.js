@@ -111,7 +111,7 @@
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
       const y = round.slice(0, 4), no = Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1;
-      let dir = safe(`${no}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${no}. ${site} ${stack} (${k})`);
+      const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
       for (const k of MKINDS) await rsub([y, dir, k], true);
       it = { y, dir, site, round, stack, no };
       await wjson([y, dir, P], MF, { site, round, stack, no, made: new Date().toISOString() });

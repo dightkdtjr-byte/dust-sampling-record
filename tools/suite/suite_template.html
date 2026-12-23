@@ -67,7 +67,7 @@
   #spSky { position:fixed; top:0; left:0; right:0; bottom:0; z-index:0; pointer-events:none; overflow:hidden; }
   body.app #spSky { display:none; }
   #spSky { display:none !important; }   /* 배경 그림 뺌: 로고만 */
-  body.athome .brand { margin:2px auto 14px; } body.athome .brand .sp-wordmark { height:2.6rem; filter:brightness(.5) saturate(1.5) contrast(1.25); }
+  body.athome .brand { margin:2px auto 14px; } body.athome .brand .sp-wordmark { height:2.6rem; }
   @media (max-width:760px) { #spSky { left:0; } }
   @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
   .brand { margin:8px auto 22px; display:flex; justify-content:center; font-size:30px; font-weight:800; }
@@ -949,7 +949,7 @@ document.addEventListener('click', e => {
 bkHandle(false).then(bkPaint); setInterval(() => bkRun(false), 10 * 60000); setTimeout(() => bkRun(false), 5000);
 let SCENE = null, WM = null;
 try { if (window.StackpilotScene) SCENE = StackpilotScene.mount(document.getElementById('spSky'), { theme: 'basic', mode: 'auto', season: 'auto', scope: 'menu' }); } catch (e) {}
-try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, { scene: SCENE }); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }
+try { if (window.SPWordmark) WM = SPWordmark.mount($('#brand'), TITLE, {}); else $('#brand').textContent = TITLE; } catch (e) { $('#brand').textContent = TITLE; }
 try { if (window.SPWordmark) SPWordmark.mount($('#brandSide'), TITLE, {}); else $('#brandSide').textContent = TITLE; } catch (e) { $('#brandSide').textContent = TITLE; }   // 왼쪽 위도 같은 글자 로고 (밝은 바탕 색)
 try { const k = JSON.parse(localStorage.getItem('suite-sky') || 'null'); if (k && SCENE) { if (k.skyTheme) SCENE.setTheme(k.skyTheme); if (k.sky) SCENE.setMode(k.sky); if (k.skySeason) SCENE.setSeason(k.skySeason); if (WM && WM.redraw) WM.redraw(); } } catch (e) {}
 show();
