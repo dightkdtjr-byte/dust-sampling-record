@@ -13,18 +13,34 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   await go('#work'); let f = null; for (let i = 0; i < 120 && !f; i++) { for (const x of p.frames()) { if (x !== p.mainFrame() && await x.evaluate(() => !!(window.__labTest && window.__labTest.setPermit)).catch(() => false)) f = x; } if (!f) await p.waitForTimeout(500); }
   const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }, { name: '염화수소', unit: 'ppm', limits: ['3'], masterId: 'hcl' }, { name: '암모니아', unit: 'ppm', limits: ['20'], masterId: 'nh3' }] }, { code: '#2', items: [{ name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }] };
   await f.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.waitForTimeout(500);
-  await f.click('.pmc-pick[data-rd-stack="#1"]'); await p.waitForTimeout(300); if (await f.locator('#rdStepNext').count()) { await f.click('#rdStepNext'); await p.waitForTimeout(250); await f.click('#rdInfoSave'); }
+  await f.click('.pmc-pick[data-rd-stack="#1"]'); await p.waitForTimeout(300); await f.click('.pmc-pick[data-rd-stack="#2"]'); await p.waitForTimeout(300); await f.click('#rdStepNext'); await p.waitForTimeout(300);
+  await f.click('.ri-st [data-rd-use="#1"]'); await p.waitForTimeout(500); await f.fill('#ip-repno', 'MAMO-2026-29'); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(300);
+  const sticky = await f.evaluate(() => { location; return true; });
+  await f.click('#rdInfoSave');
+  let two = null; for (let i = 0; i < 80; i++) { two = await f.evaluate(async () => { try { const h = await LVShare.ready(false), out = {}; for (const c of ['#1', '#2']) { const pp = await LVShare.phys(h, rdFoldPath(c)); out[c] = pp ? { dir: pp[1], n: (await LVShare.list(LVShare.raw(h), pp)).filter(x => /\.xls[xm]$/i.test(x.name)).length } : null; } return { out, step: (document.querySelector('.rv-stp.on') || {}).innerText || '' }; } catch (e) { return null; } }); if (two && two.out['#1'] && two.out['#2'] && two.out['#1'].n && two.out['#2'].n && /시험기록부/.test(two.step)) break; await p.waitForTimeout(500); }
   let mk = null; for (let i = 0; i < 40; i++) { mk = await f.evaluate(async () => { try { const h = await LVShare.ready(false), pp = await LVShare.phys(h, rdFoldPath('#1')); if (!pp) return null; return (await LVShare.list(LVShare.raw(h), pp.slice(0, 2))).filter(x => x.kind === 'directory').map(x => x.name); } catch (e) { return null; } }); if (mk && ['채취기록부', '시험기록부', '성적서'].every(k => mk.includes(k))) break; await p.waitForTimeout(500); }
   // 값을 하나도 넣지 않은 채로: 서버의 그 측정 폴더에 항목별 시험기록부 엑셀이 생겨야 함 (누구나 받을 수 있게)
   let got = null; for (let i = 0; i < 80; i++) { got = await f.evaluate(async () => { try { const h = await LVShare.ready(false), pp = await LVShare.phys(h, rdFoldPath('#1')); if (!pp) return null; const xs = (await LVShare.list(LVShare.raw(h), pp)).filter(x => /\.xls[xm]$/i.test(x.name)); return { pp, names: xs.map(x => x.name), want: rdFilesSafe().length }; } catch (e) { return { err: String(e) }; } }); if (got && got.names && got.want && got.names.length >= got.want) break; await p.waitForTimeout(1000); }
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c ? '' : ' · ' + JSON.stringify(d).slice(0, 300)));
   chk(mk && ['채취기록부', '시험기록부', '성적서'].every(k => mk.includes(k)), '기본정보 「만들기」 → 서버에 측정 폴더(채취기록부·시험기록부·성적서)가 만들어짐', mk);
+  chk(two && two.out['#1'] && two.out['#2'] && two.out['#1'].n >= 1 && two.out['#2'].n >= 1 && /시험기록부/.test(two.step), '「만들기」 한 번에 배출구마다 폴더와 시험기록부 엑셀이 생기고 다음 단계로', two);
+  chk(two && two.out['#1'] && /^29\. /.test(two.out['#1'].dir), '기본정보의 시험성적서 번호 끝 숫자가 측정 폴더 번호 (MAMO-2026-29 → 29.)', two && two.out);
   chk(got && got.names && got.want > 0 && got.names.length >= got.want, '값 넣기 전에도 서버 측정 폴더에 항목별 시험기록부 엑셀이 있음', got);
   chk(got && got.pp && /^\d{4}$/.test(got.pp[0]) && /^\d+\. 가람산업\(주\) #1$/.test(got.pp[1]) && got.pp[2] === '시험기록부', '실제 폴더 = 연도\\「번호 사업장 배출구」\\시험기록부', got && got.pp);
   const fin = await f.evaluate(async () => { await fbGoJob('#1'); await new Promise(r => setTimeout(r, 800)); return { path: FB.path, rows: document.querySelectorAll('#rdTree [data-fb-pv]').length }; });
   chk(fin.rows >= got.want && fin.path.join('/') === got.pp.join('/'), '파인더가 그 실제 폴더를 열고 기록부 줄을 보여 줌', fin);
   const up = await f.evaluate(async () => { fbGo([]); await fbLoad(); return FB.items.map(x => x.name); });
   chk(up.includes(got.pp[0]) && !up.some(n => /^_/.test(n)), '파인더 맨 위 = LABVAULT 실제 폴더 (연도 폴더 보임 · _프로그램용 숨김)', up);
+  // 시료채취·시험기록부 단계: 기본정보·기록부 목록은 안 보이고, 배출구 칸에 채취기록부 넣기·시험기록부 내려받기
+  const s3 = await f.evaluate(() => { const vis = q => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; }; return { info: vis('#app > #infoPanel'), cards: vis('#app > #cards'), sp: !!document.querySelector('[data-rd-o] label[for="rdSpFile"]'), dl: !!document.querySelector('[data-rd-o] [data-rd-dl]') }; });
+  chk(!s3.info && !s3.cards && s3.sp && s3.dl, '시료채취·시험기록부 단계: 기본정보·기록부 목록 없음 · 채취기록부 넣기·시험기록부 내려받기 있음', s3);
+  if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_in.png' });
+  // 진행 중인 측정 삭제 (홈)
+  await go('#'); await p.waitForSelector('[data-cur-del]', { timeout: 20000 });
+  if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_home.png' });
+  await p.click('[data-cur-del]'); let del = null;
+  for (let i = 0; i < 40; i++) { del = await p.evaluate(async () => { const r = await navigator.storage.getDirectory(), out = []; try { const y = await r.getDirectoryHandle(String(new Date().getFullYear())); for await (const [n, x] of y.entries()) if (x.kind === 'directory' && /^\d+\. /.test(n)) out.push(n); } catch (e) {} return { dirs: out, cur: !!document.querySelector('[data-cur-del]') }; }); if (!del.dirs.length && !del.cur) break; await p.waitForTimeout(500); }
+  chk(del && !del.dirs.length && !del.cur, '홈 「삭제」 → 진행 중인 측정과 서버의 측정 폴더가 지워짐', del);
   chk(!errs.length, '화면 오류 없음', errs);
   for (const l of ok) console.log('  ✓ ' + l); for (const l of bad) console.log('  ✕ ' + l); console.log('get_all: 시험 통과 ' + ok.length + '/' + (ok.length + bad.length));
   await b.close(); srv.close(); process.exit(bad.length ? 1 : 0);

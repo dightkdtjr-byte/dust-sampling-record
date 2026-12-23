@@ -104,13 +104,14 @@
     let mkq = Promise.resolve();
     const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
     async function find(site, round, stack, create) { const it = await find0(site, round, stack, false); return it || !create ? it : one(() => find0(site, round, stack, true)); }
+    const WANT = new Map();
     async function find0(site, round, stack, create) {   // 측정 폴더 {y, dir, …} 또는 null
       let it = (await items()).find(same(site, round, stack));
       if (it && await has([it.y, it.dir])) return it;
       if (!it && !create) return null;
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
-      const y = round.slice(0, 4), no = Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1;
+      const y = round.slice(0, 4), wk = site + '|' + round + '|' + stack, no = WANT.get(wk) || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
       const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
       for (const k of MKINDS) await rsub([y, dir, k], true);
       it = { y, dir, site, round, stack, no };
@@ -184,6 +185,19 @@
       return q.length >= 2 ? ['기타', ...q] : null; };
     root.measures = async () => (await items()).slice();   // [{y, dir, site, round, stack, no}]
     root.rescan = scan;
+    // 측정 폴더 번호 바꿈 (기본정보의 성적서 번호): 새 이름 폴더로 옮김 = 복사 → 원래 것 지움
+    const cpTree = async (src, dst) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpTree(x, await dst.getDirectoryHandle(name, { create: true })); else { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
+    root.setNo = (site, round, stack, n) => one(async () => { n = Math.floor(+n); if (!(n > 0 && n < 100000)) return null;
+      const it = (await scan()).find(same(site, round, stack)); if (!it) return null; const n2 = String(n).padStart(2, '0'), cur = (String(it.dir).match(/^(\d+)\. /) || [])[1];
+      if (+it.no === n && (cur === undefined || +cur === n)) return it;
+      let dir = cur !== undefined ? String(it.dir).replace(/^\d+\. /, n2 + '. ') : safe(`${n2}. ${site} ${stack}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]); k++) dir = `${d0} (${k})`;
+      if (dir !== it.dir) { await cpTree(await rsub([it.y, it.dir], false), await rsub([it.y, dir], true)); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
+      await wjson([it.y, dir, P], MF, { site, round, stack, no: n, made: new Date().toISOString() }); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
+    root.dropRound = (site, round) => one(async () => {   // 측정 하나(사업장·회차)를 서버에서 지움: 배출구별 측정 폴더 + 프로그램 자료. 지운 폴더 수
+      let n = 0; for (const it of (await scan()).filter(i => i.site === site && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
+      try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
+      await scan(); return n; });
+    root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(site + '|' + round + '|' + stack, n); };
     return root;
   }
   const getDir = async () => V(await getDir0());
