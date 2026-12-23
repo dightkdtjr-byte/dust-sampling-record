@@ -196,6 +196,7 @@
   .qa-p { font:inherit; font-size:13px; padding:5px 12px; border:1px solid var(--line-2); border-radius:999px; background:var(--paper); color:var(--ink); cursor:pointer; }
   .qa-p[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--paper); font-weight:600; }
   .qa-add { display:inline-flex; gap:6px; margin-left:4px; } .qa-add input { font:inherit; font-size:13px; width:9em; padding:5px 9px; border:1px solid var(--line-2); border-radius:6px; background:var(--paper); color:var(--ink); }
+  .stdpage td input { width:100%; min-width:7em; padding:5px 7px; border:1px solid var(--line-2); border-radius:6px; background:#fff; font:inherit; font-size:13px; } .stdpage td input.ch { border-color:#1668e3; background:#f3f8ff; } .stdpage td input[type=date] { min-width:9.5em; width:auto; } .std-over { margin-left:6px; padding:1px 6px; border-radius:5px; background:#fde8e6; color:#b42318; font-style:normal; font-size:12px; white-space:nowrap; } .std-lot { display:block; font-size:11.5px; color:var(--faint); margin-top:2px; } .std-use { color:var(--ink); font-weight:600; font-size:13.5px; min-width:9em; }
   .qa-tab { overflow:auto; margin-top:12px; } .qa-tab table { border-collapse:collapse; width:100%; font-size:13px; }
   .qa-tab th, .qa-tab td { border-bottom:1px solid var(--line-2); padding:4px 8px; text-align:left; vertical-align:middle; }
   .qa-tab thead th { position:sticky; top:0; background:var(--paper-2); white-space:nowrap; font-weight:600; padding:7px 8px; z-index:1; }
@@ -632,6 +633,7 @@ const ESTORE = 'labform-editions-v1';   // 사용자가 더한 개정 (새 개�
 const EV = "__EV__";
 const INFO = "__INFO__";   // 기록부별 기본정보 칸·허가배출기준 칸·탭색 지도 (prefill_map.py)
 const ENTRY = "__ENTRY__";   // 기록부별 값 넣기 칸·결과 칸·기기 자료 자리 (entry_map.py, entry_rules.json). 지도가 없으면 {}
+const STD = "__STD__";   // 기록부별 표준물질 칸 (표준물질명·제조사·파기일·농도·lot/cat NO.) — 설정에서 고치면 모든 기록부에 들어감
 const QA = "__QA__";   // 기록부별 QA/QC 칸: 정확도·정밀도·방법바탕시료·방법검출한계·정량한계 (qc_rules.qa_table). 실험자마다 값이 다름
 const ISTORE = 'labform-info-v1';
 const STORE = 'labform-master-v1';
@@ -927,7 +929,7 @@ const CODE_SEP = ' · ';   // ES 번호 목록: 줄은 '· ' 뒤에서만 바�
 // 화면
 const view = { q: '', flt: 'all' };
 function route() { const m = location.hash.match(/^#f=(.+?)(?:&t=(?:in|pv))?$/); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return null; } }
-function render() { if (location.hash === '#editions') { renderEditionsPage(); return; } if (location.hash === '#qaqc') { renderQaPage(); return; } const f = route(); if (f && FILES[f]) { if (/&t=pv$/.test(location.hash)) renderPreview(f); else if (routeIn() && ENTRY[f] && ENTRY[f].on) renderEntry(f); else renderFile(f); } else renderHome(); if (typeof shPaint === 'function') shPaint(); }
+function render() { if (location.hash === '#editions') { renderEditionsPage(); return; } if (location.hash === '#qaqc') { renderQaPage(); return; } if (location.hash === '#std') { renderStdPage(); return; } const f = route(); if (f && FILES[f]) { if (/&t=pv$/.test(location.hash)) renderPreview(f); else if (routeIn() && ENTRY[f] && ENTRY[f].on) renderEntry(f); else renderFile(f); } else renderHome(); if (typeof shPaint === 'function') shPaint(); }
 function renderHome() {
   const n = { ok: 0, warn: 0, bad: 0 }; let nCh = 0;
   DATA.forEach(r => { n[level(checks(cur(r)))]++; if (changed(r)) nCh++; });
@@ -1170,7 +1172,7 @@ async function pmvDraw() {   // 지금 쪽을 그림 (같은 쪽·크기는 그�
   const lb = $('#pmvLb'); if (lb) lb.textContent = `${pmSrc.kind === 'pdf' ? 'PDF' : '사진'} ${pmView.page} / ${n}${pmSrc.kind === 'pdf' ? '쪽' : ''}`;
   const z = $('#pmvZ'); if (z) z.textContent = Math.round(pmView.zoom * 100) + '%';
 }
-window.addEventListener('hashchange', () => { if (route() || /^#(qaqc|editions)$/.test(location.hash)) document.body.classList.remove('rd-pm'); });
+window.addEventListener('hashchange', () => { if (route() || /^#(qaqc|editions|std)$/.test(location.hash)) document.body.classList.remove('rd-pm'); });
 const RSTEP = 'labform-rd-step-v1';
 let rdStep = (() => { try { return sessionStorage.getItem(RSTEP) || 'in'; } catch (e) { return 'in'; } })();
 function rdSetStep(v) { rdStep = v; try { sessionStorage.setItem(RSTEP, v); } catch (e) {} if (!route()) render(); window.scrollTo(0, 0); }
@@ -1479,6 +1481,46 @@ function saveEntry() {   // 120 KB 넘거나 저장이 막히면 화면 값만 (
   try { localStorage.setItem(ENSTORE, t); return true; } catch (e) { toast('브라우저 저장 못 함: 내려받은 기록부에는 들어감'); return false; }
 }
 const wbOf = f => (entry.wb[f] = entry.wb[f] || { on: false, date: null, vals: {}, gone: {}, pick: {}, ok: { batch: null }, sent: null, dl: null, at: '' });
+// ── 표준물질 (설정에서 고침) ── 이 PC: labform-std-v1 · 서버: _공통\표준물질.json (나중에 고친 것이 이김)
+// 같은 표준물질(이름+번호가 같은 양식 값)은 한 줄로 묶어, 한 번 고치면 그것을 쓰는 모든 기록부·시트에 들어간다
+const STDSTORE = 'labform-std-v1', STD_K = ['name', 'maker', 'exp', 'conc', 'lot'], STD_DIR = ['_공통'], STD_FILE = '표준물질.json';
+const stdNz = t => String(t ?? '').replace(/\s+/g, ' ').trim();   // 양식 칸의 줄바꿈은 빈칸 하나로 봄
+const STD_G = (() => { const m = new Map(); for (const [f, l] of Object.entries(STD)) for (const e of l) { for (const k of Object.keys(e.d)) e.d[k] = stdNz(e.d[k]); const id = (e.d.name + '|' + (e.d.lot || '')).replace(/\s/g, ''); if (!m.has(id)) m.set(id, { id, d: e.d, lot: e.lot, use: [], files: [] }); const g = m.get(id); g.use.push({ f, sheet: e.sheet, c: e.c }); if (!g.files.includes(f)) g.files.push(f); } return [...m.values()]; })();
+function cleanStd(o) { const out = { at: '', v: {} }; if (!o || typeof o !== 'object') return out; if (typeof o.at === 'string') out.at = cut(o.at, 30);
+  for (const g of STD_G) { const x = o.v && o.v[g.id]; if (!x || typeof x !== 'object') continue; const r = {}; for (const k of STD_K) if (typeof x[k] === 'string' && stdNz(x[k]) !== '' && stdNz(x[k]) !== (g.d[k] || '')) { const t = cut(stdNz(x[k]), 80); if (k !== 'exp' || /^\d{4}-\d{2}-\d{2}$/.test(t)) r[k] = t; } if (Object.keys(r).length) out.v[g.id] = r; }
+  return out; }
+let std = cleanStd(null), stdT = 0, stdDirty = false;
+try { std = cleanStd(JSON.parse(localStorage.getItem(STDSTORE) || 'null')); } catch (e) {}
+const stdVal = (g, k) => (std.v[g.id] && std.v[g.id][k]) || g.d[k] || '';
+const xlDay = iso => Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5);
+function stdWrites(f) {   // [[시트, 칸, 값, 글자?]] 고친 칸만 (안 고친 칸은 양식 값 그대로)
+  const out = []; for (const g of STD_G) { const v = std.v[g.id]; if (!v) continue; for (const u of g.use) if (u.f === f) for (const k of STD_K) if (v[k] && u.c[k]) out.push(k === 'exp' ? [u.sheet, u.c[k], xlDay(v[k]), false] : [u.sheet, u.c[k], v[k], true]); }
+  return out; }
+function stdSave() { try { localStorage.setItem(STDSTORE, JSON.stringify(std)); } catch (e) {} }
+function stdTouch() { std.at = new Date().toISOString(); stdSave(); stdDirty = true; clearTimeout(stdT); stdT = setTimeout(stdPush, 1200); for (const k in CALC) delete CALC[k]; if (typeof shAuto === 'function') try { shAuto(1500); } catch (e) {} }
+async function stdPush() { if (!window.LVShare || !stdDirty) return; const h = await LVShare.ready(false).catch(() => null); if (!h) return;
+  try { await LVShare.write(h, STD_DIR, STD_FILE, JSON.stringify({ app: '시험기록부', saved: std.at, who: LVShare.who(), v: std.v }, null, 1)); stdDirty = false; } catch (e) {} }
+async function stdPull() { if (!window.LVShare || stdDirty) return; const h = await LVShare.ready(false).catch(() => null); if (!h) return;
+  const j = await LVShare.readJSON(h, STD_DIR, STD_FILE).catch(() => null);
+  if (!j || typeof j.saved !== 'string') { if (std.at && Object.keys(std.v).length) { stdDirty = true; stdPush(); } return; }
+  if (j.saved > (std.at || '')) { std = cleanStd({ at: j.saved, v: j.v }); stdSave(); for (const k in CALC) delete CALC[k]; if (location.hash === '#std' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.stdpage'))) renderStdPage(); if (typeof shAuto === 'function') try { shAuto(1500); } catch (e) {} }
+  else if ((std.at || '') > j.saved) { stdDirty = true; stdPush(); } }
+function renderStdPage() {
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const rows = STD_G.map((g, i) => { const ex = stdVal(g, 'exp'), over = ex && ex < today, ch = k => std.v[g.id] && std.v[g.id][k] ? ' class="ch"' : '';
+    return `<tr><td class="std-use">${g.files.map(f => chem(title(f))).join(', ')}</td><td><input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명"></td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(g.lot)}</span></td><td>${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}">양식 값으로</button>` : ''}</td></tr>`; }).join('');
+  $('#app').innerHTML = `
+  <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>표준물질</span></nav>
+  <section class="panel qapage stdpage">
+    <div class="qa-hd"><h1>표준물질</h1></div>
+    <div class="qa-tab"><table><thead><tr><th>물질명</th><th>표준물질명</th><th>제조사</th><th>파기일</th><th>농도</th><th>lot · cat NO.</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="qa-ft"><span class="hint">고치면 그 표준물질을 쓰는 모든 기록부에 들어가고 서버로 공유됩니다</span></div>
+  </section>`;
+}
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.std == null || !t.dataset.k) return; const g = STD_G[+t.dataset.std], k = t.dataset.k; if (!g) return;
+  const v = stdNz(t.value), r = std.v[g.id] = std.v[g.id] || {}; if (v === '' || v === (g.d[k] || '')) delete r[k]; else r[k] = cut(v, 80); if (!Object.keys(r).length) delete std.v[g.id]; std = cleanStd({ at: std.at, v: std.v }); stdTouch(); renderStdPage(); });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-std-reset]'); if (!t) return; const g = STD_G[+t.dataset.stdReset]; if (!g) return; delete std.v[g.id]; stdTouch(); renderStdPage(); });
+
 // ── QA/QC (실험자마다 다른 값) ── 이 PC: labform-qaqc-v1 · 서버: _공통\QAQC\이름.json (사람마다 파일 하나, 나중에 고친 것이 이김)
 const QASTORE = 'labform-qaqc-v1', QA_K = ['acc', 'prec', 'blank', 'mdl', 'loq'], QA_LAB = { acc: '정확도', prec: '정밀도', blank: '방법바탕시료', mdl: '방법검출한계', loq: '정량한계' }, QA_DIR = ['_공통', 'QAQC'];
 const QA_KEYS = new Set(); for (const [f, l] of Object.entries(QA)) for (const e of l) if (!e.from) e.rows.forEach((r, i) => Object.keys(r.c).forEach(k => QA_KEYS.add(`${f}|${e.sheet}|${i}|${k}`)));
@@ -2354,6 +2396,7 @@ async function baseBytes(name) {
 }
 async function prepareZip(name, { entry = true } = {}) {
   const zip = await JSZip.loadAsync(await baseBytes(name));
+  { const q = stdWrites(name); if (q.length) await applyEntry(zip, name, q); }   // 설정에서 고친 표준물질
   { const q = qaWrites(name); if (q.length) await applyEntry(zip, name, q.map(x => [x[0], x[1], x[2], false])); }   // 실험자 QA/QC (값 넣기 화면에서 따로 고친 칸은 아래에서 다시 씀)
   if (entry && isLive(name)) await applyEntry(zip, name);   // 값 넣기 화면이 켜진 기록부
   else if (entry && spOnly(name)) await applyEntry(zip, name, spWrites(name));   // 나머지: 스택파일럿 채취값·시료번호만
@@ -2483,7 +2526,7 @@ function entryHash(f) {   // 이 기록부 계산에 들어가는 것 전부의 
   const W = (isLive(f) ? entryWrites(f) : spOnly(f) ? spWrites(f) : []).map(x => JSON.stringify(x)).sort();
   const RW = isLive(f) ? Object.entries((entry.wb[f] || {}).raw || {}).map(([s, m]) => s + ':' + m.h).sort() : [];
   const QK = Object.entries(entry.quick || {}).filter(([k]) => k.startsWith(f + '|')).map(([k, q]) => k + '=' + q.v).sort();
-  return fnvs(JSON.stringify([W, RW, QK, qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
+  return fnvs(JSON.stringify([W, RW, QK, stdWrites(f), qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
 }
 // 허가배출기준: 기본정보 값, 없으면 양식 값 (tpl: true)
 function permitOf(r) {
@@ -3941,12 +3984,12 @@ async function cfgPull() {   // 서버 것이 더 새것이면 가져옴, 이 PC
   } else if (mine && (!j || mine > (j.saved || ''))) await cfgPush();
   else if (!j && (Object.keys(edits).length || userEditions.length)) { cfgDirty(); }
 }
-setInterval(() => { if (SHV.st === 'ok') { cfgPull(); qaPull(); } }, 30000);
+setInterval(() => { if (SHV.st === 'ok') { cfgPull(); qaPull(); stdPull(); } }, 30000);
 async function shRefresh() {
   if (!window.LVShare) { SHV.st = 'nosupport'; } else { try { SHV.st = (await LVShare.state()).st; } catch (e) { SHV.st = 'bad'; } }
   const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: 'LABVAULT 서버 연결됨 · 자동 저장', prompt: 'LABVAULT 서버: 다시 연결 필요', bad: 'LABVAULT 서버를 읽을 수 없음', none: 'LABVAULT 서버 연결 안 됨', nosupport: '이 브라우저는 폴더 연결을 못 함 (Edge·Chrome)' }[SHV.st]; }
   shPaint();
-  if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); qaPull(); }
+  if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); qaPull(); stdPull(); }
 }
 const shAgo = t => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return !Number.isFinite(s) ? '' : s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
 const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -4115,7 +4158,7 @@ function rdTreeHtml() {
 const RDPV = { f: null, key: '', hide: false, file: null };
 function rdPvSync(force) {
   let el = document.getElementById('rdPv'); const B = document.body.classList;
-  const S = RD && RD.cur && RD.stacks.includes(RD.cur) && !route() && (rdStep === 'in' || rdStep === 'ck') && !RDPV.hide && innerWidth >= 1100 && !/^#(editions|qaqc)/.test(location.hash) ? rdState(RD.cur) : null, its = S ? S.items.filter(x => !x.none) : [];
+  const S = RD && RD.cur && RD.stacks.includes(RD.cur) && !route() && (rdStep === 'in' || rdStep === 'ck') && !RDPV.hide && innerWidth >= 1100 && !/^#(editions|qaqc|std)/.test(location.hash) ? rdState(RD.cur) : null, its = S ? S.items.filter(x => !x.none) : [];
   if (!S) RDPV.file = null;
   if (!its.length && !RDPV.file) { if (el && el.firstChild) { el.innerHTML = ''; RDPV.key = ''; } B.remove('rd-pvon'); return; }
   const F = RDPV.file; if (!its.some(x => x.f === RDPV.f)) RDPV.f = its.length ? its[0].f : null; const f = RDPV.f;

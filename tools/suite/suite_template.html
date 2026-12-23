@@ -356,6 +356,7 @@ function where() {
   if (/^#(work=report|app=report)$/.test(h)) return { v: 'work', app: 'report' };
   if (h === '#set') return { v: 'set' };
   if (h === '#qa') return { v: 'qa' };
+  if (h === '#std') return { v: 'qa', std: true };
   const rp = h.match(/^#rep=(reports|permits|master|editions|config)$/); if (rp) return { v: 'rep', page: rp[1] };
   const m = h.match(/^#site=(.+)$/); if (m) { let s = ''; try { s = decodeURIComponent(m[1]); } catch (e) {} return { v: 'site', site: s }; }
   return { v: 'home' };
@@ -374,8 +375,8 @@ function show() {
   } else if (qa) {   // QA/QC (시험기록부 프로그램의 화면)
     document.body.classList.remove('rep'); REP.code = null;
     const f = frameOf('labform'); if (f) f.classList.add('on');
-    winOf('labform', lfReady).then(w => { if (w && where().v === 'qa' && w.location.hash !== '#qaqc') w.location.hash = '#qaqc'; });
-    document.title = 'QA/QC · ' + TITLE;
+    { const hh = r.std ? '#std' : '#qaqc'; winOf('labform', lfReady).then(w => { if (w && where().v === 'qa' && w.location.hash !== hh) w.location.hash = hh; }); }
+    document.title = (r.std ? '표준물질' : 'QA/QC') + ' · ' + TITLE;
   } else if (work) {
     const f = frameOf('labform'); if (f) f.classList.add('on');
     try { const w = f && f.contentWindow; if (w && w.location.hash === '#qaqc') w.location.hash = ''; } catch (e) {}
@@ -427,7 +428,7 @@ function paintBar() {
   if (w.v === 'site') path += SEP + `<span class="here">${esc(w.site)}</span>`;
   if (w.v === 'rep') path += SEP + (w.page === 'config' ? '<button type="button" data-set>설정</button>' + SEP : '') + `<span class="here">${REPT[w.page]}</span>`;
   if (w.v === 'set') path += SEP + '<span class="here">설정</span>';
-  if (w.v === 'qa') path += SEP + '<span class="here">QA/QC</span>';
+  if (w.v === 'qa') path += SEP + `<span class="here">${w.std ? '표준물질' : 'QA/QC'}</span>`;
   if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(rdDate(r))} 측정</span>` : SEP + '<span class="here">새 측정</span>';
   $('#crumb').innerHTML = path;
   paintVault(); paintSide();
@@ -459,6 +460,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-rep]'); if (b) location.hash = '#rep=' + b.dataset.rep;
   if (e.target.closest('#setOpen, [data-set]')) location.hash = '#set';
   if (e.target.closest('[data-qa-open]')) location.hash = '#qa';
+  if (e.target.closest('[data-std-open]')) location.hash = '#std';
   if (e.target.closest('#setFwReset')) { try { localStorage.removeItem('lv-folder-v1'); } catch (x) {} toast('폴더 창 보기를 처음 상태로 되돌렸습니다'); }
 });
 
@@ -848,6 +850,7 @@ function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기�
     <div class="set-g"><h2>성적서 · 기준</h2>
       ${row('성적서 설정', '기관 정보 · 발급번호 형식 · 서명 · 양식', '<button class="btn" type="button" data-rep="config">열기</button>')}
       ${row('항목표', '측정 항목 · 분석 방법 · 처리 기간', '<button class="btn" type="button" data-rep="master">열기</button>')}
+      ${row('표준물질', '표준물질명 · 제조사 · 파기일 · 농도 · lot NO. — 고치면 모든 기록부에 들어가고 서버로 공유', '<button class="btn" type="button" data-std-open>고치기</button>')}
       ${row('공정시험기준 개정 이력', '개정 시행일별 ES 번호', '<button class="btn" type="button" data-rep="editions">열기</button>')}
       ${row('시험기록부 양식', '19종 엑셀 양식 · 기준표', '<button class="btn" type="button" data-dl>내려받기</button>')}</div>`;
 }
