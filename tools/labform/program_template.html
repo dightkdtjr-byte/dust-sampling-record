@@ -42,6 +42,7 @@
   .btn:focus-visible, .card:focus-visible, .linkbtn:focus-visible, .stat:focus-visible, .seg button:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
   main { max-width:1500px; margin:0 auto; padding:22px 20px 80px; position:relative; z-index:1; }
   #spSky { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  #spSky { display:none !important; }   /* 배경 그림 뺌 */
   #spSky .skyline-sun, #spSky .skyline-moon { left:auto; right:9%; }   /* 해·달은 오른쪽 하늘에 (왼쪽 위 쪽 제목·설명 뒤에 오지 않게, 성적서와 같게) */
   @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
   @media print { #spSky { display:none !important; } }
