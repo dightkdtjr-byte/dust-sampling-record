@@ -48,13 +48,21 @@
   // 저장 위치는 하나로 정해져 있음: K:\협업 문서함\LABVAULT (브라우저 규칙상 처음 한 번 그 폴더를 골라 허락해야 함). 다른 이름의 폴더는 받지 않음
   const HOME_NAME = 'LABVAULT', HOME_PATH = 'K:\\협업 문서함\\LABVAULT';
   const homeOk = h => !!h && (!!window.__lvTestDir || h instanceof NetDir || h.name === HOME_NAME);
+  const SEEN = 'suite-share-seen';   // 이 PC가 서버 내용을 본 적 있음 (그 뒤로 텅 비어 보이면 로그인이 풀린 것)
   async function state0() {   // none · ok · prompt · bad · nosupport  (wrong: 예전에 다른 폴더를 골라 둠 → none)
     if (!supported()) return { st: 'nosupport', dir: null };
     const h = await getDir0(); if (!h) return { st: 'none', dir: null };
     if (!homeOk(h)) return { st: 'none', dir: null, wrong: h.name };
-    const p = await perm(h, false); return { st: p === 'granted' ? 'ok' : p === 'prompt' ? 'prompt' : 'bad', dir: h };
+    const p = await perm(h, false); if (p !== 'granted') return { st: p === 'prompt' ? 'prompt' : 'bad', dir: h };
+    // 정말 서버가 보이는지: 브리티 드라이브에 로그인하지 않으면 폴더가 비어 보이거나 못 읽음 → 연결됨으로 치지 않고, 아무것도 쓰지 않음
+    try { let n = 0, mark = false; for await (const [name] of h.entries()) { n++; if (name === '읽어보기.txt' || name === P || /^\d{4}$/.test(name)) { mark = true; break; } if (n > 200) break; }
+      if (mark) { try { localStorage.setItem(SEEN, '1'); } catch (e) {} }
+      else if (!n && !window.__lvTestDir) { let seen = false; try { seen = localStorage.getItem(SEEN) === '1'; } catch (e) {} if (seen) return { st: 'login', dir: null }; }
+    } catch (e) { return { st: 'bad', dir: h }; }
+    return { st: 'ok', dir: h };
   }
   async function pick0() {   // 단추 누를 때만 (브라우저 규칙)
+    try { localStorage.removeItem(SEEN); } catch (e) {}   // 사람이 직접 「연결」을 누르면 지금 보이는 폴더를 그대로 씀
     let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
     let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir0()) || 'documents' });
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
@@ -438,7 +446,7 @@
   function paint(S) {
     const el = S.el, h = S.h;
     if (!h) {
-      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '서버 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
+      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '서버 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['서버 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
       el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 서버</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
       return;
     }

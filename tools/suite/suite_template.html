@@ -611,6 +611,7 @@ async function repSync() {
   try {
     const h = await LVShare.ready(false); if (!h) return; const dir = [...p, '성적서', '_프로그램용'];
     const st = w.__inboxState(); if (st.busy) return;
+    try { if (typeof w.__lvIssueNo === 'function') for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo) continue; const c = Object.keys(r.jobs || {}).find(c => ckey(c) === ckey(x.stackCode)), no = c && r.jobs[c] && r.jobs[c].info && String(r.jobs[c].info.repno || '').trim(); if (no && x.lvIssue !== no) w.__lvIssueNo(x.id, no); } } catch (e) {}   // 기본정보의 시험성적서 번호 → 성적서 발급번호
     try { if (h.measures && typeof w.__lvFolderNo === 'function') { let ms = null;   // 성적서 번호는 측정 폴더 번호를 따름
       for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
         const m = ms.find(i => i.site === p[0] && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
@@ -686,7 +687,7 @@ async function vaultState() {
   try { const s = await LVShare.state(); VS.st = s.st; VS.name = s.dir ? s.dir.name : ''; VS.wrong = s.wrong || ''; } catch (e) { VS.st = 'bad'; }
   return VS;
 }
-const VTXT = { ok: ['ok', '서버 연결됨'], prompt: ['warn', '서버 다시 연결'], bad: ['bad', '서버 못 읽음'], none: ['warn', '서버 연결하기'], nosupport: ['', '저장 안 됨 (Edge·Chrome)'] };
+const VTXT = { ok: ['ok', '서버 연결됨'], prompt: ['warn', '서버 다시 연결'], bad: ['bad', '서버 못 읽음'], login: ['bad', '브리티 로그인 필요'], none: ['warn', '서버 연결하기'], nosupport: ['', '저장 안 됨 (Edge·Chrome)'] };
 function paintVault() {
   const t = VTXT[VS.st] || ['', ''];
   document.querySelectorAll('.srvline[data-vault]').forEach(d => { d.className = 'srvline ' + t[0]; d.querySelector('.vt').textContent = t[1]; });

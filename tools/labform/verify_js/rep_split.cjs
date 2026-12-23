@@ -34,7 +34,7 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   ok(reps.length === 1 && reps[0].items.length === 2, '성적서 하나에 두 항목 (먼지 값 들어감)', reps);
   await p.evaluate(() => { const w = frames.report.contentWindow, id = Object.keys(w.__sgsTest.reports())[0]; w.__sgsTest.settings().issuePrefix = '견본-2026-'; });
   let fno = ''; for (let i = 0; i < 60 && !fno; i++) { await p.waitForTimeout(700); fno = await p.evaluate(() => { const w = frames.report.contentWindow, x = Object.values(w.__sgsTest.reports())[0]; return x && x.folderNo ? w.__sgsTest.suggestIssueNo(x.id) : ''; }); }
-  ok(/-0001$/.test(fno), '성적서 번호 제안이 측정 폴더 번호를 따름 (폴더 「1 …」 → …-0001)', fno);
+  ok(/-01$/.test(fno), '성적서 번호 제안이 측정 폴더 번호를 따름 (폴더 「01. …」 → …-01)', fno);
   await p.click('#repEd').catch(() => {}); const B = await (await p.waitForSelector('iframe[title="성적서"]', { state: 'attached' })).contentFrame();
   await B.waitForSelector('#btnSplit', { timeout: 30000 }); await B.fill('#f-issueNo', '견본-2026-0007'); await B.dispatchEvent('#f-issueNo', 'input');
   await B.click('#btnSplit'); await B.waitForSelector('#splitDlg[open]');

@@ -8,6 +8,8 @@ $cfgDir = Join-Path $appdata 'LABVAULT'; $cfg = Join-Path $cfgDir 'root.txt'
 $def = 'K:\' + [string][char]0xD611 + [char]0xC5C5 + ' ' + [char]0xBB38 + [char]0xC11C + [char]0xD568 + '\LABVAULT'   # K:\협업 문서함\LABVAULT
 if (-not $Root) { if (Test-Path $cfg) { $Root = (Get-Content $cfg -Encoding UTF8 | Select-Object -First 1).Trim() } }
 if (-not $Root -or -not (Test-Path -LiteralPath $Root)) { $Root = $def }
+# 윈도를 켤 때 조용히 뜨는 경우: 브리티 드라이브 로그인 전이라 폴더가 아직 없으면, 보일 때까지 기다림 (엉뚱한 폴더를 묻지 않음)
+if ($NoBrowser -and -not $env:LV_URL_FILE) { while (-not (Test-Path -LiteralPath $Root)) { Start-Sleep -Seconds 5 } }
 if (-not (Test-Path -LiteralPath $Root)) {
   Add-Type -AssemblyName System.Windows.Forms
   $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'LABVAULT folder (first time only)'

@@ -21,7 +21,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   await p.click('#rdStepNext'); await p.waitForTimeout(300);
   { const i = await p.evaluate(() => ({ on: (document.querySelector('.rv-stp.on') || {}).innerText || '', n: document.querySelectorAll('#infoPanel').length, in: !!document.querySelector('#round #infoPanel #ip-sample'), chips: document.querySelectorAll('.ri-st [data-rd-use]').length, cards: document.querySelectorAll('[data-rd-o]').length }));
     ok(/기본정보/.test(i.on) && i.n === 1 && i.in && i.chips === 2 && !i.cards, '허가증 대조 「다음」 → 기본정보 단계 (기본정보 칸 · 배출구 고르기)', i);
-    await p.fill('#ip-tester', '시험자'); await p.dispatchEvent('#ip-tester', 'input'); await p.dispatchEvent('#ip-tester', 'change'); await p.waitForTimeout(200);
+    await p.fill('#ip-manager', '시험자'); await p.dispatchEvent('#ip-manager', 'input'); await p.dispatchEvent('#ip-manager', 'change'); await p.waitForTimeout(200);
     if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_info.png' }); }
   await p.click('[data-rd-step="in"]'); await p.waitForTimeout(300); await p.click('[data-rd-step="ck"]'); await p.waitForTimeout(400); s = await st();
   ok(s.ck.length === 2 && /고칠 곳/.test(s.top) && /값 없음/.test(s.ck[0]) && /시료채취기록부 파일 없음/.test(s.ck[0]) && /황화수소/.test(s.ck[0]) && s.home === 'none', '검증 단계: 배출구별로 미입력·파일 없음을 짚음', s);

@@ -467,7 +467,8 @@
   .rv-stp i { font-style:normal; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:12px; background:#d9d8d2; color:#fff; } .rv-stp.on { background:#fff; color:var(--rv-ink); box-shadow:0 1px 2px rgba(0,0,0,.1); } .rv-stp.on i { background:var(--rv-blue); }
   .rv-stp:disabled { opacity:.45; cursor:default; } .rv-stp:focus-visible { outline:2px solid var(--rv-blue); outline-offset:1px; }
   body.rd-pm #app > :not(#round) { display:none; }
-  .rv-acts { display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px; border-bottom:1px solid var(--rv-line, #e6e5e0); } .rv-acts .rv-b { cursor:pointer; }
+  .rv-spd { flex:1 1 320px; display:flex; align-items:center; gap:10px; min-height:52px; padding:8px 14px; border:1.5px dashed #b9d0f2; background:linear-gradient(#f7faff,#f1f6fe); border-radius:12px; cursor:pointer; font-size:14px; color:var(--rv-sub); } .rv-spd b { color:#1b2a44; font-weight:600; } .rv-spd svg { color:#1668e3; flex:none; } .rv-spd .rv-b { margin-left:auto; } .rv-spd:hover, [data-rd-o].over .rv-spd { border-color:#1668e3; background:#eaf2ff; }
+  .rv-acts { align-items:center; display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px; border-bottom:1px solid var(--rv-line, #e6e5e0); } .rv-acts .rv-b { cursor:pointer; }
   body.rd-in #app > #infoPanel, body.rd-in #app > .bar, body.rd-in #app > #cards, body.rd-in #app > .panel.rules { display:none; }   /* 시료채취·시험기록부 단계: 기본정보·기록부 목록은 뺌 */
   .ck-top { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding:14px 16px; border-radius:12px; margin-bottom:12px; background:var(--rv-green-bg); color:var(--rv-green); } .ck-top b { font-size:17px; } .ck-top span { color:var(--rv-sub); font-size:14px; } .ck-top.bad { background:#fdecea; color:#b3261e; } .ck-top.warn { background:#fdf3dc; color:#8a5a00; }
   .ck-list { display:grid; gap:10px; } .ck-s { border:1px solid var(--rv-line); border-radius:12px; background:#fff; overflow:hidden; } .ck-h { display:flex; align-items:center; gap:10px; padding:10px 16px; flex-wrap:wrap; } .ck-h .rv-num { font-size:16px; font-weight:700; padding:2px 10px; border-radius:7px; background:#f0efea; }
@@ -1325,12 +1326,12 @@ function infoPanel(slim) {
       <div>
         <div class="fields">
           ${fld('client', 'text', '', '', 'wide')}
-          ${fld('repno', 'text', 'placeholder="예: MAMO-2026-29"', '끝 숫자가 측정 폴더 번호', 'wide')}
+          ${fld('repno', 'text', 'placeholder="MAMO-2027-01"', '<button type="button" class="linkbtn" data-repno-ex="MAMO-2027-01">MAMO-2027-01 넣기</button> · 끝 숫자가 측정 폴더 번호', 'wide')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 개정</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
-          ${fld('tester', 'text', 'placeholder="예: 오설록"')}${fld('manager', 'text', 'placeholder="예: 오설록"')}
+          ${fld('manager', 'text', 'placeholder="예: 오설록"')}
         </div>
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
         ${(info.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
@@ -2328,7 +2329,10 @@ function ordTag(f) {   // 「01.」 · 여러 물질 기록부(중금속·VOCs)�
   for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? z(a[i]) + '~' + z(a[j]) : z(a[i])); i = j; }
   return out.join(',') + ' ';
 }
-function outName(f) { return ordTag(f) + [ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
+function outDir(f) { const t = ordTag(f).trim(); return t ? LVShare_safe(t + ' ' + safeName(title(f))) : ''; }   // 서버의 항목 폴더 「01. 먼지」 (번호는 폴더에만, 엑셀 이름에는 없음)
+const LVShare_safe = n => (window.LVShare ? LVShare.safe(n) : n);
+const outKey = f => { const d = outDir(f), n = LVShare_safe(outName(f)); return d ? d + '/' + n : n; };
+function outName(f) { return [ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 
 // 엑셀 '기준' 시트 칸 고치기
@@ -3261,7 +3265,7 @@ function rdStackHtml(code) {
   const s1 = S.files ? 'done' : S.any ? 'wait' : 'now', s2 = S.n && S.done === S.n ? 'done' : (S.any || S.files) ? 'now' : 'wait', s3 = S.cls === 'done' ? 'done' : S.sent ? 'now' : 'wait';
   const v2 = !S.n ? '항목 없음' : S.done ? `${S.done}/${S.n} 완료` : `${S.n}건 입력 전`;
   const v3 = s3 === 'done' ? '준비 완료' : S.sent ? (S.inRep ? `${S.left[0] || '남은 항목'} 입력 후 발급 가능` : '반영 중') : S.left.length && S.any ? `${S.left[0]} 입력 후 발급 가능` : '대기';
-  const a1 = `<label class="rv-b" for="rdSpFile">${RVI(RV.up || RV.down)}채취기록부 넣기</label>`;
+  const a1 = `<label class="rv-spd" for="rdSpFile" data-rd-drop="${esc(code)}">${RVI(RV.up)}<b>채취기록부를 여기에 끌어 놓으세요</b><span>${S.files ? `넣은 파일 ${S.files}개` : '스택파일럿 엑셀'}</span><span class="rv-b">파일 선택</span></label>`;
   const a2 = S.n ? `<button type="button" class="rv-b" data-rd-dl="${esc(code)}">${RVI(RV.down)}시험기록부 내려받기</button>` : '';
   const a3 = shell && S.sent ? `<button type="button" class="rv-b${s3 === 'done' ? ' pri' : ''}" data-rd-report="${esc(code)}">${RVI(RV.eye)}${s3 === 'done' ? '보기' : '미리보기'}</button>${s3 === 'done' ? `<button type="button" class="rv-b" data-rd-repx="${esc(code)}">${RVI(RV.down)}엑셀</button>` : ''}` : '';
   const big = S.cls !== 'done';
@@ -3471,6 +3475,7 @@ document.addEventListener('click', e => {
       if (S && (pg || code !== pmView.sel)) { pmView.sel = code; pmView.page = pg || pmStackPage(S); document.querySelectorAll('.pmc-s').forEach(x => x.classList.toggle('sel', x === sec)); pmvDraw(); }
       if (C('.pmc-tag.tms')) return; } }
   { const k = e.target.closest && e.target.closest('[data-rd-skip]'); if (k) { const [c, i] = k.dataset.rdSkip.split('|'); rdSkip(c, Number(i)); return; } }
+  { const k = e.target.closest && e.target.closest('[data-repno-ex]'); if (k) { const el = $('#ip-repno'); if (el) { el.value = k.dataset.repnoEx; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.focus(); el.setSelectionRange(el.value.length - 2, el.value.length); } return; } }   // 예시 번호를 넣고 끝 숫자만 고치게
   { const k = e.target.closest && e.target.closest('[data-rd-info]'); if (k) { rdUse(k.dataset.rdInfo).then(() => rdSetStep('info')); return; } }
   const t = e.target.closest && e.target.closest('[data-rd-stack], [data-rd-use], [data-rd-entry], [data-rd-attach], [data-rd-dl], [data-rd-print], [data-rd-report], [data-rd-repx], #rdNewRound, #rdSend'); if (!t) return;
   if (t.id === 'rdSend') { rdSendNow(); return; }
@@ -4051,7 +4056,7 @@ function shAuto(ms = 4000) {
 // 측정의 기록부가 서버에 아직 없으면 올림 (값을 넣기 전에도 누구나 폴더에서 받아 쓸 수 있게). 측정마다 몇 번만 시도
 const shSeed = { key: '', n: 0 };
 setInterval(() => { try { if (!RD || !RD.cur || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || SHV.err) return;
-  const need = rdFilesSafe().filter(f => { try { return !(SHV.saved || {})[LVShare.safe(outName(f))]; } catch (e) { return false; } }); if (!need.length) return;
+  const need = rdFilesSafe().filter(f => { try { return !(SHV.saved || {})[outKey(f)]; } catch (e) { return false; } }); if (!need.length) return;
   const k = (RD.site || '') + '|' + rdRoundDate() + '|' + RD.cur + '|' + need.length; if (shSeed.key !== k) { shSeed.key = k; shSeed.n = 0; } if (shSeed.n++ >= 3) return; shAuto(300); } catch (e) {} }, 3000);
 async function shAutoRun() {
   clearTimeout(shTimer);
@@ -4074,10 +4079,11 @@ async function shAutoRun() {
     await LVShare.siteDirs(h, path[0], H.round);
     const ck = kp('채취기록부'), names = new Set();
     for (const f of list) {
-      const n = outName(f), hs = entryHash(f); names.add(n);
-      if (SHV.saved[n] !== hs) { await LVShare.write(h, path, n, await buildFile(f)); SHV.saved[n] = hs; fsOwn(path, n); }
+      const n = outName(f), d = outDir(f), kk = outKey(f), hs = entryHash(f), p2 = d ? [...path, d] : path; names.add(kk);
+      if (SHV.saved[kk] !== hs) { await LVShare.write(h, p2, n, await buildFile(f)); SHV.saved[kk] = hs; fsOwn(p2, n); }
     }
-    for (const n of Object.keys(SHV.saved)) if (!/^(채취|로우):/.test(n) && !names.has(n)) { await LVShare.remove(h, path, n); delete SHV.saved[n]; }   // 이름이 바뀌었거나 뺀 기록부
+    for (const n of Object.keys(SHV.saved)) if (!/^(채취|로우):/.test(n) && !names.has(n)) { const q = n.split('/'), fn = q.pop(), p2 = [...path, ...q]; await LVShare.remove(h, p2, fn); delete SHV.saved[n];
+      if (q.length) { try { if (!(await LVShare.list(h, p2)).length) await LVShare.remove(h, path, q[0]); } catch (e) {} } }   // 이름이 바뀌었거나 뺀 기록부
     if (H.round) {   // 기기 자료(로우데이터): 넣은 표를 CSV 로 회차\로우데이터\배출구 에 (엑셀로 바로 열림)
       const rp = kp('로우데이터'), rn = new Set();
       for (const f of list) for (const [slot, m] of Object.entries((entry.wb[f] || {}).raw || {})) {
@@ -4106,6 +4112,7 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (!FILE_LIST.some(isStarted)) return null;
   if (SHV.st === 'none') return ['서버(K:\\협업 문서함\\LABVAULT)를 처음 한 번 연결하면 사업장\\측정일 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">서버 연결</button>'];
   if (SHV.st === 'prompt') return ['LABVAULT 서버 자동 저장 멈춤: 브라우저를 새로 열어 한 번 더 허락이 필요', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
+  if (SHV.st === 'login') return ['서버 폴더가 비어 보임 — 브리티 드라이브에 로그인한 뒤 다시 연결', '<button class="btn sm tall" id="btnShare2">LABVAULT 서버</button>'];
   if (SHV.st === 'bad') return ['LABVAULT 서버를 읽을 수 없음 (브리티 로그인 확인)', '<button class="btn sm tall" id="btnShare2">LABVAULT 서버</button>'];
   if (SHV.busy) return ['LABVAULT 서버에 저장하는 중…', ''];
   if (SHV.msg === 'site') return ['사업장명을 넣으면 LABVAULT 서버에 자동 저장됩니다', ''];
@@ -4171,11 +4178,11 @@ function rdTreeHtml() {
   if (FB.at !== FB.path.join('/')) setTimeout(fbLoad, 0);
   const rel = FB.path;
   const crumbs = [LVShare.HOME_NAME, ...rel].map((t, k, a) => k === a.length - 1 ? `<span class="cur">${FOLD}${esc(t)}</span>` : `<button type="button" data-fb-go="${k}">${FOLD}${esc(t)}</button>`).join('<i>›</i>');
-  const oc = FB.oc[FB.path.join('/')], pvm = {}; if (oc) withJob(oc, () => { for (const f of Object.keys(FILES)) { try { pvm[LVShare.safe(outName(f))] = f; } catch (e) {} } });
+  const oc = FB.oc[FB.path.join('/')], pvm = {}, pvd = {}; if (oc) withJob(oc, () => { for (const f of Object.keys(FILES)) { try { pvm[LVShare.safe(outName(f))] = f; const d = outDir(f); if (d) pvd[d] = f; } catch (e) {} } });
   const pvOn = document.body.classList.contains('rd-pvon');
   const docs = !oc ? '' : rdState(oc).items.filter(x => !x.none).map(x => { const r = x.res.length === 1 ? x.res[0] : null, v = r && ['ok', 'over', 'nd'].includes(r.st) ? r.text : '', on = pvOn && oc === RD.cur && RDPV.f === x.f;
     return `<button type="button" class="fb-r file doc${x.done ? ' ok' : ''}${on ? ' sel' : ''}" data-fb-pv="${esc(oc)}|${esc(x.f)}" title="미리보기">${DOCI}<i>${chem(x.name)} 시험기록부</i><em class="${r && r.st === 'over' ? 'over' : ''}">${esc(v || (x.done ? '완료' : '값 없음'))}</em></button>`; }).join('');
-  const rows = docs + FB.items.map((x, k) => { if (!x.dir && pvm[x.name]) return ''; const w = String(FSEEN[fbKey(FB.path, x.name)] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
+  const rows = docs + FB.items.map((x, k) => { if (!x.dir && pvm[x.name]) return ''; if (x.dir && pvd[x.name]) return ''; const w = String(FSEEN[fbKey(FB.path, x.name)] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
     return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...FB.path, x.name].join('/') && pvOn ? ' sel' : ''}" data-fb-i="${k}" role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : xl ? DOCI : RVI(RV.doc)}<i>${esc(x.name)}</i><em>${x.dir ? '폴더' : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button></div>`; }).join('');
   return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1] || LVShare.HOME_NAME)}</span><span class="grow"></span>${oc ? '<span class="rv-bs">넣은 엑셀은 자동으로 읽습니다</span>' : ''}<button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><div class="fb-hd"><span>이름</span><span>상태</span></div>
@@ -4261,7 +4268,7 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
   { const t = C('.fb-r.dir'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) { FB.sel = x.name; document.querySelectorAll('#rdTree .fb-r.sel').forEach(y => y.classList.remove('sel')); t.classList.add('sel'); } return; } }   // 한 번 = 고름 · 두 번 = 엶 (파인더처럼)
   { const t = C('.fb-r.open'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) fbOpen(FB.path.slice(), x.name); } } });
 document.addEventListener('dblclick', e => { const d = e.target.closest && e.target.closest('#rdTree [data-fb-pv]'); if (!d || !fbRoot()) return; const [code, f] = d.dataset.fbPv.split('|');
-  const nm = withJob(code, () => LVShare.safe(outName(f))); if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다 · 잠시 뒤 다시 눌러 주세요'); });
+  const [nm, dd] = withJob(code, () => [LVShare.safe(outName(f)), outDir(f)]); if (dd && FB.items.some(x => x.name === dd)) fbSys([...FB.path, dd], nm); else if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다 · 잠시 뒤 다시 눌러 주세요'); });
 document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); if (!t || e.target.closest('.fb-rn') || !fbRoot()) return; const x = FB.items[+t.dataset.fbI]; if (!x) return; e.preventDefault();
   if (x.dir) { fbGo([...FB.path, x.name]); return; } fbSys(FB.path.slice(), x.name); });
 document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.fb-r.dir'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const x = FB.items[+t.dataset.fbI]; if (x) fbGo([...FB.path, x.name]); } if (e.key === 'F2' && e.target.closest && e.target.closest('.fb-r')) { e.preventDefault(); fbRename(+e.target.closest('.fb-r').dataset.fbI); } });
@@ -4276,8 +4283,9 @@ async function rdFolderScan() {
   fsBusy = true; let got = 0, sp = 0;
   try {
     const h = await LVShare.ready(false); if (!h) return 0; const back = RD.cur, spBy = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
-    const take = async (dir, code0) => {   // 폴더 하나: 새로 들어왔거나 고쳐 저장한 엑셀만 읽음 (code0 없음 = 파일의 배출구로 맞춤)
+    const take = async (dir, code0, depth = 0) => {   // 폴더 하나: 새로 들어왔거나 고쳐 저장한 엑셀만 읽음 (code0 없음 = 파일의 배출구로 맞춤)
       for (const x of await LVShare.list(h, dir)) {
+        if (x.kind === 'directory' && code0 && depth < 1 && /^\d{2}\./.test(x.name)) { await take([...dir, x.name], code0, depth + 1); continue; }   // 항목 폴더 「01. 먼지」 안
         if (x.kind !== 'file' || !/\.(xlsx|xlsm)$/i.test(x.name) || /^~\$/.test(x.name)) continue;
         const key = [...dir, x.name].join('/'); let file; try { file = await x.handle.getFile(); } catch (e) { continue; }
         const stamp = file.lastModified + ':' + file.size, was = String(FSEEN[key] || ''), put = st => { FSEEN[key] = stamp + '|' + st; };

@@ -34,9 +34,10 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   });
   ok(made.n > 0 && !made.deep, '시험 준비: 채운 황화수소 기록부를 폴더에 넣음', made);
   await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.waitForFunction(() => !SHV.busy && !SHV.pending, null, { timeout: 120000 });
-  const n1 = await p.evaluate(() => window.__labTest.folderScan()); await p.waitForTimeout(600);
+  let n1 = await p.evaluate(() => window.__labTest.folderScan()); await p.waitForTimeout(600);
+  for (let i = 0; i < 60 && !(await p.evaluate(f => !!(entry.wb[f] || {}).src, made.f)); i++) { n1 += await p.evaluate(() => window.__labTest.folderScan()); await p.waitForTimeout(500); }   // 자동 읽기가 먼저 돌고 있으면 그쪽이 읽음
   const st = await p.evaluate(f => ({ deep: isDeep(f), src: (entry.wb[f] || {}).src, cur: RD.cur, vals: Object.keys((entry.wb[f] || {}).vals || {}).length }), made.f);
-  ok(n1 === 1 && st.deep && st.src && /사람이 넣은/.test(st.src.name) && st.vals >= made.n && st.cur === '#1', '폴더에 넣은 시험기록부를 자동으로 읽음', { n1, st });
+  ok(n1 <= 1 && st.deep && st.src && /사람이 넣은/.test(st.src.name) && st.vals >= made.n && st.cur === '#1', '폴더에 넣은 시험기록부를 자동으로 읽음', { n1, st });
   t = await row('황화수소'); ok(/사람이 넣은/.test(t), '줄에 읽은 파일 이름이 보임', t);
   await p.waitForFunction(() => SHV.at && !SHV.busy && !SHV.pending, null, { timeout: 240000 });
   const n2 = await p.evaluate(() => window.__labTest.folderScan()), n3 = await p.evaluate(() => window.__labTest.folderScan());
