@@ -163,7 +163,7 @@
   body.athome.sideoff .doc { max-width:none; padding-left:28px; padding-right:28px; }
   .homeMenu { display:none; position:fixed; z-index:40; top:16px; left:18px; align-items:center; gap:7px; border:0; border-radius:9px; padding:8px 13px 8px 10px; background:rgba(255,255,255,.92); color:#1d1d1f; font-size:13.5px; box-shadow:0 1px 3px rgba(0,0,0,.25); }
   @media (min-width:761px) { body.athome.sideoff:not(.sideon) .homeMenu { display:inline-flex; } }
-  #fw.dock { position:static; width:100% !important; height:max(480px, calc(100vh - 230px)) !important; min-width:0; box-shadow:0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.08); z-index:auto; margin:0 0 26px; }
+  #fw.dock { position:static; width:100% !important; height:max(460px, calc(100vh - 292px)) !important; min-width:0; box-shadow:0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.08); z-index:auto; margin:0 0 26px; }
   #fw.dock #fwX, #fw.dock #fwGrip { display:none; } #fw.dock #fwBar { cursor:default; }
   #fwFoot button { margin-left:10px; }
   .drop.hm-hero.slim { flex-direction:row; min-height:0; padding:12px 18px; gap:12px; justify-content:flex-start; margin-bottom:14px; } .drop.hm-hero.slim svg { width:22px; height:22px; margin:0; } .drop.hm-hero.slim > b { font-size:15.5px; } .drop.hm-hero.slim > span:not(.btn) { flex:1; text-align:left; font-size:13px; } .drop.hm-hero.slim .btn { margin:0; }
@@ -197,6 +197,8 @@
   .hm-cur { display:flex; align-items:center; gap:18px; flex-wrap:wrap; border:1px solid var(--line-2); border-radius:12px; padding:16px 18px; cursor:pointer; background:#fff; } .hm-cur:hover { background:#fafaf8; }
   .hm-ct { display:flex; flex-direction:column; min-width:150px; } .hm-ct b { font-size:17px; } .hm-ct span { font-size:13px; color:var(--soft); }
   .hm-schs { border:1px solid var(--line-2); border-radius:12px; background:#fff; overflow:hidden; } .hm-sch { display:grid; grid-template-columns:minmax(0, 1.3fr) minmax(0, 1.2fr) 12em 10.5em 5.5em; align-items:center; gap:12px; width:100%; min-height:46px; padding:6px 16px; border:0; border-bottom:1px solid var(--line-2); background:none; font:inherit; font-size:13.5px; text-align:left; cursor:pointer; color:var(--soft); }
+  .hm-dls { display:flex; align-items:center; gap:8px; margin:0 0 12px; overflow-x:auto; padding-bottom:2px; } .hm-dlt { flex:none; font-size:13px; font-weight:700; color:var(--ink); margin-right:4px; }
+  .hm-dlc { flex:none; display:inline-flex; align-items:center; gap:8px; max-width:22rem; padding:7px 12px; border:1px solid var(--line-2); border-radius:10px; background:#fff; font:inherit; font-size:13px; color:var(--ink-2); cursor:pointer; } .hm-dlc:hover { background:#fafaf8; } .hm-dlc b { color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hm-dlc span { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .hm-sch:last-child { border-bottom:0; } .hm-sch:hover { background:#fafaf8; } .hm-sch b { color:var(--ink); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hm-sn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hm-dl { white-space:nowrap; font-variant-numeric:tabular-nums; text-align:right; } .hm-ss { display:flex; align-items:center; gap:6px; white-space:nowrap; font-variant-numeric:tabular-nums; } .hm-ss .hm-d { margin-left:0; line-height:1.4; }
   .hm-d { font-style:normal; font-weight:650; font-size:12.5px; border-radius:6px; padding:2px 8px; text-align:center; white-space:nowrap; background:#e6f4ec; color:#187a4e; } .hm-d.warn { background:#fdf3dc; color:#8a5a00; } .hm-d.bad { background:#fdecea; color:#b3261e; } .hm-d.soon { background:#eaf2fe; color:#1557b8; margin-left:4px; }
   @media (max-width:760px) { .hm-sch { grid-template-columns:1fr auto; } .hm-sn, .hm-ss { display:none; } .hm-dl { display:none; } }
@@ -807,6 +809,12 @@ function schedHtml() {
     return `<button class="hm-sch" type="button" data-sched="${esc(x.id)}"><b>${esc(x.name || '(이름 없음)')}</b><span class="hm-sn">${esc([x.no || '번호 미정', x.client].filter(Boolean).join(' · '))}</span><span class="hm-ss">${smp}</span>${dl}</button>`; }).join('');
   return `<div class="h2"><h2>일정</h2><span class="grow"></span><span class="sub" style="font-size:12.5px;color:var(--faint)">채취일 · 성적서 발급 기한 · 발급 전 ${SCHED.length}건</span></div><div class="hm-schs">${rows}</div>`;
 }
+function schedChips() {   // 첫 화면 맨 위: 성적서 발급 기한이 가까운 순으로 한 줄
+  if (!SCHED || !SCHED.length) return '';
+  const xs = SCHED.filter(x => x.deadline).sort((a, b) => a.deadline < b.deadline ? -1 : 1);
+  if (!xs.length) return '';
+  return `<div class="hm-dls" aria-label="성적서 발급 기한"><span class="hm-dlt">성적서 기한</span>${xs.slice(0, 12).map(x => `<button class="hm-dlc" type="button" data-sched="${esc(x.id)}" title="${esc([x.no, x.client].filter(Boolean).join(' · '))}"><b>${esc(x.name || '(이름 없음)')}</b><span>${esc(kdate(x.deadline))}</span><i class="hm-d ${x.left < 0 ? 'bad' : x.left <= 2 ? 'warn' : 'good'}">${dday(x.left)}</i></button>`).join('')}</div>`;
+}
 function homeHtml() {
   const R = RD(), p = progress(R); setTimeout(schedLoad, 400);
   const cur = R ? `<div class="h2"><h2>진행 중인 측정</h2></div>
@@ -823,7 +831,7 @@ function homeHtml() {
       return `<button class="hm-site site" type="button" data-go="site:${esc(n)}">${I.folder.replace(/16/g, '26')}<b>${esc(n)}</b><span>${last ? `${esc(kdate(roundDate(last)))} · 측정 ${cnt}번` : cnt ? `측정 ${cnt}번` : '측정 없음'}</span></button>`; }).join('')}</div>`);
   return `${vaultHtml()}
     <label class="drop hm-hero${VS.st === 'ok' ? ' slim' : ''}" id="newDrop">${I.page}<b>새 측정 시작</b><span>허가증 PDF나 사진을 여기에 끌어 놓으세요</span><span class="btn fill">파일 선택</span><input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
-    ${VS.st === 'ok' ? '<div id="fwDock"></div>' : ''}${cur}${ap}${schedHtml()}${sites}`;
+    ${VS.st === 'ok' ? schedChips() + '<div id="fwDock"></div>' : ''}${cur}${ap}${schedHtml()}${sites}`;
 }
 function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기준
   const row = (t, d, c) => `<div class="set-r"><div class="set-t"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div><div class="set-c">${c}</div></div>`;
