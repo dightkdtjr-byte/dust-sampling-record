@@ -187,7 +187,37 @@
     return root;
   }
   const getDir = async () => V(await getDir0());
-  const state = async () => { const st = await state0(); return { ...st, dir: V(st.dir) }; };
+  // 예전 폴더 모양(사업장\회차\종류\배출구 · 허가증\연도\사업장)을 새 모양으로 한 번 옮김.
+  // 새 자리로 복사 → 원래 것은 _프로그램용\예전 폴더 에 보관 복사 → 둘 다 끝난 뒤에만 원래 폴더를 지움 (중간에 실패하면 그대로 둠)
+  const MIG = new WeakMap();
+  async function migrate(R) {
+    const v = V(R), out = { sites: 0, files: 0 };
+    const dirs = async d => { const o = []; for await (const [n, x] of d.entries()) if (x.kind === 'directory') o.push([n, x]); return o; };
+    const copy = async (src, dst) => { let n = 0; for await (const [name, x] of src.entries()) { if (x.kind === 'directory') n += await copy(x, await dst.getDirectoryHandle(name, { create: true })); else { const f = await x.getFile(), w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(f); await w.close(); n++; } } return n; };
+    const count = async d => { let n = 0; for await (const [, x] of d.entries()) n += x.kind === 'directory' ? await count(x) : 1; return n; };
+    const sub = async (d, parts) => { for (const q of parts) d = await d.getDirectoryHandle(q, { create: true }); return d; };
+    for (const [site, sd] of await dirs(R)) {
+      if (/^\d{4}$/.test(site) || /^[_.]/.test(site) || site === '기타') continue;
+      try {
+        if (site === '허가증') {   // 허가증\연도\사업장 → 연도\허가증\사업장
+          let all = true;
+          for (const [y, yd] of await dirs(sd)) { if (!/^\d{4}$/.test(y)) { all = false; continue; } for (const [nm, pd] of await dirs(yd)) { const dst = await sub(R, [y, '허가증', nm]); out.files += await copy(pd, dst); if (await count(dst) >= await count(pd)) await yd.removeEntry(nm, { recursive: true }); else all = false; } if (!(await dirs(yd)).length && !(await count(yd))) await sd.removeEntry(y, { recursive: true }); else all = false; }
+          if (all && !(await count(sd))) await R.removeEntry('허가증', { recursive: true });
+          continue;
+        }
+        const ch = (await dirs(sd)).map(x => x[0]);
+        if (!ch.some(n => /^\d{4}-\d{2}-\d{2} 회차$/.test(n) || KINDS.includes(n))) continue;   // 예전 사업장 폴더가 아니면 그대로
+        const want = await count(sd);
+        const got = await copy(sd, await v.getDirectoryHandle(site, { create: true }));   // 새 자리 (경로 바꿈은 화면용 손잡이가 함)
+        const keep = await sub(R, [P, '예전 폴더', site]); const kept = await copy(sd, keep);
+        if (got >= want && kept >= want && await count(keep) >= want) { await R.removeEntry(site, { recursive: true }); out.sites++; out.files += got; }
+      } catch (e) {}
+    }
+    if (out.sites && v.rescan) await v.rescan();
+    return out;
+  }
+  const migrated = R => { if (!R) return Promise.resolve(null); let p = MIG.get(R); if (!p) MIG.set(R, p = migrate(R).catch(() => null)); return p; };
+  const state = async () => { const st = await state0(); if (st.st === 'ok' && st.dir) await migrated(st.dir); return { ...st, dir: V(st.dir) }; };
   const pick = async () => V(await pick0());
   const ready = async ask => V(await ready0(ask));
   const phys = async (h, parts) => (h && h.phys ? h.phys(parts) : (parts || []).map(safe));
