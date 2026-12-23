@@ -173,6 +173,7 @@
   figcaption b { font-size:14px; }
   figcaption span { color:var(--soft); font-size:12.5px; }
   .panel.info { padding:22px 26px; margin-top:18px; }
+  .panel.info.slim select { width:100%; min-height:37px; padding:0 10px; border:1px solid var(--line-2); border-radius:8px; background:#fff; font:inherit; font-size:14px; }
   .rv .panel.info.slim { border:0; box-shadow:none; padding:0; margin:4px 0 0; background:none; max-width:860px; } .panel.info.slim .cols { display:block; } .ri-st { margin:0 0 14px; }   /* .pill.info(참고)에는 안 걸리게 */
   .info-h { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; margin-bottom:14px; }
   .info-h h2 { font-size:18px; font-weight:800; margin:0; }
@@ -1325,7 +1326,7 @@ function infoPanel(slim) {
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
-          <div class="field"><label for="ip-edition">공정시험기준 판</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
+          <div class="field"><label for="ip-edition">공정시험기준 개정</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
           ${fld('tester', 'text', 'placeholder="예: 오설록"')}${fld('manager', 'text', 'placeholder="예: 오설록"')}
         </div>
         ${lims || sels ? `<div class="lims">${lims}${sels}</div>` : ''}
