@@ -2,13 +2,13 @@
 //   node verify_js/quick.cjs <시험기록부.html> [스크린샷]
 const { chromium } = require('playwright'); const { pathToFileURL } = require('url'); const path = require('path');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.on('dialog', d => d.accept());
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1900, height: 900 } }); p.on('dialog', d => d.accept());
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   let pass = 0, fail = 0; const ok = (c, l, d) => { c ? pass++ : fail++; if (!c) console.log('  ✕ ' + l + (d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 600))); };
   await p.goto(pathToFileURL(path.resolve(process.argv[2])).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.setPermit, null, { timeout: 120000 });
   const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }, { name: '염화수소', unit: 'ppm', limits: ['3'], masterId: 'hcl' }] }, { code: '#2', items: [{ name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }] };
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(300); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300);
-  if (await p.locator('#rdStepNext').count()) { await p.click('#rdStepNext'); await p.waitForTimeout(300); }
+  if (await p.locator('#rdStepNext').count()) { await p.click('#rdStepNext'); await p.waitForTimeout(250); await p.click('[data-rd-step="in"]'); await p.waitForTimeout(300); }
   const q = (code, frag) => p.locator(`[data-rd-o="${code}"] .rv-r`, { hasText: frag }).locator('input[data-rd-q]');
   const row = async (code, frag) => (await p.locator(`[data-rd-o="${code}"] .rv-r`, { hasText: frag }).innerText()).replace(/\s+/g, ' ');
   const put = async (loc, v) => { await loc.fill(v); await loc.press('Tab'); await p.waitForTimeout(700); };

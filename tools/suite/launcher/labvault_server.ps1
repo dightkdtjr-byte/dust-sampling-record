@@ -8,6 +8,8 @@ $cfgDir = Join-Path $appdata 'LABVAULT'; $cfg = Join-Path $cfgDir 'root.txt'
 $def = 'K:\' + [string][char]0xD611 + [char]0xC5C5 + ' ' + [char]0xBB38 + [char]0xC11C + [char]0xD568 + '\LABVAULT'   # K:\협업 문서함\LABVAULT
 if (-not $Root) { if (Test-Path $cfg) { $Root = (Get-Content $cfg -Encoding UTF8 | Select-Object -First 1).Trim() } }
 if (-not $Root -or -not (Test-Path -LiteralPath $Root)) { $Root = $def }
+# 윈도를 켤 때 조용히 뜨는 경우: 브리티 드라이브 로그인 전이라 폴더가 아직 없으면, 보일 때까지 기다림 (엉뚱한 폴더를 묻지 않음)
+if ($NoBrowser -and -not $env:LV_URL_FILE) { while (-not (Test-Path -LiteralPath $Root)) { Start-Sleep -Seconds 5 } }
 if (-not (Test-Path -LiteralPath $Root)) {
   Add-Type -AssemblyName System.Windows.Forms
   $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'LABVAULT folder (first time only)'
@@ -85,6 +87,11 @@ while ($l.IsListening) {
     if ($op -eq 'file' -and $m -eq 'PUT') {
       $dir = Split-Path -Parent $f; if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
       $buf = New-Object IO.MemoryStream; $rq.InputStream.CopyTo($buf); [IO.File]::WriteAllBytes($f, $buf.ToArray()); Json $c @{ ok = $true }; continue }
+    if ($op -eq 'open' -and $m -eq 'POST') {   # 파일·폴더를 이 PC의 기본 프로그램으로 엶 (파인더에서 두 번 누름). 실행 파일은 열지 않음
+      if (-not (Test-Path -LiteralPath $f)) { Send $c 404 $null $null; continue }
+      if ([IO.Path]::GetExtension($f) -match '^\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|hta|cpl|reg|jar|pif|url|dll|sys)$') { Send $c 403 $null $null; continue }
+      if ($env:LV_OPEN_LOG) { Add-Content -LiteralPath $env:LV_OPEN_LOG -Value $f } else { Invoke-Item -LiteralPath $f }
+      Json $c @{ ok = $true }; continue }
     if ($op -eq 'rm' -and $m -eq 'DELETE') {
       if ($f -eq $Root) { Send $c 400 $null $null; continue }
       if (Test-Path -LiteralPath $f) { if ($rq.QueryString['r'] -eq '1') { Remove-Item -LiteralPath $f -Recurse -Force } else { Remove-Item -LiteralPath $f -Force } }

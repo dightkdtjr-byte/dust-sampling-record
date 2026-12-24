@@ -32,7 +32,7 @@ const PDF = `<!doctype html><meta charset="utf-8"><style>body{font-size:11px;mar
   await p.fill('[data-pm-lim="#C07|1|0"]', '5'); await p.dispatchEvent('[data-pm-lim="#C07|1|0"]', 'change'); await p.click('[data-pmv="next"]'); await p.waitForTimeout(600);
   const ed = await p.evaluate(() => ({ lim: pm.permit.stacks[0].items[1].limits[0], lb: document.querySelector('#pmvLb').textContent, info: JSON.stringify(window.__labTest.info().permit) }));
   ok(ed.lim === '5' && /"5"/.test(ed.info) && /PDF 3 \/ 3쪽/.test(ed.lb), '허가배출기준을 고치면 기본정보에 반영 · 쪽 넘기기', ed);
-  await p.click('#rdStepNext'); await p.waitForTimeout(500);
+  await p.click('#rdStepNext'); await p.waitForTimeout(250); await p.click('[data-rd-step="in"]'); await p.waitForTimeout(500);
   const nx = await p.evaluate(() => ({ o: !!document.querySelector('[data-rd-o="#C07"]'), step: (document.querySelector('.rv-stp.on') || {}).innerText || '', pm: !!document.querySelector('.pmc'), strip: !!document.querySelector('[data-rd-o] .rd-tmsw') }));
   ok(nx.o && /시험기록부/.test(nx.step) && !nx.pm && !nx.strip, '「다음」 → 시료채취·시험기록부 단계 (대조표는 빠짐)', nx);
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));

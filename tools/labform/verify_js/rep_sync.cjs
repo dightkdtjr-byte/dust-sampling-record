@@ -28,10 +28,10 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   await A.evaluate(f => { location.hash = '#f=' + encodeURIComponent(f) + '&t=in'; }, DUST); await A.waitForSelector('.entry [data-ec]', { timeout: 60000 });
   const cells = Object.keys(DUSTV); for (const c of cells) await A.fill(`[data-ec="${c}"]`, DUSTV[c]);
   await A.press(`[data-ec="${cells[cells.length - 1]}"]`, 'Tab');
-  await p.waitForFunction(() => document.body.classList.contains('rep'), null, { timeout: 90000 }).catch(() => {});
+  await p.waitForTimeout(3000); for (let i = 0; i < 20 && !(await p.evaluate(() => document.body.classList.contains('rep'))); i++) { await p.evaluate(() => repAuto(true)).catch(() => {}); await p.waitForTimeout(2000); }
   const find = () => p.evaluate(async () => { const root = await navigator.storage.getDirectory(); const walk = async (d, path) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { const r = await walk(h, [...path, n]); if (r) return r; } else if (/^성적서_.*\.json$/.test(n)) return { path: [...path, n], j: JSON.parse(await (await h.getFile()).text()) }; } return null; }; return walk(root, []); });
   let sf = null; for (let i = 0; i < 60 && !sf; i++) { sf = await find(); if (!sf) await p.waitForTimeout(500); }
-  ok(sf && sf.path[0] === '견본산업(주)' && /회차$/.test(sf.path[1]) && sf.path[2] === '성적서' && sf.path[3] === '_프로그램용' && sf.j.report && sf.j.report.stackCode === '#1' && sf.j.permit, '성적서가 서버 회차\\성적서\\_프로그램용 에 올라감 (검토 결과서 포함)', sf && sf.path);
+  ok(sf && sf.path[0] === '_프로그램용' && /견본산업\(주\).*회차$/.test(sf.path[2]) && sf.path[3] === '성적서' && sf.path[4] === '_프로그램용' && sf.j.report && sf.j.report.stackCode === '#1' && sf.j.permit, '성적서 값이 서버 _프로그램용 에 올라감 (검토 결과서 포함)', sf && sf.path);
   // 이 PC에서 수정 → 서버
   await p.click('#repEd'); const B = await (await p.$('iframe[title="성적서"]')).contentFrame();
   await B.fill('#f-requestNo', '대기-9999'); await B.click('#btnSave');

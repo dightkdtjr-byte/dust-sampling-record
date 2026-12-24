@@ -73,7 +73,7 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   if (shots) await B.screenshot({ path: path.join(shots, 'auto-1-report.png') });
   // 시험기록부 판: 성적서에 들어감
   await A.bringToFront(); await A.evaluate(() => { location.hash = ''; }); await A.waitForTimeout(800);
-  await A.evaluate(() => window.__labTest.render()); await A.waitForTimeout(300);
+  await A.evaluate(() => { window.__labTest.step('in'); window.__labTest.render(); }); await A.waitForTimeout(300);
   ok(/준비 완료|입력 후 발급 가능/.test(await A.$eval('#round [data-rd-o="#1"] .rv-stg:last-child', e => e.innerText)), '측정 화면: #1 성적서 단계에 반영됨');
   // #2 SOx
   await A.evaluate(() => window.__labTest.rdUse('#2')); await A.waitForTimeout(800);

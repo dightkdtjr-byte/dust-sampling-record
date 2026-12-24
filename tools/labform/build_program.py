@@ -4,7 +4,7 @@
 # 기준을 고친 뒤 내려받으면 각 기록부의 숨김 '기준' 시트 칸(D·E·F·G·H·I)을 고쳐 준다 (기록부 하나 또는 전체 zip).
 import sys, os, json, base64, glob, datetime
 
-VERSION = '2.9.0'
+VERSION = '3.0.0'
 golden, master, jszip, out = sys.argv[1:5]
 evidence = sys.argv[5] if len(sys.argv) > 5 else None
 rows = json.load(open(master, encoding='utf8'))
@@ -47,6 +47,38 @@ RECALC = ('/*! LabRecalc (tools/labform/vendor) · fast-formula-parser MIT (c) 2
           'bahttext MIT (c) 2017 Nathachai Thongniran · regexp-to-ast MIT (c) 2018 Shahar Soel · bessel Apache-2.0 (c) SheetJS · '
           'chevrotain Apache-2.0 · 전문 vendor/LICENSES.txt */\n' + open(os.path.join(HERE, 'vendor', 'recalc.bundle.js'), encoding='utf8').read())
 assert '</script' not in RECALC.lower(), 'recalc.bundle.js 안에 </script'
+def std_table(golden, names):
+    """표준물질 칸: {기록부 파일: [{sheet, c:{name,maker,exp,conc,lot}, d:{…양식 값}, lot:'lot NO.'}]} (「표준물질명」 머리글 바로 아래 줄)"""
+    import re, datetime, openpyxl
+    out = {}
+    for f in names:
+        p = os.path.join(golden, f)
+        if not os.path.exists(p):
+            continue
+        wb = openpyxl.load_workbook(p, keep_vba=f.endswith('.xlsm'))
+        for ws in wb.worksheets:
+            if ws.sheet_state != 'visible' or re.search('raw', ws.title, re.I):
+                continue
+            for row in ws.iter_rows(min_row=1, max_row=150, max_col=20):
+                for c in row:
+                    if not (isinstance(c.value, str) and re.sub(r'\s', '', c.value) == '표준물질명'):
+                        continue
+                    cells, d, lot = {}, {}, 'lot NO.'
+                    for h in ws[c.row][:20]:
+                        t = re.sub(r'\s', '', str(h.value or ''))
+                        k = 'name' if t == '표준물질명' else 'maker' if t == '제조사' else 'exp' if t in ('파기일', '만기일', '유효기간') else 'conc' if t == '농도' else 'lot' if re.search(r'NO\.?$', t, re.I) else None
+                        if not k or k in cells:
+                            continue
+                        v = ws.cell(c.row + 1, h.column).value
+                        cells[k] = ws.cell(c.row + 1, h.column).coordinate
+                        d[k] = v.strftime('%Y-%m-%d') if isinstance(v, (datetime.date, datetime.datetime)) else '' if v is None else str(v).strip()
+                        if k == 'lot':
+                            lot = str(h.value).strip()
+                    if 'name' in cells and len(cells) >= 3:
+                        out.setdefault(f, []).append({'sheet': ws.title, 'c': cells, 'd': d, 'lot': lot})
+    return out
+
+
 js = lambda t: t.replace('</', '<\\/')      # <script> 안 JSON에 "</script>"가 있어도 끊기지 않게
 html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'program_template.html'), encoding='utf8').read()
 SCENE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'suite', 'vendor', 'stackpilot_scene.js')
@@ -58,6 +90,7 @@ html = (html.replace('/*__JSZIP__*/', open(jszip, encoding='utf8').read())
             .replace('"__FILES__"', json.dumps(files))
             .replace('"__INFO__"', js(json.dumps(INFO, ensure_ascii=False)))
             .replace('"__ENTRY__"', js(json.dumps(ENTRY, ensure_ascii=False, separators=(',', ':'))))
+            .replace('"__STD__"', js(json.dumps(std_table(golden, list(files)), ensure_ascii=False, separators=(',', ':'))))
             .replace('"__QA__"', js(json.dumps(qc_rules.qa_table(golden, rows), ensure_ascii=False, separators=(',', ':'))))
             .replace('"__SPRULES__"', js(json.dumps(SPRULES, ensure_ascii=False, separators=(',', ':'))))
             .replace('"__RULES__"', js(json.dumps(RULES, ensure_ascii=False)))

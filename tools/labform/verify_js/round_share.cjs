@@ -42,7 +42,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   chk(JSON.stringify(path1) === JSON.stringify([SITE, RND, '시험기록부', '#1']), '#1 → 사업장\\회차\\시험기록부\\#1', path1);
   chk(JSON.stringify(await ls([SITE])) === JSON.stringify([RND, '허가증'].sort()), '사업장 안: 회차 폴더 + 허가증 (예전 종류 폴더 안 만듦)', await ls([SITE]));
   chk(JSON.stringify(await ls([SITE, RND])) === JSON.stringify(['_프로그램용', '로우데이터', '성적서', '시험기록부', '채취기록부'].sort()), '회차 안: 시험기록부·채취기록부·로우데이터·성적서', await ls([SITE, RND]));
-  const f1 = await ls(path1); chk(f1 && f1.some(n => /먼지.*\.xlsx$/.test(n)) && f1.includes('측정정보.txt'), '#1 먼지 엑셀·측정정보.txt', f1);
+  const f1 = await ls(path1); chk(f1 && f1.some(n => /^\d{2}\. 먼지$|먼지.*\.xlsx$/.test(n)) && f1.includes('측정정보.txt'), '#1 먼지 항목 폴더·측정정보.txt', f1);
   // #2 SOx + 기기 자료
   await p.evaluate(() => window.__labTest.rdUse('#2')); await p.waitForTimeout(600);
   t0 = await p.evaluate(() => SHV.at || 0);

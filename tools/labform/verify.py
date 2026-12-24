@@ -68,8 +68,21 @@ def merges_of(ws):
     return m
 
 
+def last_shown(ws, r):
+    # 숨긴 줄(표 끝의 빈 줄을 숨긴 것)은 없는 줄로 본다: 그 줄 뒤의 쪽 나눔·표 끝은 바로 위 보이는 줄의 것
+    while r > 1 and ws.row_dimensions[r].hidden:
+        r -= 1
+    return r
+
+
+def next_shown(ws, r):
+    while r < ws.max_row and ws.row_dimensions[r].hidden:
+        r += 1
+    return r
+
+
 def breaks_of(ws):
-    return sorted(b.id for b in ws.row_breaks.brk)
+    return sorted({last_shown(ws, b.id) for b in ws.row_breaks.brk})
 
 
 def first_sheet_borders(path):
@@ -129,7 +142,7 @@ for f in files:
     names = [str(c.value) for row in ws.iter_rows(max_row=3) for c in row if isinstance(c.value, str) and '(인)' in c.value]
     if any('오 설 록' not in n_ for n_ in names):
         bad(form, '⑨', f'서명란 예시 이름: {names}')
-    c1, r1, c2, r2 = area_of(ws)
+    c1, r1, c2, r2 = area_of(ws); r2 = last_shown(ws, r2)
     M = merges_of(ws)
     RB = first_sheet_borders(f)
     BD = lambda r, c: _Bd(RB(r, c))
@@ -170,7 +183,7 @@ for f in files:
                   and __import__('layout_rules')._gray(ws.cell(r, c1)))}
     cuts = [r1 - 1] + [b for b in breaks_of(ws) if r1 <= b < r2] + [r2]
     for b in cuts[1:-1]:
-        if (b + 1) not in starts:
+        if next_shown(ws, b + 1) not in starts:
             bad(form, '②', f'{b}행 뒤에서 쪽이 나뉨: 다음 줄({b + 1}행)이 항목 시작이 아님')
         _row = [ws.cell(b, c) for c in range(c1, c2 + 1)]
         _fill = [c for c in _row if type(c).__name__ != 'MergedCell' and c.value not in (None, '')]
@@ -187,6 +200,8 @@ for f in files:
 
     # ③ 테두리: 표 밖(인쇄 범위 아래·오른쪽)에 남은 선, 내용 없이 선만 있는 맨 아래 줄
     for r in range(r2 + 1, min(ws.max_row, r2 + 20) + 1):
+        if ws.row_dimensions[r].hidden:
+            continue
         for c in range(c1, c2 + 1):
             b = BD(r, c)
             if any(getattr(b, s).style for s in ('left', 'right', 'top', 'bottom')):
@@ -240,11 +255,13 @@ for f in files:
     brk = set(b for b in breaks_of(ws) if r1 <= b < r2)
     wrong = []
     for r in range(r1, r2 + 1):
+        if ws.row_dimensions[r].hidden:
+            continue
         for c in range(c1, c2 + 1):
             a, top, z, bot = M.get((r, c), (c, r, c, r))
             bd = BD(r, c)
             want = {'left': 'medium' if c == c1 else None, 'right': 'medium' if c == c2 else None,
-                    'top': 'medium' if (r == r1 or (r - 1) in brk) else None,
+                    'top': 'medium' if (r == r1 or last_shown(ws, r - 1) in brk) else None,
                     'bottom': 'medium' if (r == r2 or r in brk) else None}
             for side, w in want.items():
                 st = getattr(bd, side).style

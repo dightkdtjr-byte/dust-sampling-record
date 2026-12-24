@@ -12,8 +12,8 @@ const P = { site: '견본산업(주)', permitNo: '', fileName: '허가증(견본
   await p.goto(url + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.calcNow, null, { timeout: 120000 });
   ok(await p.$('#rdPermitDrop') !== null, '처음: 허가증 넣는 칸');
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P); await p.waitForTimeout(500);
-  ok((await p.$$('[data-rd-stack]')).length === 3, '배출구 3개 칩');
-  await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(800); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(800);
+  ok((await p.$$eval('[data-rd-stack]', xs => new Set(xs.map(x => x.dataset.rdStack)).size)) === 3, '배출구 3개 고르는 단추');
+  await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(800); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(800); await p.evaluate(() => window.__labTest.step('in')); await p.waitForTimeout(300);
   let rd = await p.evaluate(() => window.__labTest.rd());
   ok(JSON.stringify(rd.stacks) === '["#1","#2"]' && rd.cur === '#1', '배출구 #1·#2 고름, 지금 #1 ' + JSON.stringify([rd.stacks, rd.cur]));
   const rowsOf = async code => p.$$eval(`.rd-stack`, (els, code) => { const el = els.find(e => e.querySelector('.rd-sh b').textContent === code); return el ? [...el.querySelectorAll('.rv-r:not(.hd) .rv-c1')].map(td => td.textContent) : null; }, code);
@@ -48,7 +48,8 @@ const P = { site: '견본산업(주)', permitNo: '', fileName: '허가증(견본
   ok(rd && rd.stacks.length === 2 && rd.cur === '#1', '다시 연 뒤 회차 그대로');
   ok((await rowsOf('#2') || []).length >= 2, '다시 연 뒤 #2 표');
   if (shot) { await p.waitForTimeout(3000); await p.screenshot({ path: shot, fullPage: false }); const el = await p.$('#round'); if (el) await el.screenshot({ path: shot.replace('.png', '_round.png') }); }
-  // #3 빼고 넣기
+  // #3 빼고 넣기 (배출구는 허가증 대조 단계에서 고름)
+  await p.evaluate(() => window.__labTest.step('pm')); await p.waitForTimeout(400);
   await p.click('[data-rd-stack="#3"]'); await p.waitForTimeout(600); rd = await p.evaluate(() => window.__labTest.rd()); ok(rd.stacks.includes('#3'), '#3 더함');
   await p.click('[data-rd-stack="#3"]'); await p.waitForTimeout(600); rd = await p.evaluate(() => window.__labTest.rd()); ok(!rd.stacks.includes('#3'), '#3 뺌');
   ok(!errs.length, '콘솔 오류 없음: ' + errs.slice(0, 3).join(' | '));

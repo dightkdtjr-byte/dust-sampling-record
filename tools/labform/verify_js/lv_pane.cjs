@@ -33,9 +33,10 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   await A.waitForFunction(f => window.__labTest.calcOf(f) && !document.querySelector('#entRes .rcol-h .hint'), DUST, { timeout: 60000 });
   await p.waitForFunction(() => document.body.classList.contains('rep'), null, { timeout: 60000 }).catch(() => {});
   await p.waitForTimeout(1200);
+  for (let i = 0; i < 20 && !(await p.evaluate(() => document.body.classList.contains('rep'))); i++) { await p.evaluate(() => repAuto(true)).catch(() => {}); await p.waitForTimeout(2000); }
   const st = await p.evaluate(() => { const f = document.querySelector('iframe[title="성적서"]'), l = document.querySelector('iframe[title="시험기록부"]'), d = f && f.contentDocument, r = f && f.getBoundingClientRect(), lr = l.getBoundingClientRect();
     return { rep: document.body.classList.contains('rep'), t: document.querySelector('#repT').textContent, pane: !!d && d.documentElement.classList.contains('lv-pane'), hash: d && f.contentWindow.location.hash, left: r && Math.round(r.left), lw: Math.round(lr.right), top: d && getComputedStyle(d.querySelector('.topbar')).display, back: d && getComputedStyle(d.querySelector('#btnBack')).display, both: f.classList.contains('on') && l.classList.contains('on'), app: document.body.classList.contains('app') }; });
-  ok(st.rep && st.both && /#1/.test(st.t), '먼지 결과가 나오면 누르지 않아도 오른쪽에 #1 성적서', st);
+  ok(st.rep && st.both && /#1/.test(st.t), '성적서 단계를 열면 오른쪽에 #1 성적서', st);
   ok(st.pane && /^#edit/.test(st.hash || '') && st.top === 'none' && st.back === 'none', '오른쪽 창은 성적서만 (위 막대·목록 단추 없음)', st);
   ok(st.left >= st.lw - 2 && st.lw > 500, '측정 화면과 성적서가 나란히 (겹치지 않음)', st);
   const val = await p.evaluate(() => { const d = document.querySelector('iframe[title="성적서"]').contentDocument; return [...d.querySelectorAll('#itemTable input.result')].map(i => i.value).join(); });

@@ -37,7 +37,7 @@
     async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
   let netRoot = null, netOk = null;
   async function netDir() { if (!NET) return null; if (netOk === null) netOk = ncall('ping', []).then(r => r.ok, () => false); if (!(await netOk)) return null; return netRoot || (netRoot = new NetDir([], HOME_NAME)); }
-  async function getDir() { const n = await netDir(); if (n) return n; try { const d = await db(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+  async function getDir0() { const n = await netDir(); if (n) return n; try { const d = await db(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
   async function putDir(h) { try { const d = await db(); await new Promise(ok => { const tx = d.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = ok; tx.onerror = ok; }); } catch (e) {} }
   const supported = () => !!NET || location.protocol === 'file:' || !!(window.indexedDB && (window.showDirectoryPicker || window.__lvTestDir));
   async function perm(h, ask) {   // 'granted' | 'prompt' | 'denied'
@@ -48,25 +48,205 @@
   // 저장 위치는 하나로 정해져 있음: K:\협업 문서함\LABVAULT (브라우저 규칙상 처음 한 번 그 폴더를 골라 허락해야 함). 다른 이름의 폴더는 받지 않음
   const HOME_NAME = 'LABVAULT', HOME_PATH = 'K:\\협업 문서함\\LABVAULT';
   const homeOk = h => !!h && (!!window.__lvTestDir || h instanceof NetDir || h.name === HOME_NAME);
-  async function state() {   // none · ok · prompt · bad · nosupport  (wrong: 예전에 다른 폴더를 골라 둠 → none)
+  const SEEN = 'suite-share-seen';   // 이 PC가 서버 내용을 본 적 있음 (그 뒤로 텅 비어 보이면 로그인이 풀린 것)
+  async function state0() {   // none · ok · prompt · bad · nosupport  (wrong: 예전에 다른 폴더를 골라 둠 → none)
     if (!supported()) return { st: 'nosupport', dir: null };
-    const h = await getDir(); if (!h) return { st: 'none', dir: null };
+    const h = await getDir0(); if (!h) return { st: 'none', dir: null };
     if (!homeOk(h)) return { st: 'none', dir: null, wrong: h.name };
-    const p = await perm(h, false); return { st: p === 'granted' ? 'ok' : p === 'prompt' ? 'prompt' : 'bad', dir: h };
+    const p = await perm(h, false); if (p !== 'granted') return { st: p === 'prompt' ? 'prompt' : 'bad', dir: h };
+    // 정말 서버가 보이는지: 브리티 드라이브에 로그인하지 않으면 폴더가 비어 보이거나 못 읽음 → 연결됨으로 치지 않고, 아무것도 쓰지 않음
+    try { let n = 0, mark = false; for await (const [name] of h.entries()) { n++; if (name === '읽어보기.txt' || name === P || /^\d{4}$/.test(name)) { mark = true; break; } if (n > 200) break; }
+      if (mark) { try { localStorage.setItem(SEEN, '1'); } catch (e) {} }
+      else if (!n && !window.__lvTestDir) { let seen = false; try { seen = localStorage.getItem(SEEN) === '1'; } catch (e) {} if (seen) return { st: 'login', dir: null }; }
+    } catch (e) { return { st: 'bad', dir: h }; }
+    return { st: 'ok', dir: h };
   }
-  async function pick() {   // 단추 누를 때만 (브라우저 규칙)
+  async function pick0() {   // 단추 누를 때만 (브라우저 규칙)
+    try { localStorage.removeItem(SEEN); } catch (e) {}   // 사람이 직접 「연결」을 누르면 지금 보이는 폴더를 그대로 씀
     let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
-    let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir()) || 'documents' });
+    let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir0()) || 'documents' });
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
     }
     if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐음 — ${HOME_PATH} 폴더를 골라 주세요`); e.name = 'WrongDir'; throw e; }
     await putDir(h); await readme(h); return h;
   }
-  async function ready(ask) {   // 쓸 수 있는 폴더 또는 null. ask: 허락 창을 띄워도 됨 (단추 누른 뒤)
-    const h = await getDir(); if (!homeOk(h)) return null;
+  async function ready0(ask) {   // 쓸 수 있는 폴더 또는 null. ask: 허락 창을 띄워도 됨 (단추 누른 뒤)
+    const h = await getDir0(); if (!homeOk(h)) return null;
     return (await perm(h, ask)) === 'granted' ? h : null;
   }
+
+  // ── 서버의 실제 폴더 배치 ↔ 프로그램이 쓰는 경로 (v3.0) ──
+  //   프로그램 경로(그대로):  사업장\「채취일 회차」\종류\배출구\…        사업장\허가증\…
+  //   서버의 실제 폴더:       연도\「번호. 사업장 배출구」\{채취기록부·시험기록부·성적서}\…     허가증\연도\사업장\…
+  //   배출구 하나 = 측정 폴더 하나. 번호는 그 해에 만든 차례(1, 2, 3 …). 폴더 이름은 사람이 바꿔도 됨(안의 _프로그램용\폴더.json 으로 알아봄)
+  //   회차에 딸린 프로그램 자료(회차.json·성적서 값)는 _프로그램용\회차\「사업장 회차」\ 에 둠. 그 밖의 사업장 자료는 기타\사업장\
+  const IDX = '측정목록.json', MF = '폴더.json', MKINDS = ['채취기록부', '시험기록부', '성적서'];
+  const PK = k => k === '로우데이터' ? ['시험기록부', '로우데이터'] : [k];
+  const VR = new WeakMap();
+  const V = h => { if (!h || h.__lv) return h; let v = VR.get(h); if (!v) VR.set(h, v = vroot(h)); return v; };
+  const raw = h => (h && h.__raw) || h;
+  // 이 PC의 기본 프로그램으로 열기 (도우미가 있을 때만 됨). parts = 실제 경로
+  async function osOpen(h, parts) { if (!NET || !(raw(h) instanceof NetDir)) return false; try { await ncall('open', parts, { method: 'POST' }); return true; } catch (e) { return false; } }
+  function vroot(R) {
+    const X = { items: null, at: 0 };
+    const nf = () => nerr('NotFoundError'), C = o => !!(o && o.create);
+    const rsub = async (parts, create) => { let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); return d; };
+    const rjson = async (parts, name) => { try { return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
+    const wjson = async (parts, name, v) => { const w = await (await (await rsub(parts, true)).getFileHandle(name, { create: true })).createWritable(); await w.write(JSON.stringify(v, null, 1)); await w.close(); };
+    const has = async parts => { try { await rsub(parts, false); return true; } catch (e) { return false; } };
+    const names = async parts => { const o = []; try { for await (const [n, x] of (await rsub(parts, false)).entries()) if (x.kind === 'directory') o.push(n); } catch (e) {} return o; };
+    const saveIdx = async () => { try { await wjson([P], IDX, { v: 1, items: X.items || [] }); } catch (e) {} };
+    async function scan() {   // 연도 폴더를 훑어 목록을 다시 만듦
+      const items = [];
+      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const dir of await names([y])) { const m = await rjson([y, dir, P], MF); if (m && m.site) items.push({ y, dir, site: m.site, round: m.round, stack: m.stack, no: m.no }); }
+      X.items = items; X.at = Date.now(); await saveIdx(); return items;
+    }
+    async function items() {
+      if (X.items && Date.now() - X.at < 4000) return X.items;
+      const j = await rjson([P], IDX); if (j && Array.isArray(j.items)) { X.items = j.items; X.at = Date.now(); return X.items; }
+      return scan();
+    }
+    const same = (site, round, stack) => i => i.site === site && i.round === round && i.stack === stack;
+    // 만들기는 한 번에 하나씩 (자동 저장·폴더 읽기·다른 창이 같은 측정 폴더를 동시에 만들어 둘이 되지 않게)
+    let mkq = Promise.resolve();
+    const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
+    async function find(site, round, stack, create) { const it = await find0(site, round, stack, false); return it || !create ? it : one(() => find0(site, round, stack, true)); }
+    const WANT = new Map();
+    async function find0(site, round, stack, create) {   // 측정 폴더 {y, dir, …} 또는 null
+      let it = (await items()).find(same(site, round, stack));
+      if (it && await has([it.y, it.dir])) return it;
+      if (!it && !create) return null;
+      it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
+      if (it || !create) return it || null;
+      const y = round.slice(0, 4), wk = site + '|' + round + '|' + stack, no = WANT.get(wk) || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
+      const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
+      for (const k of MKINDS) await rsub([y, dir, k], true);
+      it = { y, dir, site, round, stack, no };
+      await wjson([y, dir, P], MF, { site, round, stack, no, made: new Date().toISOString() });
+      X.items.push(it); await saveIdx(); return it;
+    }
+    const base = (site, round) => [P, '회차', safe(site + ' ' + round)];
+    async function permit(site, create) {   // 허가증\연도\사업장
+      const ys = (await names([])).filter(n => /^\d{4}$/.test(n)).sort().reverse();   // 연도\허가증\사업장 (가장 최근 연도 것)
+      for (const y of ys) if (await has([y, '허가증', site])) return [y, '허가증', site];
+      return create ? [String(new Date().getFullYear()), '허가증', site] : null;
+    }
+    const mk = (name, o) => Object.assign({ kind: 'directory', name, __lv: true, __raw: null,
+      async queryPermission(a) { return R.queryPermission ? R.queryPermission(a) : 'granted'; }, async requestPermission(a) { return R.requestPermission ? R.requestPermission(a) : 'granted'; },
+      async isSameEntry(o2) { return o2 === this; }, async * values() { for await (const [, h] of this.entries()) yield h; }, async * keys() { for await (const [n] of this.entries()) yield n; } }, o);
+    const kindDir = (site, round, kind) => mk(kind, {
+      async getDirectoryHandle(n, o) {
+        if (/^_/.test(n)) return (await rsub([...base(site, round), kind], C(o))).getDirectoryHandle(n, o);
+        const it = await find(site, round, n, C(o)); if (!it) throw nf(); return rsub([it.y, it.dir, ...PK(kind)], C(o)); },
+      async getFileHandle(n, o) { return (await rsub([...base(site, round), kind], C(o))).getFileHandle(n, o); },
+      async removeEntry(n, o) {
+        const it = /^_/.test(n) ? null : await find(site, round, n, false);
+        if (!it) return (await rsub([...base(site, round), kind], false)).removeEntry(n, o);
+        const pk = PK(kind); await (await rsub([it.y, it.dir, ...pk.slice(0, -1)], false)).removeEntry(pk[pk.length - 1], o);
+        let left = false; for (const k of MKINDS) { try { for await (const e of (await rsub([it.y, it.dir, k], false)).entries()) { left = true; break; } } catch (e) {} }
+        if (!left) { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); X.items = (X.items || []).filter(i => i !== it); await saveIdx(); } },
+      async * entries() {
+        for (const i of (await items()).filter(i => i.site === site && i.round === round)) { let d = null; try { d = await rsub([i.y, i.dir, ...PK(kind)], false); } catch (e) {} if (d) yield [i.stack, d]; }
+        let d = null; try { d = await rsub([...base(site, round), kind], false); } catch (e) {} if (d) yield * d.entries(); } });
+    const roundDir = (site, round) => mk(round, {
+      async getDirectoryHandle(n, o) { if (RKINDS.includes(n)) return kindDir(site, round, n); return (await rsub(base(site, round), C(o))).getDirectoryHandle(n, o); },
+      async getFileHandle(n, o) { return (await rsub(base(site, round), C(o))).getFileHandle(n, o); },
+      async removeEntry(n, o) {
+        if (RKINDS.includes(n)) { const k = kindDir(site, round, n); for (const i of (await items()).filter(i => i.site === site && i.round === round)) { try { await k.removeEntry(i.stack, { recursive: true }); } catch (e) {} } }
+        try { await (await rsub(base(site, round), false)).removeEntry(n, o); } catch (e) { if (!RKINDS.includes(n)) throw e; } },
+      async * entries() { for (const k of RKINDS) yield [k, kindDir(site, round, k)];
+        let d = null; try { d = await rsub(base(site, round), false); } catch (e) {} if (d) for await (const e of d.entries()) if (!RKINDS.includes(e[0])) yield e; } });
+    const rounds = async site => { const pre = safe(site) + ' '; return [...new Set([...(await items()).filter(i => i.site === site).map(i => i.round), ...(await names([P, '회차'])).filter(n => n.startsWith(pre) && /^\d{4}-\d{2}-\d{2}/.test(n.slice(pre.length))).map(n => n.slice(pre.length))])].sort(); };
+    const siteDir = site => mk(site, {
+      async getDirectoryHandle(n, o) {
+        if (n === '허가증') { const q = await permit(site, C(o)); if (!q) throw nf(); return rsub(q, C(o)); }
+        if (/^\d{4}-\d{2}-\d{2}/.test(n)) { if (!C(o) && !(await rounds(site)).includes(n)) throw nf(); return roundDir(site, n); }
+        return (await rsub(['기타', site], C(o))).getDirectoryHandle(n, o); },
+      async getFileHandle(n, o) { return (await rsub(['기타', site], C(o))).getFileHandle(n, o); },
+      async removeEntry(n, o) {
+        if (n === '허가증') { const q = await permit(site, false); if (q) await (await rsub(q.slice(0, -1), false)).removeEntry(site, o); return; }
+        if (/^\d{4}-\d{2}-\d{2}/.test(n)) { const r = roundDir(site, n); for (const k of RKINDS) { try { await r.removeEntry(k, { recursive: true }); } catch (e) {} } try { await (await rsub([P, '회차'], false)).removeEntry(safe(site + ' ' + n), { recursive: true }); } catch (e) {} return; }
+        return (await rsub(['기타', site], false)).removeEntry(n, o); },
+      async * entries() { for (const r of await rounds(site)) yield [r, roundDir(site, r)];
+        const q = await permit(site, false); if (q) yield ['허가증', await rsub(q, false)];
+        let d = null; try { d = await rsub(['기타', site], false); } catch (e) {} if (d) yield * d.entries(); } });
+    const sites = async () => { const st = new Set((await items()).map(i => i.site));
+      for (const n of await names([P, '회차'])) { const m = n.match(/^(.*) \d{4}-\d{2}-\d{2}/); if (m) st.add(m[1]); }
+      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const n of await names([y, '허가증'])) st.add(n);
+      for (const n of await names(['기타'])) st.add(n); return [...st].sort((a, b) => a.localeCompare(b, 'ko')); };
+    const root = mk(R.name, {
+      async getDirectoryHandle(n, o) { if (/^[_.]/.test(n)) return R.getDirectoryHandle(n, o); if (!C(o) && !(await sites()).includes(n)) throw nf(); return siteDir(n); },
+      async getFileHandle(n, o) { return R.getFileHandle(n, o); },
+      async removeEntry(n, o) {
+        if (/^[_.]/.test(n) || !(await sites()).includes(n)) return R.removeEntry(n, o);
+        const sd = siteDir(n); for (const r of await rounds(n)) await sd.removeEntry(r, { recursive: true }); try { await sd.removeEntry('허가증', { recursive: true }); } catch (e) {} try { await (await rsub(['기타'], false)).removeEntry(n, { recursive: true }); } catch (e) {} },
+      async * entries() { for await (const [n, x] of R.entries()) if (x.kind === 'file' || /^[_.]/.test(n)) yield [n, x]; for (const st of await sites()) yield [st, siteDir(st)]; } });
+    root.__raw = R;
+    root.phys = async parts => {   // 프로그램 경로 → 서버의 실제 경로 (없으면 null)
+      const q = (parts || []).map(safe); if (!q.length) return [];
+      if (/^[_.]/.test(q[0])) return q;
+      if (q[1] === '허가증') { const a = await permit(q[0], false); return a ? [...a, ...q.slice(2)] : null; }
+      if (q.length >= 2 && /^\d{4}-\d{2}-\d{2}/.test(q[1])) {
+        if (q.length >= 4 && RKINDS.includes(q[2]) && !/^_/.test(q[3])) { const it = await find(q[0], q[1], q[3], false); return it ? [it.y, it.dir, ...PK(q[2]), ...q.slice(4)] : null; }
+        return [...base(q[0], q[1]), ...q.slice(2)]; }
+      return q.length >= 2 ? ['기타', ...q] : null; };
+    root.measures = async () => (await items()).slice();   // [{y, dir, site, round, stack, no}]
+    root.rescan = scan;
+    // 측정 폴더 번호 바꿈 (기본정보의 성적서 번호): 새 이름 폴더로 옮김 = 복사 → 원래 것 지움
+    const cpTree = async (src, dst) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpTree(x, await dst.getDirectoryHandle(name, { create: true })); else { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
+    root.setNo = (site, round, stack, n) => one(async () => { n = Math.floor(+n); if (!(n > 0 && n < 100000)) return null;
+      const it = (await scan()).find(same(site, round, stack)); if (!it) return null; const n2 = String(n).padStart(2, '0'), cur = (String(it.dir).match(/^(\d+)\. /) || [])[1];
+      if (+it.no === n && (cur === undefined || +cur === n)) return it;
+      let dir = cur !== undefined ? String(it.dir).replace(/^\d+\. /, n2 + '. ') : safe(`${n2}. ${site} ${stack}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]); k++) dir = `${d0} (${k})`;
+      if (dir !== it.dir) { await cpTree(await rsub([it.y, it.dir], false), await rsub([it.y, dir], true)); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
+      await wjson([it.y, dir, P], MF, { site, round, stack, no: n, made: new Date().toISOString() }); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
+    root.dropRound = (site, round) => one(async () => {   // 측정 하나(사업장·회차)를 서버에서 지움: 배출구별 측정 폴더 + 프로그램 자료. 지운 폴더 수
+      let n = 0; for (const it of (await scan()).filter(i => i.site === site && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
+      try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
+      await scan(); return n; });
+    root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(site + '|' + round + '|' + stack, n); };
+    return root;
+  }
+  const getDir = async () => V(await getDir0());
+  // 예전 폴더 모양(사업장\회차\종류\배출구 · 허가증\연도\사업장)을 새 모양으로 한 번 옮김.
+  // 새 자리로 복사 → 원래 것은 _프로그램용\예전 폴더 에 보관 복사 → 둘 다 끝난 뒤에만 원래 폴더를 지움 (중간에 실패하면 그대로 둠)
+  const MIG = new WeakMap();
+  async function migrate(R) {
+    const v = V(R), out = { sites: 0, files: 0 };
+    const dirs = async d => { const o = []; for await (const [n, x] of d.entries()) if (x.kind === 'directory') o.push([n, x]); return o; };
+    const copy = async (src, dst) => { let n = 0; for await (const [name, x] of src.entries()) { if (x.kind === 'directory') n += await copy(x, await dst.getDirectoryHandle(name, { create: true })); else { const f = await x.getFile(), w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(f); await w.close(); n++; } } return n; };
+    const count = async d => { let n = 0; for await (const [, x] of d.entries()) n += x.kind === 'directory' ? await count(x) : 1; return n; };
+    const sub = async (d, parts) => { for (const q of parts) d = await d.getDirectoryHandle(q, { create: true }); return d; };
+    for (const [site, sd] of await dirs(R)) {
+      if (/^\d{4}$/.test(site) || /^[_.]/.test(site) || site === '기타') continue;
+      try {
+        if (site === '허가증') {   // 허가증\연도\사업장 → 연도\허가증\사업장
+          let all = true;
+          for (const [y, yd] of await dirs(sd)) { if (!/^\d{4}$/.test(y)) { all = false; continue; } for (const [nm, pd] of await dirs(yd)) { const dst = await sub(R, [y, '허가증', nm]); out.files += await copy(pd, dst); if (await count(dst) >= await count(pd)) await yd.removeEntry(nm, { recursive: true }); else all = false; } if (!(await dirs(yd)).length && !(await count(yd))) await sd.removeEntry(y, { recursive: true }); else all = false; }
+          if (all && !(await count(sd))) await R.removeEntry('허가증', { recursive: true });
+          continue;
+        }
+        const ch = (await dirs(sd)).map(x => x[0]);
+        if (!ch.some(n => /^\d{4}-\d{2}-\d{2} 회차$/.test(n) || KINDS.includes(n))) continue;   // 예전 사업장 폴더가 아니면 그대로
+        const want = await count(sd);
+        const got = await copy(sd, await v.getDirectoryHandle(site, { create: true }));   // 새 자리 (경로 바꿈은 화면용 손잡이가 함)
+        const keep = await sub(R, [P, '예전 폴더', site]); const kept = await copy(sd, keep);
+        if (got >= want && kept >= want && await count(keep) >= want) { await R.removeEntry(site, { recursive: true }); out.sites++; out.files += got; }
+      } catch (e) {}
+    }
+    if (out.sites && v.rescan) await v.rescan();
+    return out;
+  }
+  const migrated = R => { if (!R) return Promise.resolve(null); let p = MIG.get(R); if (!p) MIG.set(R, p = migrate(R).catch(() => null)); return p; };
+  // 기본 폴더: 연결하면 프로그램이 만들어 둠 (올해\허가증 · 기타 · _공통) — 사람이 만들 필요 없음
+  const BASED = new WeakSet();
+  const baseDirs = async R => { if (BASED.has(R)) return; BASED.add(R); const y = String(new Date().getFullYear());
+    try { for (const q of [[y, '허가증'], ['기타'], ['_공통']]) { let d = R; for (const n of q) d = await d.getDirectoryHandle(n, { create: true }); } } catch (e) { BASED.delete(R); } };
+  const state = async () => { const st = await state0(); if (st.st === 'ok' && st.dir) { await migrated(st.dir); await baseDirs(st.dir); } return { ...st, dir: V(st.dir) }; };
+  const pick = async () => V(await pick0());
+  const ready = async ask => V(await ready0(ask));
+  const phys = async (h, parts) => (h && h.phys ? h.phys(parts) : (parts || []).map(safe));
   const who = () => { try { return (localStorage.getItem(WHO) || '').trim(); } catch (e) { return ''; } };
   const setWho = n => { try { localStorage.setItem(WHO, String(n || '').trim()); } catch (e) {} };
   // 윈도 파일 이름: 못 쓰는 글자 → _, 끝의 점·띄어쓰기 지움, 너무 길면 자름
@@ -140,16 +320,15 @@
   async function readme(h) {
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
-      'LABVAULT 서버 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만들고 정리합니다. 이름을 바꾸거나 옮기지 마세요.', '',
-      '「사업장명」 폴더 하나에 그 사업장 자료가 모두 들어갑니다. 한 번 나간 측정(2~3일)은 「첫 채취일 회차」 폴더 하나입니다.',
-      '  2026-12-14 회차\\시험기록부\\「배출구」\\   완성된 시험기록부 엑셀 (시험기록부 프로그램이 값을 넣는 대로 자동 저장) · 측정정보.txt',
-      '  2026-12-14 회차\\채취기록부\\「배출구」\\   스택파일럿 채취기록부 엑셀 원본 (프로그램이 읽은 것)',
-      '  2026-12-14 회차\\로우데이터\\「배출구」\\   기기 자료(로우데이터) CSV (값 넣기에 붙여 넣은 것)',
-      '  2026-12-14 회차\\성적서\\                발행한 성적서',
-      '  허가증\\                                 허가증 원본',
-      '  (예전 판의 측정은 시험기록부\\「채취일 배출구」\\ 에 있고 그대로 열립니다)',
+      'LABVAULT 서버 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
+      '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호는 그해 측정 순서)',
+      '      채취기록부\\   스택파일럿 채취기록부 엑셀',
+      '      시험기록부\\   시험기록부 엑셀 (값을 넣는 대로 자동 저장) · 로우데이터',
+      '      성적서\\       발행한 성적서',
+      '  「연도」\\허가증\\「사업장」\\   허가증 원본',
       '',
-      '허가증·스택파일럿 엑셀은 LABVAULT 처음 화면에 끌어 놓으면 프로그램이 읽고, 사업장\\회차 폴더에 알아서 넣습니다.',
+      '채취기록부·시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
+      '측정 폴더 이름은 바꿔도 됩니다. 그 안의 채취기록부·시험기록부·성적서 폴더 이름은 그대로 두세요.',
       '_프로그램용 폴더는 프로그램이 다시 열 때 쓰는 값입니다. 지우거나 고치지 마세요.',
       '같은 측정을 두 사람이 동시에 고치면 나중에 저장한 것이 남습니다. 프로그램의 「편집 중」 표시를 보세요.'].join('\r\n'));
   }
@@ -267,7 +446,7 @@
   function paint(S) {
     const el = S.el, h = S.h;
     if (!h) {
-      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '서버 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
+      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '서버 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['서버 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
       el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 서버</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
       return;
     }
@@ -357,5 +536,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse };
+  window.LVShare = { auto, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();

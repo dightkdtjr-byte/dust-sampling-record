@@ -6,10 +6,10 @@ if (!tmp) { console.error('쓰는 법: node verify_js/launcher.cjs <LABVAULT.htm
 let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; console.log('  ✕', m, d !== undefined ? String(JSON.stringify(d)).slice(0, 400) : ''); } };
 (async () => {
   fs.rmSync(tmp, { recursive: true, force: true }); const app = path.join(tmp, 'app'), root = path.join(tmp, 'LABVAULT'); fs.mkdirSync(app, { recursive: true });
-  fs.mkdirSync(path.join(root, '견본산업(주)', '허가증'), { recursive: true }); fs.writeFileSync(path.join(root, '견본산업(주)', '허가증', '허가증.pdf'), '%PDF-1.4 test');
+  fs.mkdirSync(path.join(root, '2026', '허가증', '견본산업(주)'), { recursive: true }); fs.writeFileSync(path.join(root, '2026', '허가증', '견본산업(주)', '허가증.pdf'), '%PDF-1.4 test');
   fs.copyFileSync(html, path.join(app, 'LABVAULT.html')); fs.copyFileSync(ps1, path.join(app, 'labvault_server.ps1'));
   const uf = path.join(tmp, 'url.txt');
-  const sv = spawn(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(app, 'labvault_server.ps1'), '-Root', root, '-NoBrowser'], { env: Object.assign({}, process.env, { LV_URL_FILE: uf, LV_AUTO_PAIR: '1' }), stdio: 'ignore' });
+  const sv = spawn(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(app, 'labvault_server.ps1'), '-Root', root, '-NoBrowser'], { env: Object.assign({}, process.env, { LV_URL_FILE: uf, LV_AUTO_PAIR: '1', LV_OPEN_LOG: path.join(tmp, 'open.log') }), stdio: 'ignore' });
   let url = ''; for (let i = 0; i < 100 && !url; i++) { await new Promise(r => setTimeout(r, 200)); try { url = fs.readFileSync(uf, 'utf8').trim(); } catch (e) {} }
   ok(/^http:\/\/localhost:\d+\/\?k=[0-9a-f]{64}$/.test(url), '도우미가 뜸 (이 PC 안에서만 듣는 주소 + 열쇠)', url.replace(/k=.*/, 'k=…'));
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 860 } }); const p = await ctx.newPage();
@@ -17,17 +17,22 @@ let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; 
   try {
     const base = url.replace(/\?.*/, '');
     const r0 = await ctx.request.get(base + '__lv/list?p=', { failOnStatusCode: false }); ok(r0.status() === 403, '열쇠 없이는 폴더를 못 봄', r0.status());
+    { const K = { 'X-LV-Key': url.split('k=')[1] }; fs.writeFileSync(path.join(root, '열기.hwp'), 'x'); fs.writeFileSync(path.join(root, '위험.bat'), 'x');
+      const a = await ctx.request.post(base + '__lv/open?p=' + encodeURIComponent('열기.hwp'), { headers: K, failOnStatusCode: false }), bb = await ctx.request.post(base + '__lv/open?p=' + encodeURIComponent('위험.bat'), { headers: K, failOnStatusCode: false });
+      let lg = ''; try { lg = fs.readFileSync(path.join(tmp, 'open.log'), 'utf8'); } catch (e) {}
+      ok(a.status() === 200 && /열기\.hwp/.test(lg) && bb.status() === 403 && !/위험/.test(lg), '두 번 눌러 열기: 어떤 파일이든 이 PC 기본 프로그램으로 (실행 파일은 거절)', [a.status(), bb.status(), lg]);
+      fs.rmSync(path.join(root, '열기.hwp')); fs.rmSync(path.join(root, '위험.bat')); }
     const r1 = await ctx.request.get(base + '__lv/list?p=' + encodeURIComponent('../'), { headers: { 'X-LV-Key': url.split('k=')[1] }, failOnStatusCode: false }); ok(r1.status() === 400, '서버 폴더 밖으로는 못 나감', r1.status());
     await p.goto(url); await p.waitForSelector('.site', { timeout: 60000 });
     const st = await p.evaluate(() => ({ vault: !!document.querySelector('#vault'), line: document.querySelector('.srvline[data-vault]').innerText, sites: [...document.querySelectorAll('.site')].map(e => e.innerText.replace(/\s+/g, ' ')), url: location.search }));
     ok(!st.vault && st.line === '서버 연결됨' && st.sites.some(t => /견본산업\(주\)/.test(t)) && st.url === '', '열자마자 연결됨 (폴더 선택·단추 누름 없음) · 사업장이 보임 · 주소에서 열쇠 지움', st);
     await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
-    ok(fs.existsSync(path.join(root, '시험자', '허가증')), '「+ 새 사업장」 → 실제 폴더가 생김');
+    ok(fs.readdirSync(root).some(y => fs.existsSync(path.join(root, y, '허가증', '시험자'))), '「+ 새 사업장」 → 실제 폴더가 생김');
     await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('#newDrop');
-    await p.click('#fwOpen'); await p.waitForSelector('#fw:not([hidden]) .fw-it');
-    await p.click('[data-fw-view="icons"]'); await p.dblclick('#fw .fw-grid .fw-it:has-text("견본산업(주)")'); await p.waitForFunction(() => /견본산업/.test(document.querySelector('#fwPath').innerText));
+    await p.waitForSelector('#fw.dock:not([hidden]) .fw-it');   // 첫 화면 = 큰 파인더
+    await p.click('[data-fw-view="icons"]'); await p.dblclick('#fw .fw-grid .fw-it:has-text("2026")'); await p.waitForFunction(() => /2026/.test(document.querySelector('#fwPath').innerText));
     await p.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['abc123'], 'memo_test.txt')); document.querySelector('#fwBody').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); });
-    let w = ''; for (let i = 0; i < 40 && !w; i++) { await p.waitForTimeout(250); try { w = fs.readFileSync(path.join(root, '견본산업(주)', 'memo_test.txt'), 'utf8'); } catch (e) {} }
+    let w = ''; for (let i = 0; i < 40 && !w; i++) { await p.waitForTimeout(250); try { w = fs.readFileSync(path.join(root, '2026', 'memo_test.txt'), 'utf8'); } catch (e) {} }
     ok(w === 'abc123', '폴더 창에 끌어 놓기 → 실제 폴더에 파일', w);
     await p.reload(); await p.waitForSelector('.site', { timeout: 60000 });
     ok(!(await p.$('#vault')), '새로 고쳐도 그대로 연결');

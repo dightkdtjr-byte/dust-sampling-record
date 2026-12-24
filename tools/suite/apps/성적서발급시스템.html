@@ -565,6 +565,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
     <div class="row">
       <button id="btnIssue">발급완료 처리</button>
       <button id="btnXlsx">엑셀 내려받기</button>
+      <button id="btnSplit" title="초과한 항목 등 일부만 먼저 발급: 발급번호 끝에 -1, -2 가 붙습니다">일부 먼저 발급</button>
       <button id="btnDup">복제</button>
       <button id="btnDel" class="danger">삭제</button>
       <button id="btnSave" class="primary">저장</button>
@@ -4279,8 +4280,13 @@ function suggestIssueNo(exceptId){
   const list = reportList().filter(r=>r.id!==exceptId && r.issueNo);
   const latest = list[0];
   let prefix = settings().issuePrefix || '';
-  if(latest){ const m = String(latest.issueNo).match(/^(.*?)(\d+)\s*$/); if(m) prefix = m[1]; }
-  return SGS.nextIssueNo(list.map(r=>r.issueNo), prefix);
+  const baseNo=(r)=>r.splitBase||r.issueNo;   // 일부 먼저 발급한 성적서(-1, -2)는 원래 번호로 셈
+  let wd = 2;   // 처음 번호는 두 자리 (…-01). 앞서 발급한 번호가 있으면 그 자릿수를 따름
+  if(latest){ const m = String(baseNo(latest)).match(/^(.*?)(\d+)\s*$/); if(m){ prefix = m[1]; wd = m[2].length; } }
+  const me = exceptId && (state.cur && state.cur.id===exceptId ? state.cur : state.reports[exceptId]);   // LABVAULT 측정 폴더 번호가 있으면 그 번호로 (폴더 「12 사업장 배출구」 → …-0012)
+  if(me && me.lvIssue && !list.some(r=>baseNo(r)===me.lvIssue)) return me.lvIssue;   // 시험기록부 기본정보에 넣은 시험성적서 번호 그대로
+  if(me && me.folderNo && prefix){ const no = prefix + String(me.folderNo).padStart(wd, '0'); if(!list.some(r=>baseNo(r)===no)) return no; }
+  return SGS.nextIssueNo(list.map(baseNo), prefix);
 }
 // 편집 제목: 발급번호는 줄이 바뀌어도 가운데서 끊기지 않게
 function setEditTitle(no, tentative){ const t=$('#editTitle'); if(!t) return; t.innerHTML = no ? `성적서 <span class="nowrap">${esc(no)}</span>${tentative?' (번호 미확정)':''}` : '새 성적서'; }
@@ -4932,26 +4938,51 @@ $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefau
 $('#btnIssue').addEventListener('click', async()=>{ const r=state.cur; if(!r) return; if(state.curDirty || !state.reports[r.id]) await saveReport(); await toggleIssued(state.cur); });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
 $('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
+// ── 일부 먼저 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
+const itOver=(it)=>{ try{ return SGS.exceedFlag(it.result, it.dl, it.limit, it.unit)==='초과'; }catch(e){ return false; } };
+async function splitReport(pickIds){
+  const r=state.cur; if(!r) return null; const ids=new Set(pickIds), keep=(r.items||[]).filter(it=>ids.has(it.id)), rest=(r.items||[]).filter(it=>!ids.has(it.id));
+  if(!keep.length || !rest.length){ toast('먼저 나갈 항목과 남는 항목이 하나씩은 있어야 합니다'); return null; }
+  ensureIssueNo(); const base=r.splitBase||r.issueNo, now=new Date().toISOString();
+  const sib=Object.values(state.reports).filter(x=>x.id!==r.id && x.splitBase===base), nextPart=Math.max(r.splitPart||1, ...sib.map(x=>x.splitPart||0))+1;
+  const c=JSON.parse(JSON.stringify(r)); c.id=SGS.uid('rep'); c.items=rest; c.issued=false; c.issuedAt=''; c.createdAt=now; c.updatedAt=now; c.splitBase=base; c.splitPart=nextPart; c.issueNo=`${base}-${nextPart}`;
+  c.labVals={}; rest.forEach(it=>{ if(r.labVals && r.labVals[it.id]!==undefined) c.labVals[it.id]=r.labVals[it.id]; });
+  r.items=keep; r.splitBase=base; r.splitPart=r.splitPart||1; r.issueNo=`${base}-${r.splitPart}`; if(r.labVals) rest.forEach(it=>{ delete r.labVals[it.id]; });
+  assignSortKeys(c); (c.pages||[]).forEach(x=>computeFlow(c, x)); c.deadline=SGS.computeDeadlines(c, master(), settings()).deadline||'';
+  await Store.set('reports', c.id, c); state.reports[c.id]=JSON.parse(JSON.stringify(c));
+  state.curDirty=true; await saveReport(); renderEditor(); toast(`일부 먼저 발급: ${r.issueNo} (${keep.length}항목) · ${c.issueNo} (${rest.length}항목)`); return c.id;
+}
+window.__splitReport=splitReport;
+$('#btnSplit').addEventListener('click', ()=>{ const r=state.cur; if(!r) return; if(!Store.canWrite){ toast('이 계정은 저장 권한이 없습니다(읽기 전용)'); return; }
+  const its=r.items||[]; if(its.length<2){ toast('항목이 둘 이상일 때 나눌 수 있습니다'); return; }
+  const anyOver=its.some(itOver), has=(it)=>String(esOn(it) ? (it.es&&it.es.result)||it.result||'' : it.result||'').trim()!=='';
+  let d=$('#splitDlg'); if(!d){ d=document.createElement('dialog'); d.id='splitDlg'; d.style.cssText='border:1px solid #d5d9df;border-radius:10px;padding:18px 20px;max-width:420px;width:90vw;font:inherit'; document.body.appendChild(d); }
+  d.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px">일부 먼저 발급</h3><p style="margin:0 0 12px;color:#667;font-size:13px">먼저 나갈 항목을 고르세요. 이 성적서는 ${esc((r.splitBase||r.issueNo||'번호')+'-'+(r.splitPart||1))}, 나머지는 다음 번호가 됩니다.</p>
+    <div style="max-height:46vh;overflow:auto;display:grid;gap:6px">${its.map(it=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" value="${esc(it.id)}" ${(anyOver ? itOver(it) : has(it)) ? 'checked' : ''}><span>${esc(it.name||'')}</span>${itOver(it) ? '<b style="color:#b4232c;font-size:12px">초과</b>' : ''}</label>`).join('')}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" id="splitNo">취소</button><button type="button" id="splitOk" class="primary">나누기</button></div>`;
+  d.querySelector('#splitNo').onclick=()=>d.close();
+  d.querySelector('#splitOk').onclick=async()=>{ const ids=[...d.querySelectorAll('input:checked')].map(x=>x.value); const ok=await splitReport(ids); if(ok) d.close(); };
+  d.showModal(); });
 let delArmed=false;
 $('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='정말 삭제(다시 클릭)'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ if(state.reports[id]) await Store.del('reports', id); delete state.reports[id]; state.cur=null; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제 실패'); } delArmed=false; $('#btnDel').textContent='삭제'; });
 let templateBuf = null;
 async function getTemplate(){ if(templateBuf) return templateBuf; if(window.SGS_TEMPLATE_B64){ const bin=atob(window.SGS_TEMPLATE_B64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); templateBuf=u.buffer; return templateBuf; } const r = await fetch('template.xlsx'); if(!r.ok) throw new Error('양식 파일을 불러오지 못했습니다'); templateBuf = await r.arrayBuffer(); return templateBuf; }
+async function reportXlsx(r, quiet){   // 성적서 엑셀 만들기 (원본 양식 → 안 되면 기본 양식)
+  let data;
+  try{
+    const tpl = await getTemplate();
+    const wb = await SGS.fillTemplateWorkbook(ExcelJS, tpl.slice(0), r, master(), settings());
+    const buf = await wb.xlsx.writeBuffer();
+    data = (typeof JSZip!=='undefined') ? await SGS.fixPrintAreas(buf, JSZip, wb._sgsSheetName, wb._sgsPrintRanges) : buf;
+  }catch(e){ console.warn('양식 채우기 실패, 기본 양식으로 생성:', e); if(!quiet) toast('원본 양식을 쓰지 못해 기본 양식으로 만듭니다: '+(e&&e.message||e)); const wb = await SGS.buildWorkbook(ExcelJS, r, master(), settings()); data = await wb.xlsx.writeBuffer(); }
+  return { name: `시험성적서(${(r.issueNo||'미정').replace(/[\\/:*?"<>|]/g,'-')}).xlsx`, blob: new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}) };
+}
+window.__lvXlsx = async id => { const r = state.reports[id]; return r ? reportXlsx(JSON.parse(JSON.stringify(r)), true) : null; };   // LABVAULT: 발급한 성적서를 측정의 「성적서」 폴더에 넣을 때
 $('#btnXlsx').addEventListener('click', async ()=>{
   const r=state.cur; if(!r) return;
   syncFlows(); { const miss=flowMissing(r); if(miss.length) toast(`${miss.join(', ')}회차: 허가배출기준에 산소보정 ( )가 있는데 산소보정 유량이 비어 있습니다`); }
   ensureIssueNo(); markDirty();
-  try{
-    let data;
-    try{
-      const tpl = await getTemplate();
-      const wb = await SGS.fillTemplateWorkbook(ExcelJS, tpl.slice(0), r, master(), settings());
-      const buf = await wb.xlsx.writeBuffer();
-      data = (typeof JSZip!=='undefined') ? await SGS.fixPrintAreas(buf, JSZip, wb._sgsSheetName, wb._sgsPrintRanges) : buf;
-    }catch(e){ console.warn('양식 채우기 실패, 기본 양식으로 생성:', e); toast('원본 양식을 쓰지 못해 기본 양식으로 만듭니다: '+(e&&e.message||e)); const wb = await SGS.buildWorkbook(ExcelJS, r, master(), settings()); data = await wb.xlsx.writeBuffer(); }
-    const blob = new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    const name = `시험성적서(${(r.issueNo||'미정').replace(/[\\/:*?"<>|]/g,'-')}).xlsx`;
-    await Store.download(name, blob);
-  }catch(e){ console.error(e); toast('엑셀 생성 실패: '+(e&&e.message||e)); }
+  try{ const x = await reportXlsx(r); await Store.download(x.name, x.blob); }catch(e){ console.error(e); toast('엑셀 생성 실패: '+(e&&e.message||e)); }
 });
 
 /* ---------------- 검토 결과서 ---------------- */
@@ -5505,10 +5536,14 @@ function inboxPermitFor(p){   // 이 묶음의 허가증: 저장된 검토 결�
   const now=new Date().toISOString();
   return { pm:{ id:SGS.uid('pm'), site:P.site, permitNo:P.permitNo, permitDate:'', address:'', fileName:P.fileName, periods:P.periods.length?P.periods:[{label:'전체 기간',start:null}], stacks:P.stacks, fromLab:true, createdAt:now, updatedAt:now }, fresh:true };
 }
-async function inboxAutoOne(p){
+async function inboxAutoOne(p, only){
   const live=inboxLive(), sk=inboxKey(p.stack);
   const cands=inboxCands();
-  let r=cands.find(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk) || null;
+  if(!only){ const parts=cands.filter(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk && x.splitBase);   // 일부 먼저 발급한 성적서: 발급 안 한 쪽마다 자기 항목만 넣음
+    if(parts.length>1){ const outs=[]; for(const x of parts.filter(y=>!y.issued)){ const o=await inboxAutoOne(p, x.id); if(o) outs.push(o); }
+      if(outs.some(o=>o.held)) inboxHold(p.id); else inboxMark(p.id,true);
+      return outs.length ? { msg:outs.map(o=>o.msg).join(' / '), id:outs[0].id, held:outs.some(o=>o.held) } : null; } }
+  let r=(only ? cands.find(x=>x.id===only) : cands.find(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk)) || null;
   if(!r){ const sc=cands.filter(x=>!x.labRound || x.labRound===p.round).map(x=>({ x, s:inboxScore(p, x) })).filter(o=>o.s.fit && o.s.stackHit && o.s.nameHit).sort((a,b)=>b.s.score-a.s.score); r=sc.length ? sc[0].x : null; }
   if(r && r.issued){ inboxHold(p.id); return { msg:`${p.stack} 발급완료 성적서라 자동으로 넣지 않음`, held:true }; }
   let made=false, pm=null;
@@ -5564,11 +5599,13 @@ async function inboxAuto(){
 }
 window.__lvSchedule=()=>reportList().filter(r=>!r.issued).map(r=>{ let d={pages:[],deadline:''}; try{ d=SGS.computeDeadlines(r, master(), settings()); }catch(e){}   // LABVAULT 홈: 발급 전 성적서의 채취일·발급기한
   const sample=(d.pages||[]).map(x=>x.sampleDate).filter(Boolean).sort()[0]||''; return { id:r.id, no:r.issueNo||'', name:r.stackName||'', client:r.client||'', sample, sampleLeft: sample?SGS.daysUntil(sample):null, deadline:d.deadline||'', left: d.deadline?SGS.daysUntil(d.deadline):null }; });
+window.__lvIssueNo=(id,no)=>{ no=String(no||'').trim().slice(0,60); if(!no) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.lvIssue!==no){ r.lvIssue=no; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
+window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
 window.__lvOpenReport=(id)=>{ if(!state.reports[id]) return false; openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
-window.__sgsTest={ computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
+window.__sgsTest={ toggleIssued:(id)=>toggleIssued(state.reports[id]), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
 // LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
 window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return false;
-  const same=(x)=>x && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'');
+  const same=(x)=>x && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'') && (x.splitPart||0)===(rep.splitPart||0);
   const cur=state.cur, curHit=!!cur && (cur.id===rep.id || same(cur));
   if(curHit && state.curDirty) return 'dirty';   // 지금 수정 중이면 건드리지 않음 (저장하면 그 값이 올라감)
   if(o.permit && o.permit.id && !state.permits[o.permit.id]){ await Store.set('permits', o.permit.id, o.permit); state.permits[o.permit.id]=JSON.parse(JSON.stringify(o.permit)); }

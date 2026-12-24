@@ -15,7 +15,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
     { code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }] },
     { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust' }] }] };
   await p.evaluate(P => { window.__labTest.setPermit(P); }, P);
-  await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(200); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300);
+  await p.click('[data-rd-stack="#1"]'); await p.waitForTimeout(200); await p.click('[data-rd-stack="#2"]'); await p.waitForTimeout(300); await p.evaluate(() => window.__labTest.step('in')); await p.waitForTimeout(300);
   let i = await p.evaluate(() => window.__labTest.info());
   chk(i.sample === today && !i.receipt && !i.analysis, '새 측정: 채취일 = 오늘, 인수·분석일은 비움', { s: i.sample, r: i.receipt, a: i.analysis, today });
   const r0 = await p.evaluate(() => window.__labTest.rd());
