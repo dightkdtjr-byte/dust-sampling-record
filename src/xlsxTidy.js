@@ -1880,7 +1880,8 @@ export function equalizeColumns(xml, styles, sharedStrings, cols = null, { toler
 // ── 표 상자 테두리: 범위(예: 'A57:K58') 안 모든 칸에 가는 선, 범위 바깥 둘레는 outer 굵기 ──
 // boxes: [{ path: 시트 파일 경로, range }]. 한 파일의 서식(styles.xml)을 한 번만 읽고 쓴다
 // outerOnly: 바깥 둘레만 긋고 안쪽 선은 그대로 둔다
-export async function boxSheetRanges(zip, boxes, { outer = 'medium', outerOnly = false } = {}) {
+// top: 위쪽 둘레만 다른 굵기로 (위에 이어지는 표가 있을 때)
+export async function boxSheetRanges(zip, boxes, { outer = 'medium', outerOnly = false, top = null } = {}) {
   const stylesFile = zip.file('xl/styles.xml');
   if (!stylesFile) return 0;
   const styles = new StyleBook(await stylesFile.async('string'));
@@ -1895,7 +1896,7 @@ export async function boxSheetRanges(zip, boxes, { outer = 'medium', outerOnly =
       const s0 = Number(attr(attrs, 's') || 0);
       const edges = {
         left: ref.col === r.from.col ? outer : 'thin', right: ref.col === r.to.col ? outer : 'thin',
-        top: ref.row === r.from.row ? outer : 'thin', bottom: ref.row === r.to.row ? outer : 'thin',
+        top: ref.row === r.from.row ? (top || outer) : 'thin', bottom: ref.row === r.to.row ? outer : 'thin',
       };
       if (outerOnly) Object.keys(edges).forEach((side) => { if (edges[side] !== outer) delete edges[side]; });
       if (outerOnly && !Object.keys(edges).length) return whole;
