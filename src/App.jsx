@@ -4036,7 +4036,7 @@ export default function App() {
       { id: 3, tp: '', sp: '', dp: '', ts: '' }, { id: 4, tp: '', sp: '', dp: '', ts: '' },
       { id: 5, tp: '', sp: '', dp: '', ts: '' },
     ],
-    samplerId: '', targetVolume: String(getDefaultTargetVolume(getHashSheetId())), planSamplingTime: '65', samplingStartTime: '', samplingEndTime: '',
+    samplerId: '', targetVolume: String(getDefaultTargetVolume(getHashSheetId())), planSamplingTime: String(DEFAULT_MEASURE_TOTAL_MINUTES), samplingStartTime: '', samplingEndTime: '',
     leakTest: createEmptyLeakTest(),
     gasMeterFactor: IS_DESKTOP_BUILD ? '' : '0.991', deltaHAt: IS_DESKTOP_BUILD ? '' : '47.6079',
     recommendedNozzleNum: '', recommendedNozzleDia: '', usedNozzleNum: '',
@@ -7227,7 +7227,7 @@ export default function App() {
   // 공정시험기준 식 3으로 계산한 노즐 직경(mm)과 가장 가까운 보유 노즐
   const getEq3Nozzle = () => {
     const gasComp = getGasComposition();
-    const minutes = parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : 65;
+    const minutes = parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : DEFAULT_MEASURE_TOTAL_MINUTES;
     const targetSL = parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet);
     const dn = calcEq3NozzleDiameter({
       targetSL, minutes, tm: getTraverseMeterTempAvg(), pa: parseFloat(formData.atmPressure), dHAt: parseFloat(formData.deltaHAt),
@@ -11145,7 +11145,7 @@ export default function App() {
             pre: { avgTp: num(getRawAvgTp()), avgSp: num(getRawAvgSp()), avgDp: num(dpPre), avgTs: num(tsPre), absPressure: num(preAbs), density: num(gas.r0 * (273 / (273 + tsPre)) * (preAbs / 760)), velocity: num(vsPre), tm: num(tmPre) },
             nozzles,
             methodRev,
-            nozzleEq3: methodRev === '1e' ? null : num(calcEq3NozzleDiameter({ targetSL: parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet), minutes: parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : 65, tm: tmPre, pa: Pa, dHAt, cp, xw: gas.Xw, mw: gas.Ms, ts: tsPre, pg: preAbs, dp: dpPre })),
+            nozzleEq3: methodRev === '1e' ? null : num(calcEq3NozzleDiameter({ targetSL: parseFloat(formData.targetVolume) || getDefaultTargetVolume(selectedSheet), minutes: parseFloat(formData.planSamplingTime) > 0 ? parseFloat(formData.planSamplingTime) : DEFAULT_MEASURE_TOTAL_MINUTES, tm: tmPre, pa: Pa, dHAt, cp, xw: gas.Xw, mw: gas.Ms, ts: tsPre, pg: preAbs, dp: dpPre })),
             meterAvg: {
               minutes: num(getSamplingMinutes()), vacuum: avg(sampling.map(({ row }) => row.vacuum)), ts: avg(sampling.map(({ row }) => row.stackTemp)), dp: avg(sampling.map(({ row }) => row.dp)),
               orifice: num(getRawAvgOrifice()), volumeM3: num((getRawGasMeterVolDiff() / 1000) * yd), tm: num(getRawAvgTm()), impingerTemp: avg(sampling.map(({ row }) => row.impingerTemp)),
