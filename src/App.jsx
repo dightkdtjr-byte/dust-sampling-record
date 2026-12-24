@@ -10203,6 +10203,12 @@ export default function App() {
           });
         } catch (error) { console.error('노즐산정 지점 표 늘리기 실패:', error); }
       }
+      // 노즐산정의 지점 표: 칸마다 네 변을 모두 긋는다 (양식은 옆 칸의 선에 기댄 칸이 있어, 엑셀에서 일부 선이 비어 보였다).
+      // 바깥 둘레는 굵은 선, 위쪽은 평균 줄과 이어지므로 가는 선
+      try {
+        const nozzlePath = sheetPathMap.get('노즐산정');
+        if (nozzlePath) await boxSheetRanges(zip, [{ path: nozzlePath, range: `G17:K${21 + Math.max(0, nozzleExtraPointRows)}` }], { top: 'thin' });
+      } catch (error) { console.error('노즐산정 지점 표 테두리 긋기 실패:', error); }
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' });
       const url = URL.createObjectURL(blob);
