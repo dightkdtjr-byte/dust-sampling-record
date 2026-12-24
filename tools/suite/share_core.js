@@ -107,7 +107,10 @@
       const j = await rjson([P], IDX); if (j && Array.isArray(j.items)) { X.items = j.items; X.at = Date.now(); return X.items; }
       return scan();
     }
-    const same = (site, round, stack) => i => i.site === site && i.round === round && i.stack === stack;
+    // 같은 측정인지: 「㈜」와 「(주)」, 전각·반각, 띄어쓰기 차이는 같은 이름으로 봄 (이름 표기만 달라 폴더가 둘 생기던 것을 막음)
+    const nk = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+    const same = (site, round, stack) => { const a = nk(site), c = nk(stack); return i => i.round === round && nk(i.site) === a && nk(i.stack) === c; };
+    const wkey = (site, round, stack) => nk(site) + '|' + round + '|' + nk(stack);
     // 만들기는 한 번에 하나씩 (자동 저장·폴더 읽기·다른 창이 같은 측정 폴더를 동시에 만들어 둘이 되지 않게)
     let mkq = Promise.resolve();
     const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
@@ -119,7 +122,7 @@
       if (!it && !create) return null;
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
-      const y = round.slice(0, 4), wk = site + '|' + round + '|' + stack, no = WANT.get(wk) || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
+      const y = round.slice(0, 4), wk = wkey(site, round, stack), no = WANT.get(wk) || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
       const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
       for (const k of MKINDS) await rsub([y, dir, k], true);
       it = { y, dir, site, round, stack, no };
@@ -205,7 +208,7 @@
       let n = 0; for (const it of (await scan()).filter(i => i.site === site && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
       try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
       await scan(); return n; });
-    root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(site + '|' + round + '|' + stack, n); };
+    root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(wkey(site, round, stack), n); };
     return root;
   }
   const getDir = async () => V(await getDir0());

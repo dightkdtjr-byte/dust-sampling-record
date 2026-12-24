@@ -33,8 +33,14 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   const up = await f.evaluate(async () => { fbGo([]); await fbLoad(); return FB.items.map(x => x.name); });
   chk(up.includes(got.pp[0]) && !up.some(n => /^_/.test(n)), '파인더 맨 위 = LABVAULT 실제 폴더 (연도 폴더 보임 · _프로그램용 숨김)', up);
   // 시료채취·시험기록부 단계: 기본정보·기록부 목록은 안 보이고, 배출구 칸에 채취기록부 넣기·시험기록부 내려받기
-  const s3 = await f.evaluate(() => { const vis = q => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; }; return { info: vis('#app > #infoPanel'), cards: vis('#app > #cards'), sp: !!document.querySelector('[data-rd-o] label[for="rdSpFile"]'), dl: !!document.querySelector('[data-rd-o] [data-rd-dl]') }; });
-  chk(!s3.info && !s3.cards && s3.sp && s3.dl, '시료채취·시험기록부 단계: 기본정보·기록부 목록 없음 · 채취기록부 넣기·시험기록부 내려받기 있음', s3);
+  const s3 = await f.evaluate(() => { const vis = q => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; }; return { info: vis('#app > #infoPanel'), cards: vis('#app > #cards'), sp: !!document.querySelector('[data-rd-o] label[for="rdSpFile"]'), dl: document.querySelectorAll('[data-rd-o] .rv-r:not(.hd) [data-rd-get]').length === document.querySelectorAll('[data-rd-o] .rv-r:not(.hd)').length && !document.querySelector('[data-rd-o] [data-rd-dl]') }; });
+  const dlp = p.waitForEvent('download', { timeout: 60000 }).catch(() => null); await f.click('[data-rd-o] .rv-r:not(.hd) [data-rd-get]'); const dl1 = await dlp; const dn = dl1 ? await f.evaluate(() => outName(rdFilesSafe()[0])) : '';   // 점검 도구는 한글 파일 이름을 못 읽어, 받기가 일어났는지와 프로그램이 붙이는 이름을 봄
+  chk(!!dl1 && /^\d{6}_먼지_.*시험기록부\.xlsx$/.test(dn), '항목 줄 「받기」: 그 시험기록부 하나만 엑셀로 받음', dn);
+  chk(!s3.info && !s3.cards && s3.sp && s3.dl, '시료채취·시험기록부 단계: 기본정보·기록부 목록 없음 · 채취기록부 넣기 · 줄마다 받기 있음', s3);
+  const sk = await f.evaluate(async () => { await rdUse('#1'); const x = FILE_LIST.find(n => /황화수소/.test(n)), b0 = outDir(x); rdSkip('#1', 0); const b1 = outDir(x); rdSkip('#1', 0); return { b0, b1, b2: outDir(x) }; });
+  chk(/^02\./.test(sk.b0) && /^01\./.test(sk.b1) && sk.b2 === sk.b0, '앞 물질을 제외하면 뒤 시험기록부 번호가 당겨짐 (02. → 01.), 다시 포함하면 원래대로', sk);
+  const nv = await f.evaluate(async () => { const h = await LVShare.ready(false), p1 = rdFoldPath('#1'), p2 = p1.map(x => String(x).replace('(주)', '㈜')); const a = await LVShare.phys(h, p1); await LVShare.sub(h, p2, true); const b = await LVShare.phys(h, p2); const ys = (await LVShare.list(LVShare.raw(h), [a[0]])).filter(x => /가람/.test(x.name)).map(x => x.name); return { a: a && a[1], b: b && b[1], ys, diff: p1.join() !== p2.join() }; });
+  chk(nv.diff && nv.a && nv.a === nv.b && nv.ys.length === 2, '사업장 이름 표기만 다르면(「㈜」·「(주)」) 같은 측정 폴더 (폴더가 둘 생기지 않음)', nv);
   const lf = await f.evaluate(async () => { const h = await LVShare.ready(false), R = LVShare.raw(h); await fbGoJob('#1'); await new Promise(r => setTimeout(r, 800)); const base = FB.path.slice();
     await LVShare.mkdir(R, base, () => {}, '임시폴더'); await LVShare.write(R, [...base, '임시폴더'], '메모.txt', new TextEncoder().encode('x')); FB.at = null; await fbLoad(); await new Promise(r => setTimeout(r, 600));
     const btn = document.querySelectorAll('#rdTree [data-fb-del]').length, k = FB.items.findIndex(x => x.name === '임시폴더'), kk = FB.items.findIndex(x => x.name === '시험기록부');

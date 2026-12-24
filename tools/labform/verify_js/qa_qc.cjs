@@ -23,9 +23,10 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const w = async fn => p.evaluate(fn);
   const cells = async (f, who) => p.evaluate(async ([f, who]) => { const w = document.querySelector('iframe[data-app="labform"]').contentWindow;
     return w.eval(`(async () => { if (${JSON.stringify(who)}) wbOf(${JSON.stringify(f)}).pick.qa = ${JSON.stringify(who)}; const B = await readBook(await buildFile(${JSON.stringify(f)})); const g = (s, r) => { const x = B.sheets[s] && B.sheets[s].get(r); return x ? x.v : null; };
-      return { me: qa.me, D16: g('시험기록부', 'D16'), E16: g('시험기록부', 'E16'), I16: g('시험기록부', 'I16'), K16a: g('시험기록부 (H2O2)', 'K16'), K16b: g('시험기록부 (전체)', 'K16') }; })()`); }, [f, who]);
+      const who = (() => { for (const [s, c] of Object.entries((INFO[${JSON.stringify(f)}] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) return g(s, c.tester.cell); return undefined; })(); return { who, me: qa.me, D16: g('시험기록부', 'D16'), E16: g('시험기록부', 'E16'), I16: g('시험기록부', 'I16'), K16a: g('시험기록부 (H2O2)', 'K16'), K16b: g('시험기록부 (전체)', 'K16') }; })()`); }, [f, who]);
   const c1 = await cells(F, '');
   ok(c1.me === '김가람' && c1.D16 === 98.7 && c1.E16 === 1.2 && c1.I16 === 0.031, '처음 넣은 실험자가 이 PC 실험자 · 그 값이 기록부에 들어감', c1);
+  ok(c1.who === '김가람', '담당 칸 = 이 PC 실험자 이름', c1.who);
   const c2 = await cells(A, '');
   ok(c2.K16a === 0.055 && c2.K16b === 0.055, '암모니아 전체 시트는 같은 값을 따라감', c2);
   const c3 = await cells(F, '이나다');
@@ -34,6 +35,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(Object.keys(st.people).length === 2 && st.people['김가람'].v[`${F}|시험기록부|0|mdl`] === 0.031, '이 PC에 저장', Object.keys(st.people));
   await p.click('[data-go=""]'); await p.waitForTimeout(300); await p.click('[data-qa-open]'); await fr.locator('.qapage').waitFor(); await fr.locator('.qa-p:text-is("김가람")').click();
   ok(await fr.locator(`input[data-qa="${F}|시험기록부|0|acc"]`).inputValue() === '98.7', '다시 열어도 값이 남음');
+  ok(c3.who === '이나다', '기록부의 실험자를 바꾸면 담당 이름도 따라감', c3.who);
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`qa_qc: 시험 통과 ${pass}/${pass + fail}`); await b.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(String(e).slice(0, 900)); process.exit(1); });

@@ -3262,7 +3262,7 @@ const renderScene = (themeId, time, scope, opts) => {
     const cell = (a, v, st) => { const c = fs.getCell(a); c.value = v; c.font = F(st && st.font); c.alignment = Object.assign({ vertical: 'middle', horizontal: 'center', wrapText: true }, st && st.align); if (!st || st.border !== false) c.border = BOX; if (st && st.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fill } }; if (st && st.fmt) c.numFmt = st.fmt; return c; };
     const fx = (formula, result) => ({ formula, result });
     const L = (n) => String.fromCharCode(64 + n);
-    const dd = (d) => fmtDateDots(d).replace(/\.$/, '');
+    const dd = (d) => { const t = fmtDateDots(d); return t && !/\.$/.test(t) ? t + '.' : t; };   // 유량 시트 날짜도 끝에 점 (2026.12.24.)
     const R2 = (v) => Math.round(v * 100) / 100;
     const avg = (a) => (a.length ? R2(a.reduce((s2, v) => s2 + v, 0) / a.length) : '');
     // 회차의 날짜 묶음 (예전 저장본: runs/o2s 하나 → 하루짜리)
@@ -3272,7 +3272,7 @@ const renderScene = (themeId, time, scope, opts) => {
     };
     // 날짜 묶음마다: 왼쪽 「유량」 표(구분 | 종류 | 보정 전 Sm³/hr·Sm³/min | 보정 후 Sm³/hr·Sm³/min) + 오른쪽 「산소농도」 표(그날 실측산소 1~3회·평균·표준산소)
     // 산소보정 대상 회차가 하나도 없으면 「보정 후」 두 열을 빼고 인쇄범위도 그만큼 줄임
-    const anyNeed = groups.some((g) => { const f = g.flow || {}; return !!f.needO2 && num(f.stdO2) != null; });
+    const anyNeed = true;   // 유량 시트는 늘 산소보정 전·후를 함께 보여 줌 (표준산소가 없는 회차의 보정 후 칸은 「-」)
     const NF = anyNeed ? 6 : 4; const OA = L(NF + 2), OB = L(NF + 3); const LC = OB;
     const cMin = 'D', cAh = anyNeed ? 'E' : null, cAm = anyNeed ? 'F' : null;
     (anyNeed ? [7, 10, 15, 14, 15, 14] : [8, 12, 17, 16]).concat([2, 9, 13]).forEach((w, k) => { fs.getColumn(k + 1).width = w; });
@@ -3440,6 +3440,8 @@ const renderScene = (themeId, time, scope, opts) => {
       if (tp.form && settings.formCode) setV(tp.form, settings.formCode);
     });
     cleanTemplate(ws, wb, pages.length);
+    // 빈 항목 줄은 숨김 → 인쇄 범위에 빈칸이 들어가지 않음 (「- 이하여백 -」 줄까지만 보임)
+    { const most = Math.max(0, ...pages.map((p) => (p.items || []).length)); for (let r = 13; r <= 32; r++) ws.getRow(r).hidden = r > 13 + most; }
     // 시트 이름: "{번호}. {굴뚝명칭}" 형식 유지
     const seq = (report.issueNo || '').match(/(\d+)\s*$/);
     let name = `${seq ? seq[1] + '. ' : ''}${report.stackName || '성적서'}`.replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31);
@@ -4289,7 +4291,7 @@ function suggestIssueNo(exceptId){
   return SGS.nextIssueNo(list.map(baseNo), prefix);
 }
 // 편집 제목: 발급번호는 줄이 바뀌어도 가운데서 끊기지 않게
-function setEditTitle(no, tentative){ const t=$('#editTitle'); if(!t) return; t.innerHTML = no ? `성적서 <span class="nowrap">${esc(no)}</span>${tentative?' (번호 미확정)':''}` : '새 성적서'; }
+function setEditTitle(no, tentative){ const t=$('#editTitle'); if(!t) return; t.innerHTML = no ? `성적서 <span class="nowrap">${esc(no)}</span>` : '새 성적서'; }
 function ensureIssueNo(){ const r=state.cur; if(r && !(r.issueNo||'').trim()){ r.issueNo = suggestIssueNo(r.id); $('#f-issueNo').value = r.issueNo; setEditTitle(r.issueNo); } }
 function composeRequestDoc(r){ const no=(r.requestNo||'').trim(); const d=r.requestDate?SGS.fmtDateDots(r.requestDate):''; r.requestDoc = no + (d? (no?'\n':'')+`(${d})` : ''); }
 function migrateReport(r){
@@ -4438,12 +4440,14 @@ function fixN(x,d){ return (Math.round(x*Math.pow(10,d))/Math.pow(10,d)).toFixed
 // 산소보정 여부·표준산소농도는 굴뚝(성적서) 단위: 어느 회차든 ( )가 있는 물질이 하나라도 있으면 모든 회차를 산소보정 유량으로
 function limitO2(r, p){
   const its=(r.items||[]).slice();
-  const cnt={}; its.forEach(it=>{ const m=String(it.limit||'').match(/\(\s*(\d+(?:\.\d+)?)\s*%?\s*\)/); if(m) cnt[m[1]]=(cnt[m[1]]||0)+1; });
+  const RE=/\(\s*(\d+(?:\.\d+)?)\s*%?\s*\)/;
+  const cnt={}; its.forEach(it=>{ let m=String(it.limit||'').match(RE); if(!m && Array.isArray(it.limits)) for(const l of it.limits){ m=String(l==null?'':(typeof l==='object' ? (l.value??l.limit??l.text??'') : l)).match(RE); if(m) break; }   // 허가배출기준 칸이 비어 있어도 허가증 기준 어디든 ( ) 가 하나라도 있으면 그 값
+    if(m) cnt[m[1]]=(cnt[m[1]]||0)+1; });
   const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]); return { value: ks[0]||'', all: ks, items: its.filter(it=>/\(\s*\d/.test(String(it.limit||''))).map(it=>it.name) };
 }
 // 유량 종류 (시료채취 기록부의 시트)
 const FLOW_KINDS=['먼지','금속','PAHs','수은','유량'];
-const FLOW_MAX=5, O2_N=3, DAY_MAX=1;   // 날짜가 다르면 「+ 회차 추가」로 성적서를 따로
+const FLOW_MAX=5, O2_N=3, DAY_MAX=3;   // 여러 날 측정: 날짜마다 실측산소 3회 묶음
 // 날짜(측정일)마다 묶음: { date, runs:[{kind,hr,after,afterManual}], o2s:[실측산소 3회] }  — 날짜가 다르면 실측산소도 따로
 function normRun(x){ if(x.hr==null || x.hr===''){ const b=numV(x.before); x.hr = b!=null ? String(Math.round(b*60*100)/100) : ''; } if(x.kind==null) x.kind=''; delete x.date; delete x.o2; delete x.time; return x; }
 function ensureRuns(p){ p.flow=p.flow||{}; const f=p.flow;
@@ -5526,7 +5530,9 @@ function inboxParse2(raw){
   let o; try{ o=JSON.parse(raw); }catch(e){ return []; }
   if(!o || typeof o!=='object' || o.v!==2 || o.from!=='labform' || !Array.isArray(o.batches)) return [];
   return o.batches.slice(-50).map(b=>{ if(!b || typeof b!=='object' || Array.isArray(b)) return null; let p=null; try{ p=inboxParse(JSON.stringify(Object.assign({}, b, { v:1, from:'labform' }))); }catch(e){} if(!p) return null;
-    p.round=inboxCut(b.round,60); p.permit=inboxPermitIn(b.permit); p.auto=true; return p; }).filter(Boolean);
+    p.round=inboxCut(b.round,60); p.permit=inboxPermitIn(b.permit); p.auto=true;
+    p.skips=(Array.isArray(b.skips)?b.skips:[]).slice(0,80).map(x=>x && typeof x==='object' ? { masterId:inboxCut(x.masterId,40), name:inboxCut(x.name,80) } : null).filter(x=>x && (x.masterId||x.name));   // 허가증 대조에서 제외한 물질
+    p.reqNo=inboxCut(b.reqNo,80); p.reqDate=SGS.toISODate(inboxCut(b.reqDate,20))||''; p.anaStart=SGS.toISODate(inboxCut(b.anaStart,20))||''; p.anaEnd=SGS.toISODate(inboxCut(b.anaEnd,20))||''; p.o2days=(Array.isArray(b.o2days)?b.o2days:[]).slice(0,5).map(d=>d && typeof d==='object' ? { date:SGS.toISODate(inboxCut(d.date,20))||'', o2s:(Array.isArray(d.o2s)?d.o2s:[]).slice(0,3).map(inboxNum).filter(v=>v!=null && v>=0 && v<21) } : null).filter(d=>d && d.o2s.length); return p; }).filter(Boolean);
 }
 function inboxPermitFor(p){   // 이 묶음의 허가증: 저장된 검토 결과서(사업장·허가번호) → 없으면 시험기록부가 읽은 허가증으로 만듦
   const P=p.permit; if(!P || !P.stacks.length) return { pm:null };
@@ -5556,20 +5562,36 @@ async function inboxAutoOne(p, only){
   const isLive=!!(live && live.id===r.id); if(!isLive) r=JSON.parse(JSON.stringify(r));
   pm=pm||state.permits[r.permitId]||null;
   r.labRound=r.labRound||p.round||''; r.labVals=(r.labVals && typeof r.labVals==='object') ? r.labVals : {};
+  let extra=false;
+  if(p.skips && p.skips.length){ const n0=(r.items||[]).length;   // 시험기록부에서 제외한 물질: 결과가 비어 있으면 성적서에서도 뺌
+    r.items=(r.items||[]).filter(it=>{ const hit=p.skips.some(k=>(k.masterId && it.masterId===k.masterId) || (k.name && SGS.normName(k.name)===SGS.normName(it.name)) || (k.name && it.rawName && SGS.normName(k.name)===SGS.normName(it.rawName))); return !(hit && String(it.result??'').trim()===''); });
+    if(r.items.length!==n0) extra=true; }
+  { r.labMeta=(r.labMeta && typeof r.labMeta==='object') ? r.labMeta : {};   // 의뢰문서·분석기간: 비어 있거나 전에 시험기록부가 넣은 그대로일 때만
+    const put=(o, k, v, mk)=>{ if(!v || o[k]===v) return; if(String(o[k]??'').trim()==='' || o[k]===r.labMeta[mk]){ o[k]=v; r.labMeta[mk]=v; extra=true; } };
+    put(r, 'requestNo', p.reqNo, 'reqNo'); put(r, 'requestDate', p.reqDate, 'reqDate'); if(extra) composeRequestDoc(r); }
   const pageId=inboxPickPage(p, r), pg=(r.pages||[]).find(x=>x.id===pageId);
+  if(pg){ const put=(k, v, mk)=>{ if(!v || pg[k]===v) return; if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; const a=pg.analysisStart, b2=pg.analysisEnd;
+    put('analysisStart', p.anaStart, 'a1:'+pg.id); put('analysisEnd', p.anaEnd, 'a2:'+pg.id); if(pg.analysisStart!==a || pg.analysisEnd!==b2) composeAnalysis(pg); }
   if(pg && p.sampleDate && !SGS.toISODate(pg.sampleDate)){ pg.sampleDate=p.sampleDate; refreshLimitsFor(r, pm); }
   const { rows }=inboxRows(p, r, pageId);
   const mine=(x)=>{ const v=r.labVals[x.it.id]; return v!==undefined && String(x.cur).trim()===String(v).trim(); };   // 전에 시험기록부가 넣은 값 그대로 (손으로 안 고침)
   const picks=rows.filter(x=>!x.hard.length && (x.kind==='new' || (x.kind==='chg' && mine(x))));
   const left=rows.filter(x=>x.kind!=='none' && x.kind!=='same' && !picks.includes(x));
   picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; });
-  const o2=inboxO2(rows, r, pageId); if(o2 && pg){ const f=ensureRuns(pg); f.days[0].o2s[0]=o2; }
+  let o2=inboxO2(rows, r, pageId);
+  if(pg && p.o2days && p.o2days.length){ const f=ensureRuns(pg);   // 가스분석기 실측산소 1·2·3회: 날짜마다 한 묶음 (이틀이면 두 묶음). 비어 있거나 전에 넣은 그대로일 때만
+    const cur=JSON.stringify(f.days.map(d=>[d.date||'', d.o2s.map(v=>String(v??'').trim()).filter(v=>v!=='')]).filter(d=>d[1].length)), blank=f.days.every(d=>d.o2s.every(v=>String(v??'').trim()===''));
+    const want=p.o2days.map((d,i)=>({ date:(i===0 && (!d.date || d.date===SGS.toISODate(pg.sampleDate))) ? '' : d.date, o2s:d.o2s.map(String) })), ws=JSON.stringify(want.map(d=>[d.date, d.o2s]));
+    if(cur!==ws && (blank || cur===r.labO2s)){ want.forEach((d,i)=>{ if(!f.days[i]) f.days[i]={ date:d.date, runs:[], o2s:[] }; const day=f.days[i]; if(i>0) day.date=d.date; day.o2s=[]; for(let k=0;k<O2_N;k++) day.o2s[k]=d.o2s[k]!=null ? d.o2s[k] : ''; });
+      if(f.days.length>want.length && f.days.slice(want.length).every(d=>!(d.runs||[]).some(x=>numV(x.hr)!=null))) f.days.length=Math.max(1,want.length);
+      ensureRuns(pg); r.labO2s=ws; extra=true; } o2=''; }
+  if(o2 && pg){ const f=ensureRuns(pg); f.days[0].o2s[0]=o2; }
   let flowSet=false;   // 배출가스 유량: 비어 있거나 전에 시험기록부가 넣은 그대로일 때만 (손으로 넣은 유량은 그대로)
   if(pg && p.flows && p.flows.length){ const f=ensureRuns(pg), day=f.days[0];
     const cur=JSON.stringify(day.runs.filter(x=>numV(x.hr)!=null||x.kind).map(x=>[x.kind,String(x.hr)])), ws=JSON.stringify(p.flows.map(x=>[x.kind,String(x.hr)]));
     if(cur!==ws && (cur==='[]' || cur===r.labFlow)){ day.runs=p.flows.map(x=>({ kind:x.kind, hr:String(x.hr), after:'' })); r.labFlow=ws; flowSet=true; }
     const os=p.flows.map(x=>x.o2).filter(v=>v!=null); if(os.length && day.o2s.every(v=>String(v??'').trim()==='')){ os.slice(0,O2_N).forEach((v,i)=>{ day.o2s[i]=String(v); }); flowSet=true; } }
-  if(!picks.length && !o2 && !made && !flowSet){ if(left.length){ inboxHold(p.id); return { msg:`${p.stack} 확인 필요 ${left.length}건`, held:true }; } inboxMark(p.id,true); return null; }
+  if(!picks.length && !o2 && !made && !flowSet && !extra){ if(left.length){ inboxHold(p.id); return { msg:`${p.stack} 확인 필요 ${left.length}건`, held:true }; } inboxMark(p.id,true); return null; }
   assignSortKeys(r); (r.pages||[]).forEach(x=>computeFlow(r, x));
   if(isLive){ state.curDirty=true; await saveReport(); if(state.curDirty) return { msg:`${p.stack} 저장 실패`, held:true }; if(state.view==='edit') renderEditor(); }
   else { r.updatedAt=new Date().toISOString(); r.deadline=SGS.computeDeadlines(r, master(), settings()).deadline||''; await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); }
@@ -5599,8 +5621,15 @@ async function inboxAuto(){
 }
 window.__lvSchedule=()=>reportList().filter(r=>!r.issued).map(r=>{ let d={pages:[],deadline:''}; try{ d=SGS.computeDeadlines(r, master(), settings()); }catch(e){}   // LABVAULT 홈: 발급 전 성적서의 채취일·발급기한
   const sample=(d.pages||[]).map(x=>x.sampleDate).filter(Boolean).sort()[0]||''; return { id:r.id, no:r.issueNo||'', name:r.stackName||'', client:r.client||'', sample, sampleLeft: sample?SGS.daysUntil(sample):null, deadline:d.deadline||'', left: d.deadline?SGS.daysUntil(d.deadline):null }; });
-window.__lvIssueNo=(id,no)=>{ no=String(no||'').trim().slice(0,60); if(!no) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.lvIssue!==no){ r.lvIssue=no; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
+// 기본정보에 넣은 시험성적서 번호가 곧 발급번호 (손으로 고친 번호·발급한 성적서는 그대로)
+window.__lvIssueNo=(id,no)=>{ no=String(no||'').trim().slice(0,60); if(!no) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]){ if(!r) continue; const free=!r.issued && (!r.issueNo || r.issueNo===r.lvIssue); if(free && r.issueNo!==no){ r.issueNo=no; hit=true; } if(r.lvIssue!==no){ r.lvIssue=no; hit=true; } } if(hit && state.cur && state.cur.id===id){ const el=$('#f-issueNo'); if(el && !el.matches(':focus')) el.value=state.cur.issueNo||''; try{ setEditTitle(state.cur.issueNo, false); }catch(e){} } if(hit && state.reports[id]){ try{ Store.set('reports', id, state.reports[id]); }catch(e){} } return hit; };
 window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
+// LABVAULT 성적서 탭: 결과를 넣기 전에도 이 배출구 성적서 초안을 만듦 (허가증 항목 · 의뢰문서 · 분석기간)
+window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWrite) return false; const S=(v,n)=>inboxCut(v,n);
+  const p={ id:S(b.id,120)||('lv-'+Date.now()), client:S(b.client,80), site:S(b.site,80), stack:S(b.stack,40), sampleDate:SGS.toISODate(S(b.sampleDate,20)), items:[], flows:[], round:S(b.round,60), permit:inboxPermitIn(b.permit), auto:true,
+    skips:(Array.isArray(b.skips)?b.skips:[]).slice(0,80).map(x=>x && typeof x==='object' ? { masterId:S(x.masterId,40), name:S(x.name,80) } : null).filter(x=>x && (x.masterId||x.name)),
+    reqNo:S(b.reqNo,80), reqDate:SGS.toISODate(S(b.reqDate,20))||'', anaStart:SGS.toISODate(S(b.anaStart,20))||'', anaEnd:SGS.toISODate(S(b.anaEnd,20))||'' };
+  if(!p.round || !p.stack) return false; const o=await inboxAutoOne(p); return !!(o && o.id); }catch(e){ console.warn(e); return false; } };
 window.__lvOpenReport=(id)=>{ if(!state.reports[id]) return false; openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
 window.__sgsTest={ toggleIssued:(id)=>toggleIssued(state.reports[id]), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
 // LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
