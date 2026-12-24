@@ -8937,7 +8937,7 @@ export default function App() {
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
         L(`A${r}`, { formula: `IF(AND(${S}>=3,N($J$${dimRow})>1,${Ac}>0.25),"측정점 줄이기 (유속 분포가 대칭일 때): 측정공 "&${mCell}&"개 모두, 측정공마다 벽에서 가까운 "&-INT(-${nCell}/IF(N($J$${dimRow})=4,4,2))&"점만 측정","")` }, 'A5');
         blankRow(r, 'A5', ['A']); leakMerges.push(`A${r}:F${r}`); r += 1;
-        leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
+        leakPositionCells = { area: `E${dimRow}`, dimRow, selRow, pointFirstRow, pointRows: rowsCount, pointUsedRows, lastRow: r, methodFirst, methodLast, pointHide: pointUsedRows >= 1 && pointUsedRows < rowsCount ? [pointFirstRow + pointUsedRows, pointFirstRow + rowsCount - 1] : null };
         leakFooterRow = r + 1;
       }
 
@@ -10069,6 +10069,16 @@ export default function App() {
       try {
         if (is1f && exportSheetId !== 'flow' && sheetPathMap.get('노즐산정')) await boxSheetRanges(zip, [{ path: sheetPathMap.get('노즐산정'), range: 'H33:K34' }]);
       } catch (error) { console.error('식 3 표 테두리 긋기 실패:', error); }
+      // 시료측정위치 선정의 세 표(형태 선택·굴뚝 제원·측정점): 모든 칸에 네 변을 긋고 바깥 둘레는 굵은 선으로 닫는다.
+      // 양식 칸의 서식을 빌려 쓰다 보니 오른쪽 끝이 가는 선이었고, 남는 줄을 숨기면 표의 아래 굵은 선도 함께 숨었다
+      try {
+        const posPath = leakPositionCells ? sheetPathMap.get('누출시험') : null;
+        if (posPath) {
+          const { selRow: sr, dimRow: dr, pointFirstRow: pf, pointRows: pn, pointUsedRows: pu } = leakPositionCells;
+          await boxSheetRanges(zip, [{ path: posPath, range: `A${sr - 1}:F${sr + 3}` }, { path: posPath, range: `A${dr - 1}:F${dr}` }, { path: posPath, range: `A${pf - 1}:F${pf + pn - 1}` }]);
+          if (pu >= 1 && pu < pn) await boxSheetRanges(zip, [{ path: posPath, range: `A${pf - 1}:F${pf + pu - 1}` }], { outerOnly: true });
+        }
+      } catch (error) { console.error('측정위치 표 테두리 긋기 실패:', error); }
       // 기록지의 굵은 바깥 테두리: 인쇄 범위(A~K열)의 표 둘레 전체에 맞춘다. 양식은 오른쪽 끝(K열)이 곳곳에서 가는 선이었다
       try {
         const recFramePath = sheetPathMap.get(recordSheet);
