@@ -1213,6 +1213,8 @@ const filledPointCount = (points) => {
   (points || []).forEach((point, i) => { if (['tp', 'sp', 'dp', 'ts'].some((k) => String(point?.[k] ?? '').trim() !== '')) last = i + 1; });
   return Math.min(RECT_PLAN_MAX_POINTS, last);
 };
+// 측정점 번호: 직접 고쳐 적은 번호가 있으면 그것, 없으면 순서(1, 2, 3…)
+const pointLabelOf = (point, index) => String(point?.label ?? '').trim() || String(index + 1);
 // 사각 굴뚝의 k번째 지점이 몇 번 측정공의 몇 번째 점인지 (측정공 1번의 점들부터 차례로)
 const rectPointLabel = (sp, index) => {
   if (!sp || !sp.rect || !(sp.keepDepth > 0) || index >= sp.keepDepth * sp.keepPorts) return '';
@@ -1425,11 +1427,11 @@ const buildPointSlotSequence = (pointCount, slotCount = DEFAULT_MEASURE_ROW_COUN
 };
 
 // 시각표(줄마다 누적 분과 채취점)대로 기록표 줄을 만든다
-const createGasMeterRowsBySchedule = (schedule) => {
+const createGasMeterRowsBySchedule = (schedule, labels = []) => {
   const blank = { stackTemp: '', dp: '', sp: '', pressure: '', volume: '', tmIn: '', tmOut: '', vacuum: '', impingerTemp: '' };
   return [
     { id: 0, pointNum: '시작', time: '0', ...blank },
-    ...schedule.map((row, idx) => ({ id: idx + 1, pointNum: String(row.point), time: String(row.time), ...blank })),
+    ...schedule.map((row, idx) => ({ id: idx + 1, pointNum: String(labels[row.point - 1] || row.point), time: String(row.time), ...blank })),
   ];
 };
 const createGasMeterRowsByPoints = (pointCount, slotCount = DEFAULT_MEASURE_ROW_COUNT, slotMinutes = DEFAULT_SLOT_MINUTES, totalMinutes = null) => {
@@ -6555,6 +6557,16 @@ export default function App() {
 
   const handlePointChange = (index, field, value) => {
     setFormData(prev => {
+      if (field === 'label') {
+        const before = pointLabelOf(prev.points[index], index);
+        const newPoints = prev.points.map((item, i) => (i === index ? { ...item, label: value } : item));
+        const after = pointLabelOf(newPoints[index], index);
+        // 다른 지점이 같은 번호를 쓰고 있으면 기록표는 건드리지 않는다 (어느 지점의 줄인지 가릴 수 없다)
+        const shared = prev.points.some((item, i) => i !== index && pointLabelOf(item, i) === before);
+        const gasMeters = before === after || shared ? prev.gasMeters
+          : prev.gasMeters.map((meter, i) => (i > 0 && String(meter.pointNum ?? '').trim() === before ? { ...meter, pointNum: after } : meter));
+        return { ...prev, points: newPoints, gasMeters };
+      }
       const newPoints = prev.points.map((item, i) => {
         if (i !== index) return item;
         const newItem = { ...item, [field]: value };
@@ -6662,7 +6674,7 @@ export default function App() {
     const { pointCount, requestedTotal, measureRows, adjustedTotal, schedule, perPointMinutes, summary } = plan;
     setFormData(prev => {
       const newPoints = Array.from({ length: pointCount }, (_, i) => prev.points[i] || { id: i + 1, tp: '', sp: '', dp: '', ts: '' });
-      return { ...prev, points: newPoints, gasMeters: createGasMeterRowsBySchedule(schedule) };
+      return { ...prev, points: newPoints, gasMeters: createGasMeterRowsBySchedule(schedule, newPoints.map(pointLabelOf)) };
     });
     if (silent) return;
     const adjusted = adjustedTotal !== requestedTotal ? `\n${requestedTotal}분을 지점마다 같은 시간(${perPointMinutes}분)이 되게 ${adjustedTotal}분으로 조정했습니다.` : '';
@@ -9106,7 +9118,10 @@ export default function App() {
       for (let i = 0; i < 5; i++) {
         const point = (nozzleExtraPointRows > 0 && i === 4 ? sourcePoints[nozzlePointCount - 1] : sourcePoints[i]) || {};
         const row = 17 + i;
-        if (nozzleExtraPointRows > 0 && i === 4) addUpdate('노즐산정', 'K21', `${nozzlePointCount}지점`);
+        {
+          const srcIndex = nozzleExtraPointRows > 0 && i === 4 ? nozzlePointCount - 1 : i;
+          if (sourcePoints[srcIndex]) addUpdate('노즐산정', `K${row}`, `${pointLabelOf(sourcePoints[srcIndex], srcIndex)}지점`);
+        }
         addUpdate('노즐산정', `G${row}`, toNumber(point.ts));
         addUpdate('노즐산정', `H${row}`, toNumber(point.tp));
         addUpdate('노즐산정', `I${row}`, toNumber(point.sp));
@@ -10174,7 +10189,7 @@ export default function App() {
         try {
           await insertSheetRows(zip, '노즐산정', 20, nozzleExtraPointRows, (i) => {
             const point = sourcePoints[4 + i] || {};
-            return { G: toNumber(point.ts), H: toNumber(point.tp), I: toNumber(point.sp), J: toNumber(point.dp), K: `${5 + i}지점` };
+            return { G: toNumber(point.ts), H: toNumber(point.tp), I: toNumber(point.sp), J: toNumber(point.dp), K: `${pointLabelOf(point, 4 + i)}지점` };
           });
         } catch (error) { console.error('노즐산정 지점 표 늘리기 실패:', error); }
       }
@@ -13637,7 +13652,7 @@ export default function App() {
                   <tbody>
                     {formData.points.map((point, idx) => (
                       <tr key={point.id} className="hover:bg-slate-100/30">
-                        <td className="py-1 font-bold text-slate-700">{point.id}{rectPointLabel(samplingPointsData, idx) && <span className="block text-[9px] font-normal text-slate-500 whitespace-nowrap">{rectPointLabel(samplingPointsData, idx)}</span>}</td>
+                        <td className="py-1 font-bold text-slate-700"><input type="text" value={point.label ?? ''} placeholder={String(idx + 1)} onChange={(e) => handlePointChange(idx, 'label', e.target.value)} title="측정점 번호를 고쳐 적을 수 있습니다. 비워 두면 순서대로 번호가 붙습니다" className="w-12 p-1 border border-slate-300 rounded text-center text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-500 placeholder:text-slate-700" />{rectPointLabel(samplingPointsData, idx) && <span className="block text-[9px] font-normal text-slate-500 whitespace-nowrap">{rectPointLabel(samplingPointsData, idx)}</span>}</td>
                         <td className="py-1"><input type="number" step="0.1" value={point.tp !== undefined ? point.tp : ''} onChange={(e) => handlePointChange(idx, 'tp', e.target.value)} className="w-16 p-1 border border-slate-300 rounded text-center text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
                         <td className="py-1"><input type="number" step="0.1" value={point.sp !== undefined ? point.sp : ''} onChange={(e) => handlePointChange(idx, 'sp', e.target.value)} className="w-16 p-1 border border-slate-300 rounded text-center text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
                         <td className="py-1"><input type="number" step="0.1" value={point.dp} onChange={(e) => handlePointChange(idx, 'dp', e.target.value)} className="w-16 p-1 border border-emerald-300 bg-emerald-50 rounded text-center font-black text-emerald-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500" /></td>
