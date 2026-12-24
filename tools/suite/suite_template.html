@@ -135,7 +135,7 @@
   .menu button:hover { background:var(--hover); }
   .menu .mh { padding:6px 14px 2px; font-size:12px; color:var(--faint); }
   .menu hr { border:0; border-top:1px solid var(--line); margin:6px 0; }
-  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#37352f; color:#fff; padding:8px 14px; border-radius:6px; font-size:13.5px; z-index:60; max-width:calc(100% - 32px); box-shadow:0 6px 18px rgba(0,0,0,.2); }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#1d1d1b; color:#fff; padding:8px 14px; border-radius:6px; font-size:13.5px; z-index:60; max-width:calc(100% - 32px); box-shadow:0 6px 18px rgba(0,0,0,.2); }
   @media (max-width:760px) {
     .side { transform:translateX(-100%); transition:transform .15s; box-shadow:0 0 24px rgba(0,0,0,.2); }
     body.sideon .side { transform:none; }
@@ -156,7 +156,11 @@
   body.rep #repBar { display:flex; }
   body.rep .frame[data-app="labform"] { width:calc(100% - var(--pw)); right:auto; }
   body.rep .frame[data-app="report"].on { left:auto; right:0; top:88px; width:var(--pw); height:calc(100% - 88px); border-left:1px solid var(--line-2); }
-  body.app:not(.rep):not(.repfull) .frame[data-app="report"] { display:none; }
+  body.app:not(.rep):not(.repfull):not(.rept) .frame[data-app="report"] { display:none; }
+  /* 성적서 단계: 위에는 측정 제목·단계 줄(시험기록부 화면), 그 아래 전체 너비로 성적서. 한 화면처럼 보임 */
+  body.rept #repBar { display:none; }
+  body.rept .frame[data-app="labform"] { width:100%; height:var(--rh,170px); bottom:auto; }
+  body.rept .frame[data-app="report"].on { left:0; right:0; top:calc(44px + var(--rh,170px)); width:100%; height:calc(100% - 44px - var(--rh,170px)); border-left:0; }
   @media (max-width:1100px) { :root { --pw:100%; } body.rep .frame[data-app="labform"] { display:none; } }
   #fw { --fz:14px; position:fixed; z-index:50; background:#fff; border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.12), 0 30px 80px rgba(0,0,0,.28); overflow:hidden; display:flex; flex-direction:column; min-width:560px; min-height:360px; }
   #fw[hidden] { display:none; }
@@ -231,9 +235,9 @@
     <div id="sideCur"></div>
     <div id="sideTree" hidden></div>
     <div class="sgrow"></div>
-    <button class="si" type="button" data-rep="reports"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4M9 12h6M9 16h6"/></svg><span class="lbl">발급한 성적서</span></button>
+    <button class="si" type="button" data-rep="reports"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4M9 12h6M9 16h6"/></svg><span class="lbl">성적서 목록</span></button>
     <button class="si" type="button" data-rep="permits"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span class="lbl">허가증</span></button>
-    <button class="si" type="button" data-rep="master"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 10h16M10 5v14"/></svg><span class="lbl">항목표</span></button>
+    <button class="si" type="button" data-rep="master"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 10h16M10 5v14"/></svg><span class="lbl">물질목록</span></button>
     <button class="si" type="button" data-rep="editions"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg><span class="lbl">공정시험기준 개정 이력</span></button>
     <button class="si" type="button" data-qa-open><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h16M8 15l3.5-4 3 2.5L19 8"/></svg><span class="lbl">QA/QC</span></button>
     <button class="si" type="button" data-dl aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m0 0L4.8 7.3M8 10.5l3.2-3.2M2.8 12v1.5h10.4V12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">시험기록부 내려받기</span></button>
@@ -303,17 +307,19 @@ const PLAIN = '.top{display:none !important} #app > .pagehead.skyhead:first-chil
   // 껍데기 안: 측정 화면은 상자 없이 한 장의 문서처럼, 기록부 통계 상자는 감춤 (내려받기는 위 메뉴에 있음)
   + ' nav.crumb:has(+ .qapage){display:none !important} .qapage{margin-top:0 !important}'
   + ' #home.hero{display:none !important} .panel.round{border:0 !important;padding:0 0 22px !important;margin-bottom:22px !important;border-bottom:1px solid rgba(55,53,47,.1) !important;border-radius:0 !important;background:none !important}'
-  + ' .round .rd-h h2{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em} .panel.info{margin-top:0 !important}';
-const PLAIN_REPORT = ':root{--accent:#2383e2 !important;--accent-soft:#e9f3fc !important;--fg:#37352f !important;--ink:#37352f !important;--muted:#787774 !important;--line:rgba(55,53,47,.12) !important;--line-strong:rgba(55,53,47,.22) !important;--ring:0 0 0 3px rgba(35,131,226,.18) !important;--r-sm:6px !important;--r-md:8px !important;--r-lg:8px !important;--ctl-h:32px !important;'
+  + ' .round .rd-h h2{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em} .panel.info{margin-top:0 !important}'
+  + ' .rv-prog{display:none !important} .qapage{border:0 !important;padding:0 !important;box-shadow:none !important;background:none !important} .qa-hd h1{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em !important}';
+const PLAIN_REPORT = ':root{--accent:#1668e3 !important;--accent-soft:#e8f0fd !important;--fg:#1d1d1b !important;--ink:#1d1d1b !important;--muted:#73726c !important;--line:rgba(55,53,47,.12) !important;--line-strong:rgba(55,53,47,.22) !important;--ring:0 0 0 3px rgba(35,131,226,.18) !important;--r-sm:6px !important;--r-md:8px !important;--r-lg:8px !important;--ctl-h:32px !important;'
   + '--font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif !important}'
   + ' .topbar{display:none !important} html.lv-pane #btnBack,html.lv-pane #btnDup,html.lv-pane #btnDel{display:none !important} html.lv-pane main{padding:14px 18px 60px !important} html.lv-pane h1{font-size:19px !important}'
+  + ' html.lv-tab #btnBack,html.lv-tab #btnDup,html.lv-tab #btnDel{display:none !important} html.lv-tab main{padding:14px 32px 60px !important} html.lv-tab h1{font-size:19px !important}'
   + ' html.lv-pane:not(.lv-edit) .editor{display:block !important} html.lv-pane:not(.lv-edit) .editor > :not(.previewcol){display:none !important} html.lv-pane .previewcol{position:static !important;max-height:none !important} html.lv-pane:not(.lv-edit) #btnIssue{display:none !important} html.lv-pane.lv-edit .previewcol{display:none !important} html.lv-pane.lv-edit .editor{display:block !important}'
   + ' body::before{display:none !important} .topbar{position:static !important;background:#fff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border-bottom:1px solid rgba(55,53,47,.1) !important;padding-block:4px !important;gap:8px !important}'
   + ' .topbar .brand{display:none !important} nav a{font-weight:500 !important;padding:5px 10px !important;border-radius:5px !important;color:#787774 !important;opacity:1 !important} nav a:hover{background:rgba(55,53,47,.06) !important}'
   + ' nav a.on{background:rgba(55,53,47,.08) !important;color:#37352f !important;font-weight:600 !important}'
   + ' main{max-width:1800px !important;padding:24px 32px 80px !important} h1,.hero-title{font-size:26px !important;font-weight:700 !important;letter-spacing:-.02em !important}'
   + ' button{box-shadow:none !important;font-weight:500 !important;border-color:rgba(55,53,47,.2) !important} button:hover:not(:disabled){background:rgba(55,53,47,.06) !important}'
-  + ' button.primary{background:#2383e2 !important;border-color:#2383e2 !important;color:#fff !important} button.primary:hover:not(:disabled){background:#1b6fc4 !important;border-color:#1b6fc4 !important}'
+  + ' button.primary{background:#1668e3 !important;border-color:#1668e3 !important;color:#fff !important} button.primary:hover:not(:disabled){background:#1257c0 !important;border-color:#1257c0 !important}'
   + ' .panel{box-shadow:none !important;border-color:rgba(55,53,47,.1) !important;border-radius:8px !important}'
   + ' .drop{background:#fff !important;background-image:none !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border:1px dashed rgba(55,53,47,.25) !important;border-radius:8px !important;padding:22px 20px !important;min-height:0 !important}'
   + ' .drop:hover,.drop.over{background:#f7f7f5 !important;border-color:#2383e2 !important} .drop .droptitle,.homedrop .droptitle{font-size:16px !important;font-weight:600 !important} .drop svg{width:28px !important;height:28px !important;color:#787774 !important;stroke:#787774}'
@@ -365,6 +371,7 @@ function where() {
 }
 function show() {
   const r = where(), qa = r.v === 'qa', work = r.v === 'work' || qa, rp = r.v === 'rep';
+  if (r.v !== 'work' && window.lvRepTabOff) window.lvRepTabOff();
   document.body.classList.toggle('app', work || rp); document.body.classList.toggle('repfull', rp); document.body.classList.remove('sideon');
   $('#home').style.display = work || rp ? 'none' : 'block'; document.body.classList.toggle('athome', r.v === 'home'); document.body.classList.toggle('inner', r.v === 'set' || r.v === 'site'); sideApply();
   Object.values(frames).forEach(f => f.classList.remove('on'));
@@ -372,7 +379,7 @@ function show() {
   if (rp) {   // 발급한 성적서 · 허가증 · 항목표 · 개정 이력 · 설정 (성적서 프로그램 화면을 그대로)
     document.body.classList.remove('rep'); REP.code = null;
     const f = frameOf('report'); if (f) f.classList.add('on');
-    winOf('report', repReady).then(w => { if (!w || where().v !== 'rep') return; try { w.document.documentElement.classList.remove('lv-pane', 'lv-edit'); if (w.location.hash !== '#' + r.page) w.location.hash = '#' + r.page; } catch (e) {} });
+    winOf('report', repReady).then(w => { if (!w || where().v !== 'rep') return; try { w.document.documentElement.classList.remove('lv-pane', 'lv-edit', 'lv-tab'); if (w.location.hash !== '#' + r.page) w.location.hash = '#' + r.page; } catch (e) {} });
     document.title = REPT[r.page] + ' · ' + TITLE;
   } else if (qa) {   // QA/QC (시험기록부 프로그램의 화면)
     document.body.classList.remove('rep'); REP.code = null;
@@ -430,7 +437,7 @@ function progress(r) {
   return { n, sent, inR, done, s1: !!(readLS(PSTORE, null) && n), s2: !!n && sent === n, s3: !!n && inR === n };
 }
 const SEP = '<span class="sep">/</span>';
-const REPT = { reports: '발급한 성적서', permits: '허가증', master: '항목표', editions: '공정시험기준 개정 이력', config: '성적서 설정' };
+const REPT = { reports: '성적서 목록', permits: '허가증', master: '물질목록', editions: '공정시험기준 개정 이력', config: '성적서 설정' };
 const kdate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${+m[2]}월 ${+m[3]}일` : (d || ''); };
 function paintBar() {
   const w = where(), r = RD(), p = progress(r);
@@ -446,8 +453,20 @@ function paintBar() {
 window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
 
 // ── 3 성적서: 측정 화면 오른쪽 창 (시험기록부 화면의 「보기」·「엑셀」이 부름)
-const REP = { code: null, off: false };
+const REP = { code: null, off: false, tab: null, tabFail: null };
 const repReady = w => typeof w.__inboxState === 'function' && typeof w.__lvOpenReport === 'function' && w.__inboxState().ready;
+const repStepOn = () => { try { const lf = frames.labform && frames.labform.contentWindow; return where().v === 'work' && !!lf && typeof lf.__rdStep === 'function' && lf.__rdStep() === 'rep'; } catch (e) { return false; } };
+function repTabFit() { try { const d = frames.labform.contentDocument, el = d.getElementById('round'); if (!el) return; const h = Math.ceil(el.getBoundingClientRect().bottom + (d.defaultView.scrollY || 0)) + 2; if (h > 60) document.documentElement.style.setProperty('--rh', Math.min(h, Math.round(innerHeight * .45)) + 'px'); } catch (e) {} }
+let repTabBusy = false;
+window.lvRepTab = async code => {   // 시험기록부 화면이 「성적서」 단계에 있을 때 부름 (여러 번 불러도 됨)
+  if (!repStepOn()) return false;
+  if (REP.tab === code && document.body.classList.contains('rept')) { if (frames.report && !frames.report.classList.contains('on')) frames.report.classList.add('on'); repTabFit(); return true; }
+  if (repTabBusy) return false; repTabBusy = true;
+  try { return await lvReport(code, 'tab'); } finally { repTabBusy = false; }
+};
+function lvRepTabOffKeep() { document.body.classList.remove('rept'); try { const w = frames.report && frames.report.contentWindow; if (w) w.document.documentElement.classList.remove('lv-tab'); } catch (e) {} }
+window.lvRepTabOff = () => { if (!REP.tab && !document.body.classList.contains('rept')) { REP.tabFail = null; return; } REP.tab = null; REP.tabFail = null; lvRepTabOffKeep(); const f = frames.report; if (f && where().v === 'work' && !document.body.classList.contains('rep')) f.classList.remove('on'); };
+addEventListener('resize', () => { if (document.body.classList.contains('rept')) repTabFit(); });
 function repClose() { REP.off = true; REP.code = null; document.body.classList.remove('rep'); const f = frames.report; if (f && where().v === 'work') f.classList.remove('on'); }
 window.lvReport = async (code, mode) => {
   const r = RD(); if (!r) return false;
@@ -456,11 +475,18 @@ window.lvReport = async (code, mode) => {
   const k = ckey(code), pick = () => Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === k).sort((a, b) => (!!a.issued - !!b.issued) || ((a.splitPart || 0) - (b.splitPart || 0)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0]; let rep = pick();   // 일부 먼저 발급: 아직 발급 안 한 쪽 먼저
   if (!rep && mode !== 'auto' && mode !== 'xlsx' && typeof w.__lvEnsure === 'function') {   // 결과를 넣기 전에도 성적서 탭에 들어갈 수 있게 초안을 만듦
     try { const lf = frames.labform && frames.labform.contentWindow, b = lf && typeof lf.__lvBatch === 'function' ? lf.__lvBatch() : null; if (b && ckey(b.stack) === k && await w.__lvEnsure(b)) { st = w.__inboxState(); rep = pick(); } } catch (e) {} }
-  if (!rep) { if (mode !== 'auto') toast(`${code} 성적서를 만들지 못했습니다 · 허가증 대조에서 배출구를 확인하세요`); return false; }
+  if (mode === 'tab' && !repStepOn()) return false;   // 기다리는 사이에 다른 단계로 감
+  if (!rep) { if (mode === 'tab') { if (REP.tabFail !== code) { REP.tabFail = code; toast(`${code} 성적서를 만들지 못했습니다 · 허가증 대조에서 배출구를 확인하세요`); } } else if (mode !== 'auto') toast(`${code} 성적서를 만들지 못했습니다 · 허가증 대조에서 배출구를 확인하세요`); return false; }
   if (mode !== 'auto' && mode !== 'xlsx') REP.off = false;
-  if (mode === 'auto' && where().v !== 'work') return false;
+  if (mode === 'auto' && (where().v !== 'work' || document.body.classList.contains('rept'))) return false;
   w.__lvOpenReport(rep.id); await new Promise(x => setTimeout(x, 250));
   if (mode === 'xlsx') { const b = w.document.getElementById('btnXlsx'); if (b) b.click(); return true; }
+  if (mode === 'tab') {   // 성적서 단계: 고치는 곳과 미리보기를 함께, 전체 너비로
+    document.body.classList.remove('rep'); REP.code = null; REP.tab = code; REP.tabFail = null; REP.off = false;
+    try { const de = w.document.documentElement; de.classList.remove('lv-pane', 'lv-edit'); de.classList.add('lv-tab'); } catch (e) {}
+    document.body.classList.add('rept'); frames.report.classList.add('on'); repTabFit(); setTimeout(repTabFit, 300); repFit(w); return true;
+  }
+  lvRepTabOffKeep(); REP.tab = null;
   REP.code = code; $('#repT').textContent = `${r.site || ''} ${code}`.trim(); document.body.classList.add('rep');
   try { const ed = mode === 'edit'; w.document.documentElement.classList.add('lv-pane'); w.document.documentElement.classList.toggle('lv-edit', ed); $('#repEd').textContent = ed ? '미리보기' : '수정'; } catch (e) {}   // 성적서 탭으로 들어오면 바로 고치는 화면
   frames.report.classList.add('on'); repFit(w); return true;
@@ -652,7 +678,7 @@ async function repSync() {
     try { if (typeof w.__lvIssueNo === 'function') for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issued) continue; const c = Object.keys(r.jobs || {}).find(c => ckey(c) === ckey(x.stackCode)), no = c && r.jobs[c] && r.jobs[c].info && String(r.jobs[c].info.repno || '').trim(); if (no && (x.lvIssue !== no || !x.issueNo)) w.__lvIssueNo(x.id, no); } } catch (e) {}   // 기본정보의 시험성적서 번호 → 성적서 발급번호
     try { if (h.measures && typeof w.__lvFolderNo === 'function') { let ms = null;   // 성적서 번호는 측정 폴더 번호를 따름
       for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
-        const m = ms.find(i => i.site === p[0] && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
+        const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.find(i => sk(i.site) === sk(p[0]) && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
     const local = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) { const k = ckey(x.stackCode) + '|' + (x.splitPart || ''); if (!local[k] || String(x.updatedAt || '') > String(local[k].updatedAt || '')) local[k] = x; }
     const server = {}, byId = {}; for (const e of await LVShare.list(h, dir)) { if (e.kind !== 'file' || !/^성적서_.*\.json$/.test(e.name)) continue; const j = await LVShare.readJSON(h, dir, e.name); if (!j || !j.report || j.report.labRound !== r.id) continue;
       const k = ckey(j.report.stackCode) + '|' + (j.report.splitPart || ''), o = byId[j.report.id];   // 일부 먼저 발급하면 같은 성적서가 「-1」 파일로 옮겨 감: 예전 파일은 지움
@@ -898,7 +924,7 @@ function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기�
       ${row('폴더 창 보기', '보기 방식·정렬·창 크기는 이 PC에 기억됩니다', '<button class="btn" type="button" id="setFwReset">처음 상태로</button>')}</div>
     <div class="set-g"><h2>성적서 · 기준</h2>
       ${row('성적서 설정', '기관 정보 · 발급번호 형식 · 서명 · 양식', '<button class="btn" type="button" data-rep="config">열기</button>')}
-      ${row('항목표', '측정 항목 · 분석 방법 · 처리 기간', '<button class="btn" type="button" data-rep="master">열기</button>')}
+      ${row('물질목록', '측정 항목 · 분석 방법 · 처리 기간', '<button class="btn" type="button" data-rep="master">열기</button>')}
       ${row('표준물질', '표준물질명 · 제조사 · 파기일 · 농도 · lot NO. — 고치면 모든 기록부에 들어가고 서버로 공유', '<button class="btn" type="button" data-std-open>고치기</button>')}
       ${row('공정시험기준 개정 이력', '개정 시행일별 ES 번호', '<button class="btn" type="button" data-rep="editions">열기</button>')}
       ${row('시험기록부 양식', '19종 엑셀 양식 · 기준표', '<button class="btn" type="button" data-dl>내려받기</button>')}</div>`;
@@ -941,7 +967,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.openOld != null) { const j = s.old[+t.dataset.openOld]; if (j) { STEP = 2; await inLabform(w => w.shOpenPath(j.path)); } return; }
   if (t.dataset.files != null || t.dataset.filesSite != null) {   // 서버 폴더 안 파일 (탐색기와 같은 폴더)
     const hv = await LVShare.ready(false).catch(() => null), ms = hv && hv.measures ? await hv.measures() : [], rd = t.dataset.files != null ? rn[+t.dataset.files] : null;
-    const m = ms.filter(i => i.site === site && (!rd || i.round === rd)).sort((a, b) => String(b.y).localeCompare(String(a.y)) || (+b.no || 0) - (+a.no || 0))[0];
+    const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.filter(i => sk(i.site) === sk(site) && (!rd || i.round === rd)).sort((a, b) => String(b.y).localeCompare(String(a.y)) || (+b.no || 0) - (+a.no || 0))[0];
     FW.q = ''; fwOpen(m ? (rd ? [m.y, m.dir] : [m.y]) : []); const el = $('#fw'); if (el) el.scrollIntoView({ block: 'nearest' });
   }
 });

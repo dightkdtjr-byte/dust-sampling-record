@@ -150,17 +150,17 @@
         let left = false; for (const k of MKINDS) { try { for await (const e of (await rsub([it.y, it.dir, k], false)).entries()) { left = true; break; } } catch (e) {} }
         if (!left) { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); X.items = (X.items || []).filter(i => i !== it); await saveIdx(); } },
       async * entries() {
-        for (const i of (await items()).filter(i => i.site === site && i.round === round)) { let d = null; try { d = await rsub([i.y, i.dir, ...PK(kind)], false); } catch (e) {} if (d) yield [i.stack, d]; }
+        for (const i of (await items()).filter(i => nk(i.site) === nk(site) && i.round === round)) { let d = null; try { d = await rsub([i.y, i.dir, ...PK(kind)], false); } catch (e) {} if (d) yield [i.stack, d]; }
         let d = null; try { d = await rsub([...base(site, round), kind], false); } catch (e) {} if (d) yield * d.entries(); } });
     const roundDir = (site, round) => mk(round, {
       async getDirectoryHandle(n, o) { if (RKINDS.includes(n)) return kindDir(site, round, n); return (await rsub(base(site, round), C(o))).getDirectoryHandle(n, o); },
       async getFileHandle(n, o) { return (await rsub(base(site, round), C(o))).getFileHandle(n, o); },
       async removeEntry(n, o) {
-        if (RKINDS.includes(n)) { const k = kindDir(site, round, n); for (const i of (await items()).filter(i => i.site === site && i.round === round)) { try { await k.removeEntry(i.stack, { recursive: true }); } catch (e) {} } }
+        if (RKINDS.includes(n)) { const k = kindDir(site, round, n); for (const i of (await items()).filter(i => nk(i.site) === nk(site) && i.round === round)) { try { await k.removeEntry(i.stack, { recursive: true }); } catch (e) {} } }
         try { await (await rsub(base(site, round), false)).removeEntry(n, o); } catch (e) { if (!RKINDS.includes(n)) throw e; } },
       async * entries() { for (const k of RKINDS) yield [k, kindDir(site, round, k)];
         let d = null; try { d = await rsub(base(site, round), false); } catch (e) {} if (d) for await (const e of d.entries()) if (!RKINDS.includes(e[0])) yield e; } });
-    const rounds = async site => { const pre = safe(site) + ' '; return [...new Set([...(await items()).filter(i => i.site === site).map(i => i.round), ...(await names([P, '회차'])).filter(n => n.startsWith(pre) && /^\d{4}-\d{2}-\d{2}/.test(n.slice(pre.length))).map(n => n.slice(pre.length))])].sort(); };
+    const rounds = async site => { const pre = safe(site) + ' '; return [...new Set([...(await items()).filter(i => nk(i.site) === nk(site)).map(i => i.round), ...(await names([P, '회차'])).filter(n => n.startsWith(pre) && /^\d{4}-\d{2}-\d{2}/.test(n.slice(pre.length))).map(n => n.slice(pre.length))])].sort(); };
     const siteDir = site => mk(site, {
       async getDirectoryHandle(n, o) {
         if (n === '허가증') { const q = await permit(site, C(o)); if (!q) throw nf(); return rsub(q, C(o)); }
@@ -205,7 +205,7 @@
       if (dir !== it.dir) { await cpTree(await rsub([it.y, it.dir], false), await rsub([it.y, dir], true)); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
       await wjson([it.y, dir, P], MF, { site, round, stack, no: n, made: new Date().toISOString() }); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
     root.dropRound = (site, round) => one(async () => {   // 측정 하나(사업장·회차)를 서버에서 지움: 배출구별 측정 폴더 + 프로그램 자료. 지운 폴더 수
-      let n = 0; for (const it of (await scan()).filter(i => i.site === site && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
+      let n = 0; for (const it of (await scan()).filter(i => nk(i.site) === nk(site) && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
       try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
       await scan(); return n; });
     root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(wkey(site, round, stack), n); };
