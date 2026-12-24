@@ -67,7 +67,7 @@
   #spSky { position:fixed; top:0; left:0; right:0; bottom:0; z-index:0; pointer-events:none; overflow:hidden; }
   body.app #spSky { display:none; }
   #spSky { display:none !important; }   /* 배경 그림 뺌: 로고만 */
-  body.athome .brand { margin:2px auto 14px; } body.athome .brand .sp-wordmark { height:2.6rem; }
+  body.athome .brand { margin:6px auto 18px; } body.athome .brand .sp-wordmark { height:4rem; }
   @media (max-width:760px) { #spSky { left:0; } }
   @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
   .brand { margin:8px auto 22px; display:flex; justify-content:center; font-size:30px; font-weight:800; }
@@ -478,7 +478,7 @@ document.addEventListener('click', e => {
 // ── 폴더 창 (Finder 모양): 서버 폴더를 아이콘·목록·칸으로 보고, 정렬·검색, 끌어 놓으면 그 폴더에 등록
 //   보기 방식·정렬·글자 크기·창 위치는 PC마다 (브라우저에 저장)
 const FWK = 'lv-folder-v1';
-const FW = Object.assign({ open: false, path: [], view: 'cols', sort: 'name', q: '', size: 14, x: null, y: null, w: 1080, h: 600 }, readLS(FWK, {}), { open: false, q: '', file: null, cols: [], hits: null, nos: null });
+const FW = Object.assign({ open: false, path: [], view: 'cols', sort: 'name', q: '', size: 14, x: null, y: null, w: 1080, h: 600 }, readLS(FWK, {}), { open: false, path: [], q: '', file: null, cols: [], hits: null, nos: null });   // 들어올 때마다 맨 위 폴더부터 (전에 열었던 곳은 기억하지 않음)
 const fwKeep = () => writeLS(FWK, { path: FW.path, view: FW.view, sort: FW.sort, size: FW.size, x: FW.x, y: FW.y, w: FW.w, h: FW.h });
 const FWI = { fo: '<svg class="fo" viewBox="0 0 24 24"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>', doc: '<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4"/></svg>',
   grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>', list: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', cols: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.300 4v16M14.700 4v16"/></svg>',
