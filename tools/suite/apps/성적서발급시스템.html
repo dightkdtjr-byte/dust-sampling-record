@@ -103,7 +103,7 @@ table.list td.num{text-align:right}
 #compareTable td:first-child > .badge.tms{margin-left:4px;vertical-align:middle}
 .disp.mismatch{background:var(--warn-soft);color:var(--warn)} .disp.nd{color:var(--muted)}
 .empty{padding:40px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line-strong);border-radius:8px}
-.drop{border:1.5px dashed rgba(18,48,58,.28);border-radius:10px;padding:26px 24px;text-align:center;color:var(--muted);background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 12px 32px -20px rgba(18,48,58,.4);transition:border-color .15s,background .15s}
+.drop{border:1.5px dashed rgba(18,48,58,.28);border-radius:10px;padding:26px 24px;text-align:center;color:var(--muted);background:rgba(255,255,255,.86);transition:border-color .15s,background .15s}
 .drop:hover{border-color:var(--accent)}
 /* 누를 수 있는 곳은 손가락 커서 */
 a,button,select,summary,label:has(input[type=checkbox]),label:has(input[type=radio]),input[type=checkbox],input[type=radio],input[type=file],input[type=range],tr.click,tr.click td,.docpg,nav a,.chip[data-click]{cursor:pointer}
@@ -179,17 +179,17 @@ details.stack{border:1px solid var(--line);border-radius:8px;padding:8px 12px;ma
 a.brand{color:inherit;text-decoration:none}
 .hero{padding:26px 2px 18px}
 .hero-date{font-size:13px;font-weight:600;color:var(--muted-out);letter-spacing:.02em}
-.hero-title{font-size:34px;margin:6px 0 6px;letter-spacing:-.04em}
+.hero-title{font-size:28px;margin:6px 0 6px;letter-spacing:-.02em}
 .hero-sub{margin:0;color:var(--muted-out);font-size:15px}
 .homegrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:stretch}
 @media (max-width:1000px){.homegrid{grid-template-columns:1fr}}
 .homedrop{justify-content:center;min-height:240px}
 .homedrop .droptitle{font-size:20px}
 .homestats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.stat{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:16px 18px;border-radius:10px;background:#fff;border:1px solid rgba(18,48,58,.08);box-shadow:0 12px 30px -20px rgba(18,48,58,.45);text-decoration:none;color:var(--ink);transition:transform .12s,box-shadow .12s}
-.stat:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(18,48,58,.55)}
+.stat{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:16px 18px;border-radius:10px;background:#fff;border:1px solid rgba(18,48,58,.08);text-decoration:none;color:var(--ink);transition:background .12s}
+.stat:hover{background:#f4fafa}
 .stat .sk{font-size:13px;font-weight:700;color:#55707a}
-.stat .sv{font-size:38px;font-weight:800;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.stat .sv{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
 .stat .ss{font-size:12px;color:var(--muted)}
 .stat.warn .sv{color:var(--warn)} .stat.bad .sv{color:var(--bad)} .stat.good .sv{color:var(--good)}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid #edf1f3;cursor:pointer;border-radius:8px}
@@ -203,10 +203,10 @@ a.brand{color:inherit;text-decoration:none}
 .morelink:hover{text-decoration:underline}
 .homelinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
 @media (max-width:800px){.homelinks{grid-template-columns:1fr}}
-.hl{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border-radius:10px;background:#fff;box-shadow:0 10px 26px -18px rgba(18,48,58,.45);border:1px solid rgba(18,48,58,.08);text-decoration:none;color:var(--ink);transition:background .12s}
+.hl{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border-radius:10px;background:#fff;border:1px solid rgba(18,48,58,.08);text-decoration:none;color:var(--ink);transition:background .12s}
 .hl:hover{background:#f4fafa}
 .hl b{font-size:14px} .hl span{font-size:12.5px;color:var(--muted)}
-.badge.tms{background:#e8f0fd;color:#1f5fd1;border:1px solid #c7d8f8;font-weight:800;letter-spacing:.02em}
+.badge.tms{background:#e8f0fd;color:#1f5fd1;border:1px solid #c7d8f8;font-weight:700;letter-spacing:0}
 
 
 /* 배출가스 유량 */
@@ -265,7 +265,7 @@ body{background:#0b1220}
 
 /* 검토 결과서 보기 */
 .pv{position:fixed;inset:0;z-index:60;background:rgba(10,20,30,.55);display:flex;padding:14px}
-.pv-box{background:#fff;border-radius:10px;flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);overflow:hidden}
+.pv-box{background:#fff;border-radius:10px;flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}
 .pv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #e8eef1}
 .pv-title{font-size:15px;color:var(--ink)} .pv-title .muted{font-weight:500;font-size:13px;margin-left:6px}
 .pv-chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -329,7 +329,7 @@ body{background:#0b1220}
   .pa-page img{max-width:100%;max-height:calc(100vh - 2mm);object-fit:contain}
 }
 /* 실제 양식 미리보기 */
-.xlpaper{background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.08),0 18px 40px -20px rgba(18,48,58,.45);border:1px solid rgba(0,0,0,.08);margin:0 auto 6px;box-sizing:border-box;color:#000}
+.xlpaper{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);border:1px solid rgba(0,0,0,.08);margin:0 auto 6px;box-sizing:border-box;color:#000}
 .xlsheet .xl td{padding:0 3px;overflow:hidden;line-height:1.15;color:#000}
 .xlsheet .xl sub{font-size:.72em;vertical-align:sub;line-height:0}
 .xlpageno{text-align:center;font-size:12px;color:var(--muted);margin:0 0 16px}
@@ -387,18 +387,18 @@ table.list tr.click:hover td{background:#f2f8f8}
 /* 편집 화면 */
 .editor{gap:20px}
 .previewcol{min-width:0;position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px);max-height:calc(100vh - 86px);overflow:auto;padding-right:2px}
-.sheet{border-radius:8px;border:1px solid rgba(18,48,58,.1);box-shadow:0 14px 34px -22px rgba(18,48,58,.45);padding:22px}
+.sheet{border-radius:8px;border:1px solid rgba(18,48,58,.1);padding:22px}
 .pagecard{border-radius:8px;background:#f7fafb;border:1px solid #e4ebee;padding:14px 16px}
-.deadline .v{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.deadline .v{font-size:20px;font-weight:700;letter-spacing:-.01em}
 .deadline .k{font-size:12px}
 .items td input.result{height:38px;font-size:16px;font-weight:700;border-color:#b9cdd3}
 .items td input.result:focus{border-color:var(--accent)}
 .disp{min-width:72px;padding:6px 10px;border-radius:8px;font-weight:700;background:#f1f5f6}
 .disp.nd{font-weight:600}
 /* 확인 창 */
-.ask{border-radius:10px;padding:18px 20px;box-shadow:0 18px 40px -24px rgba(18,48,58,.5)}
+.ask{border-radius:10px;padding:18px 20px}
 /* 토스트 */
-.toast{border-radius:8px;padding:12px 18px;font-weight:600;box-shadow:0 16px 36px -12px rgba(0,0,0,.45);background:#2a3944;color:#fff}
+.toast{border-radius:8px;padding:12px 18px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.2);background:#2a3944;color:#fff}
 .toast button{height:28px;background:#fff;color:#2a3944;border:0}
 /* 상단바 */
 .topbar{min-height:60px}
@@ -407,7 +407,7 @@ table.list tr.click:hover td{background:#f2f8f8}
 
 /* 통합 검색 (Ctrl+K) */
 .searchbox{position:fixed;inset:0;z-index:50;background:rgba(16,35,63,.28);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
-.sb-inner{width:min(720px,100%);background:#fff;border-radius:10px;box-shadow:0 30px 60px -20px rgba(16,35,63,.5);overflow:hidden}
+.sb-inner{width:min(720px,100%);background:#fff;border-radius:10px;box-shadow:0 8px 24px rgba(16,35,63,.18);overflow:hidden}
 .sb-in{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #eef1f5;color:#6b7b91}
 .sb-in input{flex:1;border:0!important;box-shadow:none!important;height:40px!important;font-size:16px;padding:0!important}
 .sb-res{max-height:52vh;overflow:auto;padding:6px}
@@ -417,7 +417,7 @@ table.list tr.click:hover td{background:#f2f8f8}
 .sb-t{font-weight:700} .sb-s{color:#6b7b91;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .sb-r{font-size:12px;color:var(--good);font-weight:700}
 .sb-empty{padding:24px;text-align:center;color:#8a99ad}
 /* ===== StackPilot 컨셉: 흰 종이 · 먹색 · 가는 테두리 · 알약 버튼 ===== */
-:root{--sp-ink:#2a3944;--sp-soft:#66747c;--sp-line:rgba(42,57,68,.22);--sp-paper:#ffffff;--sp-paper-2:#f3f4f3;--sp-accent:#c4523a;--sp-shadow:0 1px 0 rgba(42,57,68,.1),0 10px 24px -14px rgba(20,28,34,.55)}
+:root{--sp-ink:#2a3944;--sp-soft:#66747c;--sp-line:rgba(42,57,68,.22);--sp-paper:#ffffff;--sp-paper-2:#f3f4f3;--sp-accent:#c4523a;--sp-shadow:0 1px 2px rgba(42,57,68,.06)}
 :root:not([data-theme="dark"]){--panel:#ffffff;--bg:#f3f4f3;--fg:#22313c;--muted:#66747c;--line:rgba(42,57,68,.16);--line-strong:rgba(42,57,68,.3);--accent:#2a3944;--accent-fg:#ffffff;--accent-soft:#eef0f1}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Pretendard","Segoe UI","Malgun Gothic","Helvetica Neue",sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .panel{border:1px solid var(--sp-line);border-radius:10px;box-shadow:var(--sp-shadow);background:var(--panel)}
@@ -428,8 +428,8 @@ button:not(:disabled):active{transform:scale(.97)}
 button.primary{background:var(--sp-ink);border-color:var(--sp-ink);color:#fff}
 button.primary:not(:disabled):hover{background:#1f2c35;border-color:#1f2c35}
 button.danger:not(:disabled):hover{background:var(--bad-soft)}
-td>button,.xlpaper button{border-radius:10px}
-input,select,textarea{border-radius:10px;border:1px solid var(--sp-line)}
+td>button,.xlpaper button{border-radius:6px}
+input,select,textarea{border-radius:6px;border:1px solid var(--sp-line)}
 table input,table select{border-radius:7px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sp-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--sp-accent) 28%,transparent)}
 button:focus-visible{outline:3px solid var(--sp-accent);outline-offset:2px}
@@ -439,8 +439,8 @@ nav a.on{background:var(--sp-ink);color:#fff}
 .badge{background:#eef0f1;color:var(--sp-ink)}
 .drop{border:1.5px dashed rgba(42,57,68,.35);background:rgba(255,255,255,.94)}
 .drop:hover{border-color:var(--sp-ink)}
-.drop,html[data-sky=night] .drop{cursor:pointer;background:linear-gradient(160deg,#e6f5f6,#cde8eb);border:2px dashed rgba(23,107,116,.45);min-height:220px;justify-content:center;border-radius:10px}
-.drop:hover,.drop.over,html[data-sky=night] .drop:hover{background:linear-gradient(160deg,#d9f0f2,#bfe1e5);border-color:#176b74}
+.drop,html[data-sky=night] .drop{cursor:pointer;background:#f1f8f9;border:1px dashed rgba(23,107,116,.45);min-height:220px;justify-content:center;border-radius:10px}
+.drop:hover,.drop.over,html[data-sky=night] .drop:hover{background:#e4f1f3;border-color:#176b74}
 .drop .dropicon{width:84px;height:84px;color:#176b74}
 .drop .droptitle,.homedrop .droptitle{font-size:24px;font-weight:800}
 .drop .dropsub{font-size:14px;color:#4b5a63}
@@ -467,7 +467,7 @@ html[data-sky=night] .topbar{background:rgba(255,255,255,.92);color:var(--sp-ink
 html[data-sky=night] nav a.on{background:var(--sp-ink);color:#fff}
 html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 /* 시험기록부에서 온 결과 (브라우저 저장 suite-results-v1) */
-.inboxbar{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--panel);border:1px solid var(--sp-line);border-left:4px solid var(--sp-accent);border-radius:10px;box-shadow:var(--sp-shadow);font-size:14px}
+.inboxbar{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--panel);border:1px solid var(--sp-line);border-radius:8px;font-size:14px}
 .inboxbar .inbox-meta{color:var(--muted);font-size:13px;min-width:0;overflow-wrap:anywhere}
 .inboxbar .inbox-btns{margin-left:auto;display:flex;gap:6px}
 .inbox-body{max-height:56vh;overflow:auto;padding:12px 16px}
@@ -501,7 +501,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   </nav>
   <span id="storeChip" class="chip">저장소 연결 중…</span>
 </header>
-<div class="searchbox" id="searchBox" hidden><div class="sb-inner"><div class="sb-in"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="searchInput" placeholder="발급번호·사업장·배출구·의뢰기관으로 검색" autocomplete="off"><kbd>Esc</kbd></div><div id="searchResults" class="sb-res"></div></div></div>
+<div class="searchbox" id="searchBox" hidden><div class="sb-inner"><div class="sb-in"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="searchInput" placeholder="발급번호·사업장·배출구·의뢰기관 검색" autocomplete="off"><kbd>Esc</kbd></div><div id="searchResults" class="sb-res"></div></div></div>
 
 <main>
 <div id="inboxBar" class="inboxbar" role="status" aria-live="polite" hidden></div>
@@ -511,36 +511,36 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div class="hero"><div class="skyhead">
     <div class="hero-date" id="homeDate"></div>
     <h1 class="hero-title" id="homeGreet">성적서 발급 시스템</h1>
-    <p class="hero-sub">검토 결과서를 올리면 배출구·측정항목·허가배출기준이 채워진 성적서가 바로 만들어집니다.</p>
+    <p class="hero-sub">검토 결과서를 올리면 배출구, 측정항목, 허가배출기준을 채운 성적서를 만듭니다.</p>
   </div></div>
   <div class="homegrid">
     <div id="homeDrop" class="drop homedrop">
       <svg class="dropicon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 34V22m0 0-5 5m5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div class="droptitle">새 성적서 만들기</div>
-      <div class="dropsub">검토 결과서 PDF·사진 — 누르거나 여기로 끌어 놓기</div>
+      <div class="dropsub">누르거나 검토 결과서 PDF·사진을 여기로 끌어 놓기</div>
       <input type="file" id="homePdf" accept="application/pdf,.pdf,image/*" multiple>
       <button class="small" id="homeBlank" type="button" style="margin-top:4px">빈 성적서로 시작</button>
     </div>
     <div class="homestats" id="homeStats"></div>
   </div>
   <div class="grid2" style="margin-top:16px">
-    <div class="panel"><div class="row between" style="margin-bottom:6px"><h3 style="margin:0">발급기한이 다가오는 성적서</h3><a href="#reports" class="morelink">전체 보기 →</a></div><div id="homeDue"></div></div>
-    <div class="panel"><div class="row between" style="margin-bottom:6px"><h3 style="margin:0">최근 작업한 성적서</h3><a href="#reports" class="morelink">전체 보기 →</a></div><div id="homeRecent"></div></div>
+    <div class="panel"><div class="row between" style="margin-bottom:6px"><h3 style="margin:0">발급기한이 다가오는 성적서</h3><a href="#reports" class="morelink">전체 보기</a></div><div id="homeDue"></div></div>
+    <div class="panel"><div class="row between" style="margin-bottom:6px"><h3 style="margin:0">최근 작업한 성적서</h3><a href="#reports" class="morelink">전체 보기</a></div><div id="homeRecent"></div></div>
   </div>
   <div class="homelinks">
-    <a href="#permits" class="hl"><b>검토 결과서</b><span>저장된 검토 결과서 확인·수정</span></a>
-    <a href="#master" class="hl"><b>물질목록</b><span>검출한계·측정분석방법·자릿수·시험검사기간</span></a>
+    <a href="#permits" class="hl"><b>검토 결과서</b><span>저장된 검토 결과서 확인·편집</span></a>
+    <a href="#master" class="hl"><b>물질목록</b><span>검출한계, 측정분석방법 등 물질별 기준</span></a>
     <a href="#config" class="hl"><b>백업 저장·불러오기</b><span id="homeBackup">백업 저장</span></a>
   </div>
 </section>
 
 <section id="v-reports" class="view" hidden>
   <div class="row between" style="margin-bottom:12px">
-    <div class="skyhead"><h1>성적서 목록</h1><p class="sub" style="margin:0">검토 결과서 PDF를 올리면 배출구·측정항목·허가배출기준이 채워진 성적서가 바로 만들어집니다. 사업장 정보와 결과값만 입력하세요.</p></div>
+    <div class="skyhead"><h1>성적서 목록</h1><p class="sub" style="margin:0">검토 결과서를 올리면 배출구, 측정항목, 허가배출기준을 채운 성적서를 만듭니다. 사업장 정보와 결과값만 입력하세요.</p></div>
     <div class="row">
       <input id="q" type="search" placeholder="발급번호·사업장·배출구 검색" style="width:220px">
       <button id="btnRawExport" title="목록에 보이는 성적서의 측정값을 엑셀로 내려받습니다">로우데이터 엑셀 내려받기</button>
-      <button id="btnNewReport">빈 성적서</button>
+      <button id="btnNewReport">빈 성적서로 시작</button>
     </div>
   </div>
   <div id="quickDrop" class="drop" style="margin-bottom:14px">
@@ -554,7 +554,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
   <div id="reportStats" class="row" style="margin-bottom:10px"></div>
   <div class="panel tablewrap"><table class="list" id="reportTable"><thead><tr>
     <th>발급번호</th><th>굴뚝(배출구)</th><th>의뢰기관</th><th>시료채취일</th><th>항목 수</th><th>발급기한</th><th>발급</th><th>수정일</th><th>삭제</th></tr></thead><tbody></tbody></table>
-    <div id="reportEmpty" class="empty" hidden>성적서 없음</div>
+    <div id="reportEmpty" class="empty" hidden>성적서가 없습니다.</div>
   </div>
 </section>
 
@@ -565,7 +565,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
     <div class="row">
       <button id="btnIssue">발급완료 처리</button>
       <button id="btnXlsx">엑셀 내려받기</button>
-      <button id="btnSplit" title="초과한 항목 등 일부만 먼저 발급: 발급번호 끝에 -1, -2 가 붙습니다">일부 먼저 발급</button>
+      <button id="btnSplit" title="초과한 항목 등 일부만 먼저 발급합니다. 발급번호 끝에 -1, -2가 붙습니다">일부 먼저 발급</button>
       <button id="btnDup">복제</button>
       <button id="btnDel" class="danger">삭제</button>
       <button id="btnSave" class="primary">저장</button>
@@ -576,9 +576,9 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
       <div class="panel">
         <h3>기본 정보</h3>
         <div class="fields">
-          <div class="field"><label for="f-issueNo">발급번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-issueNo" title="회색 제안값을 채웁니다 (빈 칸에서 Tab·→ 키, 두 번 클릭도 가능)">채우기</button><button type="button" class="linkbtn" data-copyval="f-issueNo" title="값을 복사합니다 (비어 있으면 회색 제안값)">복사</button></span></label><input id="f-issueNo" data-k="issueNo" placeholder="MAMO-2026-29" title="비워 두면 이전 성적서의 다음 번호(회색)로 저장됩니다"></div>
-          <div class="field"><label for="f-requestNo">의뢰문서 번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-requestNo" title="회색 제안값을 채웁니다 (빈 칸에서 Tab·→ 키, 두 번 클릭도 가능)">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestNo" title="값을 복사합니다 (비어 있으면 회색 제안값)">복사</button></span></label><input id="f-requestNo" data-k="requestNo" placeholder="대기총량과-1234"></div>
-          <div class="field"><label for="f-requestDate">의뢰문서 날짜 <span class="sugg"><span class="muted" id="reqDateHint" style="font-size:11.5px"></span><button type="button" class="linkbtn" id="btnFillReqDate" title="직전 성적서의 의뢰문서 날짜를 채웁니다 (빈 칸을 두 번 클릭해도 됨)">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestDate" title="날짜를 복사합니다">복사</button></span></label><input id="f-requestDate" data-k="requestDate" type="date"></div>
+          <div class="field"><label for="f-issueNo">발급번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-issueNo" title="회색 제안값을 채웁니다. 빈 칸에서 Tab 키나 → 키를 누르거나 두 번 클릭해도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-issueNo" title="값을 복사합니다. 비어 있으면 회색 제안값을 복사합니다">복사</button></span></label><input id="f-issueNo" data-k="issueNo" placeholder="MAMO-2026-29" title="비워 두면 이전 성적서의 다음 번호(회색)로 저장됩니다"></div>
+          <div class="field"><label for="f-requestNo">의뢰문서 번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-requestNo" title="회색 제안값을 채웁니다. 빈 칸에서 Tab 키나 → 키를 누르거나 두 번 클릭해도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestNo" title="값을 복사합니다. 비어 있으면 회색 제안값을 복사합니다">복사</button></span></label><input id="f-requestNo" data-k="requestNo" placeholder="대기총량과-1234"></div>
+          <div class="field"><label for="f-requestDate">의뢰문서 날짜 <span class="sugg"><span class="muted" id="reqDateHint" style="font-size:11.5px"></span><button type="button" class="linkbtn" id="btnFillReqDate" title="직전 성적서의 의뢰문서 날짜를 채웁니다. 빈 칸을 두 번 클릭해도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestDate" title="날짜를 복사합니다">복사</button></span></label><input id="f-requestDate" data-k="requestDate" type="date"></div>
           <div class="field"><label for="f-client">의뢰기관</label><input id="f-client" data-k="client"></div>
           <div class="field"><label for="f-permit">검토 결과서(사업장)</label><select id="f-permit"></select></div>
           <div class="field"><label for="f-stack">배출구</label><select id="f-stack"></select></div>
@@ -596,12 +596,12 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
       <div class="panel">
         <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">측정 회차 (시료채취일마다 1쪽)</h3><button class="small" id="btnAddPage">+ 회차 추가</button></div>
         <div id="pagesBox"></div>
-        <p class="help">회차마다 시료채취일·분석기간·배출가스 정보가 다르게 들어가며, 성적서는 회차별로 1쪽씩(최대 20항목) 만들어집니다. 허가배출기준은 시료채취일에 해당하는 적용기간 열을 자동으로 고릅니다.</p>
+        <p class="help">회차마다 시료채취일, 분석기간, 배출가스 정보를 따로 넣습니다. 성적서는 회차마다 1쪽(최대 20항목)입니다. 허가배출기준은 시료채취일이 속한 적용기간 열에서 가져옵니다.</p>
       </div>
 
 
       <div class="panel" id="comparePanel">
-        <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">허가배출기준 대조 <span id="compareFlag" class="badge bad" hidden></span></h3><button class="small" id="btnPrintPermit" type="button" title="검토 결과서에서 필요한 쪽만 인쇄">필요한 쪽 인쇄</button> <span class="muted" style="font-size:12px">표: 프로그램이 읽은 값 · 그림: 검토 결과서 캡처</span></div>
+        <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">허가배출기준 대조 <span id="compareFlag" class="badge bad" hidden></span></h3><button class="small" id="btnPrintPermit" type="button" title="검토 결과서에서 필요한 쪽만 인쇄">필요한 쪽 인쇄</button> <span class="muted" style="font-size:12px">표는 프로그램이 읽은 값, 그림은 검토 결과서 캡처입니다</span></div>
         <div id="compareBanner" class="cmpwarn" hidden></div>
         <div class="compare"><div class="tablewrap" id="compareTable"></div><div id="compareImages"></div></div>
         <p class="help">표의 단위·허가배출기준 칸을 눌러 바로 고칠 수 있습니다. 고친 값은 검토 결과서와 이 성적서에 함께 반영됩니다. 빨간 「<b style="color:#d92d20">?</b>」는 프로그램이 읽지 못한 칸입니다.</p>
@@ -620,11 +620,11 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         </div>
         <div class="tablewrap"><table class="list items" id="itemTable"><thead><tr>
           <th class="adv">#</th><th>측정항목</th><th class="adv">검출한계</th><th>허가배출기준</th><th>측정결과 입력</th><th>표기값</th><th class="adv">자릿수</th><th class="adv">측정분석방법</th><th class="pg">회차</th><th>단위</th><th>삭제</th></tr></thead><tbody></tbody></table></div>
-        <p class="help">표기값은 입력값을 물질목록의 고정 자릿수로 맞춰 표시합니다(끝자리 0 유지). 입력 자릿수가 고정 자릿수와 다르면 노란색으로 표시됩니다. 검출한계 미만 값은 「불검출」로 표기됩니다. 벤조(a)피렌은 ng/Sm³로 입력하고, 계산값(소수점 둘째 자리)이 1 000 ng/Sm³ 이상이면 mg/Sm³ 소수점 셋째 자리로 표기됩니다(ES 01525.1a). 순서는 검토 결과서(허가배출기준 표) 순서를 따릅니다. TMS로 빠진 항목을 다시 넣어도 검토 결과서 자리로 들어가고, 검토 결과서에 없는 물질은 물질목록 순서에 맞춰 사이에 들어갑니다.</p>
+        <p class="help">표기값은 입력값을 물질목록의 고정 자릿수에 맞춘 값입니다(끝자리 0 유지). 입력 자릿수가 고정 자릿수와 다르면 노란색으로 표시됩니다. 검출한계 미만 값은 「불검출」로 표기됩니다. 벤조(a)피렌은 ng/Sm³로 입력하고, 계산값(소수점 둘째 자리)이 1 000 ng/Sm³ 이상이면 mg/Sm³ 소수점 셋째 자리로 표기됩니다(ES 01525.1a). 순서는 검토 결과서(허가배출기준 표) 순서를 따릅니다. TMS로 빠진 항목을 다시 넣어도 검토 결과서 자리로 들어가고, 검토 결과서에 없는 물질은 물질목록 순서에 맞춰 사이에 들어갑니다.</p>
         <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">검토 결과서에 없는 물질 추가 입력 (전체 <span id="entryCount"></span>)</summary>
           <div class="row" style="margin:8px 0"><label class="muted" style="font-size:12px" for="entryPage">입력 회차</label><select id="entryPage"></select></div>
           <div id="entryGrid" class="entry"></div>
-          <p class="help">물질목록의 모든 물질이 순서대로 나옵니다. 검토 결과서 항목(<span class="badge">허가</span>)은 이미 위 표에 있고, 다른 물질도 값을 치면 선택한 회차의 성적서에 추가됩니다(값을 지우면 빠집니다).</p>
+          <p class="help">물질목록의 모든 물질이 순서대로 나옵니다. 검토 결과서 항목(<span class="badge">허가</span>)은 이미 위 표에 있습니다. 다른 물질은 값을 넣으면 선택한 회차의 성적서에 추가되고, 값을 지우면 빠집니다.</p>
         </details>
       </div>
 
@@ -644,7 +644,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 <!-- ============ 허가배출기준 ============ -->
 <section id="v-permits" class="view" hidden>
   <div class="skyhead"><h1>허가증</h1>
-  <p class="sub">검토 결과서를 올리면 「허가배출기준」 표에서 배출구·물질·단위·적용기간별 기준값을 읽어 저장합니다. 저장된 검토 결과서는 성적서를 만들 때 선택합니다.</p></div>
+  <p class="sub">검토 결과서를 올리면 「허가배출기준」 표의 기준값을 배출구, 물질, 단위, 적용기간별로 읽어 저장합니다. 저장된 검토 결과서는 성적서를 만들 때 고릅니다.</p></div>
   <div class="grid2 single" id="permitGrid">
     <div>
       <div id="drop" class="drop">
@@ -657,7 +657,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
       </div>
       <div class="row" style="margin-top:10px"><button class="small" id="btnManualPermit">PDF 없이 수동으로 검토 결과서 만들기</button></div>
       <div class="panel" style="margin-top:14px">
-        <div class="row between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">저장된 검토 결과서</h3><input id="permitQ" type="search" placeholder="사업장·허가번호·배출구·물질로 검색" style="flex:1;min-width:200px;max-width:340px"></div>
+        <div class="row between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">저장된 검토 결과서</h3><input id="permitQ" type="search" placeholder="사업장·허가번호·배출구·물질 검색" style="flex:1;min-width:200px;max-width:340px"></div>
         <div class="tablewrap"><table class="list" id="permitTable"><thead><tr><th>사업장</th><th>허가번호</th><th>배출구</th><th>물질 수</th><th>수정일</th><th></th></tr></thead><tbody></tbody></table></div>
         <div id="permitEmpty" class="empty" hidden>저장된 검토 결과서가 없습니다.</div>
       </div>
@@ -682,7 +682,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 
 <!-- ============ 공정시험기준 개정 이력 ============ -->
 <section id="v-editions" class="view" hidden>
-  <div class="skyhead" style="margin-bottom:10px"><h1>공정시험기준 개정 이력</h1><p class="sub" style="margin:0">개정마다 물질목록 측정분석방법의 ES 번호입니다. 성적서에는 시료채취일에 시행 중이던 개정의 번호를 적고, 색 칸이 그 개정에서 바뀐 번호입니다. 회차의 「적용 공정시험기준」에서 개정을 직접 고를 수도 있습니다.</p></div>
+  <div class="skyhead" style="margin-bottom:10px"><h1>공정시험기준 개정 이력</h1><p class="sub" style="margin:0">개정별 측정분석방법 ES 번호입니다. 색칠한 칸은 그 개정에서 바뀐 번호입니다. 성적서에는 시료채취일에 시행 중이던 개정의 번호가 들어갑니다. 회차의 「적용 공정시험기준」에서 개정을 직접 고를 수도 있습니다.</p></div>
   <div class="panel tablewrap"><table class="list edm" id="edMatrix"></table></div>
   <div class="panel tablewrap" style="margin-top:14px"><h3 style="margin:0 0 8px">개정별 변경 내역 <span class="muted" style="font-size:12px;font-weight:400">(대비표 기준 · 물질목록에 없는 방법 포함)</span></h3><table class="list edl"><thead><tr><th>시행일</th><th>옛 번호</th><th>바뀐 번호</th><th>개정 요지</th><th></th></tr></thead><tbody id="methodRevisionsBody"></tbody></table></div>
   <div class="panel" style="margin-top:14px"><h3 style="margin:0 0 8px">새 개정 추가</h3>
@@ -695,12 +695,12 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
 <!-- ============ 물질목록 ============ -->
 <section id="v-master" class="view" hidden>
   <div class="row between" style="margin-bottom:10px">
-    <div class="skyhead"><h1>물질목록</h1><p class="sub" style="margin:0">성적서의 항목 순서, 단위, 검출한계, 측정분석방법, 기기명, 결과 표기 자릿수, 시험검사기간의 기준표입니다. 순서 번호가 성적서 정렬 순서입니다.</p></div>
+    <div class="skyhead"><h1>물질목록</h1><p class="sub" style="margin:0">성적서에 쓰는 물질별 기준표입니다. 성적서에는 순서 번호대로 나옵니다.</p></div>
     <div class="row"><button class="small" id="btnAddMaster">+ 물질 추가</button><button class="small" id="btnResetMaster">기본값으로 되돌리기</button><button class="small primary" id="btnSaveMaster">물질목록 저장</button></div>
   </div>
   <div class="panel tablewrap"><table class="list" id="masterTable"><thead><tr>
     <th>순서</th><th>사용</th><th>측정항목</th><th>별칭(검토 결과서 표기, 쉼표 구분)</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
-  <p class="help skyhead">자릿수는 반올림해 맺는 소수 자리입니다(3 → 넷째 자리까지 버림 → 셋째 자리 반올림). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 검토 결과서 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
+  <p class="help skyhead">자릿수는 반올림해 맺는 소수 자리입니다(3이면 넷째 자리 아래를 버린 뒤 셋째 자리로 반올림). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 검토 결과서 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
   
 </section>
 
@@ -723,7 +723,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
       </div>
       <h3 style="margin-top:16px">발급기한</h3>
       <div class="fields">
-        <div class="field"><label for="s-defaultTestDays">물질목록에 시험검사기간이 없는 물질의 기본 일수</label><input id="s-defaultTestDays" data-sk="defaultTestDays" type="number" min="0"></div>
+        <div class="field"><label for="s-defaultTestDays">시험검사기간을 비운 물질의 기본 일수</label><input id="s-defaultTestDays" data-sk="defaultTestDays" type="number" min="0"></div>
         <div class="field"><label for="s-extraDays">행정처리기간(일)</label><input id="s-extraDays" data-sk="extraDays" type="number" min="0"></div>
         
       </div>
@@ -733,7 +733,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
     </div>
     <div class="panel">
       <h3>백업 저장·불러오기</h3>
-      <p class="muted">성적서·검토 결과서(캡처 포함)·물질목록·설정 전체를 백업 파일(.json) 하나로 저장합니다. 다른 PC로 옮기거나 브라우저 데이터가 지워졌을 때 이 파일을 불러오면 그대로 복구됩니다. 불러오기는 같은 항목을 덮어씁니다.</p>
+      <p class="muted">성적서, 검토 결과서(캡처 포함), 물질목록, 설정을 백업 파일(.json) 하나로 저장합니다. 다른 PC로 옮기거나 브라우저 데이터가 지워졌을 때 이 파일을 불러오면 복구됩니다. 불러오면 같은 항목은 덮어씁니다.</p>
       <div class="row"><button class="primary" id="btnBackup">백업 저장</button><button type="button" id="btnRestore">백업 불러오기</button><input type="file" id="restoreFile" accept="application/json,.json" hidden></div>
       <p class="help" id="backupInfo"></p>
       <h3 style="margin-top:20px">로우데이터</h3>
@@ -749,7 +749,7 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
         <label class="row" style="gap:6px"><input type="checkbox" data-rs="reports"> 성적서 전부 지우기 <span class="muted" data-rsn="reports"></span></label>
         <label class="row" style="gap:6px"><input type="checkbox" data-rs="permits"> 검토 결과서 전부 지우기 (저장된 쪽 캡처 포함) <span class="muted" data-rsn="permits"></span></label>
         <label class="row" style="gap:6px"><input type="checkbox" data-rs="settings"> 설정·물질목록·공휴일을 기본값으로</label>
-        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」으로 백업해 두세요.</span></div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="small" type="button" id="btnResetAll">전체 선택</button><button class="danger" type="button" id="btnReset">선택한 것 초기화</button><span class="muted" style="font-size:12px">지운 뒤에는 되돌릴 수 없습니다. 먼저 「백업 저장」을 눌러 두세요.</span></div>
       </div>
       <h3 style="margin-top:20px">프로그램 정보</h3>
       <div class="appinfo"><div><span class="muted">프로그램</span><b>성적서 발급 시스템</b></div><div><span class="muted">버전</span><b id="appVersion">v2.3.3</b></div><div><span class="muted">만든 사람</span><b>Lee Sangseok</b></div></div>
@@ -3888,12 +3888,12 @@ function renderHome(){
   const soon=withD.filter(x=>x.left>=0&&x.left<=2).length, over=withD.filter(x=>x.left<0).length;
   const ym=SGS.dateToIso(now).slice(0,7); const issuedMonth=all.filter(r=>r.issued && String(r.issuedAt||'').slice(0,7)===ym).length;
   const card=(k,v,cls,sub)=>`<a class="stat ${cls}" href="#reports"><span class="sk">${k}</span><span class="sv">${v}</span><span class="ss">${sub}</span></a>`;
-  $('#homeStats').innerHTML = card('진행 중',open.length,'','발급 전 성적서')+card('기한 임박',soon,soon?'warn':'','발급기한 2일 이내 (D-2까지)')+card('기한 초과',over,over?'bad':'','발급기한 지남')+card('이번 달 발급',issuedMonth,'good',`${now.getMonth()+1}월 발급완료`);
+  $('#homeStats').innerHTML = card('진행 중',open.length,'','발급 전 성적서')+card('기한 임박',soon,soon?'warn':'','발급기한 2일 이내')+card('기한 초과',over,over?'bad':'','발급기한 지남')+card('이번 달 발급',issuedMonth,'good',`${now.getMonth()+1}월 발급완료`);
   const row=(r,right)=>`<div class="hrow" data-id="${esc(r.id)}"><div class="hmain"><b>${esc(r.issueNo||'(번호 미정)')}</b><span>${esc(r.stackName||'')}</span></div><div class="hright">${right}</div></div>`;
   const due=withD.sort((a,b)=>a.d.localeCompare(b.d)).slice(0,6);
-  $('#homeDue').innerHTML = due.length ? due.map(x=>row(x.r, `<span class="mono">${esc(ymd(x.d))}</span> <span class="badge ${x.left<0?'bad':x.left<=2?'warn':'good'}">${x.left<0?(-x.left)+'일 지남':x.left===0?'오늘':'D-'+x.left}</span>`)).join('') : '<div class="hempty">발급기한이 잡힌 진행 중 성적서가 없습니다.</div>';
+  $('#homeDue').innerHTML = due.length ? due.map(x=>row(x.r, `<span class="mono">${esc(ymd(x.d))}</span> <span class="badge ${x.left<0?'bad':x.left<=2?'warn':'good'}">${x.left<0?(-x.left)+'일 지남':x.left===0?'오늘':'D-'+x.left}</span>`)).join('') : '<div class="hempty">발급기한이 정해진 성적서가 없습니다.</div>';
   const recent=all.slice(0,6);
-  $('#homeRecent').innerHTML = recent.length ? recent.map(r=>row(r, r.issued?`<span class="badge good">발급완료</span>`:`<span class="muted mono">${esc(localDay(r.updatedAt))}</span>`)).join('') : '<div class="hempty">성적서 없음 위 칸에 검토 결과서를 놓아 첫 성적서를 만들어 보세요.</div>';
+  $('#homeRecent').innerHTML = recent.length ? recent.map(r=>row(r, r.issued?`<span class="badge good">발급완료</span>`:`<span class="muted mono">${esc(localDay(r.updatedAt))}</span>`)).join('') : '<div class="hempty">성적서가 없습니다. 위 칸에 검토 결과서를 놓아 성적서를 만드세요.</div>';
   $$('#v-home .hrow').forEach(el=>el.addEventListener('click',()=>openReport(el.dataset.id)));
   let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){}
   $('#homeBackup').textContent = t ? `마지막 백업 ${localDay(t)}` : '백업한 적 없음';
@@ -3911,7 +3911,7 @@ function renderReports(){
   $$('#reportTable [data-delrep]').forEach(b=>b.addEventListener('click',async(e)=>{ e.stopPropagation(); const id=b.dataset.delrep; const r=state.reports[id]; if(!r) return;
     try{ await Store.del('reports', id); delete state.reports[id]; renderReports();
       let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t);}
-      t.innerHTML=`성적서 ${esc(r.issueNo||'(번호 미정)')}를 삭제했습니다 <button class="small" id="btnUndoRep" style="margin-left:8px">되돌리기</button>`; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.hidden=true;},8000);
+      t.innerHTML=`${esc(r.issueNo||'(번호 미정)')} 성적서를 삭제했습니다 <button class="small" id="btnUndoRep" style="margin-left:8px">되돌리기</button>`; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.hidden=true;},8000);
       $('#btnUndoRep').onclick=async()=>{ try{ await Store.set('reports', r.id, r); state.reports[r.id]=r; t.hidden=true; renderReports(); }catch(err){ toast('되돌리기 실패'); } };
     }catch(err){ toast('삭제 실패: '+(err&&err.code||err)); } }));
   const all = reportList(); const open = all.filter(r=>!r.issued); const issuedN = all.length-open.length;
@@ -4098,7 +4098,7 @@ async function parsePermitFiles(files, progress, pages){
   if(list.some(isPdf)){
     const file = list.find(isPdf);
     const buf = await file.arrayBuffer();
-    if(typeof pdfjsLib==='undefined') throw new Error('pdf.js를 불러오지 못했습니다');
+    if(typeof pdfjsLib==='undefined') throw new Error('PDF 읽기 기능을 불러오지 못했습니다');
     const permit = await SGS.parsePermitPdf(pdfjsLib, new Uint8Array(buf.slice(0)), master(), (p,n,mode)=>progress(mode==='ocr'?`스캔 PDF 글자 인식 중… ${p}쪽 (수십 초 걸릴 수 있습니다)`:`검토 결과서 분석 중… ${p}/${n}쪽`), { pages, fileName: file.name,
       ocrPage: async (page, p, o)=>{ const c = await renderPdfPage(page, (o&&o.scale)||5.5); const res = await ocrCanvas(c); if(!(o&&o.siteOnly)) images.push({page:p, dataUrl: canvasToJpeg(c, 1600, 0.8)}); return res; } });
     // 텍스트 PDF: 허가배출기준이 있던 쪽을 캡처
@@ -4147,7 +4147,7 @@ function askPages(box, info, prev){
     box.innerHTML = `<div class="ask">
       <div><b>PDF 총 ${info.total}쪽</b>${info.hits.length?` · 허가배출기준 표: <b>${info.hits.map(h=>pdfPageLabel(h)).join(', ')}</b>`:(info.scanned?' · 스캔본이라 글자 인식으로 읽습니다':'')}${(info.selfHits||[]).length?` · 자가측정 표(TMS 확인): <b>${info.selfHits.map(h=>pdfPageLabel(h)).join(', ')}</b>`:''}</div>
       <label class="row" style="gap:6px;justify-content:center">읽을 쪽 (PDF 기준) <input id="askPages" value="${esc(def)}" placeholder="예: 4-5, 7 (비우면 전체)" style="width:180px"></label>
-      <div class="muted" style="font-size:12px">PDF 뷰어에 표시되는 쪽 번호입니다(문서 아래에 인쇄된 번호와 다를 수 있음). 쉼표로 여러 쪽, 하이픈으로 범위.${info.scanned?' <b>TMS 항목을 표시하려면 자가측정 표 쪽(보통 허가배출기준 표 바로 뒤)도, 사업장 정보를 함께 인쇄하려면 그 쪽도 같이 적으세요.</b>':''} 스캔본은 쪽마다 10~30초 걸리니 필요한 쪽만 적으세요.</div>
+      <div class="muted" style="font-size:12px">PDF 뷰어에 나오는 쪽 번호를 적으세요. 문서에 인쇄된 번호와 다를 수 있습니다. 여러 쪽은 쉼표로, 범위는 하이픈으로 적으세요.${info.scanned?' <b>TMS 항목을 표시하려면 자가측정 표가 있는 쪽도 적으세요. 보통 허가배출기준 표 바로 뒤에 있습니다. 사업장 정보를 함께 인쇄하려면 그 쪽도 적으세요.</b>':''} 스캔본은 쪽마다 10~30초 걸리니 필요한 쪽만 적으세요.</div>
       ${prev!=null?`<div class="tmsrec"><b>TMS 확인:</b> 자가측정 표가 있는 쪽을 위 칸에 더 적으세요. ${selfs.length?`(이 PDF: <b>${selfs.map(h=>pdfPageLabel(h)).join(', ')}</b>)`:'보통 허가배출기준 표 바로 뒤 1~3쪽에 있습니다.'}</div>`:''}
       <div class="tmsrec" id="askSelfRec" hidden></div>
       <div class="row" style="justify-content:center"><button class="primary small" id="askGo">읽기</button><button class="small" id="askCancel">취소</button></div></div>`;
@@ -4155,7 +4155,7 @@ function askPages(box, info, prev){
     $('#askGo').onclick=()=>{ const v=$('#askPages').value.trim(); const pages = (!v||v==='전체') ? null : SGS.parsePageRange(v, info.total); if(v && v!=='전체' && !pages.length){ toast('쪽 번호를 확인하세요 (예: 4-5)'); return; }
       const miss = pages ? selfs.filter(q=>!pages.includes(q)) : [];
       if(miss.length && !warned){ warned=true; const rec=$('#askSelfRec'); rec.hidden=false;
-        rec.innerHTML=`<b>추천:</b> TMS 항목은 자가측정 표(<b>${miss.map(h=>pdfPageLabel(h)).join(', ')}</b>)에 적혀 있습니다. 이 쪽도 같이 읽어야 TMS가 표시되고 성적서에서 빠집니다.<div class="row" style="justify-content:center;margin-top:6px"><button class="primary small" id="askAddSelf">자가측정 쪽 넣고 읽기 (추천)</button><button class="small" id="askNoSelf">그냥 읽기</button></div>`;
+        rec.innerHTML=`<b>추천:</b> TMS 항목은 자가측정 표(<b>${miss.map(h=>pdfPageLabel(h)).join(', ')}</b>)에 적혀 있습니다. 이 쪽도 같이 읽어야 TMS가 표시되고 성적서에서 빠집니다.<div class="row" style="justify-content:center;margin-top:6px"><button class="primary small" id="askAddSelf">자가측정 쪽도 읽기</button><button class="small" id="askNoSelf">이대로 읽기</button></div>`;
         $('#askAddSelf').onclick=()=>{ const all=[...new Set([...pages, ...miss])].sort((a,b)=>a-b); $('#askPages').value=SGS.formatPageRange(all); resolve(all); };
         $('#askNoSelf').onclick=()=>resolve(pages);
         return; }
@@ -4177,7 +4177,7 @@ function askStacks(box, permit, images, opts){
     const pl=(pg)=>window.__sgsImgMode?`사진 ${pg}`:pdfPageLabel(pg);
     box.hidden=false;
     box.innerHTML = `<div class="ask wide">
-      <div><b>${esc(permit.site||'사업장')}</b> · 캡처를 보고 배출구 번호를 확인·수정하세요. 성적서를 만들 배출구만 체크하세요. <span class="badge tms">TMS</span> 항목은 성적서에서 자동으로 빠집니다. 같은 번호를 적으면 한 배출구로 합쳐집니다.</div>
+      <div><b>${esc(permit.site||'사업장')}</b> · 캡처를 보고 배출구 번호를 확인·수정하세요. 성적서를 만들 배출구만 선택하세요. <span class="badge tms">TMS</span> 항목은 성적서에서 자동으로 빠집니다. 같은 번호를 적으면 한 배출구로 합쳐집니다.</div>
       <div class="askgrid"><div><div class="tablewrap"><table class="list" id="askTbl"><thead><tr><th><label title="전체 선택"><input type="checkbox" id="askAll" checked> 전체</label></th><th>${window.__sgsImgMode?"사진":"PDF 쪽"}</th><th>배출구 번호</th><th>읽은 물질</th></tr></thead><tbody></tbody></table></div>
         ${skipped.length?`<div class="help" style="text-align:left">물질목록에 없어 제외한 항목 ${skipped.length}건: ${skipped.slice(0,12).map(x=>esc((window.__sgsImgMode?'사진 '+x.page:pdfPageLabel(x.page))+' '+x.name)).join(', ')}${skipped.length>12?' …':''}</div>`:''}</div>
         <div id="askCap"></div></div>
@@ -4193,7 +4193,7 @@ function askStacks(box, permit, images, opts){
         <td style="white-space:normal;font-size:12.5px;${g.on?'':'opacity:.45'}">${g.items.map(it=>`${esc(it.name)}${it.tms?' '+'<span class="badge tms" title="자가측정 표에 연속측정(TMS)으로 적힌 항목">TMS</span>':''}${it.needsCheck?` <span class="badge warn" title="${esc(it.checkReason||'캡처와 대조해서 확인하세요')}">확인 필요</span>`:''}`).join(', ')}</td></tr>`).join('');
       $$('#askTbl tr[data-g]').forEach(tr=>tr.addEventListener('click',(e)=>{ if(e.target.closest('select,button,input')) return; showCap(+tr.dataset.g); }));
       $$('#askTbl select[data-pg]').forEach(sel=>sel.addEventListener('change',()=>{ const i=+sel.dataset.pg; groups[i].page=+sel.value; render(); showCap(i, true); }));
-      $$('#askTbl .docpg').forEach(b=>b.addEventListener('click',(e)=>{ e.stopPropagation(); const v=b.dataset.copy; const done=()=>toast(`문서 쪽 번호 ${v}을(를) 복사했습니다`);
+      $$('#askTbl .docpg').forEach(b=>b.addEventListener('click',(e)=>{ e.stopPropagation(); const v=b.dataset.copy; const done=()=>toast(`문서 쪽 번호를 복사했습니다: ${v}`);
         if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(v).then(done).catch(()=>{ const r=document.createRange(); r.selectNodeContents(b); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(r); toast('Ctrl+C로 복사하세요'); }); }
         else { const r=document.createRange(); r.selectNodeContents(b); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(r); toast('Ctrl+C로 복사하세요'); } }));
       $$('#askTbl input[data-code]').forEach(el=>{ el.addEventListener('input',()=>{ groups[+el.dataset.code].code=el.value.trim(); }); el.addEventListener('focus',()=>showCap(+el.dataset.code)); });
@@ -4246,7 +4246,7 @@ async function quickFromPdf(files){
     parsed = await parsePermitFiles(list, (t)=>{ prog.textContent=t; }, pages); if(!parsed) return;
     ({ permit, images } = parsed);
     const n = permit.stacks.reduce((a,st)=>a+st.items.length,0);
-    if(!n){ prog.textContent=`허가배출기준 표를 찾지 못했습니다${pages?` (${SGS.formatPageRange(pages)}쪽)`:''}. 쪽 번호를 확인하거나, 표가 선명하게 보이도록 다시 찍거나, 「검토 결과서」 탭의 「PDF 없이 수동으로 검토 결과서 만들기」로 입력할 수 있습니다.`; reset(); return; }
+    if(!n){ prog.textContent=`허가배출기준 표를 찾지 못했습니다${pages?` (${SGS.formatPageRange(pages)}쪽)`:''}. 쪽 번호를 확인하거나 표가 선명하게 보이도록 다시 찍으세요. 「검토 결과서」 탭의 「PDF 없이 수동으로 검토 결과서 만들기」로 직접 입력해도 됩니다.`; reset(); return; }
     prog.textContent='';
     let pdfDoc=null;
     const renderPage = pdf ? async(pg)=>{ if(!pdfDoc) pdfDoc = await pdfjsLib.getDocument({data:new Uint8Array(await pdf.arrayBuffer())}).promise; const c = await renderPdfPage(await pdfDoc.getPage(pg), 2.2); const im={page:pg, dataUrl: canvasToJpeg(c, Store.mode==='local'?1100:1600, Store.mode==='local'?0.65:0.8)}; images.push(im); return im; } : null;
@@ -4263,7 +4263,7 @@ async function quickFromPdf(files){
     const bad = sel.reduce((a,st)=>a+st.items.filter(i=>i.needsCheck).length,0);
     const batchAt=new Date().toISOString(); const made=[]; for(const st of sel){ const r=createReportFromPermit(permit, st); r.createdAt=r.updatedAt=batchAt; await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); made.push(r); }
     reset(); prog.textContent='';
-    toast(`${permit.site||''} 검토 결과서를 저장하고 성적서 ${made.length}건을 만들었습니다${bad?` · 인식 실패/확인 필요 ${bad}건: 검토 결과서 캡처와 대조하세요`:''}`);
+    toast(`${permit.site||''} 검토 결과서를 저장하고 성적서 ${made.length}건을 만들었습니다${bad?`. 확인이 필요한 항목 ${bad}건은 캡처와 대조하세요`:''}`);
     state.cur = JSON.parse(JSON.stringify(made[0])); state.curDirty=false; location.hash='#edit'; if(state.view==='edit') renderEditor();
   }catch(e){ console.error(e); prog.textContent='검토 결과서 분석 실패: '+(e&&e.message||e); reset(); }
 }
@@ -4322,7 +4322,7 @@ function renderEditor(){
   const permit = state.permits[r.permitId];
   $('#f-stack').innerHTML = '<option value="">(배출구 선택)</option>' + ((permit&&permit.stacks)||[]).map(s=>`<option value="${esc(s.code)}" ${s.code===r.stackCode?'selected':''}>${esc(s.code)} · ${esc((s.items||[]).length)}항목</option>`).join('');
   const st = permit && (permit.stacks||[]).find(s=>s.code===r.stackCode);
-  $('#permitInfo').innerHTML = permit ? `허가 적용기간: ${(permit.periods||[]).map((p,i)=>`<span class="badge gray">${esc(p.label||('기간'+(i+1)))}${p.start?' ('+esc(p.start)+'~)':''}</span>`).join(' ')}${st?` · 방지시설: ${esc(st.control||'-')}`:''}${st&&(st.items||[]).some(x=>x.tms)?` · <span class="badge tms">TMS</span> 성적서 제외: <b>${esc(st.items.filter(x=>x.tms).map(x=>x.name).join(', '))}</b>`:''}` : '검토 결과서를 선택하면 배출구 항목과 허가배출기준이 자동으로 채워집니다.';
+  $('#permitInfo').innerHTML = permit ? `허가 적용기간: ${(permit.periods||[]).map((p,i)=>`<span class="badge gray">${esc(p.label||('기간'+(i+1)))}${p.start?' ('+esc(p.start)+'~)':''}</span>`).join(' ')}${st?` · 방지시설: ${esc(st.control||'-')}`:''}${st&&(st.items||[]).some(x=>x.tms)?` · <span class="badge tms">TMS</span> 성적서 제외: <b>${esc(st.items.filter(x=>x.tms).map(x=>x.name).join(', '))}</b>`:''}` : '검토 결과서를 선택하면 배출구 항목과 허가배출기준을 자동으로 채웁니다.';
   renderPagesBox(); renderItems(); renderEntryGrid(); renderDeadline(); renderPreview(); renderCompare();
   $('#addMasterSel').innerHTML = activeMaster().map(m=>`<option value="${esc(m.id)}">${esc(m.order)}. ${esc(m.name)}</option>`).join('');
   $('#extraDaysLabel').textContent = settings().extraDays;
@@ -4505,10 +4505,10 @@ function flowBoxHtml(r,p){
         <tfoot><tr><td><b>평균</b></td><td><b data-davg="${d}:o2">${esc(day.o2avg==null?'-':fixN(day.o2avg,2))}</b></td></tr></tfoot></table>
       </div></div>`;
   return `<div class="flowbox ${miss?'miss':''}">
-    <div class="fb-h"><b>배출가스 유량 · 산소농도</b> <span class="muted">유량은 Sm³/hr로 넣으면 ÷60 자동 · 시료채취일이 다르면 「+ 회차 추가」로 성적서를 따로 만드세요</span>${need?` <span class="badge o2" title="${esc((f.o2Items||[]).join(', '))}">산소보정 대상 · 표준 ${esc(f.stdO2)}%</span>`:' <span class="badge gray">산소보정 없음 (보정 후 「-」)</span>'}</div>
+    <div class="fb-h"><span class="muted">유량을 Sm³/hr로 넣으면 Sm³/min은 자동으로 계산합니다. 시료채취일이 다르면 「+ 회차 추가」로 성적서를 따로 만드세요.</span>${need?` <span class="badge o2" title="${esc((f.o2Items||[]).join(', '))}">산소보정 대상 · 표준 ${esc(f.stdO2)}%</span>`:' <span class="badge gray">산소보정 없음 (보정 후 「-」)</span>'}</div>
     ${f.days.map(dayHtml).join('')}
     <div class="row fb-total" style="gap:14px;flex-wrap:wrap;align-items:center">${f.days.length<DAY_MAX?'<button class="small" type="button" data-day-add>+ 날짜 추가 (이틀 이상 측정)</button>':''}<span><b>성적서에 들어가는 값${multi?' (날짜 합친 평균)':''}</b> · 보정 전 <b data-avg="before">${esc(f.before||'-')}</b>${need?` · 보정 후 <b data-avg="after">${esc(f.after||'-')}</b>`:''} Sm³/min · 실측산소 <b data-avg="o2">${esc(f.o2||'-')}</b>%</span></div>
-    <div class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap"><label class="row" style="gap:6px;font-size:13px">표준산소농도 % <input data-fk="stdO2" value="${esc(f.stdO2||'')}" inputmode="decimal" style="width:70px" placeholder="-" title="허가배출기준 ( ) 값을 읽어 넣습니다. 직접 고칠 수 있습니다"></label>${f.stdO2Manual?`<span class="badge gray">직접 입력</span><button class="small" type="button" data-fk-reset>허가배출기준 값(${esc(limitO2(r,p).value||'-')})으로</button>`:`<span class="muted" style="font-size:12px">${limitO2(r,p).value?'허가배출기준 ( ) 값을 읽음 · 고칠 수 있음':'허가배출기준에 ( )가 없어 「-」 · 필요하면 직접 입력'}</span>`}${(f.o2All||[]).length>1?`<span class="badge bad">( ) 값이 여러 개: ${esc(f.o2All.join(', '))}%</span>`:''}</div>
+    <div class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap"><label class="row" style="gap:6px;font-size:13px">표준산소농도 % <input data-fk="stdO2" value="${esc(f.stdO2||'')}" inputmode="decimal" style="width:70px" placeholder="-" title="허가배출기준 ( ) 값을 읽어 넣습니다. 직접 고칠 수 있습니다"></label>${f.stdO2Manual?`<span class="badge gray">직접 입력</span><button class="small" type="button" data-fk-reset>허가배출기준 값(${esc(limitO2(r,p).value||'-')})으로</button>`:`<span class="muted" style="font-size:12px">${limitO2(r,p).value?'허가배출기준 ( ) 값입니다. 직접 고쳐도 됩니다':'허가배출기준에 ( )가 없어 「-」로 둡니다. 필요하면 직접 입력하세요'}</span>`}${(f.o2All||[]).length>1?`<span class="badge bad">( ) 값이 여러 개: ${esc(f.o2All.join(', '))}%</span>`:''}</div>
     ${miss?'<div class="fb-warn">허가배출기준에 산소보정 ( )가 있어 <b>산소보정 유량</b>이 필요합니다. 유량(Sm³/hr)과 실측산소농도를 넣으면 자동으로 계산됩니다.</div>':''}
   </div>`;
 }
@@ -4539,8 +4539,8 @@ function pageItemsHtml(r,p,i){
   const pgNo=(it)=>Math.max(0,r.pages.findIndex(x=>x.id===(it.pageId||r.pages[0].id)))+1;
   const nm=(it)=>SGS.subscriptParts(SGS.cleanDisplayName(it.name||'')).map(t=>t.sub?`<sub>${esc(t.t)}</sub>`:esc(t.t)).join('');
   const mine=its.filter(it=>pgNo(it)===i+1).length;
-  return `<div class="pg-items"><div class="pg-items-h"><b>이 회차에서 측정한 물질</b> <span class="muted">${mine}개 · 색칠 = 이 회차 · 회색 버튼 옆 「→ N회차」는 지금 들어 있는 회차 · 누르면 이 회차로 옮김</span></div>
-    <div class="pg-chips">${its.map(it=>{ const n=pgNo(it); const on=n===i+1; return `<button type="button" class="chipbtn ${on?'on':'off'}" data-pitem="${esc(it.id)}" title="${on?'이 회차에 들어 있음':`지금 ${n}회차에 들어 있음 · 누르면 이 회차로 옮김`}">${nm(it)}${on?'':` <span class="pg-n">→ ${n}회차</span>`}</button>`; }).join('')}</div></div>`;
+  return `<div class="pg-items"><div class="pg-items-h"><b>이 회차에서 측정한 물질</b> <span class="muted">${mine}개. 색칠한 물질이 이 회차에 들어 있습니다. 회색 물질은 옆에 적힌 회차에 있고, 누르면 이 회차로 옮깁니다.</span></div>
+    <div class="pg-chips">${its.map(it=>{ const n=pgNo(it); const on=n===i+1; return `<button type="button" class="chipbtn ${on?'on':'off'}" data-pitem="${esc(it.id)}" title="${on?'이 회차에 들어 있음':`지금 ${n}회차에 있습니다. 누르면 이 회차로 옮깁니다`}">${nm(it)}${on?'':` <span class="pg-n">${n}회차</span>`}</button>`; }).join('')}</div></div>`;
 }
 function renderPagesBox(){
   const r = state.cur;
@@ -4610,7 +4610,7 @@ function renderCompareBanner(st, idx){
   const {miss, chk, nol} = cmpMissCount(st, idx); const b=$('#compareBanner'); const flag=$('#compareFlag');
   b.hidden = !(miss||chk||nol);
   const parts=[miss?`<b>읽지 못한 칸 ${miss}개</b>(빨간 ?)`:'', chk?`<b>확인 필요 ${chk}개</b>(주황색 줄)`:'', nol?`<b style="color:#8a6100">허가배출기준 없음 ${nol}개</b>(노란 칸 「-」)`:''].filter(Boolean);
-  b.innerHTML = `⚠ ${parts.join(' · ')}${(miss||chk)?' — 캡처와 대조해서 이 표에서 바로 고치세요. 확인이 끝난 줄은 「확인함」을 누르세요.':' — 이 기간에는 허가배출기준이 없습니다. 맞는지 확인하세요.'}`;
+  b.innerHTML = `${parts.join(' · ')}${(miss||chk)?'. 캡처와 대조해서 이 표에서 바로 고치세요. 확인한 줄은 「확인함」을 누르세요.':'. 이 기간에는 허가배출기준이 없습니다. 맞는지 확인하세요.'}`;
   flag.hidden = !(miss||chk); flag.textContent = miss ? `? ${miss}칸` : `확인 필요 ${chk}건`;
 }
 let cmpSaveTimer=null;
@@ -4630,7 +4630,7 @@ function renderCompareTable(r, permit, st, periods, idx){
     // 물질명 고치기: 검토 결과서와 성적서 항목 이름을 같이 바꾸고, 다 고치면(칸을 벗어나면) 물질목록과 다시 연결
     const nameEl=$('[data-cf=name]',tr);
     if(nameEl){ nameEl.addEventListener('change',()=>{ const m=SGS.matchMaster(it.name||'', master());
-        if(m){ it.masterId=m.id; it.matched=true; if(ri0 && ri0.masterId!==m.id){ ri0.masterId=m.id; ri0.dl=m.dl; ri0.method=m.method; ri0.instrument=m.instrument; ri0.digits=m.digits; toast(`「${m.name}」(으)로 연결했습니다 · 검출한계·방법·자릿수를 맞췄습니다`); } }
+        if(m){ it.masterId=m.id; it.matched=true; if(ri0 && ri0.masterId!==m.id){ ri0.masterId=m.id; ri0.dl=m.dl; ri0.method=m.method; ri0.instrument=m.instrument; ri0.digits=m.digits; toast(`물질목록의 「${m.name}」에 연결하고 검출한계·방법·자릿수를 맞췄습니다`); } }
         else toast('물질목록에서 같은 이름을 찾지 못했습니다. 이름만 바꿨습니다');
         markDirty(); renderItems(); renderEntryGrid(); renderDeadline(); renderPagesBox(); renderPreview(); savePermitQuiet(permit); }); }
     $$('[data-cf]',tr).forEach(el=>{
@@ -4664,7 +4664,7 @@ async function renderCompare(){
   const imgs=[];
   for(const p of pages){ try{ const d = await Store.getDoc('permitImages', `${permit.id}_p${p}`); if(d&&d.dataUrl) imgs.push({page:p,dataUrl:d.dataUrl}); }catch(e){} }
   if(state.cur!==r) return;
-  box.innerHTML = imgs.length ? imgs.map(im=>`<div class="capwrap" style="margin-bottom:10px"><div class="captools"><span class="cap" style="padding:0 4px 0 2px">${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}</span><button data-z="-" title="축소">－</button><input type="range"><button data-z="+" title="확대">＋</button><span class="zl">100%</span><button class="small" data-z="fit">맞춤</button><button class="small" data-z="lens">돋보기</button><select data-lz title="돋보기 배율" style="font-size:12px;padding:1px 4px"><option value="1.5" selected>1.5배</option><option value="2">2배</option><option value="3">3배</option></select><span class="hint">휠·슬라이더로 확대, 드래그로 이동</span></div><div class="capture"><img src="${im.dataUrl}" alt="${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}"></div></div>`).join('') : (pages.length ? '<div class="cap">캡처가 저장되어 있지 않습니다. 검토 결과서를 다시 올리면 캡처가 저장됩니다.</div>' : '') + '<div class="cap">이 검토 결과서는 캡처 이미지가 없습니다 (수동 입력 검토 결과서이거나 이전 버전에서 만든 검토 결과서). 검토 결과서를 다시 올리면 캡처가 저장됩니다.</div>';
+  box.innerHTML = imgs.length ? imgs.map(im=>`<div class="capwrap" style="margin-bottom:10px"><div class="captools"><span class="cap" style="padding:0 4px 0 2px">${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}</span><button data-z="-" title="축소">－</button><input type="range"><button data-z="+" title="확대">＋</button><span class="zl">100%</span><button class="small" data-z="fit">맞춤</button><button class="small" data-z="lens">돋보기</button><select data-lz title="돋보기 배율" style="font-size:12px;padding:1px 4px"><option value="1.5" selected>1.5배</option><option value="2">2배</option><option value="3">3배</option></select><span class="hint">휠·슬라이더로 확대, 드래그로 이동</span></div><div class="capture"><img src="${im.dataUrl}" alt="${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}"></div></div>`).join('') : (pages.length ? '<div class="cap">캡처가 저장되어 있지 않습니다. 검토 결과서를 다시 올리면 캡처가 저장됩니다.</div>' : '') + '<div class="cap">이 검토 결과서에는 캡처가 없습니다. 직접 입력했거나 예전 버전에서 만든 검토 결과서입니다. 다시 올리면 캡처가 저장됩니다.</div>';
   $$('.capwrap',box).forEach(setupCapture);
 }
 // ---- 검토 결과서: 필요한 쪽만 인쇄 ----
@@ -4685,7 +4685,7 @@ async function openPrintPicker(permit, stackCode){
   { const st=new Set(permit.sitePages||[]); imgs.sort((a,b)=>(st.has(b.page)-st.has(a.page))||(a.page-b.page)); }
   const ov=document.createElement('div'); ov.className='searchbox'; ov.id='printPicker';
   ov.innerHTML=`<div class="sb-inner" style="width:min(860px,100%)"><div class="sb-in" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="color:var(--ink)">필요한 쪽 인쇄 · ${esc(permit.site||'')}</b><span class="row" style="gap:6px;font-size:13px">배출구 <select data-stk style="height:30px">${stks.length>1?`<option value="" ${code?'':'selected'}>전체</option>`:''}${stks.map(x=>`<option value="${esc(x.code)}" ${x.code===code?'selected':''}>${esc(x.code)}</option>`).join('')}</select></span><button class="small" data-x>닫기</button></div>
-    <div class="muted" style="padding:8px 16px 0;font-size:12.5px">${code?`<b style="color:var(--ink)">${esc(code)}</b>의 허가배출기준·자가측정 쪽과 사업장 정보 쪽만 보여 줍니다.`:'모든 배출구의 쪽을 보여 줍니다.'}${lacking().length?` <span style="color:#b42318">캡처가 없는 쪽: ${lacking().map(pg=>esc(lbl(pg))).join(', ')} — 아래 「쪽 추가」로 넣으세요.</span>`:''}</div>
+    <div class="muted" style="padding:8px 16px 0;font-size:12.5px">${code?`<b style="color:var(--ink)">${esc(code)}</b>의 허가배출기준·자가측정 쪽과 사업장 정보 쪽만 보여 줍니다.`:'모든 배출구의 쪽을 보여 줍니다.'}${lacking().length?` <span style="color:#b42318">캡처가 없는 쪽: ${lacking().map(pg=>esc(lbl(pg))).join(', ')}. 아래 「쪽 추가」로 넣으세요.</span>`:''}</div>
     ${vis().length?'':`<div class="hempty" style="padding:16px">저장된 캡처가 없습니다. 아래 「쪽 추가」로 검토 결과서 PDF에서 인쇄할 쪽을 넣으세요.</div>`}
     <div class="pp-grid">${vis().map(im=>`<label class="pp-item"><input type="checkbox" data-pp="${im.page}" checked><img src="${im.dataUrl}" alt=""><span><b>${esc(lbl(im.page))}</b> ${esc(role(im.page))}</span></label>`).join('')}</div>
     <div class="pp-add"><b>쪽 추가</b><span class="muted">사업장 정보 등 빠진 쪽을 넣습니다</span><input data-addpg placeholder="예: 2-3 (PDF 기준)" style="width:150px"><label class="row" style="gap:4px;font-size:12.5px"><input type="checkbox" data-addsite checked> 사업장 정보로 표시</label><button class="small" data-addbtn>PDF 선택해서 추가</button><input type="file" data-addfile accept="application/pdf,.pdf" hidden><span class="muted" data-addmsg></span></div>
@@ -4788,7 +4788,7 @@ function resultMismatch(it){
   return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `입력 자릿수(${dec})가 고정 자릿수(${it.digits})와 다릅니다` };
 }
 function dispSync(tr, it, r){ const disp=dispResult(it, r), {mismatch, why}=resultMismatch(it), sp=$('.disp',tr); if(!sp) return; sp.textContent=disp||'\u00a0'; sp.className='disp'+(mismatch?' mismatch':'')+(disp==='불검출'?' nd':''); sp.title=why; }
-const ES_TIP = '벤조(a)피렌 (ES 01525.1a): ng/Sm³로 입력 · 1 000 ng/Sm³ 미만은 ng/Sm³ 소수점 첫째 자리, 이상은 mg/Sm³ 소수점 셋째 자리로 표기';
+const ES_TIP = '벤조(a)피렌(ES 01525.1a)은 ng/Sm³로 입력합니다. 1 000 ng/Sm³ 미만은 ng/Sm³ 소수점 첫째 자리, 그 이상은 mg/Sm³ 소수점 셋째 자리로 표기합니다.';
 const esUnitCell = (it) => `<span class="esu" title="${esc(ES_TIP)}">${esc(it.unit||'')}</span>`;
 // 벤조(a)피렌 결과를 친 뒤 그 줄(표기값·단위·검출한계·자릿수·허가배출기준)을 그 자리에서 맞춤 (입력 칸 초점 유지)
 function esRowSync(tr, it, r){
@@ -4854,7 +4854,7 @@ function renderDeadline(){
     const recv = p.receipt ? `접수 ${esc(ymd(p.receipt))}${p.afternoon?' 13시 이후':''}` : '접수일·시료채취일 미입력';
     const an = p.analysisEnd && p.deadline ? (p.analysisEnd > p.deadline ? ` <span class="badge bad" title="분석기간 종료일이 발급기한보다 늦습니다">분석기간 초과</span>` : '') : '';
     return `<div><div class="k">${i+1}회차 · ${recv}</div><div class="v">${esc(p.deadline?ymd(p.deadline):'—')} ${badge}${an}</div><div class="k">${basis}</div></div>`; }).join('')
-    + `<div><div class="k">성적서 발급기한(최종)</div><div class="v" style="color:var(--accent)">${esc(d.deadline?ymd(d.deadline):'—')}</div><div class="k">주말·공휴일 제외 · 환경분야 시험·검사 업무처리규정 별표 2</div></div>`;
+    + `<div><div class="k">성적서 발급기한(최종)</div><div class="v" style="color:var(--accent)">${esc(d.deadline?ymd(d.deadline):'—')}</div><div class="k">주말·공휴일 제외, 환경분야 시험·검사 업무처리규정 별표 2</div></div>`;
 }
 let previewTimer=null, previewSeq=0;
 function renderPreview(){ clearTimeout(previewTimer); previewTimer=setTimeout(renderPreviewReal, 250); }
@@ -4874,7 +4874,7 @@ async function renderPreviewReal(){
     if(fws && wb._sgsFlowRange){ const o = SGS.renderSheetRangeHtml(fws, wb._sgsFlowRange); const pad=Math.round(o.width*0.05); const pw=o.width+pad*2; const land=!!wb._sgsFlowLandscape; const ph=Math.max(o.height+pad*2, Math.round(land? pw*210/297 : pw*297/210)); const z=Math.min(1, avail/pw);
       box.insertAdjacentHTML('beforeend', `<div class="xlpaper" style="width:${pw}px;height:${ph}px;padding:${pad}px;zoom:${z.toFixed(4)}"><div class="xlsheet">${o.html}</div></div><div class="xlpageno skyhead">두 번째 시트 「유량」</div>`);
       $('#previewMeta').textContent = `${ranges.length}쪽 + 유량 시트 · 실제 엑셀 양식`; }
-  }catch(e){ console.warn('실제 양식 미리보기 실패, 간이 미리보기로 표시', e); renderPreviewSimple(); const msg=(e&&e.message)||String(e); $('#previewMeta').textContent='⚠ 실제 양식 미리보기 오류 → 간이 미리보기: '+msg; if(state.lastPrevErr!==msg){ state.lastPrevErr=msg; toast('미리보기 오류: '+msg); } }
+  }catch(e){ console.warn('실제 양식 미리보기 실패, 간이 미리보기로 표시', e); renderPreviewSimple(); const msg=(e&&e.message)||String(e); $('#previewMeta').textContent='실제 양식을 불러오지 못해 간이 미리보기로 표시합니다: '+msg; if(state.lastPrevErr!==msg){ state.lastPrevErr=msg; toast('미리보기 오류: '+msg); } }
 }
 function renderPreviewSimple(){
   const r = state.cur; if(!r) return;
@@ -4906,7 +4906,7 @@ function renderPreviewSimple(){
 async function saveReport(){
   const r = state.cur; if(!r) return;
   ensureIssueNo();
-  if(!Store.canWrite){ toast('이 계정은 저장 권한이 없습니다(읽기 전용)'); return; }
+  if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   syncFlows(); r.updatedAt = new Date().toISOString(); r.deadline = SGS.computeDeadlines(r, master(), settings()).deadline || '';
   try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); state.curDirty=false; $('#saveState').textContent='저장됨'; $('#saveState').className='chip ok'; toast('저장했습니다'); }
   catch(e){ toast('저장 실패: '+(e&&e.code||e)); }
@@ -4941,7 +4941,7 @@ function fillSuggest(inp){
   return true; }
 function copyText(v){ const ok=()=>toast(`복사했습니다: ${v}`); const fb=()=>{ const t=document.createElement('textarea'); t.value=v; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); ok(); }catch(e){ toast('Ctrl+C로 복사하세요'); } t.remove(); };
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok).catch(fb); else fb(); }
-$$('[data-fill]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#'+b.dataset.fill); if(!fillSuggest(inp)) toast(inp.value.trim()?'이미 값이 있습니다':'채울 제안값이 없습니다'); inp.focus(); }));
+$$('[data-fill]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#'+b.dataset.fill); if(!fillSuggest(inp)) toast(inp.value.trim()?'이미 값이 있습니다':'채울 값이 없습니다'); inp.focus(); }));
 $('#btnFillReqDate').addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#f-requestDate'); if(!fillSuggest(inp)) toast(inp.value?'이미 날짜가 있습니다':'채울 날짜가 없습니다'); });
 $('#f-requestDate').addEventListener('dblclick',()=>fillSuggest($('#f-requestDate')));
 $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#'+b.dataset.copyval); const raw=(inp.value.trim()||(inp.type==='date'?inp.dataset.suggest:inp.placeholder)||'').trim(); const v = inp.type==='date' && raw ? SGS.fmtDateDots(raw) : raw; if(v) copyText(v); else toast('복사할 값이 없습니다'); }));
@@ -4961,10 +4961,10 @@ async function splitReport(pickIds){
   r.items=keep; r.splitBase=base; r.splitPart=r.splitPart||1; r.issueNo=`${base}-${r.splitPart}`; if(r.labVals) rest.forEach(it=>{ delete r.labVals[it.id]; });
   assignSortKeys(c); (c.pages||[]).forEach(x=>computeFlow(c, x)); c.deadline=SGS.computeDeadlines(c, master(), settings()).deadline||'';
   await Store.set('reports', c.id, c); state.reports[c.id]=JSON.parse(JSON.stringify(c));
-  state.curDirty=true; await saveReport(); renderEditor(); toast(`일부 먼저 발급: ${r.issueNo} (${keep.length}항목) · ${c.issueNo} (${rest.length}항목)`); return c.id;
+  state.curDirty=true; await saveReport(); renderEditor(); toast(`둘로 나눴습니다. ${r.issueNo} ${keep.length}항목, ${c.issueNo} ${rest.length}항목`); return c.id;
 }
 window.__splitReport=splitReport;
-$('#btnSplit').addEventListener('click', ()=>{ const r=state.cur; if(!r) return; if(!Store.canWrite){ toast('이 계정은 저장 권한이 없습니다(읽기 전용)'); return; }
+$('#btnSplit').addEventListener('click', ()=>{ const r=state.cur; if(!r) return; if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   const its=r.items||[]; if(its.length<2){ toast('항목이 둘 이상일 때 나눌 수 있습니다'); return; }
   const anyOver=its.some(itOver), has=(it)=>String(esOn(it) ? (it.es&&it.es.result)||it.result||'' : it.result||'').trim()!=='';
   let d=$('#splitDlg'); if(!d){ d=document.createElement('dialog'); d.id='splitDlg'; d.style.cssText='border:1px solid #d5d9df;border-radius:10px;padding:18px 20px;max-width:420px;width:90vw;font:inherit'; document.body.appendChild(d); }
@@ -4975,7 +4975,7 @@ $('#btnSplit').addEventListener('click', ()=>{ const r=state.cur; if(!r) return;
   d.querySelector('#splitOk').onclick=async()=>{ const ids=[...d.querySelectorAll('input:checked')].map(x=>x.value); const ok=await splitReport(ids); if(ok) d.close(); };
   d.showModal(); });
 let delArmed=false;
-$('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='정말 삭제(다시 클릭)'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ if(state.reports[id]) await Store.del('reports', id); delete state.reports[id]; state.cur=null; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제 실패'); } delArmed=false; $('#btnDel').textContent='삭제'; });
+$('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='한 번 더 누르면 삭제'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ if(state.reports[id]) await Store.del('reports', id); delete state.reports[id]; state.cur=null; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제 실패'); } delArmed=false; $('#btnDel').textContent='삭제'; });
 let templateBuf = null;
 async function getTemplate(){ if(templateBuf) return templateBuf; if(window.SGS_TEMPLATE_B64){ const bin=atob(window.SGS_TEMPLATE_B64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); templateBuf=u.buffer; return templateBuf; } const r = await fetch('template.xlsx'); if(!r.ok) throw new Error('양식 파일을 불러오지 못했습니다'); templateBuf = await r.arrayBuffer(); return templateBuf; }
 async function reportXlsx(r, quiet){   // 성적서 엑셀 만들기 (원본 양식 → 안 되면 기본 양식)
@@ -5029,7 +5029,7 @@ async function openPermitViewer(pm, stackCode){
       <div class="pv-head"><b class="pv-title">${esc(pm.site||'(사업장 미입력)')}${pm.permitNo?` <span class="muted">허가번호 ${esc(permitNoText(pm.permitNo))}</span>`:''}</b>
         <div class="pv-chips"><button class="chipbtn ${code?'':'on'}" data-code="">전체</button>${stks.map(x=>`<button class="chipbtn ${x.code===code?'on':''}" data-code="${esc(x.code)}">${esc(x.code||'(번호 없음)')}</button>`).join('')}</div>
         <span class="row" style="gap:6px;margin-left:auto"><button class="small" data-print>필요한 쪽 인쇄</button><button class="small" data-edit>편집</button><button class="small" data-x title="닫기 (Esc)">닫기 ✕</button></span></div>
-      ${sel?`<div class="pv-sub"><b>${esc(sel.code)}</b> ${sel.control?`<span class="muted">${esc(sel.control)}</span> · `:''}${(sel.items||[]).map(i=>`<span class="pv-it ${i.tms?'tms':''}" title="${esc(((i.limits||[])[per]||'')+' '+(i.unit||''))}">${esc(SGS.cleanDisplayName(i.name||''))}${(i.limits||[])[per]?` <em>${esc((i.limits||[])[per])}</em>`:''}${i.tms?' <span class="badge tms">TMS</span>':''}</span>`).join('')}</div>`:`<div class="pv-sub muted">${pm.fileName?esc(pm.fileName)+' · ':''}배출구 ${stks.length}개 · 물질 ${stks.reduce((n,x)=>n+x.items.length,0)}개 — 위에서 배출구를 고르면 사업장 정보와 그 배출구의 쪽·물질만 보여 줍니다. ←/→ 키로 쪽을 넘깁니다.</div>`}
+      ${sel?`<div class="pv-sub"><b>${esc(sel.code)}</b> ${sel.control?`<span class="muted">${esc(sel.control)}</span> · `:''}${(sel.items||[]).map(i=>`<span class="pv-it ${i.tms?'tms':''}" title="${esc(((i.limits||[])[per]||'')+' '+(i.unit||''))}">${esc(SGS.cleanDisplayName(i.name||''))}${(i.limits||[])[per]?` <em>${esc((i.limits||[])[per])}</em>`:''}${i.tms?' <span class="badge tms">TMS</span>':''}</span>`).join('')}</div>`:`<div class="pv-sub muted">${pm.fileName?esc(pm.fileName)+' · ':''}배출구 ${stks.length}개 · 물질 ${stks.reduce((n,x)=>n+x.items.length,0)}개. 배출구를 고르면 사업장 정보와 그 배출구의 쪽·물질만 보입니다. 쪽은 ←/→ 키로 넘깁니다.</div>`}
       <div class="pv-body"><div class="pv-side"${list.length?'':' style="display:none"'}>${list.map(pg=>`<button class="pv-th" data-pg="${pg}"><img src="${imgs[pg]}" alt=""><span><b>${esc(lbl(pg))}</b><br>${esc(roleOf(pg))}</span></button>`).join('')}</div><div class="pv-main">${list.length?'':'<div class="hempty">저장된 쪽 캡처가 없습니다. 검토 결과서를 다시 올리면 저장됩니다.</div>'}</div></div></div>`;
     $('[data-x]',ov).onclick=close;
     $('[data-print]',ov).onclick=()=>{ close(); openPrintPicker(pm, code); };
@@ -5050,7 +5050,7 @@ function renderPermits(){
     $('[data-act=print]',tr).addEventListener('click',()=>openPrintPicker(p));
     $('[data-act=view]',tr).addEventListener('click',()=>openPermitViewer(p));
     $('[data-act=open]',tr).addEventListener('click',()=>{ state.permitDraft=JSON.parse(JSON.stringify(p)); renderPermitEditor(); });
-    $('[data-act=del]',tr).addEventListener('click',async()=>{ const used=Object.values(state.reports).filter(r=>r.permitId===p.id).length; if(used && !tr.dataset.armed){ tr.dataset.armed='1'; toast(`이 검토 결과서를 쓰는 성적서가 ${used}건 있습니다. 삭제하려면 다시 클릭`); setTimeout(()=>delete tr.dataset.armed,4000); return; } try{ await Store.del('permits',p.id); for(const pg of (p.imagePages||[])){ try{ await Store.del('permitImages', `${p.id}_p${pg}`); }catch(_){} } delete state.permits[p.id]; renderPermits(); toast('검토 결과서를 삭제했습니다'); }catch(e){ toast('삭제 실패'); } });
+    $('[data-act=del]',tr).addEventListener('click',async()=>{ const used=Object.values(state.reports).filter(r=>r.permitId===p.id).length; if(used && !tr.dataset.armed){ tr.dataset.armed='1'; toast(`이 검토 결과서를 쓰는 성적서가 ${used}건 있습니다. 삭제하려면 한 번 더 누르세요`); setTimeout(()=>delete tr.dataset.armed,4000); return; } try{ await Store.del('permits',p.id); for(const pg of (p.imagePages||[])){ try{ await Store.del('permitImages', `${p.id}_p${pg}`); }catch(_){} } delete state.permits[p.id]; renderPermits(); toast('검토 결과서를 삭제했습니다'); }catch(e){ toast('삭제 실패'); } });
   });
   $('#permitEditor').hidden = !state.permitDraft;
   $('#permitGrid').classList.toggle('single', !state.permitDraft);
@@ -5067,7 +5067,7 @@ async function handlePdf(files){
     const n = permit.stacks.reduce((a,st)=>a+st.items.length,0);
     if(!n){ $('#parseProgress').textContent='허가배출기준 표를 찾지 못했습니다. 「PDF 없이 수동으로 검토 결과서 만들기」로 입력하세요.'; return; }
     const bad = permit.stacks.reduce((a,st)=>a+st.items.filter(i=>i.needsCheck).length,0);
-    $('#parseProgress').textContent = `배출구 ${permit.stacks.length}개, 물질 ${n}건을 읽었습니다${bad?` (인식 실패/확인 필요 ${bad}건)`:''}. 확인 후 「검토 결과서 저장」을 누르세요.`;
+    $('#parseProgress').textContent = `배출구 ${permit.stacks.length}개, 물질 ${n}건을 읽었습니다${bad?` (확인 필요 ${bad}건)`:''}. 확인 후 「검토 결과서 저장」을 누르세요.`;
     state.permitDraft = permit; renderPermitEditor();
   }catch(e){ console.error(e); $('#parseProgress').textContent = '분석 실패: '+(e&&e.message||e); }
 }
@@ -5095,7 +5095,7 @@ function permitCopy(p, s, kind, dir, per, noTms){
 function renderPermitEditor(){
   const p = state.permitDraft; $('#permitEditor').hidden = !p; $('#permitGrid').classList.toggle('single', !p); if(!p) return;
   $$('#permitEditor [data-pk]').forEach(el=>{ el.value = p[el.dataset.pk]||''; el.oninput=()=>{ p[el.dataset.pk]=el.value; }; });
-  $('#periodsBox').innerHTML = `<table class="list"><thead><tr><th>열</th><th>검토 결과서 표기(라벨)</th><th>적용 시작(연-월)</th><th></th></tr></thead><tbody>${(p.periods||[]).map((pr,i)=>`<tr><td>${i+1}</td><td><input data-pr="label" data-i="${i}" value="${esc(pr.label||'')}"></td><td><input data-pr="start" data-i="${i}" type="month" value="${esc(pr.start||'')}"></td><td><button class="small danger" data-delp="${i}">✕</button></td></tr>`).join('')}</tbody></table><button class="small" id="btnAddPeriod" style="margin-top:6px">+ 기간 열 추가</button>`;
+  $('#periodsBox').innerHTML = `<table class="list"><thead><tr><th>열</th><th>검토 결과서 표기</th><th>적용 시작(연-월)</th><th></th></tr></thead><tbody>${(p.periods||[]).map((pr,i)=>`<tr><td>${i+1}</td><td><input data-pr="label" data-i="${i}" value="${esc(pr.label||'')}"></td><td><input data-pr="start" data-i="${i}" type="month" value="${esc(pr.start||'')}"></td><td><button class="small danger" data-delp="${i}">✕</button></td></tr>`).join('')}</tbody></table><button class="small" id="btnAddPeriod" style="margin-top:6px">+ 기간 열 추가</button>`;
   $$('#periodsBox [data-pr]').forEach(el=>el.addEventListener('input',()=>{ p.periods[+el.dataset.i][el.dataset.pr]=el.value||null; }));
   $$('#periodsBox [data-delp]').forEach(b=>b.addEventListener('click',()=>{ const i=+b.dataset.delp; p.periods.splice(i,1); p.stacks.forEach(s=>s.items.forEach(it=>{ (it.limits||[]).splice(i,1); })); renderPermitEditor(); }));
   $('#btnAddPeriod').addEventListener('click',()=>{ p.periods.push({label:'',start:null}); p.stacks.forEach(s=>s.items.forEach(it=>{ it.limits=it.limits||[]; it.limits.push(''); })); renderPermitEditor(); });
@@ -5103,7 +5103,7 @@ function renderPermitEditor(){
   const curPer = Math.max(0, SGS.pickPeriodIndex(p.periods||[], todayIso()));
   $('#stacksBox').innerHTML = (p.stacks||[]).map((s,si)=>`<details class="stack" open data-si="${si}"><summary>${esc(s.code)} <span class="muted" style="font-weight:400">· ${s.items.length}물질</span></summary>
     <div class="fields" style="margin:8px 0"><div class="field"><label>배출구 번호</label><input data-sk="code" value="${esc(s.code)}"></div><div class="field wide"><label>방지시설</label><input data-sk="control" value="${esc(s.control||'')}"></div></div>
-    <div class="row copyrow pcopy" style="gap:6px;margin:0 0 8px;flex-wrap:wrap"><span class="muted" style="font-size:12px">복사</span><select data-cpdir title="복사 방향" style="height:28px;font-size:12.5px;padding:0 6px"><option value="v">세로</option><option value="h">가로</option></select>${(p.periods||[]).length>1 && (p.periods||[]).some(pr=>pr.start||pr.end)?`<select data-cpper title="복사할 허가배출기준 기간" style="height:28px;font-size:12.5px;padding:0 6px">${(p.periods||[]).map((pr,i)=>`<option value="${i}" ${i===curPer?'selected':''}>${esc(pr.label||('기간'+(i+1)))}</option>`).join('')}</select>`:''}<button class="small" type="button" data-cp="name">물질명</button><button class="small" type="button" data-cp="limit" title="허가배출기준을 단위와 함께 복사 (예: 10(15) ppm)">허가배출기준</button><button class="small" type="button" data-cp="all" title="물질명과 기준(단위 포함)을 탭으로 나눠 복사 (엑셀에 붙이면 두 열)">물질명+기준</button>${s.items.some(it=>it.tms)?`<label class="row" style="gap:4px;font-size:12.5px"><input type="checkbox" data-cptms checked> <span class="badge tms">TMS</span> 빼고</label>`:''}</div>
+    <div class="row copyrow pcopy" style="gap:6px;margin:0 0 8px;flex-wrap:wrap"><span class="muted" style="font-size:12px">복사</span><select data-cpdir title="복사 방향" style="height:28px;font-size:12.5px;padding:0 6px"><option value="v">세로</option><option value="h">가로</option></select>${(p.periods||[]).length>1 && (p.periods||[]).some(pr=>pr.start||pr.end)?`<select data-cpper title="복사할 허가배출기준 기간" style="height:28px;font-size:12.5px;padding:0 6px">${(p.periods||[]).map((pr,i)=>`<option value="${i}" ${i===curPer?'selected':''}>${esc(pr.label||('기간'+(i+1)))}</option>`).join('')}</select>`:''}<button class="small" type="button" data-cp="name">물질명</button><button class="small" type="button" data-cp="limit" title="허가배출기준을 단위와 함께 복사 (예: 10(15) ppm)">허가배출기준</button><button class="small" type="button" data-cp="all" title="물질명과 기준(단위 포함)을 복사합니다. 엑셀에 붙이면 두 열로 나뉩니다">물질명+기준</button>${s.items.some(it=>it.tms)?`<label class="row" style="gap:4px;font-size:12.5px"><input type="checkbox" data-cptms checked> <span class="badge tms">TMS</span> 빼고</label>`:''}</div>
     <div class="tablewrap"><table class="list"><thead><tr><th>검토 결과서 물질명</th><th>물질목록 연결</th><th>단위</th>${(p.periods||[]).map((pr,i)=>`<th>${esc(pr.label||('기간'+(i+1)))}</th>`).join('')}<th>비고</th><th></th></tr></thead><tbody>
     ${s.items.map((it,ii)=>`<tr data-ii="${ii}"><td><input data-ik="name" value="${esc(it.name)}" style="width:150px">${it.tms?' <span class="badge tms" title="자가측정 표에 연속측정(TMS)으로 적힌 항목">TMS</span>':''}${it.needsCheck?` <span class="badge bad" title="${esc(it.checkReason||'')}">확인 필요</span>`:''}${it.rawName&&it.ocr?`<div class="muted" style="font-size:10px">읽힌 글자: ${esc(String(it.rawName).replace(/\n/g,' / '))}</div>`:''}</td><td><select data-ik="masterId" ${it.masterId?'':'style="border-color:var(--warn)"'}><option value="">(미연결)</option>${ms.map(m=>`<option value="${esc(m.id)}" ${m.id===it.masterId?'selected':''}>${esc(m.name)}</option>`).join('')}</select></td><td><input data-ik="unit" value="${esc(it.unit)}" style="width:76px"></td>${(p.periods||[]).map((pr,i)=>`<td><input data-lim="${i}" value="${esc((it.limits||[])[i]||'')}" style="width:70px;text-align:center"></td>`).join('')}<td><input data-ik="note" value="${esc(it.note||'')}" style="width:110px"></td><td><button class="small danger" data-act="del">✕</button></td></tr>`).join('')}
     </tbody></table></div>
@@ -5148,8 +5148,8 @@ function renderEditions(){
   const mx=$('#edMatrix'); if(mx) mx.innerHTML = `<thead><tr><th>측정항목</th>${eds.map(e=>`<th>${esc(e.date)}<small>${esc(e.name)}</small></th>`).join('')}</tr></thead><tbody>`+
     rows.map(x=>{ let prev=null; return `<tr><td style="white-space:normal">${esc(x.names.join(', '))}</td>${eds.map(e=>{ const c=SGS.methodCodeAt(x.root,e.date); const ch=prev!==null&&c!==prev; prev=c; return `<td class="${ch?'chg':''}">ES ${esc(c)}</td>`; }).join('')}</tr>`; }).join('')+'</tbody>';
   const rb = document.getElementById('methodRevisionsBody'); if(!rb) return;
-  rb.innerHTML = eds.filter(e=>e.changes.length).map(e=> e.changes.map((c,ci)=>`<tr><td>${ci===0?`<b>${esc(e.date)}</b>`:''}</td><td>ES ${esc(c[0])}</td><td>${c[1]?'ES '+esc(c[1]):'폐지'}</td><td class="why">${esc(c[2]||'')}</td><td>${ci===0&&e.changes.some(x=>x[3])?`<button class="small danger" data-ed-del="${esc(e.date)}" title="이 시행일에 직접 더한 번호 변경 지우기">이 개정 지우기</button>`:''}</td></tr>`).join('')).join('') || '<tr><td colspan="5">변경 없음</td></tr>';
-  $$('[data-ed-del]',rb).forEach(b=>b.onclick=async()=>{ if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; } if(!confirm(`${b.dataset.edDel} 시행 개정에 직접 더한 번호 변경을 지울까요?`)) return;
+  rb.innerHTML = eds.filter(e=>e.changes.length).map(e=> e.changes.map((c,ci)=>`<tr><td>${ci===0?`<b>${esc(e.date)}</b>`:''}</td><td>ES ${esc(c[0])}</td><td>${c[1]?'ES '+esc(c[1]):'폐지'}</td><td class="why">${esc(c[2]||'')}</td><td>${ci===0&&e.changes.some(x=>x[3])?`<button class="small danger" data-ed-del="${esc(e.date)}" title="이 시행일에 직접 추가한 번호 변경 지우기">이 개정 지우기</button>`:''}</td></tr>`).join('')).join('') || '<tr><td colspan="5">변경 없음</td></tr>';
+  $$('[data-ed-del]',rb).forEach(b=>b.onclick=async()=>{ if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; } if(!confirm(`${b.dataset.edDel} 시행 개정에 직접 추가한 번호 변경을 지울까요?`)) return;
     const s=Object.assign({}, settings()); s.methodEditions=(s.methodEditions||[]).filter(x=>x.date!==b.dataset.edDel); s.updatedAt=new Date().toISOString();
     try{ await Store.set('settings','main',s); state.settings=s; renderEditions(); toast('지웠습니다'); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
 }
@@ -5174,7 +5174,7 @@ document.addEventListener('click', async (ev)=>{ if(!ev.target.closest('#btnAddE
   if(!out.length){ toast('바뀐 번호를 한 줄에 하나씩 넣어 주세요'); return; }
   const s=Object.assign({}, settings()); const list=(s.methodEditions||[]).filter(x=>x.date!==d); const old=(s.methodEditions||[]).find(x=>x.date===d);
   list.push({ date:d, name: nm || (old&&old.name) || `${d} 개정`, changes: [...((old&&old.changes)||[]), ...out] }); s.methodEditions=list.sort((a,b)=>a.date.localeCompare(b.date)); s.updatedAt=new Date().toISOString();
-  try{ await Store.set('settings','main',s); state.settings=s; $('#edLines').value=''; renderEditions(); toast(`${d} 시행 개정에 번호 변경 ${out.length}건을 더했습니다`); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+  try{ await Store.set('settings','main',s); state.settings=s; $('#edLines').value=''; renderEditions(); toast(`${d} 시행 개정에 번호 변경 ${out.length}건을 추가했습니다`); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
 
 /* ---------------- 물질목록 ---------------- */
 let masterDraft=null;
@@ -5184,14 +5184,14 @@ function renderMaster(){
   $('#masterTable tbody').innerHTML = rows.map(m=>`<tr data-id="${esc(m.id)}">
     <td><input type="number" data-mk="order" value="${esc(m.order)}" style="width:60px"></td>
     <td><input type="checkbox" data-mk="active" ${m.active!==false?'checked':''}></td>
-    <td><input data-mk="name" value="${esc(m.name)}" style="width:170px">${m.auto?' <span class="badge warn" title="검토 결과서에서 자동 등록된 물질: 검출한계·측정분석방법을 채워 주세요">자동</span>':''}</td>
+    <td><input data-mk="name" value="${esc(m.name)}" style="width:170px">${m.auto?' <span class="badge warn" title="검토 결과서에서 자동 등록된 물질입니다. 검출한계와 측정분석방법을 채워 주세요">자동</span>':''}</td>
     <td><input data-mk="aliases" value="${esc((m.aliases||[]).join(', '))}" style="width:200px"></td>
     <td><input data-mk="unit" value="${esc(m.unit)}" style="width:80px"></td>
     <td><input data-mk="dl" value="${esc(m.dl)}" style="width:80px;text-align:center"></td>
     <td><input data-mk="method" value="${esc(String(m.method||'').replace(/\n/g,' / '))}" style="width:260px"></td>
     <td><input data-mk="instrument" value="${esc(m.instrument)}" style="width:110px"></td>
     <td><input type="number" min="0" max="8" data-mk="digits" value="${esc(m.digits)}" style="width:56px" title="${esc(digitsLabel(m.digits))}"><div class="dgr">${esc(digitsRule(m.digits))}</div></td>
-    <td><input type="number" min="0" data-mk="testDays" value="${esc(m.testDays??'')}" style="width:60px" placeholder="기본" title="0 = 현장측정"> <span class="badge" data-fieldbadge ${+m.testDays===0&&m.testDays!==''?'':'hidden'}>현장측정</span></td>
+    <td><input type="number" min="0" data-mk="testDays" value="${esc(m.testDays??'')}" style="width:60px" placeholder="기본" title="0이면 현장측정"> <span class="badge" data-fieldbadge ${+m.testDays===0&&m.testDays!==''?'':'hidden'}>현장측정</span></td>
     <td><input data-mk="testDaysBasis" value="${esc(String(m.testDaysBasis||'').replace(/별표\s*2(?!\d)/g,'별표 2'))}" style="width:150px" placeholder="별표 2 / 준용(…)"></td>
     <td><button class="small danger" data-act="del">✕</button></td></tr>`).join('');
   $$('#masterTable tbody tr').forEach(tr=>{ const m=masterDraft.find(x=>x.id===tr.dataset.id);
@@ -5205,7 +5205,7 @@ function renderMaster(){
   });
 }
 $('#btnAddMaster').addEventListener('click',()=>{ if(!masterDraft) masterDraft=JSON.parse(JSON.stringify(master())); masterDraft.push({id:SGS.uid('m'),order:(Math.max(0,...masterDraft.map(m=>+m.order||0))+1),name:'',aliases:[],unit:'ppm',dl:'',method:'대기오염공정시험기준 ES ',instrument:'',digits:1,testDays:'',active:true}); renderMaster(); });
-$('#btnResetMaster').addEventListener('click',()=>{ masterDraft=JSON.parse(JSON.stringify(SGS.DEFAULT_MASTER)); renderMaster(); toast('기본값을 불러왔습니다. 「물질목록 저장」으로 확정하세요'); });
+$('#btnResetMaster').addEventListener('click',()=>{ masterDraft=JSON.parse(JSON.stringify(SGS.DEFAULT_MASTER)); renderMaster(); toast('기본값을 불러왔습니다. 「물질목록 저장」을 눌러야 적용됩니다'); });
 $('#btnSaveMaster').addEventListener('click',async()=>{ if(!masterDraft) return; if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   const bad = masterDraft.find(m=>!m.name.trim()); if(bad){ toast('이름이 비어 있는 물질이 있습니다'); return; }
   const doc = { items: masterDraft, updatedAt:new Date().toISOString() };
@@ -5219,17 +5219,17 @@ async function renderStoreInfo(){
   if(Store.mode==='file'){
     let info=null; try{ info=await (await fetch('/api/info')).json(); }catch(e){}
     box.innerHTML = `<div class="si-row"><b>데이터 저장 위치</b><code>${esc(info?info.dataDir:'프로그램 폴더\\data')}</code><button class="small" type="button" data-open="data">폴더 열기</button></div>
-      <div class="muted si-note">성적서·검토 결과서·설정이 JSON 파일로 저장됩니다. 이 폴더를 통째로 복사하면 백업이 됩니다(날짜별 이전 파일은 backup 폴더).</div>
+      <div class="muted si-note">성적서, 검토 결과서, 설정을 이 폴더에 저장합니다. 폴더를 통째로 복사하면 백업됩니다. 날짜별 이전 파일은 backup 폴더에 있습니다.</div>
       <div class="si-row"><b>엑셀 저장 폴더</b><input id="s-exportDir" data-sk="exportDir" value="${esc(s.exportDir||'')}" placeholder="${esc(info?info.exportDir:'문서\\성적서발급')}" style="flex:1;min-width:240px"><button class="small" type="button" data-open="export">폴더 열기</button></div>
-      <div class="muted si-note">엑셀·백업 파일을 이 폴더에 저장하고, 저장한 파일을 탐색기로 바로 보여 줍니다. 비워 두면 「${esc(info?info.exportDir:'문서\\성적서발급')}」. 바꾼 뒤 아래 「설정 저장」을 누르세요.</div>`;
+      <div class="muted si-note">엑셀과 백업 파일을 이 폴더에 저장하고, 저장한 파일을 탐색기에서 바로 보여 줍니다. 비워 두면 「${esc(info?info.exportDir:'문서\\성적서발급')}」에 저장합니다. 바꾼 뒤 아래 「설정 저장」을 누르세요.</div>`;
     $$('[data-open]',box).forEach(b=>b.onclick=async()=>{ const dir=($('#s-exportDir').value||'').trim(); try{ await fetch('/api/open?what='+b.dataset.open+(dir?'&dir='+encodeURIComponent(dir):''),{method:'POST',headers:{'X-SGS':'1'}}); }catch(e){ toast('폴더를 열지 못했습니다'); } });
   } else if(Store.mode==='db'){
-    box.innerHTML = '<div class="muted">이 아티팩트의 공유 저장소(db)에 저장됩니다. 같은 링크를 여는 팀원과 공유되며, 다른 기기에서도 보입니다.</div>';
+    box.innerHTML = '<div class="muted">공유 저장소에 저장합니다. 같은 링크를 여는 팀원과 함께 쓰며, 다른 기기에서도 보입니다.</div>';
   } else {
-    box.innerHTML = `<div class="si-row"><b>데이터 저장 위치</b><span>이 컴퓨터의 ${esc(br)} 안 (IndexedDB 「report-store」)</span></div>
+    box.innerHTML = `<div class="si-row"><b>데이터 저장 위치</b><span>이 컴퓨터의 ${esc(br)} 안</span></div>
       <div class="si-row"><b>실제 폴더</b><code>${esc(brPath)}</code><button class="small" type="button" data-copy-path>경로 복사</button></div>
-      <div class="muted si-note">브라우저가 관리하는 폴더라 파일을 직접 열 수는 없습니다. 같은 컴퓨터·같은 브라우저에서 이 HTML 파일을 열면 그대로 보입니다. 다른 PC로 옮기거나 백업하려면 위의 「백업 저장」을 쓰세요.</div>
-      <div class="si-row"><b>엑셀 저장</b><span>${(window.showSaveFilePicker && location.protocol!=='about:')?'저장할 때 폴더를 고르는 창이 뜹니다(마지막에 고른 폴더를 기억).':'브라우저의 다운로드 폴더에 저장됩니다.'}</span></div>`;
+      <div class="muted si-note">브라우저가 관리하는 폴더라 파일을 직접 열 수는 없습니다. 같은 컴퓨터의 같은 브라우저에서 이 프로그램을 열면 그대로 보입니다. 다른 PC로 옮기거나 백업하려면 위의 「백업 저장」을 쓰세요.</div>
+      <div class="si-row"><b>엑셀 저장</b><span>${(window.showSaveFilePicker && location.protocol!=='about:')?'저장할 때 폴더를 고르는 창이 뜹니다. 마지막에 고른 폴더를 기억합니다.':'브라우저의 다운로드 폴더에 저장됩니다.'}</span></div>`;
     const cp=$('[data-copy-path]',box); if(cp) cp.onclick=()=>copyToClipboard(brPath, '경로를 복사했습니다. 탐색기 주소창에 붙여넣으세요');
   }
 }
@@ -5253,13 +5253,13 @@ function renderHolidays(){
   box.innerHTML = `<div class="hol-years">${years.map(y=>`<button type="button" class="chipbtn ${y===holDraft.year?'on':''}" data-hy="${y}">${y}년 <span class="hol-n">· ${holDraft.list.filter(d=>d.startsWith(y+'-')).length}일</span></button>`).join('')}<button type="button" class="chipbtn" data-hy-add title="다른 연도 추가">＋ 연도</button></div>
     <div class="hol-table"><table class="list"><thead><tr><th>날짜</th><th>요일</th><th>이름</th><th></th></tr></thead><tbody>${yl.map(d=>{ const dt=SGS.isoToDate?SGS.isoToDate(d):new Date(d); const w=dt.getDay(); return `<tr class="${w===0||w===6?'hol-we':''}"><td class="mono">${d}</td><td>${WD[w]}${w===0||w===6?' <span class="muted" style="font-size:11px">(주말)</span>':''}</td><td><input class="hol-name" data-hn="${d}" value="${esc(holDraft.names[d]||'')}" placeholder="이름"></td><td><button type="button" class="small danger" data-hdel="${d}" title="삭제">✕</button></td></tr>`; }).join('') || `<tr><td colspan="4" class="muted" style="padding:12px">${holDraft.year}년 공휴일이 없습니다.${def.size?' 아래 「이 연도 기본값」을 누르세요.':''}</td></tr>`}</tbody></table></div>
     <div class="row hol-add"><input type="date" data-hadd-d min="${holDraft.year}-01-01" max="${holDraft.year}-12-31"><input data-hadd-n placeholder="이름 (예: 임시공휴일)" style="flex:1;min-width:120px"><button type="button" class="small primary" data-hadd>추가</button>
-      ${def.size?`<button type="button" class="small" data-hdef title="${holDraft.year}년 기본 공휴일로 되돌림">이 연도 기본값${missing.length?` (빠진 ${missing.length}일)`:''}</button>`:''}<button type="button" class="small" data-hdefall title="2025~2028 전체를 기본 공휴일로">전체 기본값</button></div>
-    <div class="muted" style="font-size:12px">기본값: 관공서의 공휴일에 관한 규정 기준 2025~2028년 (2026년부터 노동절·제헌절 포함). 임시공휴일이 새로 지정되면 「추가」하세요. 바꾼 뒤 「설정 저장」을 눌러야 적용됩니다.</div>`;
+      ${def.size?`<button type="button" class="small" data-hdef title="${holDraft.year}년 기본 공휴일로 되돌림">이 연도 기본값${missing.length?` (빠진 ${missing.length}일)`:''}</button>`:''}<button type="button" class="small" data-hdefall title="2025~2028년 전체를 기본 공휴일로 되돌림">전체 기본값</button></div>
+    <div class="muted" style="font-size:12px">기본값은 「관공서의 공휴일에 관한 규정」에 따른 2025~2028년 공휴일입니다. 2026년부터 노동절과 제헌절이 들어갑니다. 임시공휴일이 새로 지정되면 추가하세요. 바꾼 뒤 「설정 저장」을 눌러야 적용됩니다.</div>`;
   $$('[data-hy]',box).forEach(b=>b.onclick=()=>{ holDraft.year=+b.dataset.hy; renderHolidays(); });
   $('[data-hy-add]',box).onclick=()=>{ const y=prompt('추가할 연도 (예: 2029)', String(Math.max(...years)+1)); if(!y||!/^\d{4}$/.test(y.trim())) return; holDraft.year=+y; renderHolidays(); };
   $$('[data-hdel]',box).forEach(b=>b.onclick=()=>{ holDraft.list=holDraft.list.filter(d=>d!==b.dataset.hdel); renderHolidays(); });
   $$('[data-hn]',box).forEach(el=>el.oninput=()=>{ holDraft.names[el.dataset.hn]=el.value; });
-  $('[data-hadd]',box).onclick=()=>{ const d=$('[data-hadd-d]',box).value; const n=$('[data-hadd-n]',box).value.trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('날짜를 고르세요'); return; } if(!holDraft.list.includes(d)) holDraft.list.push(d); if(n) holDraft.names[d]=n; holDraft.year=+d.slice(0,4); renderHolidays(); toast(`${d} 공휴일을 추가했습니다 — 「설정 저장」을 누르면 적용됩니다`); };
+  $('[data-hadd]',box).onclick=()=>{ const d=$('[data-hadd-d]',box).value; const n=$('[data-hadd-n]',box).value.trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('날짜를 고르세요'); return; } if(!holDraft.list.includes(d)) holDraft.list.push(d); if(n) holDraft.names[d]=n; holDraft.year=+d.slice(0,4); renderHolidays(); toast(`${d} 공휴일을 추가했습니다. 「설정 저장」을 눌러야 적용됩니다`); };
   const hd=$('[data-hdef]',box); if(hd) hd.onclick=()=>{ const y=holDraft.year+'-'; holDraft.list=holDraft.list.filter(d=>!d.startsWith(y)).concat(SGS.DEFAULT_HOLIDAYS.filter(d=>d.startsWith(y))); SGS.DEFAULT_HOLIDAY_LIST.forEach(([d,n])=>{ if(d.startsWith(y)) holDraft.names[d]=n; }); renderHolidays(); };
   $('[data-hdefall]',box).onclick=()=>{ holDraft.list=SGS.DEFAULT_HOLIDAYS.slice(); holDraft.names=Object.assign({}, SGS.DEFAULT_HOLIDAY_NAMES); renderHolidays(); };
 }
@@ -5297,7 +5297,7 @@ $('#btnBackup').addEventListener('click',async()=>{
     renderBackupInfo();
   }catch(e){ toast('저장 실패: '+(e&&e.message||e)); }
 });
-function renderBackupInfo(){ let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){} const el=$('#backupInfo'); if(el) el.textContent = t ? `마지막 백업: ${localTime(t)}` : '백업한 적 없음.'; }
+function renderBackupInfo(){ let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){} const el=$('#backupInfo'); if(el) el.textContent = t ? `마지막 백업: ${localTime(t)}` : '아직 백업하지 않았습니다.'; }
 async function exportRaw(onlyVisible){
   const q = onlyVisible ? ($('#q').value||'').trim().toLowerCase() : '';
   const list = reportList().filter(r=>!q || [r.issueNo,r.stackName,r.client,r.memo].join(' ').toLowerCase().includes(q));
@@ -5314,7 +5314,7 @@ $('#restoreFile').addEventListener('change',async(e)=>{ const f=e.target.files[0
   for(const p of Object.values(data.permits||{})){ await Store.set('permits',p.id,p); state.permits[p.id]=p; n++; }
   for(const [k,v] of Object.entries(data.permitImages||{})){ try{ await Store.set('permitImages',k,v); }catch(e){} }
   if(data.master){ await Store.set('settings','master',data.master); state.master=data.master; } if(data.settings){ await Store.set('settings','main',data.settings); state.settings=data.settings; }
-  toast(`불러왔습니다 (성적서·검토 결과서 ${n}건)`); renderSettings(); renderReports(); }catch(err){ toast('복원 실패: 파일 형식을 확인하세요'); } e.target.value=''; });
+  toast(`성적서·검토 결과서 ${n}건을 불러왔습니다`); renderSettings(); renderReports(); }catch(err){ toast('백업을 불러오지 못했습니다. 파일 형식을 확인하세요'); } e.target.value=''; });
 
 /* ---------------- 시험기록부에서 온 결과 넣기 (브라우저 저장 suite-results-v1, 읽기만) ---------------- */
 // 시험기록부가 「성적서로 보내기」로 남긴 결과를 알리고, 사용자가 고른 성적서의 측정결과 칸에 넣는다.
@@ -5409,7 +5409,7 @@ function inboxRows(p, r, pageId){
     if(val!=='' && !same){
       const fr=SGS.formatResult(nx.result, nx.dl, nx.digits), so=SGS.o2OfLimit(it.limit), lim=String(it.limit||'').trim();
       if(bad) hard.push(['단위 다름', `기록부 ${pi.unit} ↔ 성적서 ${to}`]);
-      else if(conv) note.push(['단위 환산', `기록부 ${pi.value} ${pi.unit} → ${val} ${to}`]);
+      else if(conv) note.push(['단위 환산', `기록부 ${pi.value} ${pi.unit} = 성적서 ${val} ${to}`]);
       if(pi.nd!==(fr==='불검출')) hard.push(['불검출 확인', `기록부 표시: ${pi.text||(pi.nd?'불검출':val)} ↔ 성적서 표시: ${fr} (검출한계 ${nx.dlNote||nx.dl||'-'})`]);
       if(fr==='불검출'){ /* 불검출은 (표준산소)를 붙이지 않음 */ }
       else if(pi.o2 && pi.o2.std!=='' && so && +pi.o2.std!==+so) hard.push(['표준산소 다름', `기록부 ${pi.o2.std} ↔ 성적서 ${so}`]);
@@ -5439,7 +5439,7 @@ function inboxOpen(p){
   const ov=document.createElement('div'); ov.className='searchbox'; ov.id='inboxDlg'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','시험기록부 결과 넣기');
   ov.innerHTML=`<div class="sb-inner" style="width:min(700px,100%)"><div class="sb-in" style="justify-content:space-between"><b style="color:var(--ink)">시험기록부 결과 넣기</b><button type="button" class="small" data-x>닫기</button></div>
     <div class="inbox-body" data-body></div>
-    <div class="row" style="justify-content:space-between;padding:12px 16px;border-top:1px solid #eef1f5"><span class="muted" style="font-size:12.5px">넣은 뒤 「저장」</span><span class="row" style="gap:8px"><button type="button" data-x>취소</button><button type="button" class="primary" data-go>넣기</button></span></div></div>`;
+    <div class="row" style="justify-content:space-between;padding:12px 16px;border-top:1px solid #eef1f5"><span class="muted" style="font-size:12.5px">넣은 뒤 「저장」을 누르세요</span><span class="row" style="gap:8px"><button type="button" data-x>취소</button><button type="button" class="primary" data-go>넣기</button></span></div></div>`;
   const body=$('[data-body]',ov), go=$('[data-go]',ov);
   const nm=(it)=>SGS.subscriptParts(SGS.cleanDisplayName(it.name||'')).map(t=>t.sub?`<sub>${esc(t.t)}</sub>`:esc(t.t)).join('');
   const badge=(cls,w)=>`<span class="badge ${cls}" title="${esc(w[1]||'')}">${esc(w[0])}</span>`;
@@ -5450,7 +5450,7 @@ function inboxOpen(p){
     model = r ? inboxRows(p, r, pageId) : null; o2v = r ? inboxO2(model.rows, r, pageId) : '';
     on.clear(); o2on=false; if(model) model.rows.forEach((x,i)=>{ if((x.kind==='new'||x.kind==='chg') && !x.hard.length) on.add(i); });
     let h=`<div class="muted" style="font-size:13px;margin-bottom:10px"><b style="color:var(--ink)">받은 결과 ${p.items.length}건</b>${inboxMeta(p)?' · '+esc(inboxMeta(p)):''}</div>`;
-    if(!cands.length){ body.innerHTML=h+(inbox.ready?'<div class="hempty">성적서 없음 · 성적서를 먼저 만드세요</div>':'<div class="hempty">성적서 불러오는 중</div>'); count(); return; }
+    if(!cands.length){ body.innerHTML=h+(inbox.ready?'<div class="hempty">성적서가 없습니다. 먼저 성적서를 만드세요</div>':'<div class="hempty">성적서를 불러오는 중입니다</div>'); count(); return; }
     const live=inboxLive(), label=(x)=>[x.issueNo||'(번호 미정)', x.stackName||'-', (x.pages||[]).map(pg=>ymd(pg.sampleDate)).filter(Boolean).join(', ')].filter(Boolean).join(' · ')+(live&&live.id===x.id?' · 작성 중':'')+(x.issued?' · 발급완료':'');
     h+=`<div class="row inbox-pick"><label class="row">성적서 <select data-rep>${repId?'':'<option value="">성적서 고르기</option>'}${cands.map(x=>`<option value="${esc(x.id)}" ${x.id===repId?'selected':''}>${esc(label(x))}</option>`).join('')}</select></label>`;
     if(r && (r.pages||[]).length>1) h+=`<label class="row">회차 <select data-pg>${r.pages.map((pg,i)=>`<option value="${esc(pg.id)}" ${pg.id===pageId?'selected':''}>${i+1}회차${pg.sampleDate?' '+esc(ymd(pg.sampleDate)):''}</option>`).join('')}</select></label>`;
@@ -5459,15 +5459,15 @@ function inboxOpen(p){
       if(p.sampleDate && pd && pd!==p.sampleDate) h+=badge('warn',['채취일 다름', `기록부 ${p.sampleDate} ↔ 성적서 ${pd}`]);
       if(r.issued) h+=badge('gray',['발급완료','']); }
     h+='</div>';
-    if(r && live && state.curDirty && live.id!==r.id) h+='<p class="help" style="margin:0 0 8px">작성 중인 성적서는 저장 후 닫힘</p>';
+    if(r && live && state.curDirty && live.id!==r.id) h+='<p class="help" style="margin:0 0 8px">작성 중인 성적서는 저장한 뒤 닫힙니다</p>';
     if(r){
-      if(!model.rows.length) h+='<div class="hempty">맞는 항목 없음</div>';
+      if(!model.rows.length) h+='<div class="hempty">맞는 항목이 없습니다</div>';
       else h+=`<table class="list"><thead><tr><th style="width:28px"><input type="checkbox" data-all aria-label="모두 고르기"></th><th>항목</th><th style="text-align:right">지금 값</th><th style="text-align:right">받은 값</th><th></th></tr></thead><tbody>${model.rows.map((x,i)=>{
           const can=x.kind==='new'||x.kind==='chg';
           const tags=(x.kind==='same'?badge('gray',['같음','']):'')+(x.kind==='none'?badge('gray',['값 없음', x.pi.text?`기록부 표시: ${x.pi.text}`:'']):'')+(x.kind==='chg'?badge('warn',['바뀜','']):'')+(x.over?badge('bad',['초과', `허가배출기준 ${limWithUnit(x.it.limit, x.it.unit)}`]):'')+x.hard.map(w=>badge('bad',w)).join('')+x.soft.map(w=>badge('warn',w)).join('')+(x.note||[]).map(w=>badge('gray',w)).join('');
           return `<tr class="${x.kind==='chg'?'chg':can?'':'off'}"><td>${can?`<input type="checkbox" data-row="${i}" ${on.has(i)?'checked':''} aria-label="${esc(x.it.name)} 넣기">`:''}</td><td class="n">${nm(x.it)}${x.es?'':` <span class="muted u">${esc(x.it.unit||'')}</span>`}</td><td class="v" title="${esc(x.cur)}">${esc(x.curDisp)||'-'}${x.curUnit?`<span class="vu">${esc(x.curUnit)}</span>`:''}</td><td class="v" title="${esc(x.val)}">${x.val===''?'-':(x.kind==='same'?esc(x.newDisp):`<b>${esc(x.newDisp)}</b>`)}${x.newUnit?`<span class="vu">${esc(x.newUnit)}</span>`:''}</td><td class="t">${tags}</td></tr>`; }).join('')}${o2v?`<tr><td><input type="checkbox" data-o2 aria-label="실측산소농도 넣기"></td><td class="n">실측산소농도 <span class="muted u">%</span></td><td class="v">-</td><td class="v"><b>${esc(o2v)}</b></td><td class="t"><span class="badge gray" title="유량·산소농도 칸의 실측산소농도 1회에 넣음">골라서 넣기</span></td></tr>`:''}</tbody></table>`;
-      if(model.dup.length) h+=`<div class="inbox-miss"><b>중복 항목 ${model.dup.length}건</b> · 넣지 않음 · ${model.dup.map(x=>esc(x.item||x.masterId)+(x.value!==''?' '+esc(x.value):x.nd?' 불검출':'')).join(', ')}</div>`;
-      if(model.miss.length) h+=`<div class="inbox-miss"><b>성적서에 없는 항목 ${model.miss.length}건</b> · ${model.miss.map(x=>esc(x.item||x.masterId)).join(', ')}</div>`;
+      if(model.dup.length) h+=`<div class="inbox-miss"><b>중복 항목 ${model.dup.length}건</b>(넣지 않음): ${model.dup.map(x=>esc(x.item||x.masterId)+(x.value!==''?' '+esc(x.value):x.nd?' 불검출':'')).join(', ')}</div>`;
+      if(model.miss.length) h+=`<div class="inbox-miss"><b>성적서에 없는 항목 ${model.miss.length}건</b>: ${model.miss.map(x=>esc(x.item||x.masterId)).join(', ')}</div>`;
     }
     body.innerHTML=h; count();
   };
@@ -5495,8 +5495,8 @@ function inboxOpen(p){
 async function inboxApply(p, repId, picks, o2){
   const live=inboxLive();
   if(!(live && live.id===repId)){
-    if(live && state.curDirty){ await saveReport(); if(state.curDirty){ toast('저장 실패 · 결과 넣지 않음'); return false; } }
-    if(!state.reports[repId]){ toast('성적서 없음'); return false; }
+    if(live && state.curDirty){ await saveReport(); if(state.curDirty){ toast('저장하지 못해 결과를 넣지 않았습니다'); return false; } }
+    if(!state.reports[repId]){ toast('성적서를 찾지 못했습니다'); return false; }
     openReport(repId);
   }
   const r=state.cur; if(!r || r.id!==repId) return false;
@@ -5504,10 +5504,10 @@ async function inboxApply(p, repId, picks, o2){
   const KEYS=['result','esNg','unit','dl','dlNote','digits','limit','limitUnit'];   // 벤조(a)피렌은 넣을 때 단위·자릿수·기준 표기도 바뀌므로 통째로 되돌림
   picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.itemId); if(!it) return; const before=KEYS.map(k=>[k, it[k]]); if(!esSet(it, x.val)) it.result=x.val; undo.push([it.id, before, it.result]); });
   if(o2){ const pg=(r.pages||[]).find(k=>k.id===o2.pageId); if(pg){ const f=ensureRuns(pg); o2Undo=[pg.id, f.days[0].o2s[0]]; f.days[0].o2s[0]=o2.meas; } }
-  if(!undo.length && !o2Undo){ toast('맞는 항목 없음'); return false; }
+  if(!undo.length && !o2Undo){ toast('맞는 항목이 없습니다'); return false; }
   const redraw=()=>{ state.curDirty=true; if(state.view==='edit') renderEditor(); else if(hashView()==='edit') route(); else location.hash='#edit'; };
   redraw(); inboxMark(p.id,true); inboxRender();
-  const msg=(undo.length?`결과 ${undo.length}건 넣음`:'실측산소농도 넣음')+(undo.length&&o2Undo?' · 실측산소농도':'');
+  const msg=(undo.length?`결과 ${undo.length}건을 넣었습니다`:'실측산소농도를 넣었습니다')+(undo.length&&o2Undo?' · 실측산소농도 포함':'');
   let t=$('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; document.body.appendChild(t); }
   t.innerHTML=`${esc(msg)} <button class="small" id="btnUndoInbox" style="margin-left:8px">되돌리기</button>`; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.hidden=true; },8000);
   $('#btnUndoInbox').onclick=()=>{ t.hidden=true; const c=state.cur; if(!c || c.id!==repId) return;
@@ -5641,7 +5641,7 @@ async function inboxAuto(){
   inboxRender(); if(state.view==='reports') renderReports(); if(state.view==='home') renderHome();
   const go=out.find(m=>m.id), held2=out.some(m=>m.held);
   let t=$('.toast'); if(!t){ t=document.createElement('div'); t.className='toast'; document.body.appendChild(t); }
-  t.innerHTML=`시험기록부 결과 자동 반영: ${esc(out.map(m=>m.msg).join(' · '))}${go && !(state.view==='edit' && state.cur && state.cur.id===go.id) ? ' <button class="small" id="btnInboxGo" style="margin-left:8px">열기</button>' : ''}${held2?' <span class="muted">(위 알림에서 확인)</span>':''}`;
+  t.innerHTML=`시험기록부 결과 자동 반영: ${esc(out.map(m=>m.msg).join(' · '))}${go && !(state.view==='edit' && state.cur && state.cur.id===go.id) ? ' <button class="small" id="btnInboxGo" style="margin-left:8px">열기</button>' : ''}${held2?' <span class="muted">위 알림에서 확인하세요</span>':''}`;
   t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.hidden=true; }, 9000);
   const b=$('#btnInboxGo'); if(b) b.onclick=()=>{ t.hidden=true; if(state.reports[go.id]) openReport(go.id); };
   window.__inboxAuto=(window.__inboxAuto||[]).concat(out);
