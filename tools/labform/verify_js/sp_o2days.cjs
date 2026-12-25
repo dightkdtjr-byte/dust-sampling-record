@@ -27,7 +27,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   await f.evaluate(() => rdSetStep('rep')); let rp = null;
   for (let i = 0; i < 60; i++) { await p.waitForTimeout(500); rp = await p.evaluate(() => { try { const w = document.querySelector('.frame[data-app="report"]').contentWindow, r = Object.values(w.__sgsTest.reports())[0]; return r ? { rept: document.body.classList.contains('rept'), days: r.pages[0].flow ? r.pages[0].flow.days.map(d => [d.date || '', (d.o2s || []).join('/')]) : null } : null; } catch (e) { return { err: String(e) }; } }); if (rp && rp.rept && rp.days && rp.days.length === 2) break; }
   chk(rp && rp.days && rp.days.length === 2 && rp.days[0][1] === '9.8/9.9/10' && rp.days[1][1] === '11/11.1/11.2' && rp.days[1][0] === '2027-01-12', '성적서: 실측산소 1·2·3회가 날짜마다 한 묶음 (이틀 → 두 묶음)', rp);
-  await p.waitForTimeout(1500); if (shot) { await p.screenshot({ path: shot + '_rep.png' }); const fr = p.frames().find(x => x.url().startsWith('blob:') || true) ; }
+  if (shot) { await p.evaluate(() => { const d = document.querySelector('.frame[data-app="report"]').contentDocument, e = d.querySelector('[data-fk="stdO2"]'); if (e) e.scrollIntoView({ block: 'end' }); }); await p.waitForTimeout(1200); await p.screenshot({ path: shot + '_rep.png' }); }
   chk(!errs.length, '화면 오류 없음', errs);
   for (const l of ok) console.log('  ✓ ' + l); for (const l of bad) console.log('  ✕ ' + l); console.log('sp_o2days: 시험 통과 ' + ok.length + '/' + (ok.length + bad.length));
   await b.close(); srv.close(); process.exit(bad.length ? 1 : 0);
