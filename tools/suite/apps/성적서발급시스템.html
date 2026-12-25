@@ -421,7 +421,7 @@ table.list tr.click:hover td{background:#f2f8f8}
 :root:not([data-theme="dark"]){--panel:#ffffff;--bg:#f3f4f3;--fg:#22313c;--muted:#66747c;--line:rgba(42,57,68,.16);--line-strong:rgba(42,57,68,.3);--accent:#2a3944;--accent-fg:#ffffff;--accent-soft:#eef0f1}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Pretendard","Segoe UI","Malgun Gothic","Helvetica Neue",sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .panel{border:1px solid var(--sp-line);border-radius:10px;box-shadow:var(--sp-shadow);background:var(--panel)}
-.pagecard,.flowbox,.pg-items{border-color:var(--sp-line)}
+.pagecard,.flowbox,.pg-items{border-color:var(--sp-line)} .flowcard{padding:0;border:0;background:none} .flowcard .flowbox{margin-top:0}
 button{border-radius:6px;border:1px solid var(--sp-line);font-weight:700;transition:background-color .15s ease,border-color .15s ease,transform .15s ease}
 button:not(:disabled):hover{background:var(--sp-paper-2);border-color:rgba(42,57,68,.4)}
 button:not(:disabled):active{transform:scale(.97)}
@@ -626,6 +626,11 @@ html[data-sky=night] nav a:hover{background:rgba(42,57,68,.06)}
           <div id="entryGrid" class="entry"></div>
           <p class="help">물질목록의 모든 물질이 순서대로 나옵니다. 검토 결과서 항목(<span class="badge">허가</span>)은 이미 위 표에 있고, 다른 물질도 값을 치면 선택한 회차의 성적서에 추가됩니다(값을 지우면 빠집니다).</p>
         </details>
+      </div>
+
+      <div class="panel" id="flowsPanel">
+        <h3 style="margin:0 0 8px">배출가스 유량 · 산소농도</h3>
+        <div id="flowsBox"></div>
       </div>
     </div>
 
@@ -4548,7 +4553,10 @@ function renderPagesBox(){
       <div class="field"><label>시료 접수일 (비우면 시료채취일)</label><input type="date" data-pk="receiptDate" value="${esc(SGS.toISODate(p.receiptDate))}"></div>
       <div class="field"><label>접수 시각</label><select data-pk="afternoon"><option value="1" ${p.afternoon!==false?'selected':''}>13시 이후 (접수일 제외)</option><option value="" ${p.afternoon===false?'selected':''}>13시 이전 (접수일 포함)</option></select></div>
       <div class="field"><label>적용 공정시험기준</label><select data-pk="methodEdition">${editionOptions(p)}</select></div>
-    </div>${pageItemsHtml(r,p,i)}${flowBoxHtml(r,p)}</div>`).join('');
+    </div>${pageItemsHtml(r,p,i)}</div>`).join('');
+  // 유량·산소농도는 측정항목 표 아래 (회차마다 한 칸)
+  $('#flowsBox').innerHTML = (r.pages||[]).map((p,i)=>`<div class="pagecard flowcard" data-pid="${esc(p.id)}">${r.pages.length>1?`<div class="head"><b>${i+1}회차</b></div>`:''}${flowBoxHtml(r,p)}</div>`).join('');
+  $$('#flowsBox .pagecard').forEach(card=>{ const p = r.pages.find(x=>x.id===card.dataset.pid); bindFlowBox(card, r, p); });
   $$('#pagesBox .pagecard').forEach(card=>{
     const p = r.pages.find(x=>x.id===card.dataset.pid);
     $$('[data-pk]',card).forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.pk; p[k]= k==='afternoon' ? !!el.value : el.value;
@@ -4556,7 +4564,6 @@ function renderPagesBox(){
       if(k==='sampleDate'){ if(!p.analysisStart && el.value){ p.analysisStart=el.value; const a=$('[data-pk=analysisStart]',card); if(a) a.value=el.value; } refreshLimits(); renderItems(); renderCompare(); }
       if(k==='analysisStart'||k==='analysisEnd'||k==='sampleDate'){ if(p.analysisStart&&p.analysisEnd&&p.analysisEnd<p.analysisStart) toast('분석 종료일이 시작일보다 빠릅니다'); composeAnalysis(p); }
       renderDeadline(); markDirty(); renderPreview(); }));
-    bindFlowBox(card, r, p);
     $$('[data-pitem]',card).forEach(b=>b.addEventListener('click',()=>{ const it=(r.items||[]).find(x=>x.id===b.dataset.pitem); if(!it) return;
       const cur=it.pageId||r.pages[0].id;
       if(cur===p.id){ if(r.pages.length<2) return; it.pageId=r.pages[(r.pages.indexOf(p)+1)%r.pages.length].id; }   // 다시 누르면 다음 회차로
