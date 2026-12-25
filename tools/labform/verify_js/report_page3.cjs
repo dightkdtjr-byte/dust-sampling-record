@@ -32,7 +32,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   chk(out.req.every(x => x === out.req[0]) && /의뢰문서/.test(out.req[0]), '네 장 모두 「의뢰문서」 이름표', out.req);
   chk(out.form.every(x => x && x === out.form[0]), '네 장 모두 양식 번호', out.form);
   chk(out.font.every(x => x === out.font[0]) && !/argb|theme/.test(out.font[0]), '네 장 모두 항목 줄 글씨가 같음 (색·글꼴·크기)', out.font);
-  chk(out.hid.length === 18 && out.hid[0] === 15 && out.hid[17] === 32, '빈 항목 줄은 숨김 (인쇄 범위에 빈칸 없음 · 「이하여백」 줄까지만)', out.hid);
+  chk(out.hid.length === 0, '성적서 항목 줄은 양식 그대로 (줄을 숨겨 표를 줄이지 않음)', out.hid);
   chk(out.fs1.some(x => /보정 전/.test(x)) && out.fs1.some(x => /보정 후/.test(x)), '유량 시트: 산소보정 전·후 모두', out.fs1.slice(0, 20));
   { const ds = out.fs1.filter(x => /시료채취일/.test(x)); chk(ds.length > 0 && ds.every(x => /\d{4}\.\d{2}\.\d{2}\.$/.test(x.trim())), '유량 시트: 날짜 끝에 점', ds); }
   chk(out.fs2.some(x => /보정 전/.test(x)) && out.fs2.some(x => /보정 후/.test(x)), '표준산소가 없는 성적서의 유량 시트도 보정 전·후 칸이 있음', out.fs2.slice(0, 20));

@@ -3440,8 +3440,7 @@ const renderScene = (themeId, time, scope, opts) => {
       if (tp.form && settings.formCode) setV(tp.form, settings.formCode);
     });
     cleanTemplate(ws, wb, pages.length);
-    // 빈 항목 줄은 숨김 → 인쇄 범위에 빈칸이 들어가지 않음 (「- 이하여백 -」 줄까지만 보임)
-    { const most = Math.max(0, ...pages.map((p) => (p.items || []).length)); for (let r = 13; r <= 32; r++) ws.getRow(r).hidden = r > 13 + most; }
+    // 항목 줄은 양식 그대로 둠 (줄을 숨겨 표를 줄이지 않음)
     // 시트 이름: "{번호}. {굴뚝명칭}" 형식 유지
     const seq = (report.issueNo || '').match(/(\d+)\s*$/);
     let name = `${seq ? seq[1] + '. ' : ''}${report.stackName || '성적서'}`.replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31);
