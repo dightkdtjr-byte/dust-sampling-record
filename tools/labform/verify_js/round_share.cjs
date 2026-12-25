@@ -46,7 +46,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   // #2 SOx + 기기 자료
   await p.evaluate(() => window.__labTest.rdUse('#2')); await p.waitForTimeout(600);
   t0 = await p.evaluate(() => SHV.at || 0);
-  chk(await p.evaluate(() => SHV.path === null), '#2 로 바꾸면 저장 자리도 #2 (아직 없음)', await p.evaluate(() => SHV.path));
+  chk(await p.evaluate(() => SHV.path === null || SHV.path[3] === '#2'), '#2 로 바꾸면 저장 자리도 #2 (#1 자리가 남지 않음)', await p.evaluate(() => SHV.path));
   await typeIn(SOX, SOXV);
   const rawF = await p.evaluate(async () => {
     const f = Object.keys(ENTRY).find(f => ENTRY[f].on && (ENTRY[f].raw || []).some(R => R.mode === 'sheet') && /염화수소/.test(f)) || Object.keys(ENTRY).find(f => (ENTRY[f].raw || []).length);

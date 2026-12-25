@@ -19,7 +19,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   const b64 = files.map(x => [path.basename(x), fs.readFileSync(x).toString('base64')]);   // 화면의 「파일 선택」과 같은 길: 그 입력 칸에 파일을 넣고 change
   await f.evaluate(list => { const dt = new DataTransfer(); for (const [n, d] of list) dt.items.add(new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], n)); const el = document.querySelector('[data-rd-file="#A-1"]'); el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true })); }, b64); let st = null;
   for (let i = 0; i < 60; i++) { await p.waitForTimeout(1000); st = await f.evaluate(() => ({ modal: !!document.querySelector('#modal.on, #modal[open], .modal.on'), files: (entry.job.files || []).map(x => [x.kind, x.day || '', (x.o2s || []).join('/')]), sp: typeof spState !== 'undefined' && spState ? { busy: !!spState.busy, n: (spState.parsed || []).length } : null })).catch(e => ({ err: String(e) })); if (st.files && st.files.length >= files.length) break;
-    if (i === 4 && shot) await p.screenshot({ path: shot + '_drop.png' }); if (i === 3) await f.click('.modal.open button:has-text("입력")').catch(() => {}); }
+    if (i === 4 && shot) await p.screenshot({ path: shot + '_drop.png' }); if (i === 3) await f.click('#spApply').catch(() => {}); }
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c ? '' : ' · ' + JSON.stringify(d).slice(0, 500)));
   chk(st.files && st.files.length === files.length && st.files.every(x => x[1] && x[2].split('/').length === 3), `기록지 ${files.length}개(이틀)를 넣으면 파일마다 날짜와 가스분석기 3회 값이 읽힘`, st);
   const bt = await f.evaluate(() => { const b = window.__lvBatch(); return b ? { o2days: b.o2days, flows: b.flows } : null; });
