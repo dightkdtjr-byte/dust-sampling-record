@@ -21,13 +21,18 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   for (let i = 0; i < 60; i++) { await p.waitForTimeout(1000); st = await f.evaluate(() => ({ modal: !!document.querySelector('#modal.on, #modal[open], .modal.on'), files: (entry.job.files || []).map(x => [x.kind, x.day || '', (x.o2s || []).join('/')]), sp: typeof spState !== 'undefined' && spState ? { busy: !!spState.busy, n: (spState.parsed || []).length } : null })).catch(e => ({ err: String(e) })); if (st.files && st.files.length >= files.length) break;
     if (i === 4 && shot) await p.screenshot({ path: shot + '_drop.png' }); if (i === 3) await f.click('.modal.open button:has-text("입력")').catch(() => {}); }
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c ? '' : ' · ' + JSON.stringify(d).slice(0, 500)));
-  chk(st.files && st.files.length === files.length && st.files.every(x => x[1] && x[2].split('/').length === 3), '기록지 4개(이틀)를 넣으면 파일마다 날짜와 가스분석기 3회 값이 읽힘', st);
+  chk(st.files && st.files.length === files.length && st.files.every(x => x[1] && x[2].split('/').length === 3), `기록지 ${files.length}개(이틀)를 넣으면 파일마다 날짜와 가스분석기 3회 값이 읽힘`, st);
   const bt = await f.evaluate(() => { const b = window.__lvBatch(); return b ? { o2days: b.o2days, flows: b.flows } : null; });
   chk(bt && bt.o2days.length === 2 && bt.o2days[0].date === '2027-01-11' && bt.o2days[0].o2s.join() === '9.8,9.9,10' && bt.o2days[1].date === '2027-01-12' && bt.o2days[1].o2s.join() === '11,11.1,11.2', '성적서로 보내는 묶음: 날짜별 실측산소 두 묶음', bt);
   await f.evaluate(() => rdSetStep('rep')); let rp = null;
-  for (let i = 0; i < 60; i++) { await p.waitForTimeout(500); rp = await p.evaluate(() => { try { const w = document.querySelector('.frame[data-app="report"]').contentWindow, r = Object.values(w.__sgsTest.reports())[0]; return r ? { rept: document.body.classList.contains('rept'), days: r.pages[0].flow ? r.pages[0].flow.days.map(d => [d.date || '', (d.o2s || []).join('/')]) : null } : null; } catch (e) { return { err: String(e) }; } }); if (rp && rp.rept && rp.days && rp.days.length === 2) break; }
+  for (let i = 0; i < 60; i++) { await p.waitForTimeout(500); rp = await p.evaluate(() => { try { const w = document.querySelector('.frame[data-app="report"]').contentWindow, r = Object.values(w.__sgsTest.reports())[0]; return r ? { rept: document.body.classList.contains('rept'), days: r.pages[0].flow ? r.pages[0].flow.days.map(d => [d.date || '', (d.o2s || []).join('/'), (d.runs || []).filter(x => x.hr).map(x => x.kind + ':' + x.hr).join(' ')]) : null, sd: r.pages[0].sampleDate } : null; } catch (e) { return { err: String(e) }; } }); if (rp && rp.rept && rp.days && rp.days.length === 2) break; }
   chk(rp && rp.days && rp.days.length === 2 && rp.days[0][1] === '9.8/9.9/10' && rp.days[1][1] === '11/11.1/11.2' && rp.days[1][0] === '2027-01-12', '성적서: 실측산소 1·2·3회가 날짜마다 한 묶음 (이틀 → 두 묶음)', rp);
   if (shot) { await p.evaluate(() => { const d = document.querySelector('.frame[data-app="report"]').contentDocument, e = d.querySelector('[data-fk="stdO2"]'); if (e) e.scrollIntoView({ block: 'end' }); }); await p.waitForTimeout(1200); await p.screenshot({ path: shot + '_rep.png' }); }
+  const withFlow = bt && bt.flows.length > 0;   // 값이 다 찬 기록지(유량까지 계산됨)일 때만
+  if (withFlow) { const n1 = bt.flows.filter(x => x.day === '2027-01-11').length, n2 = bt.flows.filter(x => x.day === '2027-01-12').length;
+    chk(n1 > 0 && n2 > 0 && n1 + n2 === bt.flows.length, '보내는 묶음: 유량에 날짜가 붙음 (이틀)', bt.flows);
+    chk(rp && rp.days && rp.days.length === 2 && rp.days[0][2].split(' ').length === Math.min(5, n1) && rp.days[1][2].split(' ').length === Math.min(5, n2) && /먼지:/.test(rp.days[0][2]) && /먼지:/.test(rp.days[1][2]), '성적서: 유량이 날짜별로 나뉘어 들어감 (1일차·2일차)', rp); }
+  console.log('  성적서 날짜별:', JSON.stringify(rp && rp.days), rp && rp.sd);
   chk(!errs.length, '화면 오류 없음', errs);
   for (const l of ok) console.log('  ✓ ' + l); for (const l of bad) console.log('  ✕ ' + l); console.log('sp_o2days: 시험 통과 ' + ok.length + '/' + (ok.length + bad.length));
   await b.close(); srv.close(); process.exit(bad.length ? 1 : 0);
