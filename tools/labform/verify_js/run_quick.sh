@@ -1,0 +1,10 @@
+#!/bin/bash
+# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c
+#   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
+cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
+run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
+case "${1:-a}" in
+ a) run ck_step "$H"; run file_no "$H"; run folder_read "$H"; run tms_skip "$H"; run round_share "$H"; run quick "$H"; run permit_pages "$H" $T;;
+ b) run round_report "$H" "$R"; run preview "$H" "$LV"; run report_page3 "$R"; run rep_days "$R"; run home_sched "$LV"; run lv_pane "$LV"; run qa_qc "$LV"; run std "$LV";;
+ c) run migrate "$LV"; run rep_split "$LV"; run rep_sync "$LV"; run fw_ops "$LV" $T/fw; run get_all "$LV" $T/ga;;
+esac
