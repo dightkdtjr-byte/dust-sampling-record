@@ -43,7 +43,7 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   await A.click('[data-rd-stack="#1"]'); await A.waitForTimeout(800); await A.click('[data-rd-stack="#2"]'); await A.waitForTimeout(800);
   await A.evaluate(() => window.__labTest.setInfo(Object.assign(window.__labTest.info(), { client: '견본기관', sample: '2026-11-20', receipt: '2026-11-20', analysis: '2026-11-21' })));
   // 스택파일럿 기록지에서 읽은 건조 배출가스 유량 (v2.9.0): 성적서 유량 칸으로 감
-  await A.evaluate(() => { ensureJob(); entry.job.files.push({ name: 'dust.xlsm', fmt: 'tpl-report', kind: 'dust', hash: 'abc123', at: '', flow: 24796.78, o2: 9.9 }); saveEntry(); });
+  await A.evaluate(() => { ensureJob(); entry.job.files.push({ name: 'dust.xlsm', fmt: 'tpl-report', kind: 'dust', hash: 'abc123', at: '', flow: 24796.78, o2: 9.9, o2s: [9.9, 10, 10.1], day: '2026-11-20' }); entry.job.files.push({ name: 'dust2.xlsm', fmt: 'tpl-report', kind: 'dust', hash: 'abc124', at: '', o2s: [10.2, 10.3, 10.4], day: '2026-11-21' }); saveEntry(); });
   // ④ #1 먼지
   const r1 = await typeEntry(A, DUST, DUSTV); ok(r1.length === 1 && ['ok', 'over'].includes(r1[0].st), '#1 먼지 결과', r1);
   await A.waitForFunction(() => { const o = window.__labTest.outbox2(); return o.batches.some(b => b.stack === '#1'); }, null, { timeout: 15000 }).catch(() => {});
@@ -64,7 +64,9 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   { const fl = rep1 && rep1.pages[0].flow; ok(fl && fl.before === '413.3' && fl.after !== '' && Number(fl.after) > 0 && fl.days[0].runs[0].kind === '먼지', '성적서: 배출가스 유량 산소보정 전·후가 나옴', fl && { b: fl.before, a: fl.after, o2: fl.o2, std: fl.stdO2, runs: fl.days[0].runs.slice(0, 2), o2s: fl.days[0].o2s }); }
   ok(rep1 && it1 && /30\s*\(12\)/.test(it1.limit), '허가배출기준 30(12)', it1 && it1.limit);
   const o2s = rep1 && rep1.pages[0].flow && rep1.pages[0].flow.days && rep1.pages[0].flow.days[0].o2s;
-  ok(o2s && String(o2s[0]) === String(b1.items[0].o2 && b1.items[0].o2.meas), '실측산소 넣음', [o2s, b1.items[0].o2]);
+  ok(o2s && String(o2s[0]) === '9.9', '실측산소 넣음 (가스분석기 값이 먼저)', [o2s, b1.items[0].o2]);
+  ok(b1 && b1.o2days && b1.o2days.length === 2 && b1.o2days[1].date === '2026-11-21' && b1.o2days[1].o2s.length === 3, '묶음에 가스분석기 실측산소: 날짜마다 3회 (이틀 = 두 묶음)', b1 && b1.o2days);
+  { const ds = rep1 && rep1.pages[0].flow && rep1.pages[0].flow.days; ok(ds && ds.length === 2 && ds[0].o2s.map(String).join() === '9.9,10,10.1' && ds[1].o2s.map(String).join() === '10.2,10.3,10.4' && ds[1].date === '2026-11-21', '성적서: 실측산소 1·2·3회가 날짜마다 들어감', ds && ds.map(d => [d.date, d.o2s])); }
   ok(Object.values(PM).length === 1 && Object.values(PM)[0].site === '견본산업(주)' && Object.values(PM)[0].fromLab, '검토 결과서 하나 (시험기록부 허가증으로)', Object.values(PM).map(p => [p.site, (p.stacks || []).map(s => s.code)]));
   const done = await B.evaluate(() => JSON.parse(localStorage.getItem('report-inbox-done-v1') || '[]'));
   ok(done.includes(b1.id), '넣은 것으로 표시');

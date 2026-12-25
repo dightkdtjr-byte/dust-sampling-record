@@ -115,13 +115,18 @@ def check(tag, d, names, info, expect_files):
             an = c.get('analysis')
             if info['analysis'] and an and 'text' not in an and not an['formula']:
                 chk(f'{tag} {f} {sh} 분석일자', wl[an['cell']].value == D(info['analysis']), f"{wl[an['cell']].value}"); t.add(an['cell'])
-            for gk in ('tester', 'manager'):
-                if info.get(gk, '').strip() and gk in c:
-                    nm = re.sub(r'\s*\(\s*인\s*\)$', '', info[gk].strip()).strip(); cc = re.sub(r'\s+', '', nm)
-                    exp = (' '.join(cc) if re.fullmatch(r'[가-힣]{2,5}', cc) else nm) + ' (인)'
-                    chk(f'{tag} {f} {sh} 서명 {gk}(계산값)', str(wl[c[gk]['cell']].value) == exp, repr(wl[c[gk]['cell']].value))
-                    if not c[gk]['formula']:
-                        t.add(c[gk]['cell'])
+            # v3.0: 담당 칸은 비움 · 기술책임자는 이름만 띄우지 않고 (양식의 「오 설 록 (인)」 → 「오설록」)
+            if 'tester' in c and not c['tester']['formula']:
+                chk(f'{tag} {f} {sh} 담당 칸 비움', wl[c['tester']['cell']].value in (None, ''), repr(wl[c['tester']['cell']].value)); t.add(c['tester']['cell'])
+            if 'manager' in c:
+                if info.get('manager', '').strip():
+                    nm = re.sub(r'\s*\(\s*인\s*\)$', '', info['manager'].strip()).strip(); cc = re.sub(r'\s+', '', nm)
+                    exp = cc if re.fullmatch(r'[가-힣]{2,5}', cc) else nm
+                    chk(f'{tag} {f} {sh} 서명 manager(계산값)', str(wl[c['manager']['cell']].value) == exp, repr(wl[c['manager']['cell']].value))
+                else:
+                    chk(f'{tag} {f} {sh} 기술책임자 이름 띄우지 않음', ' ' not in str(wl[c['manager']['cell']].value or ''), repr(wl[c['manager']['cell']].value))
+                if not c['manager']['formula']:
+                    t.add(c['manager']['cell'])
             if 'hour' in c:   # 비우면 17시
                 hx = int(info['hour']) if str(info['hour']).strip() != '' else 17
                 chk(f'{tag} {f} {sh} 인수 시각', ws[c['hour']['cell']].value == hx and ws[c['hour']['cell']].data_type == 'n', repr(ws[c['hour']['cell']].value)); t.add(c['hour']['cell'])
@@ -266,7 +271,7 @@ for f, (sh, cs) in FIX.items():
         chk(f'지도 {f} {sh} {k}', got == ref, f'{got}')
 wa = openpyxl.load_workbook(os.path.join(da, '시험기록부_CS2.xlsx'))['시험기록부-이황화탄소']
 chk('A 숫자 모양 의뢰기관은 글자로', wa['D4'].value == '0123' and wa['D4'].data_type == 's')
-chk('A 서명 「(인)」 붙임·두 번 안 붙임', wa['I2'].value == '김 시 험 (인)' and wa['J2'].value == '박 책 임 (인)')
+chk('A 담당 칸 비움 · 기술책임자 이름만 붙여서', wa['I2'].value in (None, '') and wa['J2'].value == '박책임', repr((wa['I2'].value, wa['J2'].value)))
 wd = openpyxl.load_workbook(os.path.join(da, '시험기록부_먼지.xlsx'))['시험기록부']
 chk('A 먼지 7.5 (정수 서식 칸) 글자로 그대로', wd['I14'].value == '7.5' and wd['I14'].data_type == 's', repr(wd['I14'].value))
 ld = openpyxl.load_workbook(os.path.join(dd, 'lo', '시험기록부_CS2.xlsx'), data_only=True)['시험기록부-이황화탄소']

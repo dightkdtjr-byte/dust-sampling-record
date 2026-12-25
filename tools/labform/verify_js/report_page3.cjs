@@ -11,7 +11,12 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     const T = window.__sgsTest; r.pages.forEach(x => T.computeFlow(r, x));
     const tpl = await T.getTemplate(); const wb = await SGS.fillTemplateWorkbook(ExcelJS, tpl.slice(0), r, T.master(), T.settings()); const ws = wb.worksheets[0];
     const v = a => { const c = ws.getCell(a).value; return c && typeof c === 'object' ? c.result : c; };
-    return { p1: [v('C10'), v('E10'), v('G10'), v('I10')], p2: [v('M10'), v('O10'), v('Q10'), v('S10')], p3: [v('W10'), v('Y10'), v('AA10'), v('AB10')], p4: [v('AD10'), v('AF10'), v('AH10'), v('AI10')],
+    const hid = []; for (let i = 13; i <= 32; i++) if (ws.getRow(i).hidden) hid.push(i);
+    const flat = w => { const o = []; w.eachRow(row => row.eachCell(c => { const x = c.value; o.push(String(x && typeof x === 'object' ? (x.result != null ? x.result : (x.richText || []).map(t => t.text).join('')) : x)); })); return o; };
+    const fs1 = flat(wb.worksheets[1]);
+    const r2 = { id: 'r2', issueNo: 'T-2', client: '견본기관', stackName: '견본산업(주) #2', requestDoc: '', pages: [pg('p1', 24000, 9.8)], items: [{ id: 'j0', pageId: 'p1', name: '먼지', unit: 'mg/Sm³', dl: '-', limit: '30', result: '5.1', method: 'ES 01301.1', instrument: '저울', masterId: 'dust' }] };
+    T.computeFlow(r2, r2.pages[0]); const wb2 = await SGS.fillTemplateWorkbook(ExcelJS, tpl.slice(0), r2, T.master(), T.settings()); const fs2 = flat(wb2.worksheets[1]);
+    return { hid, fs1, fs2, land2: wb2.worksheets[1].pageSetup.orientation, p1: [v('C10'), v('E10'), v('G10'), v('I10')], p2: [v('M10'), v('O10'), v('Q10'), v('S10')], p3: [v('W10'), v('Y10'), v('AA10'), v('AB10')], p4: [v('AD10'), v('AF10'), v('AH10'), v('AI10')],
       lab3: [v('W9'), v('Y9'), v('AA9'), v('AB9'), v('X10'), v('Z10')], lab4: [v('AD9'), v('AF9'), v('AH9'), v('AI9')], scr: r.pages.map(x => [x.flow.before, x.flow.after, x.flow.o2, x.flow.stdO2]),
       merged: ['AA9', 'AB9', 'AH9', 'AI9'].map(a => ws.getCell(a).isMerged), req: ['F4', 'P4', 'Z4', 'AG4'].map(v), form: ['J35', 'T35', 'AB35', 'AI35'].map(v),
       font: [['B','C','D','E','F','G','J'],['L','M','N','O','P','Q','T'],['V','W','X','Y','Z','AA','AB'],['AC','AD','AE','AF','AG','AH','AI']].map(cs => { const set = new Set(); for (let r = 13; r <= 32; r++) cs.forEach((c, k) => { const f = ws.getCell(c + r).font || {}; set.add([k < 5 ? 'a' : 'b', f.name, f.size, f.color ? JSON.stringify(f.color) : ''].join('|')); }); return [...set].sort().join(' / '); }) };
@@ -27,6 +32,10 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   chk(out.req.every(x => x === out.req[0]) && /의뢰문서/.test(out.req[0]), '네 장 모두 「의뢰문서」 이름표', out.req);
   chk(out.form.every(x => x && x === out.form[0]), '네 장 모두 양식 번호', out.form);
   chk(out.font.every(x => x === out.font[0]) && !/argb|theme/.test(out.font[0]), '네 장 모두 항목 줄 글씨가 같음 (색·글꼴·크기)', out.font);
+  chk(out.hid.length === 0, '성적서 항목 줄은 양식 그대로 (줄을 숨겨 표를 줄이지 않음)', out.hid);
+  chk(out.fs1.some(x => /보정 전/.test(x)) && out.fs1.some(x => /보정 후/.test(x)), '유량 시트: 산소보정 전·후 모두', out.fs1.slice(0, 20));
+  { const ds = out.fs1.filter(x => /시료채취일/.test(x)); chk(ds.length > 0 && ds.every(x => /\d{4}\.\d{2}\.\d{2}\.$/.test(x.trim())), '유량 시트: 날짜 끝에 점', ds); }
+  chk(out.fs2.some(x => /보정 전/.test(x)) && out.fs2.some(x => /보정 후/.test(x)), '표준산소가 없는 성적서의 유량 시트도 보정 전·후 칸이 있음', out.fs2.slice(0, 20));
   chk(!errs.length, '화면 오류 없음', errs);
   console.log(bad.map(x => '  ✕ ' + x).join('\n')); console.log(`report_page3: 시험 ${bad.length ? '실패' : '통과'} ${ok.length}/${ok.length + bad.length}`);
   await b.close(); process.exit(bad.length ? 1 : 0);
