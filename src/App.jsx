@@ -9741,6 +9741,8 @@ export default function App() {
           for (const ch of m[1]) { if (ch === '(') depth += 1; else if (ch === ')') { depth -= 1; if (depth < 0) return formula; } }
           return depth === 0 ? m[1] : formula;
         };
+        // 식 안의 같은 시트 칸 주소에 시트 이름을 붙여 절대 주소로 (이미 시트 이름이 붙은 주소와 이름은 그대로)
+        const qualifyRefs = (formula, sheetRef) => formula.replace(/(?<![A-Za-z0-9_$!.'])\$?([A-Z]{1,3})\$?(\d{1,7})(?![A-Za-z0-9_(.])/g, (w, c, r2) => `${sheetRef}$${c}$${r2}`);
         const wrapFinal = (ref) => `IF(ISNUMBER(${ref}),${finalFormula(ref, RD.calc, RD.show)},${ref})`;
         // 인쇄 범위 밖의 열을 숨긴다 (옮긴 원래 계산식이 화면에 보이지 않게). 그 열을 덮는 <col>이 있으면 나눈다
         const hideColumn = (xml, colIndex) => {
@@ -9794,13 +9796,15 @@ export default function App() {
         const moistureRef = /^'?수분량'?!\$?H\$?(\d+)$/.exec(readFormula(calcXmlForFinal, 'O75') || '');
         if (moistureRef) {
           const row = moistureRef[1];
-          await finalizeSheet('수분량', 'J', [`H${row}`]);
-          // 수분량 결과를 옮겨 적던 칸(계산식 O75, 기록지 J9)은 맺지 않은 원래 값을 보게 한다
+          await finalizeSheet('수분량', 'J', [`H${row}`], { inPlace: true });
+          const moistureRaw = (finalMovedCells.find((c) => c.sheetName === '수분량' && c.ref === `H${row}`) || {}).raw;
+          const moistureRawXml = moistureRaw ? `(${qualifyRefs(moistureRaw, '수분량!')})`.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : null;
+          // 수분량 결과를 옮겨 적던 칸(계산식 O75, 기록지 J9)은 맺지 않은 원래 값을 그 자리에서 계산한다 (숨긴 칸 없이)
           for (const path of new Set(sheetPathMap.values())) {
             const file = zip.file(path);
             if (!file) continue;
             const xml = await file.async('string');
-            const next = xml.replace(/(<f\b[^>]*>)([^<]*)(<\/f>)/g, (w, open, body, close) => `${open}${body.replace(new RegExp(`('?수분량'?!)\\$?H\\$?${row}(?!\\d)`, 'g'), (m, sh) => `${sh}J${row}`)}${close}`);
+            const next = xml.replace(/(<f\b[^>]*>)([^<]*)(<\/f>)/g, (w, open, body, close) => `${open}${body.replace(new RegExp(`('?수분량'?!)\\$?H\\$?${row}(?!\\d)`, 'g'), (m, sh) => (moistureRawXml || `${sh}H${row}`))}${close}`);
             if (next !== xml) zip.file(path, next);
           }
         }
@@ -9811,7 +9815,7 @@ export default function App() {
         const meterLastRow = layout.meterStartRow + meterRowsForTemplate;
         const meterLRefs = [];
         for (let r = layout.meterStartRow + 1; r < meterLastRow; r++) meterLRefs.push(`L${r}`);
-        await finalizeSheet(recordSheet, 'Z', [recordHeaderRelaid ? 'C12' : 'C11', 'C13', 'J9', ...meterLRefs]);
+        await finalizeSheet(recordSheet, 'Z', [recordHeaderRelaid ? 'C12' : 'C11', 'C13', 'J9', ...meterLRefs], { inPlace: true });
         // 4) 결과보고서: 이름(맺지 않은 원래 값)을 받아 적는 칸을 맺는다
         const reportPath = sheetPathMap.get('먼지측정결과보고서');
         if (reportPath && zip.file(reportPath)) {
@@ -9923,7 +9927,7 @@ export default function App() {
             // 결과 칸 안에서 맺은 경우: 이름이 맺지 않은 원래 식 자체를 뜻하게 한다 (칸 주소에 시트 이름을 붙여 절대 주소로)
             if (raw) {
               const sheetRef = `${m[1]}${m[2]}${m[1]}!`;
-              const qualified = raw.replace(/(?<![A-Za-z0-9_$!.'])\$?([A-Z]{1,3})\$?(\d{1,7})(?![A-Za-z0-9_(.])/g, (w, c, r2) => `${sheetRef}$${c}$${r2}`);
+              const qualified = raw.replace(/(?<![A-Za-z0-9_$!.'])\$?([A-Z]{1,3})\$?(\d{1,7})(?![A-Za-z0-9_(.])/g, (w, c, r2) => `${sheetRef}$${c}$${r2}`).replace(/!\$?([A-Z]{1,3})\$?(\d{1,7})(?![A-Za-z0-9_(.])/g, (w, c, r2) => `!$${c}$${r2}`);
               return `${open}${qualified.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}${close}`;
             }
             return `${open}${m[1]}${m[2]}${m[1]}!$${helperCol}$${row}${close}`;
