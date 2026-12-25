@@ -1831,6 +1831,9 @@ function parseTplReport(book, kind) {
     if (vs) { const g = numOf(S.at(vs, 7)); if (g !== null) { out.stdL = clean12(g * 1000); ref.stdL = N + 'G' + vs; } }
   }
   const nz = book.sheets['노즐산정']; if (nz) { const y = numOf(nz.get('G8')); if (y !== null) out.yd = y; }
+  { const cg = book.sheets['연소가스'];   // 「연소가스」 시트의 O₂[%] 열: Avg·Max·Min 아래 첫 세 값 = 가스분석기 1·2·3회 → 성적서 실측산소 1·2·3회
+    if (cg) { let h = null; for (const [r, m] of cg.rows()) { if (r > 14) break; for (const [c, x] of m) if (/^O[₂2]\[?\(?%/.test(txt(x).replace(/\s/g, ''))) { h = { r, c }; break; } if (h) break; }
+      if (h) { const a = []; for (const [r, m] of cg.rows()) { if (r <= h.r) continue; if (/^(avg|max|min|평균|최대|최소)/i.test(txt(m.get(1)).trim())) continue; const x = m.get(h.c); if (!x || x.t !== 'n') continue; const v = numOf(x); if (v !== null && v >= 0 && v < 21) a.push(clean12(v)); if (a.length >= 3) break; } if (a.length) out.o2s = a; } } }
   const cs = book.sheets['계산식'];   // 건조 배출가스 유량 (산소보정 전): 「표준산소 환산 배출가스 유량」 줄의 Q = 바로 오른쪽 값
   if (cs) scan: for (const [r, m] of cs.rows()) { if (r < 60 || r > 110) continue; for (const [c, x] of m) if (lab(txt(x)) === 'Q=') { const v = numOf(cs.at(r, c + 1)); if (v !== null && v > 0) { out.gasFlow = clean12(v); ref.gasFlow = '계산식!' + colName(c + 1) + r; break scan; } } }
   out.ref = ref; out.p = 'full';
