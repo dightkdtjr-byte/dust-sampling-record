@@ -159,7 +159,7 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
         cmp(tag, '수분량', '사전 흡습 수분(g)', mv['E24'].value, M['preWater']); cmp(tag, '수분량', '사전 수분량(무게법)', mv['H28'].value, M['pre'])
     if not flow:
         tc = find('수분량', r'^=SUM\(E33:'); tr = tc.row
-        cmp(tag, '수분량', '사후 흡습 수분(g)', mv[f'E{tr}'].value, M['water']); cmp(tag, '수분량', '사후 수분량(원래 값, 숨긴 J열)', mv[f'J{tr+6}'].value, M['post'])
+        cmp(tag, '수분량', '사후 흡습 수분(g)', mv[f'E{tr}'].value, M['water']); cmp(tag, '수분량', '사후 수분량(원래 값, 계산식 O75)', wv['계산식']['O75'].value, M['post'])
         cmp(tag, '수분량', '가스채취량(보정, L)', mv[f'C{tr+6}'].value, M['postDeltaVmL'] * 0.991)
     # ── 기록지
     R = F['result']
@@ -198,12 +198,13 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
         final_cell(tag, '최종값', '수분량(계산식 P10)', ('계산식', 'P10'), R['xwReport'], S['moisturePost'])
         final_cell(tag, '최종값', '결과보고서 등속흡입계수', ('결과보고서', 'G11'), R['isokineticRaw'], S['isokinetic'])
         # 수분량 시트의 결과 칸(계산식 O75가 옮겨 적는 칸): 최종값, O75는 숨긴 열의 원래 값
-        o75 = wf['계산식']['O75'].value; mrow = int(re.search(r'J\$?(\d+)$', o75).group(1)) if isinstance(o75, str) and re.search(r'수분량.?!\$?J', o75) else None
-        cmp(tag, '최종값', '계산식 O75가 수분량 원래 값(숨긴 J열)을 보는지', 1 if mrow else 0, 1)
+        # 수분량 결과 칸은 그 자리에서 맺고, 계산식 O75는 같은 식을 맺지 않고 계산한다 (숨긴 칸 없음)
+        o75 = wf['계산식']['O75'].value; mc = find('수분량', r'^=IFERROR\(ROUND\(TRUNC\('); mrow = mc.row if mc is not None and mc.column_letter == 'H' else None
+        cmp(tag, '최종값', '계산식 O75가 수분량을 칸들로 직접 계산하는지', 1 if mrow and isinstance(o75, str) and '수분량!$C$' in o75 and 'ROUND' not in o75 else 0, 1)
         if mrow:
             final_cell(tag, '최종값', f'수분량 시트 H{mrow}', ('수분량', f'H{mrow}'), R['xwReport'], S['moisturePost'])
-            cmp(tag, '결과', '수분량(원래 값, 숨긴 칸)', wv['수분량'][f'J{mrow}'].value, R['xwReport'])
-            cmp(tag, '최종값', '수분량 시트 J열 숨김', 1 if wf['수분량'].column_dimensions['J'].hidden else 0, 1)
+            cmp(tag, '결과', '수분량(원래 값)', wv['계산식']['O75'].value, R['xwReport'])
+            cmp(tag, '최종값', '수분량 J열·기록지 Z열에 식이 없음', sum(1 for c in list(wf['수분량']['J']) + list(wf['기록지']['Z']) if isinstance(c.value, str) and c.value.startswith('=')), 0)
         if tag.startswith('dust') or tag.startswith('metal'):
             cmp(tag, '결과', '먼지농도 Ca(원래 값)', nv('Ca'), R['ca']); cmp(tag, '결과', '표준산소 환산 농도(원래 값)', nv('DC'), R['dc'])
             final_cell(tag, '최종값', '먼지농도(계산식 P97)', ('계산식', 'P97'), R['ca'], S['ca'])
