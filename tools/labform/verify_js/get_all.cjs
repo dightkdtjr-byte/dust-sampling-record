@@ -49,6 +49,20 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   const lf2 = await f.evaluate(async ({ k, kk }) => { document.querySelector('#fbMenu [data-m="del"]').click(); await new Promise(r => setTimeout(r, 1500)); const gone = !FB.items.some(x => x.name === '임시폴더'); return { gone, kept: true }; }, lf);
   chk(lf.btn > 0 && lf.k >= 0 && lf.menu.join() === 'open,rename,del,new' && lf2.gone && lf2.kept, '왼쪽 폴더 창: 오른쪽 단추 메뉴 · 삭제', { lf, lf2 });
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_in.png' });
+  // 빈 기록부를 폴더에서 다시 읽어도 결과가 생기지 않음 (값을 넣지 않은 파일이 「불검출」이 되던 것)
+  const blank = await f.evaluate(async () => { for (const k of Object.keys(FSEEN)) delete FSEEN[k]; for (let i = 0; i < 20 && (SHV.busy || SHV.pending); i++) await new Promise(r => setTimeout(r, 500)); await rdFolderScan(); return { ok: sendRows().filter(r => r.ok).length, on: Object.keys(entry.wb).filter(n => entry.wb[n] && entry.wb[n].on).length }; }).catch(e => ({ err: String(e) }));
+  chk(blank.ok === 0 && blank.on === 0, '값을 넣지 않은 시험기록부는 폴더에서 다시 읽어도 결과가 되지 않음', blank);
+  // 성적서 단계: 같은 화면, 단계 줄 아래 전체 너비
+  await f.evaluate(() => rdSetStep('rep')); let rp = null;
+  for (let i = 0; i < 60; i++) { await p.waitForTimeout(500); rp = await p.evaluate(() => { const r = document.querySelector('.frame[data-app="report"]'), l = document.querySelector('.frame[data-app="labform"]'), d = r.contentDocument, rb = r.getBoundingClientRect(), lb = l.getBoundingClientRect(), vis = q => { const e = d.querySelector(q); return !!e && e.getBoundingClientRect().height > 20; };
+    return { rept: document.body.classList.contains('rept'), on: r.classList.contains('on'), tab: d.documentElement.classList.contains('lv-tab'), full: Math.abs(rb.width - lb.width) < 2 && rb.left === lb.left, below: Math.abs(rb.top - lb.bottom) < 3, lh: Math.round(lb.height), ed: vis('.editor'), pv: vis('.previewcol'), no: (d.querySelector('#f-issueNo') || {}).value || '' }; }).catch(() => null); if (rp && rp.rept && rp.on && rp.ed && rp.pv) break; }
+  chk(rp && rp.rept && rp.on && rp.tab && rp.full && rp.below && rp.lh < 420 && rp.ed && rp.pv, '「성적서」 단계: 단계 줄 아래 전체 너비로 성적서 수정·미리보기 (같은 화면)', rp);
+  await p.waitForTimeout(1500); if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_rep.png' });
+  await f.click('.rp-st [data-rd-use="#2"]'); let rp2 = null; for (let i = 0; i < 40; i++) { await p.waitForTimeout(500); rp2 = await p.evaluate(() => { const d = document.querySelector('.frame[data-app="report"]').contentDocument; return { rept: document.body.classList.contains('rept'), t: (d.querySelector('#f-stack') || {}).value || '', h: d.querySelector('#editTitle') ? d.querySelector('#editTitle').textContent : '' }; }).catch(() => null); if (rp2 && rp2.rept && /#?2/.test(rp2.t)) break; }
+  chk(rp2 && rp2.rept && /2/.test(rp2.t) && !/1/.test(rp2.t), '성적서 단계에서 배출구를 바꾸면 그 배출구 성적서로 바뀜', rp2);
+  await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(800);
+  const off = await p.evaluate(() => { const l = document.querySelector('.frame[data-app="labform"]').getBoundingClientRect(); return { rept: document.body.classList.contains('rept'), h: Math.round(l.height), ih: innerHeight }; });
+  chk(!off.rept && off.h > off.ih - 80, '성적서 단계를 떠나면 원래 화면으로', off);
   // 진행 중인 측정 삭제 (홈)
   await go('#'); await p.waitForSelector('[data-cur-del]', { timeout: 20000 });
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_home.png' });
