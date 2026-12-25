@@ -1,6 +1,6 @@
 # 사용: python3 fullcmp.py <dir> [-v]   → 엑셀(LibreOffice 재계산본)의 계산 칸과 화면 계산값을 항목별로 대조
 from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
-import openpyxl, json, warnings, glob, sys, re, zipfile
+import html, openpyxl, json, warnings, glob, sys, re, zipfile
 warnings.filterwarnings('ignore')
 d = sys.argv[1]; verbose = '-v' in sys.argv
 TOL = 1e-6
@@ -29,6 +29,51 @@ def final_cell(tag, grp, name, cell, raw, shown=None):
     cmp(tag, grp, f'{name} 수식이 ROUND(TRUNC', 1 if isinstance(f, str) and 'ROUND(TRUNC(' in f else 0, 1)
     cmp(tag, grp, f'{name} 최종값', wv[sh][ref].value, fin(raw))
     if shown is not None: cmp(tag, grp, f'{name} 화면 표시와 같은지', wv[sh][ref].value, shown)
+class Blank(float):
+    # 빈 칸: 셈에서는 0, ""와 비교하면 같다 (엑셀과 같게)
+    def __eq__(self, o): return o == '' or float(self) == o
+    def __ne__(self, o): return not self.__eq__(o)
+    __hash__ = float.__hash__
+def split_args(t):
+    out, depth, cur, q = [], 0, '', False
+    for ch in t:
+        if ch == '"': q = not q
+        if not q and ch == '(': depth += 1
+        if not q and ch == ')': depth -= 1
+        if not q and ch == ',' and depth == 0: out.append(cur); cur = ''
+        else: cur += ch
+    return out + [cur]
+def calc_name(expr, cell, name):
+    # 이름에 적힌 식을 다시 계산된 칸 값으로 셈한다. 쓰이는 것: 사칙·^, IF, IFERROR, PI, 비교, 다른 이름
+    def ev(t):
+        t = t.strip()
+        m = re.match(r'(IF|IFERROR)\(', t)
+        if m and t.endswith(')'):
+            depth = 0
+            for i, ch in enumerate(t):
+                if ch == '(': depth += 1
+                if ch == ')':
+                    depth -= 1
+                    if depth == 0: break
+            if i == len(t) - 1:
+                a = split_args(t[m.end():-1])
+                if m.group(1) == 'IF': return ev(a[1]) if ev(a[0]) else ev(a[2])
+                try: return ev(a[0])
+                except Exception: return ev(a[1])
+        env = {}
+        def cellsub(mm):
+            k = f'_c{len(env)}'; v = cell(mm.group(1) or mm.group(2), mm.group(3) + mm.group(4)); env[k] = Blank(0) if v is None else v; return k
+        t = re.sub(r"(?:'([^']+)'|([^\s'!()+\-*/^,=<>]+))!\$?([A-Z]+)\$?(\d+)", cellsub, t)
+        if re.search(r'\b(IF|IFERROR)\(', t): raise ValueError('식 가운데에 든 IF는 다루지 않는다: ' + expr)
+        t = t.replace('PI()', '3.141592653589793').replace('^', '**').replace('<>', '!=')
+        t = re.sub(r'(?<![<>!=])=(?!=)', '==', t)
+        def namesub(mm):
+            w = mm.group(0)
+            if w in env or w in ('e',): return w
+            k = f'_c{len(env)}'; v = name(w); env[k] = Blank(0) if v is None else v; return k
+        t = re.sub(r'(?<![\w."])[A-Za-z_][A-Za-z_0-9]*(?![\w(."])', namesub, t)
+        return eval(t, {'__builtins__': {}}, env)
+    return ev(expr)
 def names(path):
     x = zipfile.ZipFile(path).read('xl/workbook.xml').decode()
     return {m.group(1): m.group(2) for m in re.finditer(r'<definedName name="([^"]+)"(?: [^>]*)?>([^<]*)', x) if 'localSheetId' not in m.group(0)}
@@ -39,7 +84,10 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
     flow = tag.startswith('flow')
     S = D['full'].get('shown', {})
     def nv(name):
-        ref = nm[name].replace('$', ''); sh, c = ref.split('!'); return wv[sh.strip("'")][c].value
+        body = html.unescape(nm[name])
+        if re.fullmatch(r"'?[^'!]+'?!\$?[A-Z]+\$?\d+", body):
+            ref = body.replace('$', ''); sh, c = ref.split('!'); return wv[sh.strip("'")][c].value
+        return calc_name(body, lambda sh, c: wv[sh][c].value, nv)   # 이름이 식인 경우(계산식의 맺지 않은 원래 값)
     def find(sheet, pat):
         for row in wf[sheet].iter_rows():
             for c in row:
@@ -163,6 +211,6 @@ for f in sorted(glob.glob(d + '/lo/*.xlsx')):
         if tag.startswith('dust'):
             final_cell(tag, '최종값', '결과보고서 먼지농도', ('결과보고서', 'C12'), R['ca'], S['ca'])
             final_cell(tag, '최종값', '결과보고서 표준산소 환산 농도', ('결과보고서', 'G12'), R['dc'])
-    cmp(tag, '최종값', '계산식 X열 숨김', 1 if wf['계산식'].column_dimensions['X'].hidden else 0, 1)
+    cmp(tag, '최종값', '계산식 X열에 식이 없음(보이는 칸만으로 계산)', sum(1 for c in wf['계산식']['X'] if c.value is not None), 0)
 print('\n묶음별:'); [print(f'  {k}: {v[0]}항목 중 불일치 {v[1]}') for k, v in groups.items()]
 print(f'전체 {tot}항목, 불일치 {bad}')

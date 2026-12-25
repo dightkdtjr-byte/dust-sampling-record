@@ -9765,7 +9765,8 @@ export default function App() {
           }
           return out;
         };
-        const finalizeSheet = async (sheetName, helperCol, refs) => {
+        // inPlace: 원래 식을 숨긴 열로 옮기지 않고, 결과 칸 안에서 그대로 계산해 맺는다 (계산식 시트: 보이는 칸들만으로 값이 나오게)
+        const finalizeSheet = async (sheetName, helperCol, refs, { inPlace = false } = {}) => {
           const path = sheetPathMap.get(sheetName);
           const file = path && zip.file(path);
           if (!file) return;
@@ -9775,12 +9776,17 @@ export default function App() {
             const read = readFormula(xml, ref);
             if (!read) return;
             const formula = unwrapRound(read);
+            if (inPlace) {
+              updates.push({ ref, value: { formula: `IFERROR(${finalFormula(formula, RD.calc, RD.show)},${formula})` } });
+              finalMovedCells.push({ sheetName, ref, raw: formula });
+              return;
+            }
             const helper = `${helperCol}${parseCellRef(ref).row}`;
             updates.push({ ref: helper, value: { formula } }, { ref, value: { formula: wrapFinal(helper) } });
             finalMovedCells.push({ sheetName, ref, helper });
           });
           if (updates.length === 0) return;
-          zip.file(path, hideColumn(patchWorksheetXml(xml, updates), parseCellRef(`${helperCol}1`).col));
+          zip.file(path, inPlace ? patchWorksheetXml(xml, updates) : hideColumn(patchWorksheetXml(xml, updates), parseCellRef(`${helperCol}1`).col));
         };
         // 1) 수분량 결과 칸(계산식의 유량 식이 옮겨 적는 칸: 먼지·금속·수은 H43, PAHs H45). 유량 기록부는 사전 수분량(노즐산정)을 써서 해당 없음
         const calcPathForFinal = sheetPathMap.get('계산식');
@@ -9800,7 +9806,7 @@ export default function App() {
         }
         // 2) 계산식: 수분량(P10)·등속흡인계수(T58)·건조 배출가스 유량 Qa(T75)·표준산소 환산 유량 Q·먼지농도 Ca(P97)·표준산소 환산 농도 DC
         const o2Final = layout.o2 || O2_CALC_CELLS_A;
-        await finalizeSheet('계산식', 'X', ['P10', 'T58', 'T75', o2Final.qCells[0], 'P97', o2Final.dcCell]);
+        await finalizeSheet('계산식', 'X', ['P10', 'T58', 'T75', o2Final.qCells[0], 'P97', o2Final.dcCell], { inPlace: true });
         // 3) 기록지: 산소(C11)·등속흡인계수(C13)·수분량(J9), 측정점마다의 등속흡인계수(L열)
         const meterLastRow = layout.meterStartRow + meterRowsForTemplate;
         const meterLRefs = [];
@@ -9907,13 +9913,19 @@ export default function App() {
         // 최종값으로 맺은 칸을 가리키던 이름(Qa·Q·Ca·DC·I·Xw·Oa)은 옮겨 둔 원래 계산식 칸(맺지 않은 값)을 보게 한다
         // 기록지 머리말을 옮겼으면 그 칸을 가리키던 이름(Oa·Dn·Pa·Pas·Ps·A·COO·Os·Ws·We·ShowPic)도 새 자리로
         if (recordHeaderRelaid) wbXml = remapDefinedNames(wbXml, recordMoves);
-        finalMovedCells.forEach(({ sheetName, ref, helper }) => {
+        finalMovedCells.forEach(({ sheetName, ref, helper, raw }) => {
           const { row, col } = parseCellRef(ref);
-          const colText = ref.replace(/\d+$/, ''); const helperCol = helper.replace(/\d+$/, '');
+          const colText = ref.replace(/\d+$/, ''); const helperCol = (helper || '').replace(/\d+$/, '');
           const base = sheetName.replace(/\(.*$/, '');
           wbXml = wbXml.replace(/(<definedName\b(?![^>]*\blocalSheetId=)[^>]*>)([^<]*)(<\/definedName>)/g, (full, open, body, close) => {
             const m = /^('?)([^'!]+)\1!\$?([A-Z]+)\$?(\d+)$/.exec(body);
             if (!m || !m[2].startsWith(base) || m[3] !== colText || Number(m[4]) !== row || !col) return full;
+            // 결과 칸 안에서 맺은 경우: 이름이 맺지 않은 원래 식 자체를 뜻하게 한다 (칸 주소에 시트 이름을 붙여 절대 주소로)
+            if (raw) {
+              const sheetRef = `${m[1]}${m[2]}${m[1]}!`;
+              const qualified = raw.replace(/(?<![A-Za-z0-9_$!.'])\$?([A-Z]{1,3})\$?(\d{1,7})(?![A-Za-z0-9_(.])/g, (w, c, r2) => `${sheetRef}$${c}$${r2}`);
+              return `${open}${qualified.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}${close}`;
+            }
             return `${open}${m[1]}${m[2]}${m[1]}!$${helperCol}$${row}${close}`;
           });
         });
