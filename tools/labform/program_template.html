@@ -574,11 +574,6 @@
   .fb-r.open { cursor:pointer; } #rdPv .rp-h span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   /* 가운데 칸이 좁을 때(파인더·미리보기 사이): 한 줄 정렬 유지 */
   .rv-steps { flex-wrap:nowrap; } .rv-steps > * { white-space:nowrap; flex:0 1 auto; min-width:0; }
-  body.rd-pvon .rv-hd { flex-direction:column; align-items:flex-start; gap:8px; } body.rd-pvon .rv-hd > :last-child { margin-left:0; text-align:left; } body.rd-pvon .rv-top { justify-content:flex-start; } body.rd-pvon .rv-prog { margin-left:0; text-align:left; }
-  body.rd-pvon .rv-steps { width:100%; } body.rd-pvon .rv-steps > * { flex:1 1 0; justify-content:center; padding-left:6px; padding-right:6px; font-size:13px; overflow:hidden; text-overflow:ellipsis; }
-  body.rd-pvon .rv-rail { flex-wrap:nowrap; } body.rd-pvon .rv-stg { flex:1 1 0; flex-wrap:nowrap; align-items:center; padding:10px 12px; } body.rd-pvon .rv-stg:first-child { display:flex; } body.rd-pvon .rv-st { flex:1 1 auto; min-width:0; } body.rd-pvon .rv-sa .rv-b { padding:0 8px; min-height:30px; font-size:12.5px; }
-  body.rd-pvon .rv-steps > * > :first-child { flex:none; } body.rd-pvon .rv-stg:first-child { flex:.8 1 0; } body.rd-pvon .rv-stg:last-child { flex:1.7 1 0; } body.rd-pvon .rv-st { min-width:4.5em; } body.rd-pvon .rv-sa { margin-left:6px; }
-  body.rd-pvon .rv-q { align-items:center; } body.rd-pvon .rv-r { align-items:center; }
   /* 꾸밈 없는 모양: 번호 동그라미·알약 막대·화살표 띠·색 딱지·그림자를 뺌 (맥·노션처럼 글자와 선만) */
   body .rv .rv-steps { background:none; padding:0; border-radius:0; gap:22px; width:100%; border-bottom:1px solid var(--rv-line); margin-bottom:18px; } body .rv .rv-stp { all:unset; box-sizing:border-box; cursor:pointer; padding:8px 1px 9px; font-size:14px; color:var(--rv-sub); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; flex:none; } body .rv .rv-stp > i { display:none; } body .rv .rv-stp.on { color:var(--rv-ink); font-weight:600; border-bottom-color:var(--rv-ink); background:none; box-shadow:none; } body .rv .rv-stp[disabled] { opacity:.4; cursor:default; } body .rv .rv-stp:focus-visible { outline:2px solid var(--rv-blue); outline-offset:2px; }
   body .rv .rd-stack.rv-o { box-shadow:none; border-radius:8px; } body .rv .rv-oh .rv-num, body .rv .rd-stack.cur .rv-oh .rv-num { background:none; padding:0; color:var(--rv-ink); border-radius:0; text-decoration:none; }
@@ -611,6 +606,111 @@
   .rv-pml { flex:none; font-size:12.5px; color:var(--rv-sub); padding-top:4px; } .rv-pm .rd-tms { flex:1; } .rv-pm .rd-tm { padding:2px 10px; background:#fff; } .rv-pm .rd-tm:has(button) { padding-right:4px; }
   .rv-pm .rd-tm i { font-style:normal; color:var(--rv-sub); font-variant-numeric:tabular-nums; } .rv-pm .rd-tm small.ck { color:#b4530a; } .rv-pm .rd-tm.off .rv-pn, .rv-pm .rd-tm.off i { text-decoration:line-through; } .rv-pm .rd-tm.off { text-decoration:none; }
   .pmask p { margin:0 0 10px; } .pmask-l { display:flex; align-items:center; gap:10px; font-weight:600; margin:14px 0 8px; } .pmask-l input { flex:1; max-width:260px; height:38px; border:1px solid var(--line); border-radius:8px; padding:0 12px; font:inherit; }
+  /* ── 새 틀 (v3.1 · 맥 틀 + 토스 글자): 한 화면에 한 가지 일을 크게. 가운데 기둥 · 넉넉한 여백 · 상자 대신 선 · 채운 단추는 하나 ──
+     글자 #1f1f1d / 흐린 글자 #6b6a65 / 선 #e6e5df / 강조 #1668e3 · 모서리 6·8px */
+  @media screen {
+  :root { --ink:#1f1f1d; --ink-2:#3d3c38; --soft:#6b6a65; --faint:#9b9a97; --line:#e6e5df; --line-2:#d9d8d2; --acc:#1668e3; --acc-2:#1257c2; --acc-bg:#e8f0fd; --acc-ink:#1668e3; }
+  .rv { --rv-ink:#1f1f1d; --rv-sub:#6b6a65; --rv-faint:#9b9a97; --rv-line:#e6e5df; --rv-blue:#1668e3; --rv-blue-bg:#e8f0fd; }
+  body .panel.round.rv { max-width:920px; margin:0 auto; padding:20px 0 0; border:0; background:none; }
+  body .panel.round.rv[data-step="pm"] { max-width:1280px; } body .panel.round.rv[data-step="rep"] { max-width:none; padding-top:4px; } body .panel.round.rv[data-step="new"] { max-width:760px; }
+  body .rv .rv-hd { margin:0 0 24px; align-items:flex-start; gap:16px; } body .rv .rv-h1 { font-size:28px; line-height:1.3; font-weight:700; letter-spacing:-.03em; } body .rv .rv-hd p { margin:6px 0 0; font-size:15px; color:var(--rv-sub); }
+  .rv-site { font-weight:500; color:var(--rv-sub); margin-right:8px; } .rv-site:empty { display:none; }
+  body .rv .rv-prog { font-size:13px; padding-top:8px; } body .rv .rv-top { margin-top:2px; gap:0; } body .rv .rv-top .rv-b { font-size:13px; min-height:28px; padding:0 8px; }
+  body .rv .rv-steps { gap:28px; margin:0 0 32px; } body .rv .rv-stp { font-size:14px; padding:10px 0 11px; } body .rv .rv-stp.on { border-bottom-color:var(--rv-blue); }
+  body .panel.round.rv[data-step="rep"] .rv-hd { margin-bottom:12px; align-items:flex-end; } body .panel.round.rv[data-step="rep"] .rv-h1 { font-size:22px; } body .panel.round.rv[data-step="rep"] .rv-hd p { font-size:14px; margin-top:2px; } body.rd-rep .rv .rv-steps { margin-bottom:0; }
+  /* 단추: 채운 것은 아래 막대의 「다음」 하나. 나머지는 옅은 바탕이나 글자만 */
+  body .rv .rv-b { min-height:34px; padding:0 14px; border-radius:6px; border:0; background:#f1f1ee; font-size:13.5px; font-weight:600; color:var(--rv-ink); } body .rv .rv-b:hover { background:#e8e7e2; }
+  body .rv .rv-b.pri { background:var(--rv-blue); color:#fff; } body .rv .rv-b.pri:hover { background:#1257c2; } body .rv .rv-b.ghost { background:none; color:var(--rv-sub); font-weight:500; } body .rv .rv-b.ghost:hover { background:#f1f1ee; color:var(--rv-ink); }
+  body .rv .rv-b.tint { background:var(--rv-blue-bg); color:var(--rv-blue); } body .rv .rv-b:disabled { opacity:.4; cursor:default; }
+  body .rv .pmc-ft { margin-top:40px; padding:14px 0 16px; gap:12px; background:#fff; border-top:1px solid var(--rv-line); font-size:14px; } body .rv .pmc-ft .rv-b { min-height:44px; padding:0 18px; font-size:15px; } body .rv .pmc-ft .rv-b.pri { min-width:136px; font-weight:700; } body .rv .pmc-ft .rv-b.ghost { margin-left:-18px; }
+  body .rv .rd-chips.ri-st { gap:6px; margin:0 0 28px; } body .rv .rd-chips.rp-st { margin:0 0 0 auto; } body .rv .ri-st .rd-chip { min-height:34px; padding:0 14px; border:0; border-radius:6px; background:#f1f1ee; font-size:14px; font-weight:600; color:var(--rv-sub); } body .rv .ri-st .rd-chip:hover { background:#e8e7e2; } body .rv .ri-st .rd-chip.on { background:var(--rv-ink); color:#fff; }
+  /* 아래 막대(이전 · 다음)는 늘 화면 아래 끝에 */
+  body:not(.rd-rep) main#app:has(> #round[data-step]) { min-height:100vh; display:flex; flex-direction:column; } body:not(.rd-rep) #round[data-step] { flex:1 0 auto; width:100%; display:flex; flex-direction:column; } body .rv .pmc-ft { margin-top:auto; }
+  body .rv .rv-fx, body .rv .ck-list, body .rv .pmc, body .rv #infoPanel, body .rv .rv-next { margin-bottom:48px; }
+  /* 3단계 값 넣기: 배출구마다 큰 제목, 항목은 선으로 나눈 줄 */
+  body .rv .rv-list { gap:56px; margin-top:0; }
+  body .rv .rd-stack.rv-o { border:0; border-radius:0; background:none; overflow:visible; } body .rv .rd-stack.rv-o.over { box-shadow:none; } body .rv .rd-stack.rv-o.over .rv-spd { border-color:var(--rv-blue); background:var(--rv-blue-bg); }
+  body .rv .rv-oh { padding:0; align-items:baseline; gap:0; } body .rv .rv-oh .rv-num, body .rv .rd-stack.cur .rv-oh .rv-num { font-size:22px; font-weight:700; letter-spacing:-.02em; margin-right:12px; line-height:1.4; } body .rv .rv-oh .rv-oi { padding-top:0; font-size:14px; } body .rv .rv-oh .rv-b.ghost { margin-right:-14px; align-self:center; }
+  body .rv .rv-rail { border:0; padding:4px 0 14px; gap:2px 20px; } body .rv .rv-sl { font-size:13px; } body .rv .rv-sv { font-size:13px; font-weight:600; color:var(--rv-ink); } body .rv .rv-stg.wait .rv-sv { color:var(--rv-faint); font-weight:500; } body .rv .rv-sa .rv-b { min-height:28px; padding:0 10px; font-size:12.5px; }
+  body .rv .rv-acts { padding:0 0 8px; border-bottom:0; } body .rv .rv-spd { min-height:56px; padding:8px 10px 8px 18px; gap:12px; border:1px dashed #cfcec8; border-radius:8px; font-size:13.5px; } body .rv .rv-spd b { font-size:14.5px; color:var(--rv-ink); } body .rv .rv-spd .rv-b { background:#f1f1ee; }
+  body .rv .rv-tb { border-top:1px solid var(--rv-line); margin-top:8px; } body .rv .rv-r.hd { display:none; }
+  body .rv .rv-r { grid-template-columns:minmax(120px, 11em) minmax(0, auto) minmax(0, 1fr) auto; grid-template-rows:auto 1fr auto; grid-template-areas:"n v v a" "l v v a" ". s w a"; align-items:start; gap:0 16px; min-height:72px; padding:16px 0; border-bottom:1px solid var(--rv-line); } body .rv .rv-r:hover:not(.hd) { background:none; }
+  body .rv .rv-tb > .rv-r:last-child { border-bottom:1px solid var(--rv-line); }
+  body .rv .rv-c1 { grid-area:n; font-size:17px; font-weight:600; letter-spacing:-.01em; line-height:1.4; padding-top:6px; color:var(--rv-ink); } body .rv .rv-r.multi .rv-c1 { padding-top:6px; }
+  body .rv .rv-c3 { grid-area:l; display:block; font-size:13px; color:var(--rv-sub); padding:2px 0 0; white-space:normal; } body .rv .rv-c3:not(:empty)::before { content:"허가배출기준 "; } body .rv .rv-r.multi .rv-c3 { padding-top:2px; }
+  body .rv .rv-c2 { grid-area:v; min-width:0; } body .rv .rv-c2 > b { display:inline-block; font-size:20px; font-weight:700; letter-spacing:-.02em; line-height:40px; } body .rv .rv-c2 > b.st-need, body .rv .rv-c2 > b.st-o2, body .rv .rv-c2 > b.st-busy, body .rv .rv-c2 > b.st-err { font-size:14px; font-weight:500; }
+  body .rv .rv-c5 { grid-area:a; display:flex; align-items:center; gap:2px; min-width:0; height:40px; } body .rv .rv-r.multi .rv-c5 { padding-top:0; }
+  body .rv .rv-c6 { grid-area:s; display:block; padding-top:6px; } body .rv .rv-c4 { grid-area:w; display:block; padding-top:6px; } body .rv .rv-c4 > .rv-emp, body .rv .rv-c6 > .rv-emp { display:none; } body .rv .rv-c4:empty, body .rv .rv-c6:empty { padding:0; } body .rv .rv-c6:has(> .rv-emp:only-child), body .rv .rv-c4:has(> .rv-emp:only-child) { padding:0; } body .rv .rv-r.multi .rv-c6 { padding-top:6px; }
+  body .rv .rv-qs { gap:10px; padding:0; } body .rv .rv-q { gap:6px 10px; } body .rv .rv-q > i { width:auto; flex-basis:100%; font-size:13px; white-space:normal; margin-bottom:-2px; }
+  body .rv .rv-qi { width:8.5em; height:40px; padding:0 12px; border:1px solid #d9d8d2; border-radius:6px; background:#fff; font-size:16px; font-weight:500; } body .rv .rv-qi::placeholder { color:#b3b2ac; font-weight:400; } body .rv .rv-qi:hover { border-color:#b9b7b0; } body .rv .rv-qi:focus { border-color:var(--rv-blue); box-shadow:0 0 0 3px rgba(22,104,227,.16); } body .rv .rv-r.todo .rv-qi { background:#fff; }
+  body .rv .rv-qo .rv-qi { width:5.4em; } body .rv .rv-qo { gap:8px; margin-left:8px; } body .rv .rv-qo > i { font-size:13px; } body .rv .rv-qu { font-size:13.5px; color:var(--rv-sub); min-width:0; } body .rv .rv-q > b { font-size:15px; font-weight:700; margin-left:4px; } body .rv .rv-q.bad > b { font-size:13px; font-weight:500; }
+  body .rv .rv-qh { font-size:12.5px; color:var(--rv-faint); } body .rv .rv-qw { font-size:12.5px; } body .rv .rv-multi { gap:4px 18px; padding-top:9px; } body .rv .rv-multi b { font-size:15px; }
+  body .rv .rv-ib { width:34px; height:34px; border-radius:6px; color:var(--rv-sub); } body .rv .rv-ib:hover { background:#f1f1ee; color:var(--rv-ink); } body .rv .rv-ib .rv-i { width:17px; height:17px; }
+  body .rv .rv-get { height:34px; padding:0 12px 0 10px; margin-left:6px; border:0; border-radius:6px; background:#f1f1ee; font-size:13.5px; font-weight:600; color:var(--rv-ink); } body .rv .rv-get:hover { background:#e8e7e2; color:var(--rv-ink); }
+  body .rv .rv-src { font-size:12.5px; color:var(--rv-sub); } body .rv .rv-src.raw { background:none; padding:0; }
+  @container (max-width:640px) { body .rv .rv-r { grid-template-columns:minmax(0, 1fr) auto; grid-template-rows:auto; grid-template-areas:"n a" "l a" "v v" "s s" "w w"; } body .rv .rv-c2 { padding-top:10px; } body .rv .rv-r.hd .rv-c5 { padding-left:0; } body .rv .rv-c5 .rv-ib + .rv-ib { display:inline-grid; } body .rv .rv-qi { width:7.4em; } }
+  body .rv .rv-pm { padding:10px 0; } body .rv .rd-tmsw { padding:0; } body .rv .rv-permit { background:none; border:1px solid var(--rv-line); border-radius:8px; }
+  body .rv .rv-r.todo .rv-c1 { color:var(--rv-ink); } body .rv .rv-src.plain { color:var(--rv-faint); }
+  body .rv .ck-sum { gap:0; } body .rv .ck-sum i { font-style:normal; margin-right:14px; } body .rv .ck-sum i.b { color:#c0392b; } body .rv .ck-sum i.w { color:#b26a00; }
+  body .rv .field input.changed, body .rv .panel.info.slim select.changed { background:#fff !important; border-color:#d9d8d2 !important; } body .rv .field input.changed:focus, body .rv .panel.info.slim select.changed:focus { border-color:var(--rv-blue) !important; }
+  body .rv .shauto { margin:0 0 12px; font-size:13px; color:var(--rv-sub); } body .rv .shauto .shdot { border-radius:50%; width:7px; height:7px; }
+  .rv-fin .fb-rn { display:none; } .rv-fin .fb-r:hover .fb-rn, .rv-fin .fb-rn:focus-visible { display:inline-flex; opacity:1; }
+  /* 4단계 검증 */
+  body .rv .ck-top { display:block; padding:0; margin:0 0 28px; border:0; background:none; } body .rv .ck-top b { display:block; font-size:20px; font-weight:700; letter-spacing:-.02em; } body .rv .ck-top span { display:block; margin-top:4px; font-size:14px; color:var(--rv-sub); }
+  body .rv .ck-list { gap:44px; } body .rv .ck-s { border:0; border-radius:0; overflow:visible; background:none; } body .rv .ck-h { padding:0 0 12px; min-height:0; gap:6px 14px; align-items:baseline; } body .rv .ck-h .rv-num { font-size:22px; font-weight:700; letter-spacing:-.02em; padding:0; background:none; color:var(--rv-ink); } body .rv .ck-sum { font-size:14px; }
+  body .rv .ck-h > .ck-p { flex-basis:100%; } body .rv .ck-p { font-size:13.5px; } body .rv .ck-r { grid-template-columns:minmax(0, 1.1fr) minmax(0, .7fr) minmax(0, 2.2fr) auto; min-height:60px; padding:10px 0; gap:16px; font-size:15px; } body .rv .ck-s > .ck-r:last-child { border-bottom:1px solid var(--rv-line); } body .rv .ck-n { font-size:16px; font-weight:600; }
+  body .rv .ck-a { gap:6px; } body .rv .ck-a .rv-b.tint { background:#f1f1ee; border:0; color:var(--rv-ink); } body .rv .ck-a .rv-b.tint:hover { background:#e8e7e2; }
+  /* 1단계 허가증 대조 */
+  body .rv .pmc { gap:28px; grid-template-columns:minmax(380px, 5fr) minmax(0, 6fr); } body .rv .pmc-list { gap:14px; } body .rv .pmc-s { border-radius:8px; border-color:var(--rv-line); opacity:1; } body .rv .pmc-s:not(.on) .pmc-t { opacity:.55; } body .rv .pmc-s.sel { border-color:var(--rv-blue); box-shadow:0 0 0 1px var(--rv-blue); }
+  body .rv .pmc-h { padding:14px 18px; gap:10px; } body .rv .pmc-h b { font-size:18px; font-weight:700; letter-spacing:-.01em; } body .rv .pmc-r { height:46px; padding:0 18px; font-size:14.5px; } body .rv .pmc-r.hd { height:34px; font-size:12.5px; } body .rv .pmc-ck { border-radius:6px; }
+  body .rv .pmc-pick { height:32px; padding:0 12px; border:0; border-radius:6px; background:#f1f1ee; font-size:13px; font-weight:600; } body .rv .pmc-pick:hover { background:#e8e7e2; color:var(--rv-ink); } body .rv .pmc-pick.on { background:var(--rv-blue-bg); color:var(--rv-blue); }
+  body .rv .pmc-tag { border-radius:4px; font-weight:600; } body .rv .pmv { top:16px; border-color:var(--rv-line); } body .rv .pmv-box { height:calc(100vh - 330px); min-height:360px; }
+  /* 2단계 기본정보 */
+  body .rv .panel.info.slim { max-width:none; margin:0; } body .rv .panel.info.slim .info-h { margin-bottom:20px; gap:4px 12px; } body .rv .panel.info.slim .info-h h2 { font-size:18px; font-weight:700; letter-spacing:-.01em; } body .rv .panel.info.slim .info-h .pill { font-size:13px; }
+  body .rv .panel.info.slim .fields { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:20px 16px; } @media (min-width:1180px) { body .rv .panel.info.slim .fields { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+  body .rv .field { gap:6px; } body .rv .field label { font-size:13px; font-weight:500; color:var(--rv-sub); } body .rv .field input, body .rv .panel.info.slim select { height:42px; min-height:42px; padding:0 12px; border:1px solid #d9d8d2; border-radius:6px; background:#fff; font-size:15px; color:var(--rv-ink); }
+  body .rv .field input.changed, body .rv .panel.info.slim select.changed { background:#fff; border-color:#d9d8d2; } body .rv .field input::placeholder { color:#b3b2ac; } body .rv .field input:hover, body .rv .panel.info.slim select:hover { border-color:#b9b7b0; } body .rv .field input:focus, body .rv .panel.info.slim select:focus { outline:none; border-color:var(--rv-blue); box-shadow:0 0 0 3px rgba(22,104,227,.16); }
+  body .rv .field input.invalid { border-color:#d44c47; background:#fff; } body .rv .field .hint { font-size:12.5px; color:var(--rv-faint); line-height:1.45; } body .rv .field .hint .linkbtn { font-size:12.5px; }
+  body .rv .panel.info.slim .lims { margin-top:28px; padding-top:18px; border-top:1px solid var(--rv-line); gap:6px 18px; } body .rv .panel.info.slim .lims .chip { background:none; padding:0; font-size:13px; }
+  /* 기록부 미리보기: 옆에서 밀려 나오는 패널 (바탕은 어둡게, 밖을 누르거나 Esc 로 닫음) */
+  body.rd-pvon { padding-right:0; }
+  #rdPv { width:min(760px, calc(100vw - 320px)); border-left:0; z-index:40; box-shadow:0 0 0 100vmax rgba(31,31,29,.32); } body.rd-pvon #rdPv { animation:rdPvIn .2s cubic-bezier(.2,.7,.2,1); }
+  @keyframes rdPvIn { from { translate:48px 0; opacity:0; } to { translate:0 0; opacity:1; } } @media (prefers-reduced-motion:reduce) { body.rd-pvon #rdPv { animation:none; } }
+  #rdPv .rp-h { align-items:flex-start; gap:4px; padding:20px 16px 12px 28px; border-bottom:0; } #rdPv .rp-ti { min-width:0; margin-right:8px; } #rdPv .rp-ti b { display:block; font-size:20px; font-weight:700; letter-spacing:-.02em; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #rdPv .rp-h .rp-ti span { display:block; margin-top:2px; font-size:13.5px; color:#6b6a65; }
+  #rdPv .rp-a { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 10px; border-radius:6px; font-size:13.5px; font-weight:500; color:#3d3c38; cursor:pointer; white-space:nowrap; } #rdPv .rp-a:hover { background:#f1f1ee; } #rdPv .rp-a:focus-visible { outline:2px solid #1668e3; } #rdPv .rp-a .rv-i { width:16px; height:16px; color:#6b6a65; }
+  #rdPv .pv-x { display:inline-grid; place-items:center; width:34px; height:34px; padding:0; margin-left:4px; border-radius:6px; color:#6b6a65; } #rdPv .pv-x:hover { background:#f1f1ee; color:#1f1f1d; } #rdPv .pv-x .rv-i { width:18px; height:18px; }
+  #rdPv .rp-t { gap:22px; padding:0 28px; border-bottom:1px solid #e6e5df; } #rdPv .rp-t:empty { display:none; } #rdPv .rp-t button, #rdPv .rp-t button.on { padding:8px 0 9px; font-size:14px; color:#6b6a65; } #rdPv .rp-t button.on { color:#1f1f1d; border-bottom-color:#1668e3; }
+  #rdPv .pv-bar { padding:10px 20px 10px 28px; background:#fff; border-bottom:1px solid #e6e5df; } #rdPv .pv-tabs { gap:2px; padding:3px; background:#f1f1ee; border-radius:8px; } #rdPv .pv-tab, #rdPv .pv-tab[aria-pressed="true"] { border:0; border-radius:6px; padding:5px 14px; font-size:13px; color:#6b6a65; background:none; } #rdPv .pv-tab[aria-pressed="true"] { background:#fff; color:#1f1f1d; font-weight:600; }
+  #rdPv .pv-z { gap:2px; padding:0; } #rdPv .pv-z .btn { border:0 !important; background:none; min-height:30px; padding:0 9px; color:#6b6a65; font-size:13px; } #rdPv .pv-z .btn:hover { background:#f1f1ee; } #rdPv .pv-box { padding:24px 28px; background:#f3f3f0; } #rdPv .pv-page { border:1px solid #dddcd6; }
+  /* 왼쪽 폴더 칸: 첫 화면 왼쪽 칸과 같은 바탕·글자 */
+  .rv-fin, .rv-fin > .rv-bar, .rv-fin > .rv-tree { background:#f7f7f5; } .rv-fin { border-right-color:#e6e5df; } .rv-fin > .rv-bar { padding:14px 12px 10px; border-bottom:0; } .rv-fin > .rv-bar > span.cur { font-size:14px; font-weight:700; color:#1f1f1d; }
+  .rv-fin > .rv-bar button.fb-b, .rv-fin > .rv-bar label.fb-b { height:30px; padding:0 10px; border:0; background:#ecebe6; font-size:12.5px; font-weight:600; line-height:30px; color:#1f1f1d; } .rv-fin > .rv-bar button.fb-b:hover, .rv-fin > .rv-bar label.fb-b:hover { background:#e3e2dc; } .rv-fin > .rv-bar .rv-bs { font-size:12px; color:#9b9a97; }
+  .rv-fin .fb-hd { background:none; border-bottom:0; padding:8px 18px 4px; font-size:12px; color:#9b9a97; } .rv-fin .fb-list { padding:2px 8px; } .rv-fin .fb-r, .rv-fin button.fb-r { min-height:36px; padding:0 8px 0 10px; font-size:13.5px; } .rv-fin .fb-r.file { padding-left:27px; } .rv-fin .fb-list > .fb-r:hover, .rv-fin .fb-list > .fb-r.over { background:#ecebe6; } .rv-fin .fb-list > .fb-r.sel { background:#e3e2dc; }
+  .rv-fin .fb-path { padding:10px 14px; border-top-color:#e6e5df; font-size:12px; }
+  /* QA/QC · 표준물질: 같은 기둥·제목·표 */
+  body:has(> main > .qapage) main#app, main#app:has(> .qapage) { max-width:1240px !important; }
+  .qapage { border:0; background:none; box-shadow:none; padding:20px 0 0; } .qa-hd { margin-bottom:4px; } .qa-hd h1 { font-size:28px !important; font-weight:700 !important; letter-spacing:-.03em !important; line-height:1.3; }
+  .qapage .btn { min-height:34px; padding:0 14px; border:0; border-radius:6px; background:#f1f1ee; font-size:13.5px; font-weight:600; } .qapage .btn:hover { background:#e8e7e2; }
+  .qa-people { gap:6px; margin:24px 0 8px; } .qa-p { min-height:34px; padding:0 14px; border:0; border-radius:6px; background:#f1f1ee; font-size:14px; font-weight:600; color:#6b6a65; } .qa-p:hover { background:#e8e7e2; } .qa-p[aria-pressed="true"] { background:#1f1f1d; color:#fff; border:0; }
+  .qa-add { gap:6px; } .qa-add input { width:13em; min-height:34px; height:34px; padding:0 12px; border:1px solid #d9d8d2; border-radius:6px; font-size:14px; } .qa-add input:focus { outline:none; border-color:#1668e3; box-shadow:0 0 0 3px rgba(22,104,227,.16); }
+  .qa-mine, .qa-by { font-size:13.5px; } .qa-mine select, .qa-by select { height:34px; padding:0 10px; border:1px solid #d9d8d2; border-radius:6px; font-size:14px; }
+  .qa-tab { margin-top:20px; } .qa-tab table { font-size:14px; } .qa-tab thead th { background:#fff; border-bottom:1px solid #e6e5df; font-size:13px; font-weight:500; color:#6b6a65; padding:10px 8px; } .qa-tab th, .qa-tab td { padding:6px 8px; border-bottom-color:#e6e5df; } .qa-tab .qa-g th { padding-top:22px; font-size:13px; font-weight:600; color:#1f1f1d; }
+  .qa-tab input { min-height:34px; padding:0 10px; border-radius:6px; font-size:14px; } .qa-tab input:focus { border-color:#1668e3; box-shadow:0 0 0 3px rgba(22,104,227,.16); }
+  .stdpage td input { height:38px; padding:0 10px; border-color:#d9d8d2; font-size:14px; } .stdpage td input:hover { border-color:#b9b7b0; } .stdpage td input:focus { outline:none; border-color:#1668e3; box-shadow:0 0 0 3px rgba(22,104,227,.16); } .stdpage .qa-tab td { padding:12px 8px 10px; } .stdpage .qa-tab td.std-use { padding-top:21px; font-size:14.5px; } .std-lot { font-size:12.5px; color:#9b9a97; } .std-over { font-size:12.5px; }
+  .qa-ft { margin-top:18px; } .qa-ft .hint { font-size:13px; color:#6b6a65; } .qapage > .empty { margin-top:20px; border:0; border-top:1px solid #e6e5df; border-radius:0; padding:56px 20px; font-size:15px; color:#6b6a65; text-align:center; }
+  .stdlog .lg-f { font-size:14px; }
+  /* 기록부 하나를 자세히 넣는 화면 (값 넣기 · 미리보기 · 기준): 같은 제목·탭·칸·단추. 채운 단추는 「성적서로 보내기」 하나 */
+  .btn { border-radius:6px; border-color:transparent; background:#f1f1ee; color:#1f1f1d; } .btn:hover { background:#e8e7e2; border-color:transparent; } .btn.fill { background:#1668e3; border-color:#1668e3; color:#fff; } .btn.fill:hover { background:#1257c2; border-color:#1257c2; }
+  .crumb { background:none; padding:0; margin:4px 0 16px; font-size:13px; }
+  .panel.fhead { border:0; border-bottom:1px solid #e6e5df !important; border-radius:0; background:none; padding:4px 0 0; align-items:flex-end; } .fhead h1 { font-size:28px; font-weight:700; letter-spacing:-.03em; line-height:1.3; } .fhead .kicker { font-size:13.5px; font-weight:400; color:#6b6a65; margin-bottom:2px; }
+  .fhead .acts { padding-bottom:10px; } .fhead .acts .btn.fill { background:#f1f1ee; border-color:transparent; color:#1f1f1d; } .fhead .acts .btn.fill:hover { background:#e8e7e2; }
+  .ftabs { gap:26px; margin-top:22px; } .ftab, .ftab[aria-current="page"] { min-height:0; padding:10px 0 11px; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; font-size:14px; font-weight:400; color:#6b6a65; margin-bottom:-1px; } .ftab[aria-current="page"] { color:#1f1f1d; font-weight:600; border-bottom-color:#1668e3; }
+  .ent-job { margin:18px 0 0; font-size:13.5px; color:#6b6a65; } .entry { gap:40px; margin-top:8px; }
+  .entry .panel.eblk { border:0; border-bottom:1px solid #e6e5df !important; border-radius:0; background:none; padding:28px 0; } .entry .eblk h2, .entry .eblk summary { font-size:18px; font-weight:700; letter-spacing:-.01em; margin-bottom:14px; }
+  .efs { gap:18px 16px; } .ef > label, .etab th { font-size:13px; font-weight:500; color:#6b6a65; margin-bottom:6px; } .ein, .ef-date input { min-height:42px; border-radius:6px; border-color:#d9d8d2; font-size:15px; } .e-need .ein { background:#fff; border-color:#d9d8d2; } .e-red .ein { background:#fdf3f2; }
+  .ein:focus, .ef-date input:focus { border-color:#1668e3; box-shadow:0 0 0 3px rgba(22,104,227,.16); } .emsg { font-size:12.5px; }
+  .ent-r { top:24px; margin-top:28px; } .rcol { border-radius:8px; padding:20px; gap:12px; } .rcol-h { font-size:16px; font-weight:700; } .rc-v { font-size:26px; font-weight:700; letter-spacing:-.02em; } .rcard { border-radius:6px; padding:12px 14px; } .rcol .btn.fill { min-height:44px; font-size:15px; font-weight:700 !important; }
+  }
 </style>
 </head>
 <body>
@@ -619,7 +719,7 @@
   <span class="ver">v__VERSION__ · __BUILT__</span>
   <span class="grow"></span>
   <div class="tools">
-    <button class="btn sm shbtn" id="btnShare" title="이번 측정을 LABVAULT 서버(브리티 드라이브 같은 곳)에 저장하거나 엽니다"><span class="shdot"></span>LABVAULT 서버</button>
+    <button class="btn sm shbtn" id="btnShare" title="이번 측정을 공유 폴더에 저장하거나 엽니다"><span class="shdot"></span>공유 폴더</button>
     <button class="btn sm" id="btnQa">QA/QC</button>
     <button class="btn sm" id="btnEditions" title="개정별 ES 번호를 보고 새 개정을 추가합니다">공정시험기준 개정 이력</button>
     <button class="btn sm" id="btnCsv" title="모든 기록부의 기준을 표 하나로 내려받습니다">기준표 내려받기 (CSV)</button>
@@ -1351,12 +1451,12 @@ function infoPanel(slim) {
       <div>
         <div class="fields">
           ${fld('client', 'text', '', '', 'wide')}
-          ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> · 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
+          ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
           ${fld('reqno', 'text', 'placeholder="예: 대기총량과-1234"', '성적서 「의뢰문서」 칸')}${fld('reqdate', 'date')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
-          ${fld('ana1', 'date', '', '성적서 「분석기간」 · 비우면 성적서에서 넣음')}${fld('ana2', 'date')}
+          ${fld('ana1', 'date', '', '비우면 성적서에서 넣음')}${fld('ana2', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 개정</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
           ${fld('manager', 'text', 'placeholder="예: 오설록"')}
         </div>
@@ -1389,7 +1489,7 @@ function compareRows(S, pidx) {
 }
 function comparePanel() {
   const P = pm.permit, S = P && P.stacks.find(x => x.code === pm.stack);
-  const head = `<div class="cmp-h"><b>허가물질 대조</b><span class="grow"></span>${HAS_PARSER() ? `<button class="btn lg fill pm-pick${P ? '' : ' huge'}" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 34V22m0 0-5 5m5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pm-t">허가증 PDF·사진<small>누르거나 여기로 끌어 놓기</small></span></button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>` : ''}${P && !RD ? `<button class="btn sm fill" id="pmChoose">배출구 고르기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : ''}${SHV.st !== 'nosupport' ? '<button class="btn sm" id="pmShared" title="LABVAULT 서버에 저장한 허가증을 다시 읽지 않고 불러옵니다 (사업장\\…\\허가증 폴더)">LABVAULT 서버 허가증</button>' : ''}</div>`;
+  const head = `<div class="cmp-h"><b>허가물질 대조</b><span class="grow"></span>${HAS_PARSER() ? `<button class="btn lg fill pm-pick${P ? '' : ' huge'}" id="pmPick" ${pm.state === 'reading' ? 'disabled' : ''}><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 34V22m0 0-5 5m5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="pm-t">허가증 PDF·사진<small>누르거나 여기로 끌어 놓기</small></span></button><input type="file" id="pmFile" accept=".pdf,application/pdf,image/*" multiple hidden>` : ''}${P && !RD ? `<button class="btn sm fill" id="pmChoose">배출구 고르기</button><button class="btn sm" id="pmForget">허가증 지우기</button>` : ''}${SHV.st !== 'nosupport' ? '<button class="btn sm" id="pmShared" title="공유 폴더에 저장한 허가증을 다시 읽지 않고 불러옵니다 (사업장\\…\\허가증 폴더)">공유 폴더 허가증</button>' : ''}</div>`;
   const msg = pm.state === 'reading' ? esc(pm.msg) : !HAS_PARSER() ? '이 버전에는 허가증 인식 기능이 없습니다. 왼쪽 칸에 직접 입력하세요.'
     : !P ? ''
     : `${P.site ? esc(P.site) : '<span class="ng">사업장명 못 읽음 (왼쪽 칸에 직접 입력)</span>'}${P.permitNo ? ` · 제${esc(String(P.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}${P.ocr ? ' · 사진 인식' : ''} · 배출구 ${P.stacks.length}개${S ? '' : ' · 「배출구 고르기」를 누르세요'}`;
@@ -2301,7 +2401,7 @@ function spCard() {
   const J = entry.job, n = J ? J.files.length : 0;
   const ds = Object.values(entry.samp).flatMap(s => Object.values(s).map(r => r.date && r.date.v)).filter(Boolean).sort();
   const sum = n ? `넣은 파일 ${n}개${ds.length ? ' · ' + md(ds[0]) + (ds[ds.length - 1] !== ds[0] ? '~' + md(ds[ds.length - 1]) : '') : ''}${J.stack ? ' · ' + J.stack : ''}` : '통합 기록부와 먼지·금속·수은 기록지를 한꺼번에 넣으세요';
-  return `<div class="cmp spdrop" id="spDrop"><div class="cmp-h"><b>시료채취기록부 엑셀</b><span class="grow"></span>${SHV.st === 'ok' || SHV.st === 'prompt' ? '<button class="btn tall" id="spShared">LABVAULT 서버</button>' : ''}<button class="btn fill tall" id="spPick" ${spState && spState.busy ? 'disabled' : ''}>파일 고르기</button><input type="file" id="spFile" accept=".xlsx,.xlsm" multiple hidden></div>
+  return `<div class="cmp spdrop" id="spDrop"><div class="cmp-h"><b>시료채취기록부 엑셀</b><span class="grow"></span>${SHV.st === 'ok' || SHV.st === 'prompt' ? '<button class="btn tall" id="spShared">공유 폴더</button>' : ''}<button class="btn fill tall" id="spPick" ${spState && spState.busy ? 'disabled' : ''}>파일 고르기</button><input type="file" id="spFile" accept=".xlsx,.xlsm" multiple hidden></div>
     <div class="sp-sum"><span class="hint" id="spMsg">${esc(spState && spState.busy ? '읽는 중' : sum)}</span>${n && spUndoable() ? '<button class="linkbtn tall" id="spUndo">되돌리기</button>' : ''}</div></div>`;
 }
 async function spOpen(files, only) {
@@ -3072,7 +3172,7 @@ async function rawSet(f, slot, data) {   // data: { grid, name, from, bytes? } �
     RAWG[k] = rec; ensureJob();
     w.raw[slot] = { name: rec.name, from: rec.from, at: rec.at, n: grid.length, m: Math.max(0, ...grid.map(r => r.length)), h: rawHash(grid), over: over || undefined };
     const where = await rawDb.put(Object.assign({ key: rawKey(f, slot) }, rec));
-    if (where === 'mem') toast('로우데이터를 브라우저에 저장하지 못했습니다. 창을 닫으면 없어집니다. LABVAULT 서버에는 저장됩니다.');
+    if (where === 'mem') toast('로우데이터를 브라우저에 저장하지 못했습니다. 창을 닫으면 없어집니다. 공유 폴더에는 저장됩니다.');
   }
   w.on = true; w.at = new Date().toISOString(); ensureJob(); saveEntry();
 }
@@ -3321,7 +3421,7 @@ const RSTORE = 'labform-round-v1';
 let RD = null;
 try { const o = JSON.parse(localStorage.getItem(RSTORE) || 'null'); if (o && o.v === 1 && Array.isArray(o.stacks) && o.jobs && typeof o.jobs === 'object') RD = o; } catch (e) {}
 const rdJSON = () => JSON.stringify(RD, (k, v) => k.startsWith('_') ? undefined : v);
-function rdSave() { try { RD ? localStorage.setItem(RSTORE, rdJSON()) : localStorage.removeItem(RSTORE); } catch (e) { toast('브라우저 저장 공간이 모자랍니다. LABVAULT 서버에 저장하거나 파일로 내려받으세요'); } }
+function rdSave() { try { RD ? localStorage.setItem(RSTORE, rdJSON()) : localStorage.removeItem(RSTORE); } catch (e) { toast('브라우저 저장 공간이 모자랍니다. 공유 폴더에 저장하거나 파일로 내려받으세요'); } }
 const calcSnap = () => { const o = {}; for (const [f, c] of Object.entries(CALC)) if (c && c.h) o[f] = { h: c.h, at: c.at, rows: c.rows, der: c.der }; return clone(o); };
 function rdSameDate(oldS, oldR) {   // 한 배출구 채취일이 정해지면 같은 회차의 다른 배출구도 (비었거나 예전 날 그대로인 것만)
   if (!RD) return;
@@ -3374,9 +3474,9 @@ function rdFromPermit(P) {   // 허가증을 읽으면: 같은 사업장 회차�
     RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || info.site || '', permit: P.fileName || '', stacks: [old.code], cur: old.code, jobs: {}, at: new Date().toISOString() };
     info = cleanInfo(importFrom(P, old, pm.period)); _saveInfo(); pm.stack = old.code; savePick(); rdStash(); rdSave(); return true;
   }
-  if (!same && !RD && FILE_LIST.some(isStarted) && !confirm('지금 넣던 측정 값을 지우고 이 허가증으로 새 측정을 시작할까요? LABVAULT 서버에 저장된 것은 남습니다.')) return false;
+  if (!same && !RD && FILE_LIST.some(isStarted) && !confirm('지금 넣던 측정 값을 지우고 이 허가증으로 새 측정을 시작할까요? 공유 폴더에 저장된 것은 남습니다.')) return false;
   if (!same) {
-    if (RD && RD.stacks.length && !confirm(`지금 측정(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}곳)을 닫고 새 측정을 시작할까요? LABVAULT 서버에 저장된 값은 남습니다.`)) return false;
+    if (RD && RD.stacks.length && !confirm(`지금 측정(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}곳)을 닫고 새 측정을 시작할까요? 공유 폴더에 저장된 값은 남습니다.`)) return false;
     if (SHV.pending) shAutoRun();
     const keep = cleanInfo(info), hadRD = !!RD;   // 의뢰기관·담당은 이어서, 채취일은 오늘 (스택파일럿 엑셀을 넣으면 그 날로 바뀜), 인수·분석일은 비움
     RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || '', permit: P.fileName || '', stacks: [], cur: null, jobs: {}, at: new Date().toISOString(), autoDay: (!hadRD && keep.sample) ? '' : todayISO() };
@@ -3466,8 +3566,8 @@ function rdRowHtml(code, x) {
   const raw = x.raw ? `<span class="rv-src raw">등록${x.rawN > 1 ? ` ${x.raw}/${x.rawN}` : ''}</span>` : x.rawN ? '<span class="rv-emp">—</span>' : '';
   const sub = false && !one && !x.live && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${x.res.slice(0, 4).map(r => plain(chem(r.label))).join(', ')}${x.res.length > 4 ? ` 외 ${x.res.length - 4}` : ''}</span>` : '';
   const A = `data-rd-entry="${esc(code)}" data-f="${esc(x.f)}"`, B = `data-rd-attach="${esc(code)}|${esc(x.f)}"`;
-  const act = x.live ? `<button type="button" class="rv-ib" ${A} title="수정" aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
-    : `<button type="button" class="rv-ib" ${A} title="기록부에 자세히 입력" aria-label="${esc(plain(x.name))} 기록부에 자세히 입력">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
+  const act = x.live ? `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${A} title="수정" aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
+    : `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${A} title="기록부에 자세히 입력" aria-label="${esc(plain(x.name))} 기록부에 자세히 입력">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
   return `<div class="rv-r${x.live ? '' : x.quick ? ' quick' : ' todo'}${!x.live && x.res.length > 1 ? ' multi' : ''}"><div class="rv-c1">${chem(x.name)}${sub}</div><div class="rv-c2">${res}</div><div class="rv-c3">${one ? esc(lims[0] || '') : lims.length ? '항목별' : ''}</div><div class="rv-c4">${raw}</div><div class="rv-c6">${src}</div><div class="rv-c5">${act}</div></div>`;
 }
 function rdStackHtml(code) {
@@ -3540,7 +3640,7 @@ async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마�
 }
 function roundHtml() {
   const P = pm.permit, reading = pm.state === 'reading';
-  if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2><p>허가증을 등록하면 배출구와 항목, 허가배출기준이 자동으로 채워집니다</p></div></div>
+  if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2><p>허가증을 등록하면 배출구와 항목, 허가배출기준이 자동으로 채워집니다</p></div></div>
     <label class="rv-hero" id="rdPermitDrop">${RVI(RV.up)}<b>허가증을 여기에 끌어 놓으세요</b><span>PDF나 사진 모두 됩니다</span><span class="rv-b pri">파일 선택</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
     <ol class="rv-next"><li><b>측정할 배출구 선택</b><span>허가증에서 인식한 배출구 중 이번에 측정할 곳을 고릅니다</span></li><li><b>시료채취기록부와 시험기록부 등록</b><span>파일을 끌어 놓거나 값을 직접 입력하면 바로 계산됩니다</span></li><li><b>성적서 자동 작성</b><span>결과가 모두 입력되면 같은 화면에서 확인하고 내려받습니다</span></li></ol></section>`; }
@@ -3553,24 +3653,24 @@ function roundHtml() {
   if (RD && rdStep === 'rep') { if (REP_RID && REP_RID !== RD.id) { rdStep = 'in'; try { sessionStorage.setItem(RSTEP, 'in'); } catch (e) {} REP_RID = ''; } else REP_RID = RD.id; } else REP_RID = '';   // 다른 측정을 열면 성적서 단계가 아니라 입력 단계부터
   const step = P && rdStep === 'pm' ? 'pm' : RD && RD.stacks.length && rdStep === 'rep' && rdInShell() ? 'rep' : RD && RD.stacks.length && rdStep === 'ck' ? 'ck' : RD && RD.stacks.length && rdStep === 'info' ? 'info' : 'in'; RD_STEP = step; document.body.classList.toggle('rd-pm', step !== 'in'); document.body.classList.toggle('rd-in', step === 'in' && !!RD && RD.stacks.length > 0); document.body.classList.toggle('rd-rep', step === 'rep');
   if (step !== 'rep') rdRepTabOff(); else { setTimeout(rdRepTabOn, 0);   // 성적서 단계: 위에는 이 제목·단계 줄만, 아래는 성적서 (한 화면)
-    return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div>${RD.stacks.length > 1 ? `<div class="rd-chips ri-st rp-st">${RD.stacks.map(c => `<button type="button" class="rd-chip${c === RD.cur ? ' on' : ''}" data-rd-use="${esc(c)}" aria-pressed="${c === RD.cur}">${esc(c)}</button>`).join('')}</div>` : ''}</div>${rdStepsHtml('rep')}</section>`; }
-  if (step === 'info') return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div></div>${rdStepsHtml('info')}<div class="shauto" id="shStop" hidden></div>
+    return `<section class="panel round rv" id="round" data-step="rep"><div class="rv-hd"><div><h2 class="rv-h1">성적서를 확인하고 발급하세요</h2><p><b class="rv-site">${esc(RD.site || '측정')}</b>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div>${RD.stacks.length > 1 ? `<div class="rd-chips ri-st rp-st">${RD.stacks.map(c => `<button type="button" class="rd-chip${c === RD.cur ? ' on' : ''}" data-rd-use="${esc(c)}" aria-pressed="${c === RD.cur}">${esc(c)}</button>`).join('')}</div>` : ''}</div>${rdStepsHtml('rep')}</section>`; }
+  if (step === 'info') return `<section class="panel round rv" id="round" data-step="info"><div class="rv-hd"><div><h2 class="rv-h1">기본정보를 넣고 측정 폴더를 만드세요</h2><p><b class="rv-site">${esc(RD.site || '측정')}</b>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div></div>${rdStepsHtml('info')}<div class="shauto" id="shStop" hidden></div>
     ${RD.stacks.length > 1 ? `<div class="rd-chips ri-st">${RD.stacks.map(c => `<button type="button" class="rd-chip${c === RD.cur ? ' on' : ''}" data-rd-use="${esc(c)}" aria-pressed="${c === RD.cur}">${esc(c)}</button>`).join('')}</div>` : ''}
     ${infoPanel(true)}
     <div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="pm"${P ? '' : ' disabled'}>이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="in" id="rdInfoSave">만들기</button></div></section>`;
-  if (step === 'ck') return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div></div>${rdStepsHtml('ck')}<div class="shauto" id="shStop" hidden></div>${ckStepHtml()}</section>`;
-  if (step === 'pm') return `<section class="panel round rv" id="round"><div class="rv-hd"><div><h2 class="rv-h1">${esc(P.site || (RD && RD.site) || '허가증')}</h2><p>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div></div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
-  return `<section class="panel round rv" id="round">
-    <div class="rv-hd"><div><h2 class="rv-h1">${esc((RD && RD.site) || (P && P.site) || '측정')}</h2><p>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div>
+  if (step === 'ck') return `<section class="panel round rv" id="round" data-step="ck"><div class="rv-hd"><div><h2 class="rv-h1">빠진 곳이 없는지 확인하세요</h2><p><b class="rv-site">${esc(RD.site || '측정')}</b>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div></div>${rdStepsHtml('ck')}<div class="shauto" id="shStop" hidden></div>${ckStepHtml()}</section>`;
+  if (step === 'pm') return `<section class="panel round rv" id="round" data-step="pm"><div class="rv-hd"><div><h2 class="rv-h1">이번에 측정할 배출구를 고르세요</h2><p><b class="rv-site">${esc(P.site || (RD && RD.site) || '허가증')}</b>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div></div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
+  return `<section class="panel round rv" id="round" data-step="in">
+    <div class="rv-hd"><div><h2 class="rv-h1">${n ? '측정값을 넣고 시험기록부를 만드세요' : '측정할 배출구를 고르세요'}</h2><p><b class="rv-site">${esc((RD && RD.site) || (P && P.site) || '측정')}</b>${dl ? `${esc(dl)} 측정` : '채취일 없음'}</p></div>
       <div class="rv-prog">${n ? `<span>배출구 ${n}곳 중 ${nd}곳 발급 준비 완료</span>` : ''}
         <div class="rv-top"><button type="button" class="rv-b ghost" id="rdSend">성적서에 반영</button><button type="button" class="rv-b ghost" id="rdNewRound">새 측정</button></div></div></div>
     ${P || n ? rdStepsHtml('in') : ''}
     ${P && n ? '' : `<div class="rv-permit"><span class="rv-pdf">PDF</span><div class="rv-pt"><b>${esc(pname || '허가증')}</b><span>${P ? (n ? `배출구 ${P.stacks.length}곳 중 ${n}곳을 측정합니다.` : `배출구 ${P.stacks.length}곳을 인식했습니다. 이번에 측정할 배출구를 선택하세요.`) : '허가증을 다시 스캔하면 배출구를 고를 수 있습니다.'}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</span></div>
       <div class="rd-chips rv-pick">${chips}</div>${P ? '' : '<label class="rv-b ghost">다시 스캔<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>'}</div>`}
     ${n ? `<div class="rv-fx"><div class="rv-fin" id="rdFin">${rdTreeHtml()}</div><div class="rv-list">${RD.stacks.map(rdStackHtml).join('')}</div></div>` : '<div class="rv-list"></div>'}
+    <div class="shauto" id="shAutoSt" hidden></div>
     ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="info">이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="ck">검증</button></div>' : ''}
-    <input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden><input type="file" id="rdAttachFile" accept=".xlsx,.xlsm" hidden>
-    <div class="shauto" id="shAutoSt" hidden></div></section>`;
+    <input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden><input type="file" id="rdAttachFile" accept=".xlsx,.xlsm" hidden></section>`;
 }
 // 허가증에서 TMS로 읽은 물질·뺀 물질: 기본은 넣고(시험기록부가 뜸), 이번에 안 재는 물질만 「빼기」 (v2.8)
 function rdStepsHtml(step) {
@@ -3607,7 +3707,7 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
 function ckStepHtml() {   // 3단계: 배출구별 검증 결과
   const tag = q => `<span class="ck-p ${q.lv}">${esc(q.msg)}</span>`;
   const secs = RD.stacks.map(code => { const K = rdCheck(code), ok = !K.bad && !K.warn;
-    return `<section class="ck-s ${K.bad ? 'bad' : K.warn ? 'warn' : 'ok'}" data-ck-o="${esc(code)}"><div class="ck-h"><b class="rv-num">${esc(code)}</b><span class="ck-sum">${ok ? `${RVI(RV.check)}이상 없음` : [K.bad ? `고칠 곳 ${K.bad}건` : '', K.warn ? `확인할 곳 ${K.warn}건` : ''].filter(Boolean).join(' · ')}</span><span class="grow"></span>${K.top.map(tag).join('')}${K.rows.some(r => r.x.live) ? `<button type="button" class="rv-b" data-rd-print="${esc(code)}">${RVI(RV.down)}인쇄용</button>` : ''}</div>
+    return `<section class="ck-s ${K.bad ? 'bad' : K.warn ? 'warn' : 'ok'}" data-ck-o="${esc(code)}"><div class="ck-h"><b class="rv-num">${esc(code)}</b><span class="ck-sum">${ok ? `${RVI(RV.check)}이상 없음` : [K.bad ? `<i class="b">고칠 곳 ${K.bad}건</i>` : '', K.warn ? `<i class="w">확인할 곳 ${K.warn}건</i>` : ''].filter(Boolean).join('')}</span><span class="grow"></span>${K.top.map(tag).join('')}${K.rows.some(r => r.x.live) ? `<button type="button" class="rv-b" data-rd-print="${esc(code)}">${RVI(RV.down)}인쇄용</button>` : ''}</div>
       ${K.rows.map(({ x, ps }) => `<div class="ck-r"><span class="ck-n">${chem(x.name)}</span><span class="ck-v">${x.live && x.res.length === 1 ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : x.live ? `${x.res.filter(r => ['ok', 'over', 'nd'].includes(r.st)).length}/${x.res.length} 계산` : x.quick && x.res.length === 1 && ['ok', 'over', 'nd'].includes(x.res[0].st) ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : ''}</span><span class="ck-ps">${ps.length ? ps.map(tag).join('') : `<span class="ck-p ok">${RVI(RV.check)}이상 없음</span>`}</span><span class="ck-a">${x.none ? '' : x.live ? `<button type="button" class="rv-b ghost" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}" data-pv>미리보기</button><button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}">수정</button>` : `<button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-step="in">${x.quick ? '수정' : '입력'}</button>`}</span></div>`).join('')}</section>`; }).join('');
   const T = RD.stacks.map(rdCheck), bad = T.reduce((a, k) => a + k.bad, 0), warn = T.reduce((a, k) => a + k.warn, 0);
   return `<div class="ck-top ${bad ? 'bad' : warn ? 'warn' : 'ok'}"><b>${bad ? `고칠 곳 ${bad}건` : warn ? `확인할 곳 ${warn}건` : '모두 이상 없음'}</b><span>${bad ? '빠진 값이나 계산 안 된 기록부가 있습니다' : warn ? '값은 다 들어갔습니다. 표시된 곳만 한 번 확인하세요' : '성적서로 넘어가도 됩니다'}</span></div>
@@ -3744,7 +3844,7 @@ document.addEventListener('click', e => {
   if (t.dataset.rdGet !== undefined) { const [c, f] = t.dataset.rdGet.split('|'); rdUse(c).then(() => downloadOne(f, document.querySelector(`[data-rd-get="${CSS.escape(t.dataset.rdGet)}"]`) || t)).catch(() => toast('내려받지 못함')); return; }
   if (t.dataset.rdDl !== undefined) { rdUse(t.dataset.rdDl).then(() => { toast('만드는 중…'); const mine = rdFilesSafe(), live = FILE_LIST.filter(isLive); return downloadAll(t, mine.length ? FILE_LIST.filter(f => mine.includes(f)) : live); }).catch(() => toast('내려받지 못함')); return; }
   if (t.dataset.rdReport !== undefined || t.dataset.rdRepx !== undefined) { try { window.parent.lvReport(t.dataset.rdReport ?? t.dataset.rdRepx, t.dataset.rdRepx !== undefined ? 'xlsx' : 'view'); } catch (err) { toast('성적서는 LABVAULT에서 열 수 있습니다'); } return; }
-  if (t.id === 'rdNewRound') { if (!confirm('새 측정을 시작할까요? 지금 측정은 닫힙니다 (LABVAULT 서버에 저장된 것은 남음).')) return; if (SHV.pending) shAutoRun(); RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); render(); }
+  if (t.id === 'rdNewRound') { if (!confirm('새 측정을 시작할까요? 지금 측정은 닫힙니다 (공유 폴더에 저장된 것은 남음).')) return; if (SHV.pending) shAutoRun(); RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); render(); }
 });
 // ── 홈: 이번 측정 판 (spec C1) ──
 function progOf(f, iss, g) { const L = iss.filter(x => !x.u.rec && x.u.fld.g === g && x.u.fld.pol === 'sample' && (x.u.fld.req === 1 || x.u.fld.zero || (x.u.fld.req === 'o2' && o2Need(f, x.u)))); return [L.filter(x => !isMiss(x) && x.r.v !== '').length, L.length]; }
@@ -4296,18 +4396,18 @@ async function cfgPull() {   // 서버 것이 더 새것이면 가져옴, 이 PC
 setInterval(() => { if (SHV.st === 'ok') { cfgPull(); qaPull().then(() => { if (qaDirtySet.size) qaPush(); }).catch(() => {}); stdPull(); stdLogSync(); } }, 30000);
 async function shRefresh() {
   if (!window.LVShare) { SHV.st = 'nosupport'; } else { try { SHV.st = (await LVShare.state()).st; } catch (e) { SHV.st = 'bad'; } }
-  const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: 'LABVAULT 서버 연결됨 · 자동 저장', prompt: 'LABVAULT 서버: 다시 연결 필요', bad: 'LABVAULT 서버를 읽을 수 없음', none: 'LABVAULT 서버 연결 안 됨', nosupport: '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요' }[SHV.st]; }
+  const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: '공유 폴더 연결됨, 자동 저장', prompt: '공유 폴더 다시 연결 필요', bad: '공유 폴더를 읽을 수 없음', none: '공유 폴더 연결 안 됨', nosupport: '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요' }[SHV.st]; }
   shPaint();
   if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); qaPull(); stdPull(); stdLogSync(); }
 }
 const shAgo = t => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return !Number.isFinite(s) ? '' : s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
 const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 async function shDir(ask) {   // 쓸 수 있는 폴더. 허락이 필요하면 (단추 누른 뒤라) 허락 창
-  if (!window.LVShare) { toast('이 버전에는 LABVAULT 서버 기능이 없음'); return null; }
+  if (!window.LVShare) { toast('이 버전에는 공유 폴더 기능이 없음'); return null; }
   let h = await LVShare.ready(ask);
   if (!h && (await LVShare.state()).st === 'none' && ask) { try { h = await LVShare.pick(); } catch (e) { if (!(e && e.name === 'AbortError')) toast(e && e.name === 'WrongDir' ? e.message : '폴더를 열지 못함'); } }
   await shRefresh();
-  if (!h && ask) toast(SHV.st === 'nosupport' ? '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요' : 'LABVAULT 서버 사용 허락이 없습니다. 「LABVAULT 서버」에서 다시 연결하세요');
+  if (!h && ask) toast(SHV.st === 'nosupport' ? '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요' : '공유 폴더 사용 허락이 없습니다. 「공유 폴더」에서 다시 연결하세요');
   return h;
 }
 const shMe = () => String((typeof qa === 'object' && qa && qa.me) || '').trim() || (window.LVShare && LVShare.who()) || shWho();   // 편집 중 표시에 남는 이름 = 이 PC 실험자 (측정 담당이 아니라 지금 연 사람)
@@ -4398,7 +4498,7 @@ async function shAutoRun() {
         try { const o2 = await LVShare.readJSON(h, [...q, P], '측정.json'); if (!o2 || o2.id !== sh.id || LVShare.lockedBy(await LVShare.readJSON(h, [...q, P], '편집중.json'))) continue;
           if (await h.moveRound(np[0], q[1], np[1], np[3])) sh.path = np; } catch (e) { console.warn(e); } }
     }
-    if (old) { const o = moved ? null : o0; if (o && o.id && o.id !== SHV.id && !confirm(`LABVAULT 서버에 「${path.join(' › ')}」 측정이 이미 있습니다 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } if (!moved) SHV.saved = {}; }
+    if (old) { const o = moved ? null : o0; if (o && o.id && o.id !== SHV.id && !confirm(`공유 폴더에 「${path.join(' › ')}」 측정이 이미 있습니다 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } if (!moved) SHV.saved = {}; }
     if (path.length === 4) { let no = shRepNo();   // 새로 만들 폴더의 번호: 기본정보의 성적서 번호 끝 숫자, 없으면 옮기기 전 폴더 번호
       if (!no && old && !moved && old.length === 4 && h.measures) { try { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), m = (await h.measures()).find(i => i.round === old[1] && nk(i.site) === nk(old[0]) && nk(i.stack) === nk(old[3])); if (m && m.y === path[1].slice(0, 4)) no = +m.no || 0; } catch (e) {} }
       if (no && h.wantNo) h.wantNo(path[0], path[1], path[3], no);
@@ -4453,22 +4553,22 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (!window.LVShare || SHV.st === 'nosupport') return null;
   if (SHV.msg === 'gone' && SHV.st === 'ok' && !SHV.busy) return ['다른 PC에서 이 측정을 삭제했습니다', '<button class="btn sm tall" id="shReup">다시 올리기</button>'];
   if (!hasVals()) return null;
-  if (SHV.st === 'none') return ['서버(K:\\협업 문서함\\LABVAULT)를 처음 한 번 연결하면 사업장\\측정일 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">서버 연결</button>'];
-  if (SHV.st === 'prompt') return ['브라우저를 새로 열어 LABVAULT 서버 자동 저장이 멈췄습니다. 다시 연결하세요', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
-  if (SHV.st === 'login') return ['서버 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요', '<button class="btn sm tall" id="btnShare2">LABVAULT 서버</button>'];
-  if (SHV.st === 'bad') return ['LABVAULT 서버를 읽을 수 없습니다. 브리티 로그인을 확인하세요', '<button class="btn sm tall" id="btnShare2">LABVAULT 서버</button>'];
-  if (SHV.busy) return ['LABVAULT 서버에 저장하는 중…', ''];
-  if (SHV.msg === 'site') return ['사업장명을 넣으면 LABVAULT 서버에 자동 저장됩니다', ''];
+  if (SHV.st === 'none') return ['공유 폴더(K:\\협업 문서함\\LABVAULT)를 처음 한 번 연결하면 사업장\\측정일 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">폴더 연결</button>'];
+  if (SHV.st === 'prompt') return ['브라우저를 새로 열어 공유 폴더 자동 저장이 멈췄습니다. 다시 연결하세요', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
+  if (SHV.st === 'login') return ['공유 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
+  if (SHV.st === 'bad') return ['공유 폴더를 읽을 수 없습니다. 브리티 로그인을 확인하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
+  if (SHV.busy) return ['공유 폴더에 저장하는 중…', ''];
+  if (SHV.msg === 'site') return ['사업장명을 넣으면 공유 폴더에 자동 저장됩니다', ''];
   if (SHV.msg === 'dup' && SHV.dup) return ['같은 사업장·채취일·배출구의 측정이 공유 폴더에 있어 저장을 멈췄습니다', '<button class="btn sm tall fill" id="shDupOpen">공유 폴더의 측정 이어서 하기</button>'];
-  if (SHV.msg === 'dup') return ['같은 이름의 측정이 LABVAULT 서버에 있어 저장을 멈췄습니다. 채취일과 배출구를 확인하세요', '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
+  if (SHV.msg === 'dup') return ['같은 이름의 측정이 공유 폴더에 있어 저장을 멈췄습니다. 채취일과 배출구를 확인하세요', '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
   if (SHV.msg && SHV.msg.lock) return [`${shBy(SHV.msg.lock.who)} ${shAgo(SHV.msg.lock.at)} 이 측정을 열어 자동 저장 멈춤`, '<button class="btn sm tall fill" id="shForce">그래도 저장</button>'];
   if (SHV.msg && SHV.msg.newer) return [`${SHV.msg.newer.who ? SHV.msg.newer.who + '님이' : '다른 PC가'} ${shWhen(SHV.msg.newer.saved).slice(11)}에 저장한 값이 있어 자동 저장 멈춤`, '<button class="btn sm tall fill" id="shPull">저장된 값 불러오기</button><button class="btn sm tall" id="shMine">내 값으로 저장</button>'];
   if (SHV.held && !SHV.err) return [`저장하지 못한 기록부: ${SHV.held.join(', ')}. 엑셀로 열려 있으면 닫으세요. 닫으면 다시 저장합니다`, '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
-  if (SHV.err) return ['LABVAULT 서버에 저장하지 못했습니다: ' + SHV.err, '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
+  if (SHV.err) return ['공유 폴더에 저장하지 못했습니다: ' + SHV.err, '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
   if (SHV.pending) return ['바뀐 값을 곧 저장합니다', ''];
-  if (SHV.path && SHV.at) return [`LABVAULT 서버에 자동 저장됨 (${shWhen(SHV.at).slice(11)}) · ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
-  if (SHV.path) return [`LABVAULT 서버: ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
-  return ['값을 넣으면 LABVAULT 서버에 자동 저장됩니다', ''];
+  if (SHV.path && SHV.at) return [`공유 폴더에 자동 저장됨 (${shWhen(SHV.at).slice(11)}) · ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
+  if (SHV.path) return [`공유 폴더: ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
+  return ['값을 넣으면 공유 폴더에 자동 저장됩니다', ''];
 }
 function shPaint() { const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || (SHV.msg && (SHV.msg.lock || SHV.msg.newer || SHV.msg === 'gone' || (SHV.msg === 'dup' && SHV.dup)))));
   for (const el of [$('#shAutoSt'), $('#shStop')]) { if (!el) continue; const on = el.id === 'shStop' ? stop : !!s; el.hidden = !on;   // #shStop: 값 넣는 화면·검증·기본정보 단계에는 저장이 멈췄을 때만 보임
@@ -4553,8 +4653,8 @@ async function fbGoJob(code, kind) { const h = await LVShare.ready(false), q = h
 setInterval(() => { if (FB.auto && FB.path && !FB.path.length && fbRoot() && document.getElementById('rdTree')) fbLoad(); }, 5000);
 function rdTreeHtml() {
   const root = fbRoot(), picks = RD.stacks.map(c => `<input type="file" data-rd-file="${esc(c)}" accept=".xlsx,.xlsm" multiple hidden>`).join('');
-  if (!root) return `<div class="rv-bar" id="rdTreeBar"><span class="cur">${FOLD}${esc(RD.site || '측정')}</span><span class="grow"></span><span class="rv-bs">서버 연결 전</span></div>
-    <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><p class="rv-te">LABVAULT 서버에 연결하면 여기에 측정 폴더가 열립니다. 폴더에 넣은 엑셀은 자동으로 읽습니다.</p><div class="fb-tb"><button type="button" class="fb-b" onclick="this.nextElementSibling.querySelector('input').click()">엑셀 파일 열기</button><span hidden>${picks}</span></div></aside>`;
+  if (!root) return `<div class="rv-bar" id="rdTreeBar"><span class="cur">${FOLD}${esc(RD.site || '측정')}</span><span class="grow"></span><span class="rv-bs">연결 전</span></div>
+    <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><p class="rv-te">공유 폴더에 연결하면 여기에 측정 폴더가 열립니다. 폴더에 넣은 엑셀은 자동으로 읽습니다.</p><div class="fb-tb"><button type="button" class="fb-b" onclick="this.nextElementSibling.querySelector('input').click()">엑셀 파일 열기</button><span hidden>${picks}</span></div></aside>`;
   { const rk = (RD.site || '') + '|' + rdRoundDate(); if (!FB.path || FB.rk !== rk) { FB.path = []; FB.rk = rk; FB.items = []; FB.at = null; FB.auto = true; } }
   if (FB.at !== FB.path.join('/')) setTimeout(fbLoad, 0);
   const rel = FB.path;
@@ -4571,20 +4671,21 @@ function rdTreeHtml() {
       <div class="fb-path">${crumbs}</div><span hidden>${picks}</span></aside>`;
 }
 // ── 옆 칸: 시험기록부 미리보기 (입력·검증 단계). 성적서는 마지막 단계에서만
-const RDPV = { f: null, key: '', hide: false, file: null };
+const RDPV = { f: null, key: '', hide: true, file: null };   // 옆에서 밀려 나오는 패널: 「보기」를 눌러야 열림
+function rdPvDim(on) { try { if (window.parent !== window) window.parent.document.body.classList.toggle('lv-dim', !!on); } catch (e) {} }
 function rdPvSync(force) {
   let el = document.getElementById('rdPv'); const B = document.body.classList;
   const S = RD && RD.cur && RD.stacks.includes(RD.cur) && !route() && (rdStep === 'in' || rdStep === 'ck') && !RDPV.hide && innerWidth >= 1100 && !/^#(editions|qaqc|std)/.test(location.hash) ? rdState(RD.cur) : null, its = S ? S.items.filter(x => !x.none) : [];
   if (!S) RDPV.file = null;
-  if (!its.length && !RDPV.file) { if (el && el.firstChild) { el.innerHTML = ''; RDPV.key = ''; } B.remove('rd-pvon'); return; }
+  if (!its.length && !RDPV.file) { if (el && el.firstChild) { el.innerHTML = ''; RDPV.key = ''; } B.remove('rd-pvon'); rdPvDim(false); return; }
   const F = RDPV.file; if (!its.some(x => x.f === RDPV.f)) RDPV.f = its.length ? its[0].f : null; const f = RDPV.f;
   if (!el) { el = document.createElement('aside'); el.id = 'rdPv'; el.setAttribute('aria-label', '시험기록부 미리보기'); document.body.appendChild(el); }
-  const head = F ? `<b>파일 미리보기</b><span title="${esc(F.name)}">${esc(F.name)}</span><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>` : `<b>시험기록부 미리보기</b><span>${esc(RD.cur)}</span><span class="grow"></span><button type="button" class="btn sm" data-rd-print-one="${esc(f)}">인쇄용</button><button type="button" class="btn sm" data-dl="${esc(f)}">내려받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>`;
+  const head = F ? `<div class="rp-ti"><b title="${esc(F.name)}">${esc(F.name)}</b><span>파일 미리보기</span></div><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<div class="rp-ti"><b>${chem(title(f))} 시험기록부</b><span>${esc(RD.site || '')} ${esc(RD.cur)}</span></div><span class="grow"></span><button type="button" class="rp-a" data-rd-print-one="${esc(f)}">${RVI('<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>')}인쇄용</button><button type="button" class="rp-a" data-dl="${esc(f)}">${RVI(RV.down)}엑셀 받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
   const tabs = its.map(x => `<button type="button" class="${!F && x.f === f ? 'on' : ''}" data-rdpv-f="${esc(x.f)}">${chem(x.name)}</button>`).join('');
   const fzn = F ? '' : stdFrozenHtml(RD.cur, f);
   if (!el.firstChild) { el.innerHTML = `<div class="rp-h"></div><div class="rp-t"></div><section class="pv" data-pv-f=""><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중…</div></div></section>`; RDPV.key = ''; }
   const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.innerHTML !== head) hh.innerHTML = head; if (tt.dataset.h !== tabs + fzn) { tt.dataset.h = tabs + fzn; tt.innerHTML = tabs + fzn; }
-  el.querySelector('.pv').dataset.pvF = f || ''; const was = B.contains('rd-pvon'); B.add('rd-pvon');
+  el.querySelector('.pv').dataset.pvF = f || ''; const was = B.contains('rd-pvon'); B.add('rd-pvon'); rdPvDim(true);
   if (F) { const key = 'file|' + F.key + '|' + F.stamp; if (key !== RDPV.key) { RDPV.key = key; const gen = ++PV.gen; pvRead(F.bytes).then(Bk => { if (gen !== PV.gen) return; PV.f = key; PV.hash = F.stamp; PV.book = Bk; PV.cache = {}; PV.sheet = 0; return pvDrawSheet(gen); }).catch(e => { console.warn(e); const b = $('#pvBox'); if (b) b.innerHTML = '<div class="empty">이 파일은 미리 볼 수 없습니다</div>'; }); } else if (!was) pvZoom(); return; }
   const key = [RD.cur, f, entryHash(f), isLive(f) ? 1 : 0, JSON.stringify(info)].join('|'); if (key !== RDPV.key || force) { RDPV.key = key; pvLoad(f); } else if (!was) pvZoom();
 }
@@ -4595,7 +4696,9 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
   { const t = C('[data-fb-pv]'); if (t) { if (e.detail >= 2 && C('#rdTree') && fbRoot()) { if (fbDbl()) fbPvSys(t); return; }   // 첫 누름에 폴더 칸을 다시 그려 dblclick 이 오지 않음
       const [code, f] = t.dataset.fbPv.split('|'); RDPV.f = f; RDPV.file = null; RDPV.hide = false;
       (RD.cur !== code ? rdUse(code) : Promise.resolve()).then(() => { if (innerWidth < 1100 || !(rdStep === 'in' || rdStep === 'ck')) { location.hash = '#f=' + encodeURIComponent(f) + '&t=pv'; return; } rdPvSync(false); rdFoldPaint.h = ''; rdFoldPaint(); }); return; } }
-  if (C('[data-rd-step="in"], [data-rd-step="ck"], #rdStepNext')) RDPV.hide = false; if (C('[data-rd-step="rep"], [data-rd-report]')) RDPV.hide = true; }, true);
+  if (C('[data-rd-step], #rdStepNext, [data-rd-report]')) RDPV.hide = true;
+  if (document.body.classList.contains('rd-pvon') && !C('#rdPv, #rdTree, #fbMenu, .modal, #toast, [data-rd-q]')) { RDPV.hide = true; rdPvSync(false); rdFoldPaint.h = ''; rdFoldPaint(); } }, true);   // 패널 밖을 누르면 닫힘
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('rd-pvon') && !document.querySelector('.modal.open')) { RDPV.hide = true; rdPvSync(false); rdFoldPaint.h = ''; rdFoldPaint(); } });
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.rdQ === undefined || !RD) return; const [c, f, row] = t.dataset.rdQ.split('|'); if (row === 'o2' || c !== RD.cur) return;
   setTimeout(() => { try { const ev = quickEval(f, row); if (!ev) return; const m = ev.st === 'bad' || ev.st === 'o2' ? ev.text : ev.warn; if (m) toast(`${plain(title(f))}: ${m}`); } catch (x) {} }, 50); });
 document.addEventListener('focusin', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.rdQ || !RD) return; const [c, f] = t.dataset.rdQ.split('|'); if (c === RD.cur && f && (RDPV.f !== f || RDPV.file)) { RDPV.f = f; RDPV.file = null; rdPvSync(false); } });
@@ -4603,7 +4706,7 @@ function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el
 function fbGo(p) { FB.path = p; FB.auto = false; FB.items = []; FB.at = null; rdFoldPaint.h = ''; rdFoldPaint(); }
 async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 폴더에 그대로 (엑셀은 곧 자동으로 읽음)
   const list = Array.from(files || []).filter(f => f && f.name); if (!list.length) return; let n = 0;
-  try { const h = await LVShare.ready(false); if (!h) { toast('LABVAULT 서버에 먼저 연결하세요'); return; }
+  try { const h = await LVShare.ready(false); if (!h) { toast('공유 폴더에 먼저 연결하세요'); return; }
     { let had = []; try { had = (await LVShare.list(LVShare.raw(h), dir)).filter(y => y.kind === 'file').map(y => y.name.normalize('NFC').toLowerCase()); } catch (e) {}   // 같은 이름이 있으면 덮기 전에 한 번만 물음
       const dup = list.filter(f => f.size <= 60e6).map(f => LVShare.safe(f.name)).filter(y => had.includes(y.normalize('NFC').toLowerCase()));
       if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
@@ -4619,7 +4722,7 @@ async function fbExcel(dir, name) {   // 엑셀 프로그램으로 열 때: 경�
 let fbDblAt = 0; const fbDbl = () => { const t = Date.now(); if (t - fbDblAt < 500) return false; fbDblAt = t; return true; };   // 두 번 누름은 한 번만 처리 (click 의 둘째 누름 · dblclick 어느 쪽이 와도)
 function fbPvSys(d) {   // 기록부 줄을 두 번 누름 = 폴더의 그 파일을 원래 프로그램으로
   const [code, f] = d.dataset.fbPv.split('|'); const [nm, dd] = withJob(code, () => [LVShare.safe(outName(f)), outDir(f)]);
-  if (dd && FB.items.some(x => x.name === dd)) fbSys([...FB.path, dd], nm); else if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다. 잠시 뒤 다시 눌러 주세요'); }
+  if (dd && FB.items.some(x => x.name === dd)) fbSys([...FB.path, dd], nm); else if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 공유 폴더에 파일이 없습니다. 잠시 뒤 다시 눌러 주세요'); }
 async function fbSys(dir, name, twice) {   // 두 번 누름 = 그 파일을 원래 프로그램으로 엶 (파인더처럼). 도우미 → 오피스 주소 → 브라우저 새 탭 → 내려받기 순
   try { const h = await LVShare.ready(false); if (h && await LVShare.osOpen(h, [...dir, name])) { toast(`${name} 여는 중`); return; } } catch (e) {}
   const app = /\.(xlsx|xlsm|xls|csv)$/i.test(name) ? 'ms-excel' : /\.(docx?|rtf)$/i.test(name) ? 'ms-word' : /\.pptx?$/i.test(name) ? 'ms-powerpoint' : '';
@@ -4642,7 +4745,7 @@ async function fbDelete(k) {   // 왼쪽 폴더 창에서 바로 지움 (물어�
   const x = FB.items[k], root = fbRoot(); if (!x || !root) return; const dir = FB.path.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
   if (x.dir && (LVShare.RKINDS.includes(x.name) || !dir.length || /^_/.test(x.name))) { toast('프로그램이 쓰는 폴더는 지울 수 없습니다'); return; }
   if (!dir.length) { toast('맨 위 폴더의 파일은 지울 수 없습니다'); return; }
-  if (!confirm(`「${x.name}」${x.dir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n서버에서 지워지며 되돌릴 수 없습니다.`)) return;
+  if (!confirm(`「${x.name}」${x.dir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n공유 폴더에서 지워지며 되돌릴 수 없습니다.`)) return;
   const ok = await LVShare.remove(h, dir, x.name, !!x.dir); if (!ok) { toast('삭제하지 못했습니다'); return; }
   fsForget(fbKey(dir, x.name)); try { const kk = [x.name, ...Object.keys(SHV.saved || {}).filter(n => n === x.name || n.startsWith(x.name + '/'))]; for (const n of kk) delete SHV.saved[n]; } catch (e) {}
   if (x.dir && vh.rescan) await vh.rescan(); toast(`「${x.name}」 삭제했습니다`); FB.at = null; fbLoad();
@@ -4768,7 +4871,7 @@ async function rdFolderScan() {
 setInterval(() => { rdFolderScan(); }, 15000); setTimeout(() => { rdFolderScan(); }, 4000);
 async function shOpenList() {
   const h = await shDir(true); if (!h) return;
-  $('#modalTitle').textContent = 'LABVAULT 서버 · 측정'; $('#modalBody').innerHTML = '<p class="hint">불러오는 중…</p>'; $('#modal').classList.add('open');
+  $('#modalTitle').textContent = '공유 폴더 측정'; $('#modalBody').innerHTML = '<p class="hint">불러오는 중…</p>'; $('#modal').classList.add('open');
   const js = await LVShare.jobs(h); shOpenList.js = js;
   const cur = SHV.path && SHV.path.join('/');
   $('#modalBody').innerHTML = `<div class="shv"><p class="hint">${esc(h.name)} · ${js.length}건</p>
@@ -4810,7 +4913,7 @@ async function shOpenJobAt(j) {
   const h = await shDir(true); if (!h) return;
   const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...j.path, LVShare.P], '편집중.json'));
   if (lk && !confirm(`${shBy(lk.who)} ${shAgo(lk.at)} 이 측정을 열었습니다. 같이 고치면 나중에 저장한 쪽만 남습니다. 그래도 열까요?`)) return;
-  if (hasVals() && !(SHV.path && SHV.path.join('/') === j.path.join('/')) && !confirm('지금 하던 측정을 닫고 이 측정을 열까요?\n\n지금 값은 서버에 저장된 데까지만 남습니다.')) return;
+  if (hasVals() && !(SHV.path && SHV.path.join('/') === j.path.join('/')) && !confirm('지금 하던 측정을 닫고 이 측정을 열까요?\n\n지금 값은 공유 폴더에 저장된 데까지만 남습니다.')) return;
   const d = await LVShare.readJSON(h, [...j.path, LVShare.P], '측정.json'); if (!d || !d.entry) { toast('측정을 읽지 못했습니다'); return; }
   await shSettle();   // 지금 측정의 마지막 값을 먼저 저장 (돌고 있는 저장도 끝난 뒤에)
   const keep = [];   // 채취기록부 원본을 먼저 다 읽고 나서 값을 바꿈 (중간 상태가 보이지 않게)
@@ -4826,7 +4929,7 @@ async function shOpenJobAt(j) {
 }
 // 폴더 화면 (LVShare.browse, LABVAULT 모양): 채취기록부를 끌어 놓거나 「읽기」 → 바로 읽음, 측정은 이어서 하기
 function shFolder(start) {
-  $('#modalTitle').textContent = 'LABVAULT 서버'; $('#modalBody').innerHTML = '<div class="shfs"></div>'; $('#modal').classList.add('open');
+  $('#modalTitle').textContent = '공유 폴더'; $('#modalBody').innerHTML = '<div class="shfs"></div>'; $('#modal').classList.add('open');
   LVShare.browse($('#modalBody .shfs'), { start: start || [], toast, flat: true,
     onRead: files => { closeModal(); spOpen(files); }, onJob: p => { closeModal(); shOpenPath(p); } });
 }
@@ -4838,12 +4941,12 @@ async function shPermitSave(files, c) {
     await LVShare.siteDirs(h, site);
     for (const f of files) await LVShare.write(h, base, f.name, new Uint8Array(await f.arrayBuffer()));
     await LVShare.write(h, [...base, LVShare.P], '허가증.json', JSON.stringify({ saved: new Date().toISOString(), who: shWho(), permit: c }, null, 1));
-    toast(`허가증을 서버에 저장했습니다. ${site} › 허가증`);
+    toast(`허가증을 공유 폴더에 저장했습니다. ${site} › 허가증`);
   } catch (e) { console.warn(e); }
 }
 async function shPermitList() {
   const h = await shDir(true); if (!h) return;
-  $('#modalTitle').textContent = 'LABVAULT 서버 · 허가증'; $('#modalBody').innerHTML = '<p class="hint">불러오는 중…</p>'; $('#modal').classList.add('open');
+  $('#modalTitle').textContent = '공유 폴더 허가증'; $('#modalBody').innerHTML = '<p class="hint">불러오는 중…</p>'; $('#modal').classList.add('open');
   const out = [];
   for (const d of (await LVShare.list(h, [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) { const j = await LVShare.readJSON(h, [d.name, '허가증', LVShare.P], '허가증.json'); const c = j && cleanPermit(j.permit); if (c) out.push({ name: d.name, j, c }); }
   shPermitList.out = out;
@@ -4858,14 +4961,14 @@ function shPermitLoad(i) {
 async function shPanel() {   // 위 막대 「LABVAULT 서버」
   await shRefresh();
   const dir = window.LVShare ? await LVShare.getDir() : null;
-  const st = { ok: `「${esc(dir && dir.name || '')}」 연결됨`, prompt: `「${esc(dir && dir.name || '')}」 다시 연결해야 합니다. 브라우저를 새로 열 때마다 한 번 합니다.`, bad: '폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', none: '아직 연결되지 않았습니다. 서버 폴더(K:\\협업 문서함\\LABVAULT)를 한 번 골라 주세요.', nosupport: '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요.' }[SHV.st];
-  $('#modalTitle').textContent = 'LABVAULT 서버';
+  const st = { ok: `「${esc(dir && dir.name || '')}」 연결됨`, prompt: `「${esc(dir && dir.name || '')}」 다시 연결해야 합니다. 브라우저를 새로 열 때마다 한 번 합니다.`, bad: '폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', none: '아직 연결되지 않았습니다. 공유 폴더(K:\\협업 문서함\\LABVAULT)를 한 번 골라 주세요.', nosupport: '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요.' }[SHV.st];
+  $('#modalTitle').textContent = '공유 폴더';
   $('#modalBody').innerHTML = `<div class="shv"><p><span class="shdot" data-st="${SHV.st}"></span> ${st}</p>
     ${SHV.path ? `<p class="hint">지금 측정: ${esc(SHV.path.join(' › '))}</p>` : ''}
-    <div class="sp-acts">${SHV.st === 'nosupport' ? '' : `<button class="btn tall" id="shConnect">${SHV.st === 'prompt' ? '다시 연결' : dir ? '다시 고르기' : '서버 연결'}</button>
+    <div class="sp-acts">${SHV.st === 'nosupport' ? '' : `<button class="btn tall" id="shConnect">${SHV.st === 'prompt' ? '다시 연결' : dir ? '다시 고르기' : '폴더 연결'}</button>
       <button class="btn fill tall" id="shSp" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>폴더 보기</button>
       <button class="btn tall" id="shOpen" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>저장된 측정 이어서 하기</button>`}</div>
-    <p class="hint">서버 폴더는 K:\\협업 문서함\\LABVAULT 하나입니다. 그 안에 사업장 폴더와 「첫 채취일 회차」 폴더를 프로그램이 만들고, 시험기록부·채취기록부·로우데이터·성적서·허가증을 나누어 저장합니다. 값은 넣는 대로 저장되며 탐색기에서 바로 열 수 있습니다.</p></div>`;
+    <p class="hint">공유 폴더는 K:\\협업 문서함\\LABVAULT 하나입니다. 그 안에 사업장 폴더와 「첫 채취일 회차」 폴더를 프로그램이 만들고, 시험기록부·채취기록부·로우데이터·성적서·허가증을 나누어 저장합니다. 값은 넣는 대로 저장되며 탐색기에서 바로 열 수 있습니다.</p></div>`;
   $('#modal').classList.add('open');
 }
 document.addEventListener('click', async e => {
