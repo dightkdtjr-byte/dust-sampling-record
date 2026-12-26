@@ -30,7 +30,7 @@ if ($Install) {   # 한 번만: 윈도를 켤 때마다 도우미가 조용히 �
   $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $dst + '" -NoBrowser'
   $sh = New-Object -ComObject WScript.Shell; $lnk = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'LABVAULT.lnk')); $lnk.TargetPath = 'powershell.exe'; $lnk.Arguments = $arg; $lnk.WindowStyle = 7; $lnk.Save()
   if (-not (Running 47810)) { Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden }
-  Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('설치했습니다. 이제 LABVAULT를 열면 폴더를 고르지 않아도 서버에 연결됩니다.', 'LABVAULT'); exit 0
+  Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('설치했습니다. 이제 LABVAULT를 열면 폴더를 고르지 않아도 공유 폴더에 연결됩니다.', 'LABVAULT'); exit 0
 }
 $l = $null
 if (-not $Port) { $Port = 47810 }
@@ -72,7 +72,7 @@ while ($l.IsListening) {
     if ($path -eq '/__lv/pair' -and $m -eq 'POST') {   # 화면의 「서버 연결」: 이 PC 사람이 윈도 확인 창에서 「예」를 눌러야 열쇠를 줌
       $yes = $env:LV_AUTO_PAIR -eq '1'
       if (-not $yes) { Add-Type -AssemblyName System.Windows.Forms; $top = New-Object System.Windows.Forms.Form; $top.TopMost = $true
-        $yes = [System.Windows.Forms.MessageBox]::Show($top, "LABVAULT 화면을 서버 폴더에 연결할까요?`n`n$Root", 'LABVAULT', 'YesNo', 'Question') -eq 'Yes'; $top.Dispose() }
+        $yes = [System.Windows.Forms.MessageBox]::Show($top, "LABVAULT 화면을 공유 폴더에 연결할까요?`n`n$Root", 'LABVAULT', 'YesNo', 'Question') -eq 'Yes'; $top.Dispose() }
       if ($yes) { Json $c @{ key = $key } } else { Send $c 403 $null $null }; continue }
     if ($rq.Headers['X-LV-Key'] -ne $key) { Send $c 403 $null $null; continue }
     $op = $path.Substring(6); $f = PathOf (Q $rq 'p')

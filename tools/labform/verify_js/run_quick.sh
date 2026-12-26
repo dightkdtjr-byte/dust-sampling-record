@@ -1,5 +1,5 @@
 #!/bin/bash
-# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s
+# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
 run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
@@ -23,4 +23,5 @@ case "${1:-a}" in
  q) run std_history "$(mktemp -d "$T/sh.XXXXXX")"; run std_history2 "$(mktemp -d "$T/sh2.XXXXXX")";;   # 표준물질 연혁: 한 건·묶기·따라가기·두 PC 합치기·끊김 뒤 복구·연혁 화면·엑셀 / 묶음 파일·발급완료 고정 표시
  r) run home_browser "$LV";;   # 첫 화면 = 파일 브라우저: 연결 전·3분할·폴더/파일 미리보기·뒤로 앞으로·경로 복사·엑셀 받기·왼쪽 칸 접기·보기 방식·좁은 화면·끌어 넣기
  s) run work_design "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
+ t) run wording;;   # 화면 글 지킴이(원본만 읽음): 「서버」·느낌표 없음 · 이어서 하기/고르기/읽기/삭제/자동으로 한 가지 말 · 성적서 알림 글 · 사용법.txt
 esac

@@ -31,7 +31,7 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   const round0 = await p.evaluate(() => rdRoundDate());
   await p.evaluate(async () => { const b = (await H.edit(window['__b#1'], { '시험기록부!J6': { v: '2026-12-01' } })).bytes; await H.put(H.path('#1'), '황화수소 지난달.xlsx', b); });
   g = await scan(); ts = await t.toastsOf();
-  ok(g === 0 && (await p.evaluate(() => rdRoundDate())) === round0 && ts.some(x => /채취일이 이번 회차와 달라 넣지 않았습니다/.test(x)), '③ 채취일이 다른 파일은 넣지 않고 회차 날짜도 그대로', { g, ts });
+  ok(g === 0 && (await p.evaluate(() => rdRoundDate())) === round0 && ts.some(x => /채취일이 이번 측정과 달라 넣지 않았습니다/.test(x)), '③ 채취일이 다른 파일은 넣지 않고 회차 날짜도 그대로', { g, ts });
   // ④ 읽지 못한 파일
   await p.evaluate(async () => { const zip = await JSZip.loadAsync(window['__b#1']); let wb = await zip.file('xl/workbook.xml').async('string'); wb = wb.replace('name="계산과정"', 'name="계산과정 (2)"'); zip.file('xl/workbook.xml', wb);
     await H.put(H.path('#1'), '황화수소 시트이름바뀜.xlsx', await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })); await H.put(H.path('#1'), '황화수소 끊긴파일.xlsx', window['__b#1'].slice(0, Math.floor(window['__b#1'].length * 0.6)));

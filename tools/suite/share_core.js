@@ -68,7 +68,7 @@
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
     }
-    if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐음 — ${HOME_PATH} 폴더를 골라 주세요`); e.name = 'WrongDir'; throw e; }
+    if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐습니다. ${HOME_PATH} 폴더를 골라 주세요`); e.name = 'WrongDir'; throw e; }
     await putDir(h); await readme(h); return h;
   }
   async function ready0(ask) {   // 쓸 수 있는 폴더 또는 null. ask: 허락 창을 띄워도 됨 (단추 누른 뒤)
@@ -349,20 +349,20 @@
     log.push({ at, who: name || '', what }); await write(h, [...path, P], f, JSON.stringify(log.slice(-200), null, 1));
   }
   async function mkdir(h, parts, say = () => {}, name) {   // 새 폴더: 이름을 묻고(이름이 없으면) 만듦 → 만든 이름 또는 null
-    if (!h) { say('먼저 LABVAULT 서버를 고르세요'); return null; }
+    if (!h) { say('먼저 공유 폴더를 연결하세요'); return null; }
     const raw = name != null ? name : window.prompt('새 폴더 이름', ''); if (raw == null || !String(raw).trim()) return null;
-    const n = safe(raw); if (/^[_.]/.test(n)) { say('_ 나 . 으로 시작하는 이름은 프로그램용이라 못 씀'); return null; }
-    const there = await list(h, parts); if (there.some(x => x.name === n)) { say(`「${n}」 폴더가 이미 있음`); return null; }
+    const n = safe(raw); if (/^[_.]/.test(n)) { say('_ 나 . 으로 시작하는 이름은 프로그램이 쓰는 이름이라 쓸 수 없습니다'); return null; }
+    const there = await list(h, parts); if (there.some(x => x.name === n)) { say(`「${n}」 폴더가 이미 있습니다`); return null; }
     await sub(h, [...parts, n], true); return n;
   }
   async function readme(h) {
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
-      'LABVAULT 서버 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
+      'LABVAULT 공유 폴더 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
       '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호는 그해 측정 순서)',
       '      채취기록부\\   스택파일럿 채취기록부 엑셀',
       '      시험기록부\\   시험기록부 엑셀 (값을 넣는 대로 자동 저장) · 로우데이터',
-      '      성적서\\       발행한 성적서',
+      '      성적서\\       발급한 성적서',
       '  「연도」\\허가증\\「사업장」\\   허가증 원본',
       '',
       '채취기록부·시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
@@ -484,8 +484,8 @@
   function paint(S) {
     const el = S.el, h = S.h;
     if (!h) {
-      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '서버 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['서버 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
-      el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 서버</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
+      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '폴더 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['공유 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
+      el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 공유 폴더</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
       return;
     }
     const items = S.items, job = jobOf(S.path), ck = inCK(S.path), root = !S.path.length;
@@ -535,16 +535,16 @@
       else if (d.fsOpen != null) { const x = it(d.fsOpen); if (x) openItem(x); }
       else if (d.fsAct === 'up') S.go(S.path.slice(0, -1));
       else if (d.fsAct === 'refresh') draw(S);
-      else if (d.fsAct === 'mkdir') { const n = await mkdir(S.h || await ready(true), S.path, S.say); if (n) { await draw(S); S.say(`새 폴더 「${n}」 만듦`); } }
+      else if (d.fsAct === 'mkdir') { const n = await mkdir(S.h || await ready(true), S.path, S.say); if (n) { await draw(S); S.say(`새 폴더 「${n}」를 만들었습니다`); } }
       else if (d.fsAct === 'job') { const p = jobOf(S.path); if (p && S.opt.onJob) S.opt.onJob(p); }
       else if (d.fsAct === 'readall') readItems(S, S.items.filter(x => x.kind === 'file' && isXL(x.name)));
       else if (d.fsAct === 'connect') { try { await pick(); } catch (x) { if (x && x.name === 'WrongDir') S.say(x.message); } draw(S); }
       else if (d.fsAct === 'again') { await ready(true); draw(S); }
-    } catch (x) { if (!(x && x.name === 'AbortError')) S.say('폴더를 열지 못함'); }
+    } catch (x) { if (!(x && x.name === 'AbortError')) S.say('폴더를 열지 못했습니다'); }
   }
   async function readItems(S, its) {
     if (!its.length || !S.opt.onRead) return;
-    const files = []; for (const it of its) try { const f = await it.handle.getFile(); f.__lvFrom = S.path.slice(); files.push(f); } catch (x) { S.say('읽지 못함: ' + it.name); }
+    const files = []; for (const it of its) try { const f = await it.handle.getFile(); f.__lvFrom = S.path.slice(); files.push(f); } catch (x) { S.say('읽지 못했습니다: ' + it.name); }
     if (files.length) S.opt.onRead(files);
   }
   async function openItem(it) {
@@ -554,7 +554,7 @@
     setTimeout(() => URL.revokeObjectURL(u), 60000);
   }
   async function drop(S, files) {
-    const real = []; for (const f of files) { try { await f.slice(0, 1).arrayBuffer(); real.push(f); } catch (x) { S.say('폴더는 넣을 수 없음: ' + f.name); } }
+    const real = []; for (const f of files) { try { await f.slice(0, 1).arrayBuffer(); real.push(f); } catch (x) { S.say('폴더는 넣을 수 없습니다: ' + f.name); } }
     if (!real.length) return;
     const xl = real.filter(f => isXL(f.name)), root = !S.path.length;
     if (root) {   // 맨 위: 채취기록부는 읽기만 (사업장·채취일은 읽은 뒤 알게 되므로 시험기록부가 자동 저장할 때 사업장 폴더에 넣음)
@@ -563,14 +563,14 @@
       if (!xl.length && !S.opt.onRead) S.say('사업장 폴더 안에 넣으세요.');
       return;
     }
-    const h = S.h || await ready(true); if (!h) { S.say('먼저 서버를 연결하세요'); return; }
+    const h = S.h || await ready(true); if (!h) { S.say('먼저 공유 폴더를 연결하세요'); return; }
     const ok = [];
     for (const [i, f] of real.entries()) {
       S.busy = `넣는 중 ${i + 1}/${real.length}`; paint(S);
-      try { await write(h, S.path, f.name, f); f.__lvFrom = S.path.slice(); ok.push(f); } catch (x) { S.say('넣지 못함: ' + f.name); }
+      try { await write(h, S.path, f.name, f); f.__lvFrom = S.path.slice(); ok.push(f); } catch (x) { S.say('넣지 못했습니다: ' + f.name); }
     }
     S.busy = null; await draw(S);
-    if (ok.length) S.say(`「${S.path[S.path.length - 1]}」에 ${ok.length}개 넣음`);
+    if (ok.length) S.say(`「${S.path[S.path.length - 1]}」 폴더에 ${ok.length}개를 넣었습니다`);
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }

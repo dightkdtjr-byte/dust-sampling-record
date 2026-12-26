@@ -90,7 +90,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   await A.click('#entRes [data-send]'); await A.waitForSelector('#sendGo:not([disabled])');
   if (shots) await A.screenshot({ path: path.join(shots, '4-send-dialog.png') });
   await A.click('#sendGo'); await A.waitForFunction(() => !document.querySelector('#modal.open'));
-  ok(/성적서로 1건 보냄/.test(await A.$eval('#toast', e => e.textContent)), '알림: 1건 보냄');
+  ok(/성적서로 1건을 보냈습니다/.test(await A.$eval('#toast', e => e.textContent)), '알림: 1건 보냄');
   let ob = await outbox(A);
   ok(ob && ob.items.length === 1 && !payloadShape(ob).length, '보낸 자료 1건 · inboxParse 꼴', payloadShape(ob || {}));
   const di = ob.items[0], dCalc = dRows[0].calcO2 ?? dRows[0].calc;
@@ -150,7 +150,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   ok(!Object.keys(afterNew.e.wb).length && !afterNew.e.job && afterNew.i.stack === '' && afterNew.i.sample === '' && afterNew.i.site === INFO.site && afterNew.i.permit['시험기록부_먼지.xlsx|2'] === '30(12)' && !(await A.$('#board')), '새 측정: 값·배출구·날짜 지움, 사업장·허가배출기준은 그대로, 판 없음', afterNew.i.stack);
   await A.evaluate(info => { const T = window.__labTest, i = T.info(); i.stack = '#B-2'; i.sample = info.sample; T.setInfo(i); }, INFO);
   await typeEntry(A, DUST, Object.assign({}, DUSTV, { '계산과정!M3': '11.0' }));
-  const s2 = await sendUI(A); ok(/1건 보냄/.test(s2.toast || ''), '성적서가 넣은 뒤: 묻지 않고 보냄', s2);
+  const s2 = await sendUI(A); ok(/1건을 보냈습니다/.test(s2.toast || ''), '성적서가 넣은 뒤: 묻지 않고 보냄', s2);
   const id2 = (await outbox(A)).id;
   await A.evaluate(() => { location.hash = ''; }); await A.waitForSelector('#btnNewJob'); await A.click('#btnNewJob'); await A.waitForSelector('#njGo'); await A.uncheck('#njInfo'); await A.click('#njGo');
   ok((await A.evaluate(() => window.__labTest.info().stack)) === '#B-2', '새 측정 (체크 끔): 배출구 그대로');
@@ -241,7 +241,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
     await p.evaluate(info => { const T = window.__labTest; T.setInfo(Object.assign({}, info, { permit: { '시험기록부_먼지.xlsx|2': '30(12)' } })); }, INFO);
     await typeEntry(p, DUST, DUSTV);
     await p.click('#entRes [data-send]'); await p.waitForSelector('#sendGo:not([disabled])'); await p.click('#sendGo');
-    await p.waitForFunction(() => /보내지 못함/.test(document.querySelector('#toast').textContent));
+    await p.waitForFunction(() => /보내지 못했습니다/.test(document.querySelector('#toast').textContent));
     const [dj] = await Promise.all([p.waitForEvent('download'), p.click('#toast button')]);
     const jp = path.join(udir, 'fallback.json'); await dj.saveAs(jp); const j = JSON.parse(fs.readFileSync(jp, 'utf8'));
     ok(/\.json$|^download$/.test(dj.suggestedFilename()) && !payloadShape(j).length && j.items.length === 1 && j.items[0].item === '먼지', '보내지 못함 → 결과 파일 (.json) = 보낼 자료 꼴', [dj.suggestedFilename(), payloadShape(j), j.items.length, j.items.map(x => x.item)]);
@@ -274,7 +274,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
     await lf.evaluate(info => { const T = window.__labTest; T.setInfo(Object.assign({}, info, { permit: { '시험기록부_먼지.xlsx|2': '30(12)' } })); T.setEntry({ v: 1, job: null, samp: {}, sug: {}, wb: {} }); }, INFO);
     const r = await typeEntry(p, DUST, DUSTV, lf);
     ok(r[0].st === 'ok', '틀 안 먼지 결과');
-    const sv = await sendUI(lf); ok(/1건 보냄/.test(sv.toast || ''), '틀 안 보내기');
+    const sv = await sendUI(lf); ok(/1건을 보냈습니다/.test(sv.toast || ''), '틀 안 보내기');
     await p.evaluate(() => { location.hash = '#rep=reports'; }); await rf.waitForSelector('#inboxBar:not([hidden])', { state: 'visible', timeout: 10000 }).catch(() => {});
     const t = await rf.evaluate(() => { const x = document.querySelector('#inboxBar'); return x && !x.hidden ? x.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/시험기록부 결과 1건/.test(t), '성적서 틀 막대', t);

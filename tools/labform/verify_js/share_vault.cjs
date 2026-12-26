@@ -68,7 +68,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.click('#crumb button[data-go=""]'); await p.waitForSelector('#newDrop');
   await p.waitForSelector('[data-auto-permit]', { timeout: 20000 }).catch(() => {});
   const cur = await p.$eval('#lv', e => e.innerText.replace(/\s+/g, ' '));
-  chk(/진행 중인 측정/.test(cur) && /견본산업/.test(cur) && /S9/.test(cur) && /S10/.test(cur) && /계속하기/.test(cur), '홈 「진행 중인 측정」 표 (배출구·결과·성적서)', cur.slice(0, 300));
+  chk(/진행 중인 측정/.test(cur) && /견본산업/.test(cur) && /S9/.test(cur) && /S10/.test(cur) && /이어서 하기/.test(cur), '홈 「진행 중인 측정」 표 (배출구·결과·성적서)', cur.slice(0, 300));
   chk(/새로 들어온 파일/.test(cur) && /새허가증\.pdf/.test(cur) && await p.$('[data-auto-permit]'), '탐색기로 허가증 폴더에 넣은 PDF → 홈 「새로 들어온 파일」에 저절로', cur.slice(0, 300));
   const side = await p.$eval('.side', e => e.innerText.replace(/\s+/g, ' '));
   chk(/진행 중/.test(side) && /견본산업\(주\)/.test(side) && /성적서/.test(side), '왼쪽 나무: 진행 중 · 단계 · 사업장', side.slice(0, 200));

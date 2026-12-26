@@ -607,9 +607,9 @@ nav a{border-radius:6px} nav a.on{background:#1f1f1d;color:#fff}
       <div class="panel">
         <h3>기본 정보</h3>
         <div class="fields">
-          <div class="field"><label for="f-issueNo">발급번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-issueNo" title="회색 제안값을 채웁니다. 빈 칸에서 Tab 키나 → 키를 누르거나 두 번 클릭해도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-issueNo" title="값을 복사합니다. 비어 있으면 회색 제안값을 복사합니다">복사</button></span></label><input id="f-issueNo" data-k="issueNo" placeholder="MAMO-2026-29" title="비워 두면 이전 성적서의 다음 번호(회색)로 저장됩니다"></div>
-          <div class="field"><label for="f-requestNo">의뢰문서 번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-requestNo" title="회색 제안값을 채웁니다. 빈 칸에서 Tab 키나 → 키를 누르거나 두 번 클릭해도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestNo" title="값을 복사합니다. 비어 있으면 회색 제안값을 복사합니다">복사</button></span></label><input id="f-requestNo" data-k="requestNo" placeholder="대기총량과-1234"></div>
-          <div class="field"><label for="f-requestDate">의뢰문서 날짜 <span class="sugg"><span class="muted" id="reqDateHint" style="font-size:11.5px"></span><button type="button" class="linkbtn" id="btnFillReqDate" title="직전 성적서의 의뢰문서 날짜를 채웁니다. 빈 칸을 두 번 클릭해도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestDate" title="날짜를 복사합니다">복사</button></span></label><input id="f-requestDate" data-k="requestDate" type="date"></div>
+          <div class="field"><label for="f-issueNo">발급번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-issueNo" title="회색 제안값을 채웁니다. 빈 칸에서 Tab 키나 → 키를 누르거나 두 번 눌러도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-issueNo" title="값을 복사합니다. 비어 있으면 회색 제안값을 복사합니다">복사</button></span></label><input id="f-issueNo" data-k="issueNo" placeholder="MAMO-2026-29" title="비워 두면 이전 성적서의 다음 번호(회색)로 저장됩니다"></div>
+          <div class="field"><label for="f-requestNo">의뢰문서 번호 <span class="sugg"><button type="button" class="linkbtn" data-fill="f-requestNo" title="회색 제안값을 채웁니다. 빈 칸에서 Tab 키나 → 키를 누르거나 두 번 눌러도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestNo" title="값을 복사합니다. 비어 있으면 회색 제안값을 복사합니다">복사</button></span></label><input id="f-requestNo" data-k="requestNo" placeholder="대기총량과-1234"></div>
+          <div class="field"><label for="f-requestDate">의뢰문서 날짜 <span class="sugg"><span class="muted" id="reqDateHint" style="font-size:11.5px"></span><button type="button" class="linkbtn" id="btnFillReqDate" title="직전 성적서의 의뢰문서 날짜를 채웁니다. 빈 칸을 두 번 눌러도 됩니다">채우기</button><button type="button" class="linkbtn" data-copyval="f-requestDate" title="날짜를 복사합니다">복사</button></span></label><input id="f-requestDate" data-k="requestDate" type="date"></div>
           <div class="field"><label for="f-client">의뢰기관</label><input id="f-client" data-k="client"></div>
           <div class="field"><label for="f-permit">검토 결과서(사업장)</label><select id="f-permit"></select></div>
           <div class="field"><label for="f-stack">배출구</label><select id="f-stack"></select></div>
@@ -686,7 +686,7 @@ nav a{border-radius:6px} nav a.on{background:#1f1f1d;color:#fff}
         <div id="parseProgress" class="help"></div>
         <div id="permitAsk" hidden style="margin-top:8px"></div>
       </div>
-      <div class="row" style="margin-top:10px"><button class="small" id="btnManualPermit">PDF 없이 수동으로 검토 결과서 만들기</button></div>
+      <div class="row" style="margin-top:10px"><button class="small" id="btnManualPermit">PDF 없이 직접 검토 결과서 만들기</button></div>
       <div class="panel" style="margin-top:14px">
         <div class="row between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">저장된 검토 결과서</h3><input id="permitQ" type="search" placeholder="사업장·허가번호·배출구·물질 검색" style="flex:1;min-width:200px;max-width:340px"></div>
         <div class="tablewrap"><table class="list" id="permitTable"><thead><tr><th>사업장</th><th>허가번호</th><th>배출구</th><th>물질 수</th><th>수정일</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -3828,7 +3828,7 @@ const Store = {
     const body = JSON.parse(JSON.stringify(Object.assign({}, data, {id})));
     if(this.api){ const r=await fetch('/api/'+col+'/'+encodeURIComponent(id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); if(!r.ok) throw new Error('write failed'); const m=await this.apiRead(col); (this.listeners[col]||[]).forEach(cb=>cb(m)); return; }
     if(this.db){ await this.db.collection(col).doc(id).set(body); }
-    else if(this.idb){ try{ await this.idbTx(col,'readwrite',st=>st.put(body,id)); }catch(e){ toast('저장하지 못했습니다: 컴퓨터 저장공간이 부족한지 확인하세요'); throw new Error('브라우저 저장 실패 ('+(e&&e.name||e)+')'); }
+    else if(this.idb){ try{ await this.idbTx(col,'readwrite',st=>st.put(body,id)); }catch(e){ toast('저장하지 못했습니다: 컴퓨터 저장공간이 부족한지 확인하세요'); throw new Error('브라우저에 저장하지 못했습니다 ('+(e&&e.name||e)+')'); }
       if(this.mem[col]){ this.mem[col][id]=body; const m=Object.assign({}, this.mem[col]); (this.listeners[col]||[]).forEach(cb=>cb(m)); } }
     else { const m=this.localRead(col); m[id]=body; if(!this.localWrite(col,m)) throw new Error('브라우저 저장공간(5MB)이 가득 찼습니다'); (this.listeners[col]||[]).forEach(cb=>cb(m)); }
   },
@@ -3839,7 +3839,7 @@ const Store = {
     else { const m=this.localRead(col); delete m[id]; this.localWrite(col,m); (this.listeners[col]||[]).forEach(cb=>cb(m)); }
   },
   async download(filename, blob){
-    if(this.downloads){ try{ await this.downloads.save({filename, data:blob}); toast('저장했습니다: '+filename); return; } catch(e){ if(e && e.code==='declined') return; if(e && e.code && e.code!=='unavailable' && e.code!=='not_granted' && e.code!=='capability_disabled'){ toast('내려받기 실패: '+e.code); return; } } }
+    if(this.downloads){ try{ await this.downloads.save({filename, data:blob}); toast('저장했습니다: '+filename); return; } catch(e){ if(e && e.code==='declined') return; if(e && e.code && e.code!=='unavailable' && e.code!=='not_granted' && e.code!=='capability_disabled'){ toast('내려받지 못했습니다: '+e.code); return; } } }
     if(this.api){
       try{ const dir=(settings().exportDir||'').trim(); const r=await fetch('/api/export?name='+encodeURIComponent(filename)+(dir?'&dir='+encodeURIComponent(dir):''), { method:'POST', headers:{'X-SGS':'1','content-type':'application/octet-stream'}, body: blob });
         if(r.ok){ const j=await r.json(); toast('저장했습니다: '+j.path+' (폴더를 열었습니다)'); return; } }catch(e){ console.warn(e); }
@@ -3914,7 +3914,7 @@ async function toggleIssued(r){
   try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r));
     if(state.cur && state.cur.id===r.id){ state.cur.issued=r.issued; state.cur.issuedAt=r.issuedAt; state.cur.issueNo=r.issueNo; if(r.xlsxGone){ state.cur.xlsxGone=r.xlsxGone; state.cur.xlsxGoneAt=r.xlsxGoneAt; } else { delete state.cur.xlsxGone; delete state.cur.xlsxGoneAt; } }
     toast(r.issued ? `${r.issueNo} 발급완료로 표시했습니다` : `${r.issueNo||'성적서'} 발급완료를 취소했습니다`);
-  }catch(e){ r.issued=wasIssued; if(gone0){ r.xlsxGone=gone0; r.xlsxGoneAt=goneAt0; } else { delete r.xlsxGone; delete r.xlsxGoneAt; } toast('저장 실패: '+(e&&e.code||e)); }
+  }catch(e){ r.issued=wasIssued; if(gone0){ r.xlsxGone=gone0; r.xlsxGoneAt=goneAt0; } else { delete r.xlsxGone; delete r.xlsxGoneAt; } toast('저장하지 못했습니다: '+(e&&e.code||e)); }
   if(state.view==='reports') renderReports(); if(state.view==='edit') renderIssueBtn();
 }
 function renderHome(){
@@ -3951,8 +3951,8 @@ function renderReports(){
     try{ await Store.del('reports', id); delete state.reports[id]; repGone(r); renderReports();
       let t=$('.toast'); if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t);}
       t.innerHTML=`${esc(r.issueNo||'(번호 미정)')} 성적서를 삭제했습니다 <button class="small" id="btnUndoRep" style="margin-left:8px">되돌리기</button>`; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.hidden=true;},8000);
-      $('#btnUndoRep').onclick=async()=>{ try{ r.updatedAt=new Date().toISOString(); await Store.set('reports', r.id, r); state.reports[r.id]=r; repGone(r, false); t.hidden=true; renderReports(); }catch(err){ toast('되돌리기 실패'); } };
-    }catch(err){ toast('삭제 실패: '+(err&&err.code||err)); } }));
+      $('#btnUndoRep').onclick=async()=>{ try{ r.updatedAt=new Date().toISOString(); await Store.set('reports', r.id, r); state.reports[r.id]=r; repGone(r, false); t.hidden=true; renderReports(); }catch(err){ toast('되돌리지 못했습니다'); } };
+    }catch(err){ toast('삭제하지 못했습니다: '+(err&&err.code||err)); } }));
   const all = reportList(); const open = all.filter(r=>!r.issued); const issuedN = all.length-open.length;
   const overdue = open.filter(r=>{ const d=SGS.computeDeadlines(r,master(),settings()).deadline; return d && SGS.daysUntil(d)<0; }).length;
   const soon = open.filter(r=>{ const d=SGS.computeDeadlines(r,master(),settings()).deadline; const l=d?SGS.daysUntil(d):null; return l!==null && l>=0 && l<=2; }).length;
@@ -4285,7 +4285,7 @@ async function quickFromPdf(files){
     parsed = await parsePermitFiles(list, (t)=>{ prog.textContent=t; }, pages); if(!parsed) return;
     ({ permit, images } = parsed);
     const n = permit.stacks.reduce((a,st)=>a+st.items.length,0);
-    if(!n){ prog.textContent=`허가배출기준 표를 찾지 못했습니다${pages?` (${SGS.formatPageRange(pages)}쪽)`:''}. 쪽 번호를 확인하거나 표가 선명하게 보이도록 다시 찍으세요. 「검토 결과서」 탭의 「PDF 없이 수동으로 검토 결과서 만들기」로 직접 입력해도 됩니다.`; reset(); return; }
+    if(!n){ prog.textContent=`허가배출기준 표를 찾지 못했습니다${pages?` (${SGS.formatPageRange(pages)}쪽)`:''}. 쪽 번호를 확인하거나 표가 선명하게 보이도록 다시 찍으세요. 「검토 결과서」 탭의 「PDF 없이 직접 검토 결과서 만들기」로 직접 입력해도 됩니다.`; reset(); return; }
     prog.textContent='';
     let pdfDoc=null;
     const renderPage = pdf ? async(pg)=>{ if(!pdfDoc) pdfDoc = await pdfjsLib.getDocument({data:new Uint8Array(await pdf.arrayBuffer())}).promise; const c = await renderPdfPage(await pdfDoc.getPage(pg), 2.2); const im={page:pg, dataUrl: canvasToJpeg(c, Store.mode==='local'?1100:1600, Store.mode==='local'?0.65:0.8)}; images.push(im); return im; } : null;
@@ -4304,7 +4304,7 @@ async function quickFromPdf(files){
     reset(); prog.textContent='';
     toast(`${permit.site||''} 검토 결과서를 저장하고 성적서 ${made.length}건을 만들었습니다${bad?`. 확인이 필요한 항목 ${bad}건은 캡처와 대조하세요`:''}`);
     state.cur = JSON.parse(JSON.stringify(made[0])); state.curDirty=false; location.hash='#edit'; if(state.view==='edit') renderEditor();
-  }catch(e){ console.error(e); prog.textContent='검토 결과서 분석 실패: '+(e&&e.message||e); reset(); }
+  }catch(e){ console.error(e); prog.textContent='검토 결과서를 읽지 못했습니다: '+(e&&e.message||e); reset(); }
 }
 $('#quickPdf').addEventListener('change',(e)=>quickFromPdf(e.target.files));
 function homeUpload(files){ if(!files||!files.length) return; location.hash='#reports'; setTimeout(()=>quickFromPdf(files),0); }
@@ -4654,7 +4654,7 @@ function renderCompareBanner(st, idx){
   flag.hidden = !(miss||chk); flag.textContent = miss ? `? ${miss}칸` : `확인 필요 ${chk}건`;
 }
 let cmpSaveTimer=null;
-function savePermitQuiet(permit){ clearTimeout(cmpSaveTimer); cmpSaveTimer=setTimeout(async()=>{ state.permitQuietUntil=Date.now()+2500; try{ permit.updatedAt=new Date().toISOString(); await Store.set('permits', permit.id, permit); }catch(e){ toast('검토 결과서 저장 실패: '+(e&&e.message||e)); } }, 400); }
+function savePermitQuiet(permit){ clearTimeout(cmpSaveTimer); cmpSaveTimer=setTimeout(async()=>{ state.permitQuietUntil=Date.now()+2500; try{ permit.updatedAt=new Date().toISOString(); await Store.set('permits', permit.id, permit); }catch(e){ toast('검토 결과서를 저장하지 못했습니다: '+(e&&e.message||e)); } }, 400); }
 function renderCompareTable(r, permit, st, periods, idx){
   const reasons=(it)=>String(it.checkReason||'').split(/,\s*/).filter(Boolean);
   $('#compareTable').innerHTML = `<table class="list"><thead><tr><th>검토 결과서 물질명</th><th>단위</th>${periods.map((p,i)=>`<th class="${i===idx?'curper':''}">${esc(p.label||('기준'+(i+1)))}</th>`).join('')}<th>비고</th></tr></thead><tbody>${st.items.map((it,ii)=>{
@@ -4747,7 +4747,7 @@ async function openPrintPicker(permit, stackCode){
         added.push(n); }
       await Store.set('permits', permit.id, permit); state.permits[permit.id]=JSON.parse(JSON.stringify(permit));
       toast(`PDF ${SGS.formatPageRange(added)}쪽을 추가했습니다`); ov.remove(); openPrintPicker(state.permits[permit.id], code);
-    }catch(err){ console.error(err); msg.textContent='추가 실패: '+(err&&err.message||err); } };
+    }catch(err){ console.error(err); msg.textContent='추가하지 못했습니다: '+(err&&err.message||err); } };
   $('[data-go]',ov).onclick=()=>{ const sel=$$('[data-pp]:checked',ov).map(el=>+el.dataset.pp); const site=new Set(permit.sitePages||[]); const chosen=vis().filter(im=>sel.includes(im.page)).sort((a,b)=>(site.has(b.page)-site.has(a.page))||(a.page-b.page)); if(!chosen.length){ toast('인쇄할 쪽을 고르세요'); return; } close(); printImages(chosen, `${permit.site||'검토 결과서'} 필요한 쪽`); };
 }
 function printImages(list, title){
@@ -4949,7 +4949,7 @@ async function saveReport(){
   if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   syncFlows(); r.updatedAt = new Date().toISOString(); r.deadline = SGS.computeDeadlines(r, master(), settings()).deadline || '';
   try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); state.curDirty=false; if(state.srvNewer && state.srvNewer.cur===r.id) state.srvNewer=null; $('#saveState').textContent='저장됨'; $('#saveState').className='chip ok'; toast('저장했습니다'); }
-  catch(e){ toast('저장 실패: '+(e&&e.code||e)); }
+  catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); }
 }
 // 고치는 동안 다른 PC가 같은 성적서를 저장해 올렸으면(LABVAULT 공유 폴더) 덮기 전에 물음
 function srvNewerHit(){ const n=state.srvNewer, c=state.cur; return n && c && n.cur===c.id && state.curDirty ? n : null; }
@@ -5025,7 +5025,7 @@ const REP_GONE='report-deleted-v1';
 function repGoneList(){ let a=[]; try{ a=JSON.parse(inboxGet(REP_GONE)||'[]'); }catch(e){} return Array.isArray(a) ? a.filter(x=>x && typeof x.id==='string') : []; }
 function repGone(r, on){ if(!r || !r.id) return; const a=repGoneList().filter(x=>x.id!==r.id); if(on!==false) a.push({ id:r.id, at:new Date().toISOString(), labRound:r.labRound||'', stackCode:r.stackCode||'', xlsx:r.issued ? xlsxNameOf(r) : (r.xlsxGone||'') }); inboxSet(REP_GONE, JSON.stringify(a.slice(-200))); }
 let delArmed=false;
-$('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='한 번 더 누르면 삭제'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ const was=state.reports[id]; if(was) await Store.del('reports', id); if(was) repGone(was); delete state.reports[id]; state.cur=null; state.curDirty=false; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제 실패'); } delArmed=false; $('#btnDel').textContent='삭제'; });
+$('#btnDel').addEventListener('click', async ()=>{ if(!delArmed){ delArmed=true; $('#btnDel').textContent='한 번 더 누르면 삭제'; setTimeout(()=>{delArmed=false;$('#btnDel').textContent='삭제';},4000); return; } const id=state.cur.id; try{ const was=state.reports[id]; if(was) await Store.del('reports', id); if(was) repGone(was); delete state.reports[id]; state.cur=null; state.curDirty=false; location.hash='#reports'; toast('삭제했습니다'); }catch(e){ toast('삭제하지 못했습니다'); } delArmed=false; $('#btnDel').textContent='삭제'; });
 let templateBuf = null;
 async function getTemplate(){ if(templateBuf) return templateBuf; if(window.SGS_TEMPLATE_B64){ const bin=atob(window.SGS_TEMPLATE_B64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); templateBuf=u.buffer; return templateBuf; } const r = await fetch('template.xlsx'); if(!r.ok) throw new Error('양식 파일을 불러오지 못했습니다'); templateBuf = await r.arrayBuffer(); return templateBuf; }
 const xlsxNameOf=(r)=>`시험성적서(${(r.issueNo||'미정').replace(/[\\/:*?"<>|]/g,'-')}).xlsx`;
@@ -5044,7 +5044,7 @@ $('#btnXlsx').addEventListener('click', async ()=>{
   const r=state.cur; if(!r) return;
   syncFlows(); { const miss=flowMissing(r); if(miss.length) toast(`${miss.join(', ')}회차: 허가배출기준에 산소보정 ( )가 있는데 산소보정 유량이 비어 있습니다`); }
   ensureIssueNo(); markDirty();
-  try{ const x = await reportXlsx(r); await Store.download(x.name, x.blob); }catch(e){ console.error(e); toast('엑셀 생성 실패: '+(e&&e.message||e)); }
+  try{ const x = await reportXlsx(r); await Store.download(x.name, x.blob); }catch(e){ console.error(e); toast('엑셀을 만들지 못했습니다: '+(e&&e.message||e)); }
 });
 
 /* ---------------- 검토 결과서 ---------------- */
@@ -5101,7 +5101,7 @@ function renderPermits(){
     $('[data-act=print]',tr).addEventListener('click',()=>openPrintPicker(p));
     $('[data-act=view]',tr).addEventListener('click',()=>openPermitViewer(p));
     $('[data-act=open]',tr).addEventListener('click',()=>{ state.permitDraft=JSON.parse(JSON.stringify(p)); renderPermitEditor(); });
-    $('[data-act=del]',tr).addEventListener('click',async()=>{ const used=Object.values(state.reports).filter(r=>r.permitId===p.id).length; if(used && !tr.dataset.armed){ tr.dataset.armed='1'; toast(`이 검토 결과서를 쓰는 성적서가 ${used}건 있습니다. 삭제하려면 한 번 더 누르세요`); setTimeout(()=>delete tr.dataset.armed,4000); return; } try{ await Store.del('permits',p.id); for(const pg of (p.imagePages||[])){ try{ await Store.del('permitImages', `${p.id}_p${pg}`); }catch(_){} } delete state.permits[p.id]; renderPermits(); toast('검토 결과서를 삭제했습니다'); }catch(e){ toast('삭제 실패'); } });
+    $('[data-act=del]',tr).addEventListener('click',async()=>{ const used=Object.values(state.reports).filter(r=>r.permitId===p.id).length; if(used && !tr.dataset.armed){ tr.dataset.armed='1'; toast(`이 검토 결과서를 쓰는 성적서가 ${used}건 있습니다. 삭제하려면 한 번 더 누르세요`); setTimeout(()=>delete tr.dataset.armed,4000); return; } try{ await Store.del('permits',p.id); for(const pg of (p.imagePages||[])){ try{ await Store.del('permitImages', `${p.id}_p${pg}`); }catch(_){} } delete state.permits[p.id]; renderPermits(); toast('검토 결과서를 삭제했습니다'); }catch(e){ toast('삭제하지 못했습니다'); } });
   });
   $('#permitEditor').hidden = !state.permitDraft;
   $('#permitGrid').classList.toggle('single', !state.permitDraft);
@@ -5116,11 +5116,11 @@ async function handlePdf(files){
     const { permit, images } = parsed;
     permit.id = SGS.uid('pm'); permit.createdAt = new Date().toISOString(); permit._images = images;
     const n = permit.stacks.reduce((a,st)=>a+st.items.length,0);
-    if(!n){ $('#parseProgress').textContent='허가배출기준 표를 찾지 못했습니다. 「PDF 없이 수동으로 검토 결과서 만들기」로 입력하세요.'; return; }
+    if(!n){ $('#parseProgress').textContent='허가배출기준 표를 찾지 못했습니다. 「PDF 없이 직접 검토 결과서 만들기」로 입력하세요.'; return; }
     const bad = permit.stacks.reduce((a,st)=>a+st.items.filter(i=>i.needsCheck).length,0);
     $('#parseProgress').textContent = `배출구 ${permit.stacks.length}개, 물질 ${n}건을 읽었습니다${bad?` (확인 필요 ${bad}건)`:''}. 확인 후 「검토 결과서 저장」을 누르세요.`;
     state.permitDraft = permit; renderPermitEditor();
-  }catch(e){ console.error(e); $('#parseProgress').textContent = '분석 실패: '+(e&&e.message||e); }
+  }catch(e){ console.error(e); $('#parseProgress').textContent = '읽지 못했습니다: '+(e&&e.message||e); }
 }
 $('#pdfFile').addEventListener('change', (e)=>handlePdf(e.target.files));
 const drop=$('#drop'); ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.add('over');})); ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.remove('over');})); drop.addEventListener('drop',(e)=>handlePdf(e.dataTransfer.files));
@@ -5183,7 +5183,7 @@ $('#btnPermitSave').addEventListener('click',async()=>{ const p=state.permitDraf
     if(p._images){ const imgs=p._images; delete p._images; await savePermitImages(p, imgs); }
     await Store.set('permits',p.id,p); state.permits[p.id]=JSON.parse(JSON.stringify(p)); state.permitDraft=null; renderPermits(); $('#parseProgress').textContent='';
     toast(added.length ? `검토 결과서를 저장했습니다. 물질목록에 없던 물질 ${added.length}종(${added.map(a=>a.name).join(', ')})을 자동 등록했습니다` : '검토 결과서를 저장했습니다. 이제 성적서에서 선택할 수 있습니다');
-  }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+  }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 
 // 공정시험기준 개정 고르기: 자동(채취일에 시행 중이던 개정) + 개정 이력 전부 (최근 개정 먼저)
 function editionName(d){ const e=SGS.methodEditions().find(x=>x.date===d); return e ? `${e.name}` : d; }
@@ -5202,7 +5202,7 @@ function renderEditions(){
   rb.innerHTML = eds.filter(e=>e.changes.length).map(e=> e.changes.map((c,ci)=>`<tr><td>${ci===0?`<b>${esc(e.date)}</b>`:''}</td><td>ES ${esc(c[0])}</td><td>${c[1]?'ES '+esc(c[1]):'폐지'}</td><td class="why">${esc(c[2]||'')}</td><td>${ci===0&&e.changes.some(x=>x[3])?`<button class="small danger" data-ed-del="${esc(e.date)}" title="이 시행일에 직접 추가한 번호 변경 지우기">이 개정 지우기</button>`:''}</td></tr>`).join('')).join('') || '<tr><td colspan="5">변경 없음</td></tr>';
   $$('[data-ed-del]',rb).forEach(b=>b.onclick=async()=>{ if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; } if(!confirm(`${b.dataset.edDel} 시행 개정에 직접 추가한 번호 변경을 지울까요?`)) return;
     const s=Object.assign({}, settings()); s.methodEditions=(s.methodEditions||[]).filter(x=>x.date!==b.dataset.edDel); s.updatedAt=new Date().toISOString();
-    try{ await Store.set('settings','main',s); state.settings=s; renderEditions(); toast('지웠습니다'); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+    try{ await Store.set('settings','main',s); state.settings=s; renderEditions(); toast('지웠습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 }
 // 바뀐 번호: 전 · 후 · 개요 세 칸 (화살표를 칠 필요 없음). 숨긴 글상자에 「전 → 후 개요」 줄로 모아 예전 처리 그대로 씀
 const edRowHtml = () => '<div class="edrow"><input data-ed="a" placeholder="ES 01301.1f" autocomplete="off" aria-label="전 번호"><input data-ed="b" placeholder="ES 01301.1g 또는 폐지" autocomplete="off" aria-label="후 번호"><input data-ed="c" placeholder="시료채취 문구 수정" autocomplete="off" aria-label="개요"></div>';
@@ -5225,7 +5225,7 @@ document.addEventListener('click', async (ev)=>{ if(!ev.target.closest('#btnAddE
   if(!out.length){ toast('바뀐 번호를 한 줄에 하나씩 넣어 주세요'); return; }
   const s=Object.assign({}, settings()); const list=(s.methodEditions||[]).filter(x=>x.date!==d); const old=(s.methodEditions||[]).find(x=>x.date===d);
   list.push({ date:d, name: nm || (old&&old.name) || `${d} 개정`, changes: [...((old&&old.changes)||[]), ...out] }); s.methodEditions=list.sort((a,b)=>a.date.localeCompare(b.date)); s.updatedAt=new Date().toISOString();
-  try{ await Store.set('settings','main',s); state.settings=s; $('#edLines').value=''; renderEditions(); toast(`${d} 시행 개정에 번호 변경 ${out.length}건을 추가했습니다`); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+  try{ await Store.set('settings','main',s); state.settings=s; $('#edLines').value=''; renderEditions(); toast(`${d} 시행 개정에 번호 변경 ${out.length}건을 추가했습니다`); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 
 /* ---------------- 물질목록 ---------------- */
 let masterDraft=null;
@@ -5260,7 +5260,7 @@ $('#btnResetMaster').addEventListener('click',()=>{ masterDraft=JSON.parse(JSON.
 $('#btnSaveMaster').addEventListener('click',async()=>{ if(!masterDraft) return; if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   const bad = masterDraft.find(m=>!m.name.trim()); if(bad){ toast('이름이 비어 있는 물질이 있습니다'); return; }
   const doc = { items: masterDraft, updatedAt:new Date().toISOString() };
-  try{ await Store.set('settings','master',doc); state.master=doc; toast('물질목록을 저장했습니다'); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+  try{ await Store.set('settings','master',doc); state.master=doc; toast('물질목록을 저장했습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 
 /* ---------------- 설정 ---------------- */
 async function renderStoreInfo(){
@@ -5327,14 +5327,14 @@ $('#btnReset').addEventListener('click', async ()=>{
     if(sel.includes('permits')){ for(const pm of Object.values(state.permits)){ for(const pg of (pm.imagePages||[])){ try{ await Store.del('permitImages', `${pm.id}_p${pg}`); }catch(e){} } await Store.del('permits', pm.id); } state.permits={}; if(Store.clearCol) try{ await Store.clearCol('permitImages'); }catch(e){} }
     if(sel.includes('settings')){ try{ await Store.del('settings','main'); }catch(e){} try{ await Store.del('settings','master'); }catch(e){} state.settings=null; state.master=null; masterDraft=null; holDraft=null; applySky(); }
     toast('초기화했습니다: '+what); $$('[data-rs]').forEach(el=>el.checked=false); renderSettings();
-  }catch(e){ console.error(e); toast('초기화 실패: '+(e&&e.message||e)); }
+  }catch(e){ console.error(e); toast('초기화하지 못했습니다: '+(e&&e.message||e)); }
   finally{ btn.disabled=false; btn.textContent='선택한 것 초기화'; }
 });
 $('#btnSaveSettings').addEventListener('click',async()=>{ if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   const s = Object.assign({}, settings()); $$('#v-settings [data-sk]').forEach(el=>{ s[el.dataset.sk] = el.type==='number' ? (el.value===''?'':+el.value) : el.value; });
   if(holDraft){ s.holidays = [...new Set(holDraft.list)].sort(); s.holidayNames = Object.fromEntries(s.holidays.map(d=>[d, holDraft.names[d]||''])); }
   s.updatedAt=new Date().toISOString();
-  try{ await Store.set('settings','main',s); state.settings=s; applySky(); toast('설정을 저장했습니다'); }catch(e){ toast('저장 실패: '+(e&&e.code||e)); } });
+  try{ await Store.set('settings','main',s); state.settings=s; applySky(); toast('설정을 저장했습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 async function listImages(){
   const out={};
   for(const p of Object.values(state.permits)){ for(const pg of (p.imagePages||[])){ try{ const d=await Store.getDoc('permitImages', `${p.id}_p${pg}`); if(d) out[`${p.id}_p${pg}`]=d; }catch(e){} } }
@@ -5346,7 +5346,7 @@ $('#btnBackup').addEventListener('click',async()=>{
     await Store.download(`성적서발급시스템_데이터_${todayIso()}.json`, new Blob([JSON.stringify(data)],{type:'application/json'}));
     try{ localStorage.setItem('report-lastBackup', new Date().toISOString()); }catch(e){}
     renderBackupInfo();
-  }catch(e){ toast('저장 실패: '+(e&&e.message||e)); }
+  }catch(e){ toast('저장하지 못했습니다: '+(e&&e.message||e)); }
 });
 function renderBackupInfo(){ let t=''; try{ t=localStorage.getItem('report-lastBackup')||''; }catch(e){} const el=$('#backupInfo'); if(el) el.textContent = t ? `마지막 백업: ${localTime(t)}` : '아직 백업하지 않았습니다.'; }
 async function exportRaw(onlyVisible){
@@ -5355,7 +5355,7 @@ async function exportRaw(onlyVisible){
   if(!list.length){ toast('내보낼 성적서가 없습니다'); return; }
   try{ const wb = await SGS.buildRawWorkbook(ExcelJS, list, master(), settings()); const buf = await wb.xlsx.writeBuffer();
     await Store.download(`로우데이터_${todayIso()}.xlsx`, new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); }
-  catch(e){ console.error(e); toast('로우데이터 생성 실패: '+(e&&e.message||e)); }
+  catch(e){ console.error(e); toast('로우데이터 엑셀을 만들지 못했습니다: '+(e&&e.message||e)); }
 }
 $('#btnRawExport').addEventListener('click',()=>exportRaw(true));
 $('#btnRawExport2').addEventListener('click',()=>exportRaw(false));
@@ -5539,7 +5539,7 @@ function inboxOpen(p){
   go.onclick=async()=>{ if(busy || !model || !repId) return;
     const picks=[...on].sort((a,b)=>a-b).map(i=>model.rows[i]).filter(Boolean).map(x=>({ itemId:x.it.id, val:x.val }));
     const o2=o2on && o2v ? { pageId, meas:o2v } : null; if(!picks.length && !o2) return;
-    busy=true; count(); let ok=false; try{ ok=await inboxApply(p, repId, picks, o2); }catch(err){ console.warn(err); toast('결과 넣기 실패'); }
+    busy=true; count(); let ok=false; try{ ok=await inboxApply(p, repId, picks, o2); }catch(err){ console.warn(err); toast('결과를 넣지 못했습니다'); }
     busy=false; if(ok) close(false); else if(ov.isConnected) render(true); };
   document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); inbox.refresh=refresh; inbox.closeDlg=close;
   render(true);
@@ -5705,7 +5705,7 @@ async function inboxAutoOne(p, only){
     if(!(p.o2days && p.o2days.length)){ const os=p.flows.map(x=>x.o2).filter(v=>v!=null), day=f.days[0]; if(os.length && day.o2s.every(v=>String(v??'').trim()==='')){ os.slice(0,O2_N).forEach((v,i)=>{ day.o2s[i]=String(v); }); r.labFlowO2=JSON.stringify([os.slice(0,O2_N).map(String)]); flowSet=true; } } }
   if(!picks.length && !o2 && !made && !flowSet && !extra){ if(left.length){ inboxHold(p.id); return { msg:`${p.stack} ${[left.length-lost.length?`확인 필요 ${left.length-lost.length}건`:'', lost.length?`성적서에 없는 항목 ${lost.length}건`:''].filter(Boolean).join(' · ')}`, held:true }; } inboxMark(p.id,true); return null; }
   assignSortKeys(r); (r.pages||[]).forEach(x=>computeFlow(r, x));
-  if(isLive){ state.curDirty=true; await saveReport(); if(state.curDirty) return { msg:`${p.stack} 저장 실패`, held:true }; if(state.view==='edit') renderEditor(); }
+  if(isLive){ state.curDirty=true; await saveReport(); if(state.curDirty) return { msg:`${p.stack} 성적서를 저장하지 못했습니다`, held:true }; if(state.view==='edit') renderEditor(); }
   else { r.updatedAt=new Date().toISOString(); r.deadline=SGS.computeDeadlines(r, master(), settings()).deadline||''; await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); }
   if(left.length) inboxHold(p.id); else inboxMark(p.id,true);
   return { msg:`${p.stack} 성적서${made?' 초안 ·':''} 결과 ${picks.length}건${gone?` · 비운 결과 ${gone}건`:''}${o2?' · 실측산소':''}${flowSet?' · 배출가스 유량':''}${left.length-lost.length?` · 확인 필요 ${left.length-lost.length}건`:''}${lost.length?` · 성적서에 없는 항목 ${lost.length}건`:''}`, id:r.id, held:!!left.length };

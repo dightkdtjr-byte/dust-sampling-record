@@ -687,7 +687,7 @@ function fwHero() {   // 공유 폴더에 연결 전: 같은 틀 안에 「폴�
   const T = { prompt: ['공유 폴더를 다시 연결하세요', '브라우저가 물으면 「방문할 때마다 허용」을 고르세요. 다음부터는 묻지 않습니다.', '폴더 연결'],
     bad: ['공유 폴더를 읽을 수 없습니다', `${HOME_PATH} 폴더가 보이는지 확인한 뒤 다시 연결하세요.`, '다시 연결'], login: ['브리티에 로그인하세요', `로그인한 뒤 ${HOME_PATH} 폴더가 보이면 다시 연결하세요.`, '다시 연결'],
     nosupport: ['Edge나 Chrome으로 여세요', '이 브라우저에서는 공유 폴더에 저장할 수 없습니다.', ''] }[VS.st]
-    || ['공유 폴더를 연결하세요', `${HOME_PATH} 폴더를 한 번만 고르면 다음부터 저절로 연결됩니다.${VS.wrong ? ` 지금 고른 폴더는 ${VS.wrong} 입니다.` : ''}`, '폴더 연결'];
+    || ['공유 폴더를 연결하세요', `${HOME_PATH} 폴더를 한 번만 고르면 다음부터 자동으로 연결됩니다.${VS.wrong ? ` 지금 고른 폴더는 ${VS.wrong} 입니다.` : ''}`, '폴더 연결'];
   const R = RD(), cur = R ? `<div class="fw-hcur"><span>진행 중인 측정</span><b>${esc(R.site || '사업장 없음')}</b><span>${esc(kdate(rdDate(R)))}</span><button type="button" class="fp-q" data-go="labform" data-at="3">이어서 하기</button><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>` : '';
   return `<div class="fw-hero" id="vault"><h2>${esc(T[0])}</h2><p>${esc(T[1])}</p>${T[2] ? `<button type="button" class="btn fill" data-vault>${T[2]}</button>` : ''}${cur}</div>`;
 }
@@ -706,7 +706,7 @@ function fwPaint() {
   else if (FW.view === 'cols') { n = (FW.cols[FW.cols.length - 1] || { items: [] }).items.length;
     html = `<div class="fw-cols">${FW.cols.map((c, i) => `<div class="fw-col">${c.items.length ? c.items.map(it => fwItem(c.path, it, it.name === FW.path[i] ? ' par' + (i === FW.path.length - 1 && !FW.file ? ' cur' : '') : (FW.file && FW.file.name === it.name && i === FW.path.length ? ' on' : ''))).join('') : '<div class="fw-none">비어 있음</div>'}</div>`).join('')}</div>`; }
   else { const c = FW.cols[FW.cols.length - 1] || { path: FW.path, items: [] }, items = fwShown(c); n = items.length;
-    html = !n ? `<div class="fw-empty">${FW.site ? '이 사업장의 측정 폴더가 아직 없습니다' : FW.path.length ? '비어 있습니다. 파일을 여기에 끌어 놓으면 이 폴더에 들어갑니다.' : '아직 폴더가 없습니다. 새 측정을 시작하면 저절로 만들어집니다.'}</div>`
+    html = !n ? `<div class="fw-empty">${FW.site ? '이 사업장의 측정 폴더가 아직 없습니다' : FW.path.length ? '비어 있습니다. 파일을 여기에 끌어 놓으면 이 폴더에 들어갑니다.' : '아직 폴더가 없습니다. 새 측정을 시작하면 자동으로 만들어집니다.'}</div>`
       : FW.view === 'icons' ? `<div class="fw-grid">${items.map(it => fwItem(c.path, it, (it.kind === 'file' ? FW.file && FW.file.name === it.name : FW.dsel === it.name) ? ' on' : '')).join('')}</div>` : `<div class="fw-list">${fwRows(c, items)}</div>`; }
   main.innerHTML = html; main.__k = key; main.classList.toggle('tight', !!FW.file); if (top && main.firstElementChild) main.firstElementChild.scrollTop = top;
   fwPvPaint();
@@ -1153,7 +1153,7 @@ function siteHtml(site) {
   const rs = Object.keys(s.rounds).sort().reverse();
   const rows = rs.map((rn, i) => { const js = s.rounds[rn], last = js.map(j => j.meta).sort((a, b) => String(b.saved).localeCompare(String(a.saved)))[0] || {}, mine = r && js.some(j => j.meta.round === r.id);
     return `<tr class="${mine ? 'cur' : ''}"><td><span class="name">${I.cal}${esc(roundDate(rn))}</span>${mine ? ' <span class="tag blue">진행 중</span>' : ''}</td><td>${js.map(j => `<span class="tag">${esc(j.path[3])}</span>`).join('')}</td><td class="sub">${esc(last.who || '')} ${esc(when(last.saved))}</td>
-      <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}">${mine ? '계속하기' : '열기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
+      <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}">${mine ? '이어서 하기' : '열기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
   const old = s.old.map((j, i) => `<tr><td><span class="name">${I.page}${esc(j.name)}</span> <span class="tag">예전 판</span></td><td><span class="tag">${esc((j.meta.head || {}).stack || '')}</span></td><td class="sub">${esc(j.meta.who || '')} ${esc(when(j.meta.saved))}</td><td class="act"><button class="btn sm" type="button" data-open-old="${i}">열기</button></td></tr>`).join('');
   return head + `<div class="props">${prop(I.srv, '폴더', `<span class="sub">${esc(HOME_PATH)}\\${esc(site)}</span>`)}${prop(I.page, '허가증', '<span id="sitePermit" class="sub">—</span>')}${prop(I.cal, '측정', rs.length + '회')}</div>
     <div class="h2"><h2>측정</h2></div>
@@ -1213,16 +1213,16 @@ async function bkHandle(ask) {
 }
 function bkText(long) {
   if (BK.st === 'none') return long ? '<span class="sub">지정 안 함</span>' : '지정 안 함';
-  if (BK.st === 'prompt') return long ? `<span class="tag warn">허용 필요</span> <span class="sub">${esc(BK.name)} — 아무 데나 누르면 이어서 백업</span>` : '백업: 허용 필요';
-  return long ? `<span>${esc(BK.name)}</span> <span class="sub">${BK.busy ? '복사 중…' : BK.at ? `마지막 ${esc(BK.at)}${BK.n ? ` · 새로 ${BK.n}개` : ''}` : ''}${BK.err ? ' · ' + esc(BK.err) : ''}</span>` : `백업: ${BK.name}${BK.at ? ' · ' + BK.at : ''}`;
+  if (BK.st === 'prompt') return long ? `<span class="tag warn">허용 필요</span> <span class="sub">${esc(BK.name)}, 화면을 한 번 누르면 이어서 백업합니다</span>` : '백업: 허용 필요';
+  return long ? `<span>${esc(BK.name)}</span> <span class="sub">${BK.busy ? '복사 중…' : BK.at ? `마지막 복사 ${esc(BK.at)}${BK.n ? `, 새로 ${BK.n}개` : ''}` : ''}${BK.err ? ', ' + esc(BK.err) : ''}</span>` : `백업: ${BK.name}${BK.at ? ', ' + BK.at : ''}`;
 }
 function bkPaint() { const l = $('#bkLbl'); if (l) l.textContent = bkText(false); }
 async function bkPick() {
   try {
     const h = window.__lvTestBackup ? await window.__lvTestBackup() : await window.showDirectoryPicker({ id: 'lvbackup', mode: 'readwrite' });
     const srv = window.LVShare ? LVShare.raw(await LVShare.ready(false)) : null;
-    if (srv && (await srv.isSameEntry(h))) { toast('공유 폴더(LABVAULT)가 아닌 다른 폴더를 선택하세요'); return; }
-    await bkPut(h); BK.st = 'ok'; BK.name = h.name; toast(`백업 폴더: ${h.name} — 지금부터 자동 복사`); bkRun(true);
+    if (srv && (await srv.isSameEntry(h))) { toast('공유 폴더(LABVAULT)가 아닌 다른 폴더를 고르세요'); return; }
+    await bkPut(h); BK.st = 'ok'; BK.name = h.name; toast(`백업 폴더를 「${h.name}」로 정했습니다. 지금부터 자동으로 복사합니다`); bkRun(true);
   } catch (e) { if (!(e && e.name === 'AbortError')) toast('백업 폴더를 지정하지 못했습니다'); }
 }
 async function bkCopy(src, dst, path, rec, out) {   // 서버 폴더 → 백업 폴더 (같은 모양), 기록(rec)으로 바뀐 것만
@@ -1242,7 +1242,7 @@ async function bkRun(ask) {
     BK.skip = dst; const out = { n: 0, bad: 0 }; await bkCopy(src, dst, [], rec, out); BK.skip = null;
     const w = await (await dst.getFileHandle('_백업기록.json', { create: true })).createWritable(); await w.write(JSON.stringify(rec)); await w.close();
     const t = new Date(); BK.at = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; BK.n = out.n; if (out.bad) BK.err = `복사하지 못한 파일 ${out.bad}개`;
-  } catch (e) { BK.err = '복사 실패'; } finally { BK.busy = false; bkPaint(); homeRedraw(); }
+  } catch (e) { BK.err = '복사하지 못했습니다'; } finally { BK.busy = false; bkPaint(); homeRedraw(); }
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#bkSide')) { BK.st === 'prompt' ? bkRun(true) : bkPick(); return; }
