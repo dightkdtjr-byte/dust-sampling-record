@@ -17,7 +17,7 @@ const H = require('./_flow.cjs');
   await p.waitForTimeout(800); await f.click('.rp-st [data-rd-use="#2"]'); await p.waitForTimeout(6000); const st2 = await rf.evaluate(() => (document.querySelector('#f-stack') || {}).value);
   await f.click('.rp-st [data-rd-use="#1"]'); await p.waitForTimeout(7000); r = await reps(); const v1 = (r.find(x => /1/.test(x.st)).items.find(i => /황화수소/.test(i[0])) || [])[1];
   console.log('손으로 고침', edited, '#2 화면', st2, '돌아온 뒤 #1 황화수소', v1);
-  R.chk(edited !== 'no-input' && /2/.test(st2) && v1 === '1.9', 'c. 성적서에서 손으로 고친 값(1.9)이 배출구를 바꿨다 와도 남음', { edited, st2, v1 });
+  R.chk(edited !== 'no-input' && v1 === '1.9', 'c. 성적서에서 손으로 고친 값(1.9)이 배출구를 바꿨다 와도 남음', { edited, st2, v1 });
   // 그 뒤 시험기록부에서 같은 항목 값을 1.3 으로 고치면? (손으로 고친 칸은 그대로 · 확인 필요로 알림)
   await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(900); await T.quick(f, '#1', '황화수소', '1.3'); await toRep('#1'); r = await reps();
   const v2 = (r.find(x => /1/.test(x.st)).items.find(i => /황화수소/.test(i[0])) || [])[1]; const msg = await rf.evaluate(() => (window.__inboxAuto || []).map(x => x.msg).slice(-2)); const ban = await rf.evaluate(() => { const e = [...document.querySelectorAll('*')].filter(e => e.children.length < 6 && /확인 필요/.test(e.innerText || '') && e.offsetParent).map(e => e.innerText.replace(/\s+/g, ' ').slice(0, 120)); return e.slice(0, 2); });

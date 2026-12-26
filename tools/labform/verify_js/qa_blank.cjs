@@ -10,6 +10,7 @@ const PM = { site: '견본산업(주)', permitNo: '제2026-1호', fileName: '허
   await A.evaluate(P => { location.hash = ''; window.__labTest.setPermit(P); }, PM); await sleep(500);
   if (!(await A.evaluate(() => RD && RD.stacks.includes('#1')))) await A.click('[data-rd-stack="#1"]'); await sleep(500);
   await A.evaluate(() => window.__labTest.setInfo(Object.assign(window.__labTest.info(), { client: '견본기관', sample: '2026-11-20', receipt: '2026-11-20', analysis: '2026-11-21' })));
+  await A.evaluate(() => rdMakeFolders());   // 「만들기」를 눌러야 공유 폴더에 폴더·빈 기록부가 생김 (v3.0.x)
   await sleep(22000);
   const st1 = await A.evaluate(f => ({ on: !!(entry.wb[f] || {}).on, path: SHV.path, saved: Object.keys(SHV.saved || {}) }), F1); console.log('  PC1', JSON.stringify(st1));
   ok(!st1.on && st1.saved.length > 0, 'PC1: 값 안 넣은 기록부가 서버에 올라감', st1);
