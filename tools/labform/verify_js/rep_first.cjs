@@ -16,7 +16,7 @@ L.html(html); const T = L.check();
   await p.waitForTimeout(3500); const shv = await A.evaluate(() => SHV.path);
   // PC B: 저장값이 하나도 없는 PC가 같은 회차를 엶 (새 초안이 먼저 만들어질 수 있음)
   await p.evaluate(async () => { localStorage.clear(); sessionStorage.clear(); const dbs = await indexedDB.databases(); await Promise.all(dbs.map(d => new Promise(ok => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => ok(); }))); });
-  await p.goto(S.url); await p.waitForSelector('#vault'); await p.click('#vault [data-vault]').catch(() => {}); await p.waitForFunction(() => document.querySelector('.srvline[data-vault]').innerText === '서버 연결됨', null, { timeout: 30000 }).catch(() => {});
+  await p.goto(S.url); await p.waitForSelector('#vault'); await p.click('#vault [data-vault]').catch(() => {}); await p.waitForFunction(() => document.querySelector('.srvline[data-vault]').innerText === '연결됨', null, { timeout: 30000 }).catch(() => {});
   A = await L.lab(p); await A.evaluate(pth => shOpenPath(pth), shv); await p.waitForTimeout(15000);
   const b = await srv(), bl = await loc();
   T.ok(JSON.stringify(a) === JSON.stringify(b), 'B가 회차를 연 뒤에도 공유 폴더의 성적서가 그대로 (발급번호·의뢰문서·고친 결과·발급완료)', [a, b]);

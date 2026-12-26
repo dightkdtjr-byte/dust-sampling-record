@@ -1,5 +1,5 @@
 #!/bin/bash
-# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q
+# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
 run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
@@ -21,4 +21,5 @@ case "${1:-a}" in
  o) for n in qa_clock qa_offline; do run $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 시계가 다를 때 지움 · 끊긴 채 고치고 닫은 값
  p) run flow_dup_vals "$LV"; run flow_del_open "$LV"; run rep_issued_first "$LV"; run rep_issue_ask "$LV"; run rep_stale_copy "$LV";;   # 값 바로 넣기 값이 있으면 저절로 이어 열지 않음 · 다른 PC가 삭제한 측정 · 성적서: 발급완료 먼저·발급완료 때도 물음·옛 사본은 묻지 않음
  q) run std_history "$(mktemp -d "$T/sh.XXXXXX")"; run std_history2 "$(mktemp -d "$T/sh2.XXXXXX")";;   # 표준물질 연혁: 한 건·묶기·따라가기·두 PC 합치기·끊김 뒤 복구·연혁 화면·엑셀 / 묶음 파일·발급완료 고정 표시
+ r) run home_browser "$LV";;   # 첫 화면 = 파일 브라우저: 연결 전·3분할·폴더/파일 미리보기·뒤로 앞으로·경로 복사·엑셀 받기·왼쪽 칸 접기·보기 방식·좁은 화면·끌어 넣기
 esac

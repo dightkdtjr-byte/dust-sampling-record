@@ -17,7 +17,7 @@ exports.pc = async (S, who, wipe) => {
   await ctx.addInitScript(() => { window.__LABFORM_TEST = true; window.__lvTestDir = async () => navigator.storage.getDirectory(); });
   await p.goto(S.url); await p.waitForSelector('#vault');
   if (wipe) await p.evaluate(async () => { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) await root.removeEntry(n, { recursive: true }); });
-  await p.click('#vault [data-vault]'); await p.waitForFunction(() => document.querySelector('.srvline[data-vault]').innerText === '서버 연결됨');
+  await p.click('#vault [data-vault]'); await p.waitForFunction(() => document.querySelector('.srvline[data-vault]').innerText === '연결됨');
   return { ctx, p, errs, dlg };
 };
 exports.lab = async (p) => { await p.evaluate(() => { location.hash = '#work'; });

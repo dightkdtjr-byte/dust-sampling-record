@@ -19,7 +19,7 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   const toasts = () => p.evaluate(() => window.__toasts.slice());
   const dir1 = path.join(root, '2026', M1), kd = path.join(dir1, '시험기록부');
   try {
-    await p.goto(S.url); await p.waitForSelector('#fw.dock:not([hidden]) .fw-it', { timeout: 120000 });
+    await p.goto(S.url); await p.waitForSelector('#fw.dock:not([hidden]) [data-fw-p]', { timeout: 120000 });
     await p.evaluate(() => { window.__toasts = []; const o = window.toast; window.toast = function (m) { window.__toasts.push(String(m)); return o.apply(this, arguments); }; });
     // ① 찾기에서 같은 이름 파일 가운데 둘째 측정 것을 고름
     await p.fill('#fwQ', '측정정보'); await p.waitForSelector('#fw .fw-row.hit');
