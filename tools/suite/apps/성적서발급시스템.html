@@ -5355,7 +5355,7 @@ function inboxParse(raw){
   const items=[];
   for(const x of o.items.slice(0,INBOX_MAX_ITEMS)){
     if(!x || typeof x!=='object' || Array.isArray(x)) continue;
-    const it={ masterId:inboxCut(x.masterId,40), item:inboxCut(x.item,80), unit:inboxCut(x.unit,24), value:inboxNum(x.value), text:inboxCut(x.text,60), nd:x.nd===true, o2:null };
+    const it={ masterId:inboxCut(x.masterId,40), item:inboxCut(x.item,80), unit:inboxCut(x.unit,24), value:inboxNum(x.value), text:inboxCut(x.text,60), nd:x.nd===true, limit:inboxCut(x.limit,60), o2:null };
     if(x.o2 && typeof x.o2==='object' && !Array.isArray(x.o2)) it.o2={ std:inboxNum(x.o2.std), meas:inboxNum(x.o2.meas) };
     if(it.item || it.masterId) items.push(it);
   }
@@ -5624,6 +5624,13 @@ async function inboxAutoOne(p, only){
   if(pg && p.sampleDate){ const c0=SGS.toISODate(pg.sampleDate)||'', mk='sd:'+pg.id; if(c0!==p.sampleDate && (!c0 || c0===r.labMeta[mk])){ pg.sampleDate=p.sampleDate; r.labMeta[mk]=p.sampleDate; refreshLimitsFor(r, pm); extra=true; } else if(c0===p.sampleDate && !r.labMeta[mk]) r.labMeta[mk]=p.sampleDate; }
   if(pg){ const put=(k, v, mk)=>{ if(!v || pg[k]===v) return; if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; put('receiptDate', p.receiptDate, 'rc:'+pg.id); }   // 접수일: 발급기한이 이 날부터
   if(made && p.client) r.labMeta.client=p.client; else if(p.client && r.client!==p.client && (String(r.client??'').trim()==='' || r.client===r.labMeta.client)){ r.client=p.client; r.labMeta.client=p.client; extra=true; }   // 의뢰기관
+  { const nz=(v)=>String(v??'').normalize('NFKC').replace(/\s/g,''); r.labLim=(r.labLim && typeof r.labLim==='object') ? r.labLim : {};   // 기록부에서 고친 허가배출기준: 단위가 같은 항목만. 성적서에서 손으로 고친 기준은 그대로
+    inboxRows(p, r, pageId).rows.forEach(x=>{ const it=x.it, lim=x.pi.limit||''; if(!lim || !/\d/.test(lim) || x.es || SGS.limitUnitOf(it.limit) || SGS.limitUnitOf(lim)) return;
+      if(x.pi.unit && it.unit && unitKey(x.pi.unit)!==unitKey(it.unit)) return;
+      const cur=String(it.limit||'').trim(); if(nz(cur)===nz(lim)) return;
+      if(it.limitAuto===false && r.labLim[it.id]!==cur) return;
+      it.limit=lim; it.limitAuto=false; r.labLim[it.id]=lim; extra=true; });
+    if(!Object.keys(r.labLim).length) delete r.labLim; }
   const { rows, miss }=inboxRows(p, r, pageId);
   const lost=only ? [] : inboxLost(p, r, miss);   // 성적서에 없는 물질의 결과: 버리지 않고 알림
   const mine=(x)=>{ const v=r.labVals[x.it.id]; return v!==undefined && String(x.cur).trim()===String(v).trim(); };   // 전에 시험기록부가 넣은 값 그대로 (손으로 안 고침)
