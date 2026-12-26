@@ -691,6 +691,7 @@ function cleanInfo(o) {
   if (o.permit && typeof o.permit === 'object') for (const [k, v] of Object.entries(o.permit)) if (keys.has(k) && (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '') out.permit[k] = cut(v, 60);
   if (Array.isArray(o.files)) out.files = FILE_NAMES().filter(f => o.files.includes(f));
   if (Array.isArray(o.notes)) out.notes = o.notes.filter(x => typeof x === 'string').slice(0, 60).map(x => cut(x, 300));
+  if (Array.isArray(o.none) && o.none.length) out.none = o.none.filter(x => typeof x === 'string').slice(0, 60).map(x => cut(x, 100));
   if (o.sel && typeof o.sel === 'object') for (const [f, a] of Object.entries(o.sel)) if (INFO[f] && INFO[f].tabs && Array.isArray(a)) { const ok = new Set(INFO[f].tabs.sheets.map(t => t.row)); out.sel[f] = [...new Set(a.map(String).filter(x => ok.has(x)))]; }
   return out;
 }
@@ -1313,8 +1314,21 @@ function importFrom(permit, stack, period) {
   next.files = [...new Set(src.map(itemOf).filter(Boolean).flatMap(it => DATA.filter(r => r.item === it).map(r => r.file)))];
   if (none.length) notes.push(`기록부 없는 물질: ${[...new Set(none)].join(', ')}`);
   next.src = `${next.site} ${next.stack}`.trim() + (Array.isArray(permit.periods) && permit.periods.length > 1 && permit.periods[pidx] ? ` · 기준 ${permit.periods[pidx].label || pidx + 1}` : '') + ' · 허가증';
-  next.notes = notes;
+  next.notes = notes; next.none = [...new Set(none)];
   return next;
+}
+// 시험성적서 번호 예시: 채취일의 연도 + 공유 폴더의 그해 다음 측정 번호 (이 배출구 폴더가 이미 있으면 그 번호). 공유 폴더를 못 읽으면 01
+const REPNO_EX = { y: '', n: 0, key: '', at: 0 };
+function repnoEx() {
+  const y = (isoDate(info.sample || '') || todayISO()).slice(0, 4), key = y + '|' + (RD ? RD.id + '|' + RD.cur + '|' + RD.stacks.join(',') : '') + '|' + (info.site || '') + '|' + (info.stack || '');
+  if ((REPNO_EX.key !== key || Date.now() - REPNO_EX.at > 5000) && !REPNO_EX.busy && window.LVShare && typeof SHV !== 'undefined' && SHV.st === 'ok') { REPNO_EX.busy = true; const first = REPNO_EX.key !== key; REPNO_EX.key = key; if (first) REPNO_EX.n = 0;
+    (async () => { let n = 0; try { const h = await LVShare.ready(false), ms = h && h.measures ? await h.measures() : null;
+        if (ms) { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), q = c => RD && typeof rdFoldPath === 'function' ? rdFoldPath(c) : null, at = c => { const p = q(c); return p && p.length === 4 ? ms.find(i => i.round === p[1] && nk(i.site) === nk(p[0]) && nk(i.stack) === nk(p[3])) : null; };
+          const me = RD && RD.cur ? at(RD.cur) : null, mx = Math.max(0, ...ms.filter(i => i.y === y).map(i => +i.no || 0));
+          n = me && me.y === y ? +me.no || 0 : mx + 1 + (RD && RD.cur ? RD.stacks.slice(0, RD.stacks.indexOf(RD.cur)).filter(c => !at(c)).length : 0); } } catch (e) {}
+      REPNO_EX.busy = false; REPNO_EX.at = Date.now(); if (REPNO_EX.key !== key) return; REPNO_EX.n = n; REPNO_EX.y = y;
+      const ex = repnoEx(), b = document.querySelector('[data-repno-ex]'), el = $('#ip-repno'); if (b && b.dataset.repnoEx !== ex) { b.dataset.repnoEx = ex; b.textContent = ex + ' 넣기'; } if (el && el.placeholder !== ex) el.placeholder = ex; })(); }
+  return `MAMO-${y}-${String(REPNO_EX.n || 1).padStart(2, '0')}`;
 }
 function infoActs() { const pf = permitFiles();
   return `${pf.length ? `<button class="btn fill" id="btnPermitZip">허가 물질 기록부 ${pf.length}종 내려받기 (ZIP)</button>` : ''}${infoFilled() ? '<button class="btn" id="btnInfoClear">기본정보 지우기</button>' : ''}${dateNote()}`; }
@@ -1331,7 +1345,7 @@ function infoPanel(slim) {
       <div>
         <div class="fields">
           ${fld('client', 'text', '', '', 'wide')}
-          ${fld('repno', 'text', 'placeholder="MAMO-2027-01"', '<button type="button" class="linkbtn" data-repno-ex="MAMO-2027-01">MAMO-2027-01 넣기</button> · 끝 숫자가 측정 폴더 번호', 'wide')}
+          ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> · 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
           ${fld('reqno', 'text', 'placeholder="예: 대기총량과-1234"', '성적서 「의뢰문서」 칸')}${fld('reqdate', 'date')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
           ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
@@ -2294,7 +2308,7 @@ document.addEventListener('input', e => {
     e.target.classList.toggle('invalid', (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis'].includes(f) && !!info[f] && !dateOk(info[f])));
     if (info.src && !/고침\)$/.test(info.src)) { info.src += ' (직접 고침)'; const pl = $('#infoPanel .info-h .pill'); if (pl) pl.textContent = info.src; }
     if (f === 'sample' || f === 'receipt') { const se = $('#ip-edition'); if (se) se.innerHTML = editionOptions(); }
-    saveInfo(); if (['reqno', 'reqdate', 'ana1', 'ana2', 'client'].includes(f)) autoSendSoon();   // 의뢰문서·분석기간은 계산과 무관해도 성적서에 들어가므로 바로 보냄
+    saveInfo(); if (['reqno', 'reqdate', 'ana1', 'ana2', 'client', 'sample', 'receipt'].includes(f)) autoSendSoon();   // 의뢰문서·분석기간은 계산과 무관해도 성적서에 들어가므로 바로 보냄
     const ac = $('#infoPanel .acts'); if (ac && !ac.querySelector('#btnInfoClear')) ac.innerHTML = infoActs(); return;
   }
   const box = e.target.closest('[data-k]'); if (!box) return;
@@ -3380,14 +3394,27 @@ setInterval(() => { shAllStacks().catch(() => {}); }, 2000);
 async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마다 서버에 측정 폴더(채취기록부·시험기록부·성적서)를 만들어 둠
   if (!window.LVShare || !RD || !RD.stacks.length) return 0; const h = await LVShare.ready(false).catch(() => null); if (!h) return 0;
   const H = shHead(), site = String(RD.site || H.site || '').trim(), round = rdRoundDate(); if (!site || !round) return 0;
-  rdStash(); let n = 0;
-  for (const code of RD.stacks) { try { const no = +((String(withJob(code, () => info.repno) || '').match(/(\d+)\s*$/) || [])[1] || 0);
-      for (const k of ['채취기록부', '시험기록부', '성적서']) { const q = LVShare.jobPath(round, site, code, k, round); if (no && h.wantNo) h.wantNo(q[0], q[1], q[3], no); await LVShare.sub(h, q, true); if (no && h.setNo && k === '성적서') await h.setNo(q[0], q[1], q[3], no); } n++; } catch (e) {} }
-  // 배출구마다 항목별 시험기록부 엑셀도 바로 만들어 넣음 (값을 넣기 전의 양식 + 기본정보)
-  const back = RD.cur; let files = 0;
-  for (const code of RD.stacks) { try { await rdUse(code); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); files += Object.keys(SHV.saved || {}).filter(k => !/^(채취|로우):/.test(k)).length; rdStash(); } catch (e) {} }
-  if (back && RD.cur !== back) await rdUse(back);
-  if (n) { try { if (h.rescan) await h.rescan(); } catch (e) {} try { window.parent !== window && window.parent.fwLoad && window.parent.fwLoad(); } catch (e) {} toast(`측정 폴더 ${n}개와 시험기록부 ${files}개를 만들었습니다`); }
+  await shSettle(); if (!RD) return 0;
+  rdStash(); let n = 0, dupAt = ''; rdMaking = true;
+  try {
+    for (const code of RD.stacks) { const sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {}; if (Array.isArray(sh.path) || withJob(code, () => FILE_LIST.some(isStarted))) continue;   // 아무것도 쓰기 전에: 같은 사업장·채취일·배출구의 측정이 공유 폴더에 이미 있으면 그 측정을 이어서 엶
+      const q0 = LVShare.jobPath(round, site, code, '시험기록부', round), o = await LVShare.readJSON(h, [...q0, LVShare.P], '측정.json');
+      if (o && o.id && o.id !== sh.id && !LVShare.lockedBy(await LVShare.readJSON(h, [...q0, LVShare.P], '편집중.json'))) { if (RD.cur !== code) await rdUse(code); SHV.msg = 'dup'; SHV.dup = { path: q0, who: o.who || '', saved: o.saved || '' }; rdMaking = false; await shDupOpen(true); return 0; } }
+    RD.made = true; rdStash(); rdSave();
+    for (const code of RD.stacks) { try { const no = +((String(withJob(code, () => info.repno) || '').match(/(\d+)\s*$/) || [])[1] || 0), sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {};
+        const q0 = LVShare.jobPath(round, site, code, '시험기록부', round), op = sh.path;
+        if (Array.isArray(op) && op.length === 4 && op[0] === q0[0] && op[3] === q0[3] && op[1] !== q0[1] && h.moveRound) {   // 채취일을 고친 뒤 다시 만들기: 새 폴더를 만들지 않고 있던 폴더의 회차만 바꿈
+          const o1 = await LVShare.readJSON(h, [...op, LVShare.P], '측정.json'); if (o1 && o1.id === sh.id && await h.moveRound(q0[0], op[1], q0[1], q0[3])) { sh.path = q0; if (code === RD.cur) shKeep(); else rdSave(); } }
+        if (h.own) await h.own(q0[0], q0[1], q0[3], RD.id);
+        for (const k of ['채취기록부', '시험기록부', '성적서']) { const q = LVShare.jobPath(round, site, code, k, round); if (no && h.wantNo) h.wantNo(q[0], q[1], q[3], no); await LVShare.sub(h, q, true); if (no && h.setNo && k === '성적서') await h.setNo(q[0], q[1], q[3], no); } n++; } catch (e) {} }
+    // 배출구마다 항목별 시험기록부 엑셀도 바로 만들어 넣음 (값을 넣기 전의 양식 + 기본정보)
+    const back = RD.cur; let files = 0;
+    for (const code of RD.stacks) { try { await rdUse(code); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); if (SHV.msg === 'dup' && SHV.dup && !dupAt) dupAt = code; files += Object.keys(SHV.saved || {}).filter(k => !/^(채취|로우):/.test(k)).length; rdStash(); } catch (e) {} }
+    if (dupAt) { if (RD.cur !== dupAt) await rdUse(dupAt); }   // 공유 폴더에 같은 측정이 있음: 그 배출구에서 이어서 엶
+    else if (back && RD.cur !== back) await rdUse(back);
+    if (n) { try { if (h.rescan) await h.rescan(); } catch (e) {} try { window.parent !== window && window.parent.fwLoad && window.parent.fwLoad(); } catch (e) {} if (!dupAt) toast(`측정 폴더 ${n}개와 시험기록부 ${files}개를 만들었습니다`); }
+  } finally { rdMaking = false; }
+  if (dupAt) shAuto(100);
   return n;
 }
 function roundHtml() {
@@ -3434,6 +3461,7 @@ function rdStepsHtml(step) {
 function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 · 계산 · 허가배출기준 초과 · 날짜 · 파일
   const S = rdState(code), top = [], I = withJob(code, () => ({ sample: isoDate(info.sample), receipt: isoDate(info.receipt), analysis: isoDate(info.analysis) }));
   if (!S.files) top.push({ lv: 'warn', msg: '시료채취기록부 파일 없음' });
+  for (const nm of withJob(code, () => (Array.isArray(info.none) ? info.none : []))) top.push({ lv: 'warn', msg: `${nm}: 시험기록부 없음. 성적서에 직접 넣으세요` });
   if (!I.sample) top.push({ lv: 'bad', msg: '채취일 없음' });
   if (!I.analysis) top.push({ lv: 'warn', msg: '분석일자 없음. 기록부에 양식의 예시 날짜가 남습니다' });
   if (I.sample && I.receipt && I.receipt < I.sample) top.push({ lv: 'bad', msg: '인수일이 채취일보다 앞섬' });
@@ -3505,9 +3533,12 @@ function rdTmsHtml() {
     return `<div class="rd-tms"><b>${esc(code)}</b> ${xs.map(([i, k]) => `<span class="rd-tm${i.skip ? ' off' : ''}">${esc(i.name || i.rawName || '?')}${i.tms ? '<small>TMS</small>' : ''}<button type="button" class="linkbtn tall" data-rd-skip="${esc(code)}|${k}">${i.skip ? '다시 포함' : '제외'}</button></span>`).join('')}</div>`; }).join('');
   return rows ? `<div class="rd-tmsw">${rows}</div>` : '';
 }
+function rdResend(code) {   // 허가증 대조가 바뀜(제외·기준): 그 배출구 묶음을 성적서로 다시 보내고 공유 폴더도 다시 씀
+  setTimeout(async () => { try { if (RD && code !== RD.cur && RD.jobs[code]) await rdUse(code); if (RD && code === RD.cur) { for (const c in CALC) delete CALC[c]; autoSend(); if (typeof shAuto === 'function') shAuto(); } } catch (e) { console.warn(e); } }, 0);
+}
 function rdSkip(code, k) {   // 물질 하나 빼기·다시 넣기
   const S = rdStackOf(code), it = S && S.items[k]; if (!it) return;
-  it.skip = !it.skip; savePermit(); rdReimport(code);
+  it.skip = !it.skip; savePermit(); rdReimport(code); rdResend(code);
   render(); toast(`${code} ${it.name || it.rawName || ''} ${it.skip ? '제외함' : '다시 포함함'}`);
 }
 // 채취기록부를 배출구별로 나눠 넣기: 파일마다 배출구(굴뚝명) → 이번 측정 배출구. 하나씩 차례로 「스택파일럿 자료 확인」
@@ -3517,6 +3548,7 @@ function rdQuickSet(k3, val) {   // 「코드|기록부|줄」 값 넣기 → �
     const a = document.activeElement, fk = a && a.dataset ? a.dataset.rdQ : undefined, sel = fk !== undefined ? [a.selectionStart, a.selectionEnd] : null;
     if (RD && code !== RD.cur) await rdUse(code);
     entry.quick = entry.quick || {}; if (v === '') delete entry.quick[k]; else entry.quick[k] = { v };
+    if (RD && !RD.made) RD.made = true;   // 값을 넣기 시작함: 공유 폴더에 저장
     saveEntry(); rdStash(); rdSave(); for (const c in CALC) delete CALC[c];
     try { autoSend(); } catch (e) { console.warn(e); }
     const rd = $('#round'); if (rd && !route()) { const y = window.scrollY; rd.outerHTML = roundHtml(); window.scrollTo(0, y); if (typeof shPaint === 'function') shPaint(); }
@@ -3542,7 +3574,7 @@ async function rdNext() { const x = rdQ.shift(); if (!x) return; await rdUse(x[0
 document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
   if (t.dataset && t.dataset.rdFile !== undefined) { const fs = Array.from(t.files || []); const c = t.dataset.rdFile; t.value = ''; rdDropTo(c, fs); return; }
-  if (t.dataset && t.dataset.pmLim !== undefined) { const [c, k, pi] = t.dataset.pmLim.split('|'), S = rdStackOf(c), it = S && S.items[+k]; if (it) { it.limits = it.limits || []; it.limits[+pi] = cut(t.value.trim(), 200); savePermit(); rdReimport(c); } return; }
+  if (t.dataset && t.dataset.pmLim !== undefined) { const [c, k, pi] = t.dataset.pmLim.split('|'), S = rdStackOf(c), it = S && S.items[+k]; if (it) { it.limits = it.limits || []; it.limits[+pi] = cut(t.value.trim(), 200); savePermit(); rdReimport(c); rdResend(c); } return; }
   if (t.dataset && t.dataset.rdQ !== undefined) { rdQuickSet(t.dataset.rdQ, t.value); return; }
   if (!t.id) return;
   if (t.id === 'rdPermitFile') { const fs = Array.from(t.files || []); t.value = ''; readPermit(fs); }
@@ -3567,7 +3599,8 @@ document.addEventListener('drop', e => { const d = e.target.closest && e.target.
 document.addEventListener('click', e => {
   const C = q => e.target.closest && e.target.closest(q);
   { const k = C('[data-rd-step], #rdStepNext'); if (k) { const v = k.id === 'rdStepNext' ? 'info' : k.dataset.rdStep;
-      if (k.id === 'rdInfoSave') { k.disabled = true; k.textContent = '만드는 중…'; rdMakeFolders().catch(() => {}).then(() => rdSetStep('in')); return; } rdSetStep(v); return; } }
+      if (k.id === 'rdInfoSave') { k.disabled = true; k.textContent = '만드는 중…'; rdMakeFolders().catch(() => {}).then(() => rdSetStep('in')); return; } if (RD && !RD.made && RD.stacks.length && /^(in|ck|rep)$/.test(v)) { RD.made = true; rdSave(); }   // 단계 단추로 기본정보를 지나감: 「만들기」를 누른 것으로 봄
+      rdSetStep(v); return; } }
   { const k = C('[data-pm-ok]'); if (k) { const [c, i] = k.dataset.pmOk.split('|'), S = rdStackOf(c), it = S && S.items[+i]; if (it) { it.needsCheck = false; savePermit(); render(); } return; } }
   { const k = C('[data-pmv]'); if (k) { const a = k.dataset.pmv, Z = [1, 1.25, 1.5, 2, 3], zi = Math.max(0, Z.indexOf(pmView.zoom));
       if (a === 'prev') pmView.page--; else if (a === 'next') pmView.page++; else if (a === 'fit') pmView.zoom = 1; else pmView.zoom = Z[Math.max(0, Math.min(Z.length - 1, zi + (a === 'in' ? 1 : -1)))];
@@ -3765,7 +3798,7 @@ function inboxDone() { let d = []; try { d = JSON.parse(localStorage.getItem(OUT
 function rdBatch(code, rows) {   // 성적서로 가는 묶음 하나 (지금 배출구)
   const p = buildPayload(rows), P = pm.permit, S = rdStackOf(code);
   const skips = S ? S.items.filter(i => i.skip).map(i => ({ masterId: i.masterId || '', name: i.name || i.rawName || '' })) : [];   // 허가증 대조에서 「제외」한 물질: 성적서에서도 뺌
-  const sig = fnvs(JSON.stringify([p.client, p.site, code, p.sampleDate, p.items.map(i => [i.masterId, i.item, i.unit, i.value, i.text, i.o2]), p.flows, p.o2days, skips, p.reqNo, p.reqDate, p.anaStart, p.anaEnd]));
+  const sig = fnvs(JSON.stringify([p.client, p.site, code, p.sampleDate, p.items.map(i => [i.masterId, i.item, i.unit, i.value, i.text, i.o2]), p.flows, p.o2days, skips, p.reqNo, p.reqDate, p.anaStart, p.anaEnd, p.receiptDate, S ? S.items.filter(i => !i.skip).map(i => [i.name || i.rawName || '', i.unit || '', i.limits || []]) : []]));
   return Object.assign(p, { id: `labform-${RD.id}-${rdCodeKey(code) || 'x'}-${sig}`, round: RD.id, stack: code,
     permit: P ? { site: P.site, permitNo: P.permitNo, fileName: P.fileName, periods: P.periods, stacks: S ? [Object.assign({}, S, { items: S.items.filter(i => !i.skip) })] : [] } : null, skips });
 }
@@ -3773,7 +3806,7 @@ window.__lvBatch = () => { try { return RD && RD.cur ? rdBatch(RD.cur, sendRows(
 function autoSend(manual) {
   if (!RD || !RD.cur) return null;
   const code = RD.cur, rows = sendRows().filter(r => r.ok);
-  if (!rows.length) { if (manual) toast('결과가 나온 기록부가 없어 보낼 것이 없습니다'); return null; }
+  if (!rows.length && (manual || !(RD.sent && RD.sent[code]))) { if (manual) toast('결과가 나온 기록부가 없어 보낼 것이 없습니다'); return null; }   // 전에 보낸 배출구는 결과가 0건이 돼도 기본정보·제외 목록을 보냄
   const b = rdBatch(code, rows);
   const o = outbox2(), done = inboxDone(), had = o.batches.some(x => x && x.id === b.id);
   if (!had) {
@@ -4169,22 +4202,37 @@ function shAuto(ms = 4000) {
 }
 // 측정의 기록부가 서버에 아직 없으면 올림 (값을 넣기 전에도 누구나 폴더에서 받아 쓸 수 있게). 측정마다 몇 번만 시도
 const shSeed = { key: '', n: 0 };
-setInterval(() => { try { if (!RD || !RD.cur || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || SHV.err) return;
+setInterval(() => { try { if (!RD || !RD.cur || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || SHV.err || !rdMadeOk()) return;
   const iss = rdIssued(RD.cur), was = (entry.job && entry.job.std) || {};   // 표준물질이 바뀐 뒤 처음 여는 측정: 값 하나 고치지 않아도 새 표준물질로 다시 씀 (발급완료한 것은 그대로)
   const need = rdFilesSafe().filter(f => { try { const k = (SHV.saved || {})[outKey(f)]; return !k || (iss === false && stdSig(was, f) !== stdSig(std.v, f)); } catch (e) { return false; } }); if (!need.length) return;
   const k = (RD.site || '') + '|' + rdRoundDate() + '|' + RD.cur + '|' + need.length; if (shSeed.key !== k) { shSeed.key = k; shSeed.n = 0; } if (shSeed.n++ >= 3) return; shAuto(300); } catch (e) {} }, 3000);
+// 「만들기」를 누른 측정인가 (공유 폴더에서 연 측정·이미 저장한 측정 포함). 그 전에는 공유 폴더에 폴더를 만들지 않음
+const rdMadeOk = () => !RD || !!RD.made || !!SHV.path || RD.stacks.some(c => { const s = RD.jobs[c] && RD.jobs[c].sh; return !!(s && Array.isArray(s.path)); });
+const shNoDone = {}; let rdMaking = false;
+const shRepNo = () => +((String(info.repno || '').match(/(\d+)\s*$/) || [])[1] || 0);
+// 같은 사업장·채취일·배출구의 측정이 공유 폴더에 이미 있음: 값을 넣기 전이면 빈 값으로 덮지 않고 그 측정을 이어서 엶
+function shDupGo() { if (SHV.msg !== 'dup' || !SHV.dup || shDupGo.busy || rdMaking || fsBusy || shAllBusy || FILE_LIST.some(isStarted)) return; shDupGo.busy = true; shDupOpen(true).catch(e => console.warn(e)).then(() => { shDupGo.busy = false; }); }
+async function shDupOpen(auto) {
+  const d = SHV.dup; if (!d || !RD) return; rdStash(); const want = RD.stacks.slice(), was = RD.jobs;
+  await shOpenPath(d.path); if (!RD || !SHV.path || RD.jobs === was) return;
+  let add = 0; for (const c of want) if (!RD.stacks.includes(c) && rdStackOf(c)) { RD.stacks.push(c); RD.jobs[c] = was[c] && !(was[c].sh && was[c].sh.path) ? Object.assign(was[c], { sh: {} }) : withJob(RD.cur, () => rdNewJob(c)); add++; }   // 새로 고른 배출구 가운데 공유 폴더에 없던 것은 그대로 더함
+  if (add) { const order = pm.permit ? pm.permit.stacks.map(x => x.code) : []; RD.stacks.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
+  RD.made = true; rdSave(); if (add) render();
+  if (auto) toast('공유 폴더에 같은 측정이 있어 그 측정을 이어서 엽니다');
+}
 async function shAutoRun() {
   clearTimeout(shTimer);
   if (SHV.busy) { SHV.again = true; return; }
   SHV.pending = false;
   const mine = RD && RD.cur ? new Set(rdFilesSafe()) : null;   // 측정의 기록부는 값을 넣기 전에도 서버에 올림 (누구나 폴더에서 받아 쓸 수 있게)
   const list = FILE_LIST.filter(f => isStarted(f) || (mine && mine.has(f))); if (!list.length) { shPaint(); return; }
+  if (RD && RD.cur && !rdMadeOk() && !FILE_LIST.some(isStarted)) { shPaint(); return; }
   const H = shHead(), path = LVShare.jobPath(H.date, H.site, H.stack, '시험기록부', H.round);
   if (!path) { SHV.msg = 'site'; shPaint(); return; }
   const kp = k => LVShare.kindPath(path, k), last = p => p[p.length - 1];
   const h = await LVShare.ready(false); if (!h) { await shRefresh(); return; }
   const P = LVShare.P, key = path.join('/'), who = shWho(), cur0 = RD && RD.cur, msg0 = SHV.msg || {}, held = [];
-  SHV.busy = true; SHV.msg = null; SHV.err = null; SHV.held = null; shPaint();
+  SHV.busy = true; SHV.msg = null; SHV.dup = null; SHV.err = null; SHV.held = null; shPaint();
   try {
     const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...path, P], '편집중.json'));
     if (lk && SHV.lockOk !== key) { SHV.msg = { lock: lk }; if (!msg0.lock) toast(`${shBy(lk.who)} 이 측정을 열어 자동 저장이 멈췄습니다`, { label: '그래도 저장', fn: shForce }); return; }
@@ -4192,9 +4240,24 @@ async function shAutoRun() {
     if (now && now.id === SHV.id && SHV.seen && now.saved && now.saved !== SHV.seen && SHV.newerOk !== now.saved) {   // 이 화면이 마지막으로 읽거나 쓴 뒤에 다른 PC가 저장함: 낡은 화면이 그 값을 되돌리지 않게 멈춤
       SHV.msg = { newer: { who: now.who || '', saved: now.saved, path } }; if (!msg0.newer) toast(`${now.who ? now.who + '님이' : '다른 PC가'} 나중에 저장한 값이 있어 자동 저장이 멈췄습니다`, { label: '저장된 값 불러오기', fn: () => shOpenPath(path) }); return; }
     if (same && !now && Object.keys(SHV.saved || {}).length) SHV.saved = {};   // 공유 폴더에서 측정 폴더가 지워짐: 기록부를 모두 다시 올림
-    if (!SHV.id) SHV.id = shNewId();
+    if (!SHV.id) { SHV.id = shNewId(); shKeep(); }
     const old = SHV.path && SHV.path.join('/') !== key ? SHV.path : null;
-    if (old) { const o = await LVShare.readJSON(h, [...path, P], '측정.json'); if (o && o.id && o.id !== SHV.id && !confirm(`LABVAULT 서버에 「${path.join(' › ')}」 측정이 이미 있습니다 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } SHV.saved = {}; }
+    const o0 = !SHV.path || old ? await LVShare.readJSON(h, [...path, P], '측정.json') : null;
+    if (!SHV.path && o0 && o0.id && o0.id !== SHV.id) { SHV.msg = 'dup'; SHV.dup = { path, who: o0.who || '', saved: o0.saved || '' }; return; }   // 새로 시작한 측정 자리에 다른 측정이 이미 있음: 덮어쓰지 않음
+    let moved = false;
+    if (old && old.length === 4 && path.length === 4 && old[0] === path[0] && old[3] === path[3] && old[1] !== path[1] && h.moveRound) {   // 채취일만 바뀜: 측정 폴더는 그대로(번호 유지), 회차만 바꿈
+      const o1 = await LVShare.readJSON(h, [...old, P], '측정.json');
+      if (o1 && o1.id === SHV.id) { try { moved = !!(await h.moveRound(path[0], old[1], path[1], path[3])); } catch (e) { console.warn(e); } }
+      if (moved && RD) for (const c of RD.stacks) { if (c === RD.cur) continue; const sh = RD.jobs[c] && RD.jobs[c].sh, q = sh && sh.path, np = rdFoldPath(c);   // 같은 측정의 다른 배출구도 함께
+        if (!Array.isArray(q) || q.length !== 4 || !np || np.length !== 4 || q[0] !== np[0] || q[3] !== np[3] || q[1] !== old[1] || np[1] !== path[1]) continue;
+        try { const o2 = await LVShare.readJSON(h, [...q, P], '측정.json'); if (!o2 || o2.id !== sh.id || LVShare.lockedBy(await LVShare.readJSON(h, [...q, P], '편집중.json'))) continue;
+          if (await h.moveRound(np[0], q[1], np[1], np[3])) sh.path = np; } catch (e) { console.warn(e); } }
+    }
+    if (old) { const o = moved ? null : o0; if (o && o.id && o.id !== SHV.id && !confirm(`LABVAULT 서버에 「${path.join(' › ')}」 측정이 이미 있습니다 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } if (!moved) SHV.saved = {}; }
+    if (path.length === 4) { let no = shRepNo();   // 새로 만들 폴더의 번호: 기본정보의 성적서 번호 끝 숫자, 없으면 옮기기 전 폴더 번호
+      if (!no && old && !moved && old.length === 4 && h.measures) { try { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), m = (await h.measures()).find(i => i.round === old[1] && nk(i.site) === nk(old[0]) && nk(i.stack) === nk(old[3])); if (m && m.y === path[1].slice(0, 4)) no = +m.no || 0; } catch (e) {} }
+      if (no && h.wantNo) h.wantNo(path[0], path[1], path[3], no);
+      if (RD && h.own) { try { await h.own(path[0], path[1], path[3], RD.id); } catch (e) {} } }
     await LVShare.siteDirs(h, path[0], H.round);
     const ck = kp('채취기록부'), names = new Set(), E0 = entry;
     if (entry.job && qa.me && !entry.job.qa) entry.job.qa = qa.me;
@@ -4228,11 +4291,14 @@ async function shAutoRun() {
       if (o && o.id === SHV.id) for (const k of ['시험기록부', '채취기록부', '로우데이터']) { const q = LVShare.kindPath(old, k); if (q) await LVShare.remove(h, q.slice(0, -1), last(q), true); }
     }
     SHV.path = path; SHV.at = Date.now(); if (held.length) SHV.held = held; shKeep();
+    if (RD && RD.cur === cur0 && RD.jobs[cur0]) { rdStash(); rdSave(); }   // 저장한 자리를 바로 남김 (홈의 삭제·성적서 올리기가 이 자리를 봄)
+    try { const no = shRepNo(); if (no && h.setNo && path.length === 4 && shNoDone[key] !== no) { await h.setNo(path[0], path[1], path[3], no); shNoDone[key] = no; } } catch (e) {}   // 기본정보의 번호를 고쳤으면 폴더 번호도
   } catch (e) { console.error(e); SHV.err = String(e && e.message || e); }
   finally { SHV.busy = false; shPaint(); clearTimeout(shAutoRun.rt);
     if (SHV.err || SHV.held) shAutoRun.rt = setTimeout(() => { if (!SHV.busy && !SHV.pending && (SHV.err || SHV.held)) shAutoRun(); }, Math.min(120000, 20000 * (shAutoRun.n = (shAutoRun.n || 0) + 1)));   // 엑셀로 열어 둔 기록부·잠깐 끊긴 폴더: 닫히면 저절로 다시 저장
     else shAutoRun.n = 0;
-    if (SHV.again) { SHV.again = false; shAuto(500); } }
+    if (SHV.again) { SHV.again = false; shAuto(500); }
+    if (SHV.msg === 'dup' && SHV.dup) setTimeout(shDupGo, 0); }
 }
 function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: [글, 단추 html]
   if (!window.LVShare || SHV.st === 'nosupport') return null;
@@ -4243,6 +4309,7 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (SHV.st === 'bad') return ['LABVAULT 서버를 읽을 수 없습니다. 브리티 로그인을 확인하세요', '<button class="btn sm tall" id="btnShare2">LABVAULT 서버</button>'];
   if (SHV.busy) return ['LABVAULT 서버에 저장하는 중…', ''];
   if (SHV.msg === 'site') return ['사업장명을 넣으면 LABVAULT 서버에 자동 저장됩니다', ''];
+  if (SHV.msg === 'dup' && SHV.dup) return ['같은 사업장·채취일·배출구의 측정이 공유 폴더에 있어 저장을 멈췄습니다', '<button class="btn sm tall fill" id="shDupOpen">공유 폴더의 측정 이어서 하기</button>'];
   if (SHV.msg === 'dup') return ['같은 이름의 측정이 LABVAULT 서버에 있어 저장을 멈췄습니다. 채취일과 배출구를 확인하세요', '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
   if (SHV.msg && SHV.msg.lock) return [`${shBy(SHV.msg.lock.who)} ${shAgo(SHV.msg.lock.at)} 이 측정을 열어 자동 저장 멈춤`, '<button class="btn sm tall fill" id="shForce">그래도 저장</button>'];
   if (SHV.msg && SHV.msg.newer) return [`${SHV.msg.newer.who ? SHV.msg.newer.who + '님이' : '다른 PC가'} ${shWhen(SHV.msg.newer.saved).slice(11)}에 저장한 값이 있어 자동 저장 멈춤`, '<button class="btn sm tall fill" id="shPull">저장된 값 불러오기</button><button class="btn sm tall" id="shMine">내 값으로 저장</button>'];
@@ -4253,7 +4320,7 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (SHV.path) return [`LABVAULT 서버: ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
   return ['값을 넣으면 LABVAULT 서버에 자동 저장됩니다', ''];
 }
-function shPaint() { const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || (SHV.msg && (SHV.msg.lock || SHV.msg.newer))));
+function shPaint() { const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || (SHV.msg && (SHV.msg.lock || SHV.msg.newer || (SHV.msg === 'dup' && SHV.dup)))));
   for (const el of [$('#shAutoSt'), $('#shStop')]) { if (!el) continue; const on = el.id === 'shStop' ? stop : !!s; el.hidden = !on;   // #shStop: 값 넣는 화면·검증·기본정보 단계에는 저장이 멈췄을 때만 보임
     if (on) el.innerHTML = `<span class="shdot" data-st="${SHV.err || SHV.held || (SHV.msg && SHV.msg !== 'site') || SHV.st !== 'ok' ? 'prompt' : 'ok'}"></span><span class="t">${esc(s[0])}</span>${s[1]}`; } }
 // 다른 창·탭으로 가면 기다리던 저장을 바로
@@ -4454,7 +4521,7 @@ document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPi
   document.addEventListener('dragleave', e => { const t = hot(e); if (t && !t.contains(e.relatedTarget)) clear(); });
   document.addEventListener('drop', e => { const t = hot(e); if (!t) return; e.preventDefault(); clear(); const r = e.target.closest('.fb-r.dir'), x = r && FB.items[+r.dataset.fbI]; fbPut(e.dataTransfer.files, x ? [...FB.path, x.name] : FB.path.slice()); }); }
 async function rdFolderScan() {
-  if (fsBusy || !RD || !RD.stacks.length || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || route()) return 0;
+  if (fsBusy || !RD || !RD.stacks.length || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || route() || !rdMadeOk()) return 0;
   if ($('#modal').classList.contains('open')) return 0; const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return 0;
   fsBusy = true; let got = 0, sp = 0;
   try {
@@ -4628,13 +4695,14 @@ async function shPanel() {   // 위 막대 「LABVAULT 서버」
   $('#modal').classList.add('open');
 }
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('#btnShare, #btnShare2, #shConnect, #shOpen, #shSp, #spShared, #shShowJob, #shAgain, #shForce, #shRetry, #shPull, #shMine, [data-shopen], #pmShared, [data-shpermit]'); if (!t) return;
+  const t = e.target.closest && e.target.closest('#btnShare, #btnShare2, #shConnect, #shOpen, #shSp, #spShared, #shShowJob, #shAgain, #shForce, #shRetry, #shPull, #shMine, #shDupOpen, [data-shopen], #pmShared, [data-shpermit]'); if (!t) return;
   if (t.id === 'btnShare' || t.id === 'btnShare2') { shPanel(); return; }
   if (t.id === 'shConnect') { try { if (SHV.st === 'prompt') await LVShare.ready(true); else await LVShare.pick(); } catch (x) { if (!(x && x.name === 'AbortError')) toast(x && x.name === 'WrongDir' ? x.message : '폴더를 열지 못했습니다'); } await shRefresh(); shPanel(); if (!route()) render(); if (SHV.st === 'ok') shAuto(300); return; }
   if (t.id === 'shAgain') { await LVShare.ready(true); await shRefresh(); if (SHV.st === 'ok') shAuto(100); return; }
   if (t.id === 'shForce') { shForce(); return; }
   if (t.id === 'shPull') { const n = SHV.msg && SHV.msg.newer; if (n) shOpenPath(n.path); return; }
   if (t.id === 'shMine') { const n = SHV.msg && SHV.msg.newer; if (n) { SHV.newerOk = n.saved; SHV.msg = null; shAuto(100); } return; }
+  if (t.id === 'shDupOpen') { shDupOpen(false); return; }
   if (t.id === 'shRetry') { SHV.msg = null; SHV.err = null; SHV.held = null; shAuto(100); return; }
   if (t.id === 'shOpen') { shOpenList(); return; }
   if (t.id === 'shSp' || t.id === 'spShared' || t.id === 'shShowJob') { closeModal(); shFolder(t.id === 'shShowJob' && SHV.path ? SHV.path : t.id === 'spShared' ? [] : (SHV.path ? SHV.path.slice(0, 1) : [])); return; }
@@ -4752,6 +4820,7 @@ const rawDb = (() => {
   }
   return { open, get, put, del, clearJob, mode: () => mode };
 })();
+window.__lvRoundIds = () => { try { if (RD && RD.cur) { rdStash(); rdSave(); } } catch (e) {} return RD ? { rid: RD.id, ids: RD.stacks.map(c => RD.jobs[c] && RD.jobs[c].sh && RD.jobs[c].sh.id).filter(Boolean), stacks: RD.stacks.slice() } : null; };   // LABVAULT 홈의 「삭제」: 이 측정이 만든 폴더를 가리는 표식
 window.__lvDropRound = () => { clearTimeout(shTimer); SHV.pending = false; SHV.path = null; SHV.id = null; SHV.saved = {}; RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); rdStep = 'in'; try { sessionStorage.removeItem(RSTEP); } catch (e) {} location.hash = ''; render(); };   // LABVAULT 홈의 「삭제」: 진행 중인 측정을 이 PC에서 비움 (다시 저장하지 않음)
 // ── 시험용 (주소 끝에 #test 일 때만): 저장·Worker 시험 결과를 콘솔과 window.__labTest.probe 에 ──
 if (/#test\b/.test(location.hash) || window.__LABFORM_TEST === true) {   // LABVAULT 틀(srcdoc)에는 주소 #이 없어 시험 도구가 이 값을 미리 넣음

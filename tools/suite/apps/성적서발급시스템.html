@@ -5343,7 +5343,7 @@ function inboxParse(raw){
   }
   if(!items.length && o.noItems!==true) return null;   // 결과가 아직 없어도 의뢰문서·제외 항목·실측산소·유량은 받음 (묶음 v2)
   const flows=(Array.isArray(o.flows)?o.flows:[]).slice(0,15).map(x=>x && typeof x==='object' ? { kind:['먼지','금속','PAHs','수은','유량'].includes(x.kind)?x.kind:'', hr:inboxNum(x.hr), o2:inboxNum(x.o2), day:SGS.toISODate(inboxCut(x.day,20))||'' } : null).filter(x=>x && x.hr!=null && x.hr>0 && x.hr<1e9);   // 시료채취기록부의 건조 배출가스 유량 (Sm³/hr)
-  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), items, flows };
+  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), receiptDate:SGS.toISODate(inboxCut(o.receiptDate,20))||'', items, flows };
 }
 function inboxDoneList(){ let a=[]; try{ const t=inboxGet(INBOX_DONE)||''; if(t && t.length<20000) a=JSON.parse(t); }catch(e){} a=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; return a.concat(inbox.mine.filter(x=>!a.includes(x))).slice(-INBOX_DONE_MAX); }
 function inboxMark(id, on){ inbox.mine=inbox.mine.filter(x=>x!==id); if(on) inbox.mine.push(id); inbox.mine=inbox.mine.slice(-INBOX_DONE_MAX); const a=inboxDoneList().filter(x=>x!==id); if(on) a.push(id); inboxSet(INBOX_DONE, JSON.stringify(a.slice(-INBOX_DONE_MAX))); }
@@ -5544,8 +5544,9 @@ function inboxParse2(raw){
 function inboxPermitFor(p){   // 이 묶음의 허가증: 저장된 검토 결과서(사업장·허가번호) → 없으면 시험기록부가 읽은 허가증으로 만듦
   const P=p.permit; if(!P || !P.stacks.length) return { pm:null };
   const k=inboxKey(P.site); let pm=Object.values(state.permits).find(x=>k && inboxKey(x.site)===k && String(x.permitNo||'')===String(P.permitNo||''));
-  if(pm){ if((pm.stacks||[]).some(s=>inboxKey(s.code)===inboxKey(p.stack))) return { pm, fresh:false };
-    pm=JSON.parse(JSON.stringify(pm)); pm.stacks=(pm.stacks||[]).concat(P.stacks.filter(s=>inboxKey(s.code)===inboxKey(p.stack))); pm.updatedAt=new Date().toISOString(); return { pm, fresh:true }; }
+  if(pm){ const sk=inboxKey(p.stack), mine=(pm.stacks||[]).find(s=>inboxKey(s.code)===sk), lab=P.stacks.find(s=>inboxKey(s.code)===sk), sg=s=>JSON.stringify(((s&&s.items)||[]).map(i=>[SGS.normName(i.name), i.unit||'', i.limits||[], !!i.tms]));
+    if(mine && (!lab || !pm.fromLab || sg(mine)===sg(lab))) return { pm, fresh:false };
+    pm=JSON.parse(JSON.stringify(pm)); pm.stacks=(pm.stacks||[]).filter(s=>inboxKey(s.code)!==sk).concat(lab?[lab]:[]); if(mine && P.periods.length) pm.periods=P.periods; pm.updatedAt=new Date().toISOString(); return { pm, fresh:true }; }
   const now=new Date().toISOString();
   return { pm:{ id:SGS.uid('pm'), site:P.site, permitNo:P.permitNo, permitDate:'', address:'', fileName:P.fileName, periods:P.periods.length?P.periods:[{label:'전체 기간',start:null}], stacks:P.stacks, fromLab:true, createdAt:now, updatedAt:now }, fresh:true };
 }
@@ -5571,12 +5572,20 @@ async function inboxAutoOne(p, only){
   pm=pm||state.permits[r.permitId]||null;
   r.labRound=r.labRound||p.round||''; r.labVals=(r.labVals && typeof r.labVals==='object') ? r.labVals : {};
   let extra=false;
+  if(!made && p.permit && r.permitId && !r.splitBase){ const got=inboxPermitFor(p), st=got.pm && got.pm.id===r.permitId && got.pm.fromLab && (got.pm.stacks||[]).find(s=>inboxKey(s.code)===sk);
+    if(st){ if(got.fresh){ await Store.set('permits', got.pm.id, got.pm); state.permits[got.pm.id]=JSON.parse(JSON.stringify(got.pm)); } pm=got.pm;
+      const tmp={ pages:r.pages, items:[], stackName:'' }; applyStackTo(tmp, JSON.parse(JSON.stringify(pm)), JSON.parse(JSON.stringify(st)));
+      const hit=(a,b)=>(a.masterId && a.masterId===b.masterId) || SGS.normName(a.name)===SGS.normName(b.name); let ch=false;
+      for(const n of tmp.items){ const it=(r.items||[]).find(x=>hit(x,n));
+        if(it){ if(it.limitAuto!==false && JSON.stringify(it.limits||[])!==JSON.stringify(n.limits||[])){ it.limits=n.limits; ch=true; } }
+        else if(got.fresh && !(r.labSkipped||[]).some(x=>hit(x,n))){ (r.items=r.items||[]).push(n); ch=true; } }
+      if(ch){ refreshLimitsFor(r, pm); assignSortKeys(r); extra=true; } } }
   if(Array.isArray(p.skips)){   // 시험기록부에서 제외한 물질: 결과가 비어 있으면 성적서에서도 뺌. 제외를 풀면 되돌림
     const hitOf=(it,k)=>(k.masterId && it.masterId===k.masterId) || (k.name && SGS.normName(k.name)===SGS.normName(it.name)) || (k.name && it.rawName && SGS.normName(k.name)===SGS.normName(it.rawName));
     r.labSkipped=Array.isArray(r.labSkipped) ? r.labSkipped : [];
     const back=r.labSkipped.filter(it=>!p.skips.some(k=>hitOf(it,k)));
     if(back.length){ r.labSkipped=r.labSkipped.filter(it=>!back.includes(it)); back.forEach(it=>{ if(!(r.items||[]).some(x=>x.id===it.id)) (r.items=r.items||[]).push(it); }); extra=true; }
-    for(const k of p.skips){ const i=(r.items||[]).findIndex(it=>hitOf(it,k) && String(it.result??'').trim()===''); if(i>=0){ r.labSkipped.push(r.items[i]); r.items.splice(i,1); extra=true; } }   // 제외 한 건에 항목 하나만
+    for(const k of p.skips){ const i=(r.items||[]).findIndex(it=>hitOf(it,k) && (String(it.result??'').trim()==='' || (r.labVals[it.id]!==undefined && String(it.result??'').trim()===String(r.labVals[it.id]).trim()))); if(i>=0){ r.labSkipped.push(r.items[i]); r.items.splice(i,1); extra=true; } }   // 제외 한 건에 항목 하나만
     if(!r.labSkipped.length) delete r.labSkipped; }
   { r.labMeta=(r.labMeta && typeof r.labMeta==='object') ? r.labMeta : {};   // 의뢰문서·분석기간: 비어 있거나 전에 시험기록부가 넣은 그대로일 때만
     const put=(o, k, v, mk)=>{ if(!v || o[k]===v) return; if(String(o[k]??'').trim()==='' || o[k]===r.labMeta[mk]){ o[k]=v; r.labMeta[mk]=v; extra=true; } };
@@ -5584,7 +5593,9 @@ async function inboxAutoOne(p, only){
   const pageId=inboxPickPage(p, r), pg=(r.pages||[]).find(x=>x.id===pageId);
   if(pg){ const put=(k, v, mk)=>{ if(!v || pg[k]===v) return; if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; const a=pg.analysisStart, b2=pg.analysisEnd;
     put('analysisStart', p.anaStart, 'a1:'+pg.id); put('analysisEnd', p.anaEnd, 'a2:'+pg.id); if(pg.analysisStart!==a || pg.analysisEnd!==b2) composeAnalysis(pg); }
-  if(pg && p.sampleDate && !SGS.toISODate(pg.sampleDate)){ pg.sampleDate=p.sampleDate; refreshLimitsFor(r, pm); }
+  if(pg && p.sampleDate){ const c0=SGS.toISODate(pg.sampleDate)||'', mk='sd:'+pg.id; if(c0!==p.sampleDate && (!c0 || c0===r.labMeta[mk])){ pg.sampleDate=p.sampleDate; r.labMeta[mk]=p.sampleDate; refreshLimitsFor(r, pm); extra=true; } else if(c0===p.sampleDate && !r.labMeta[mk]) r.labMeta[mk]=p.sampleDate; }
+  if(pg){ const put=(k, v, mk)=>{ if(!v || pg[k]===v) return; if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; put('receiptDate', p.receiptDate, 'rc:'+pg.id); }   // 접수일: 발급기한이 이 날부터
+  if(made && p.client) r.labMeta.client=p.client; else if(p.client && r.client!==p.client && (String(r.client??'').trim()==='' || r.client===r.labMeta.client)){ r.client=p.client; r.labMeta.client=p.client; extra=true; }   // 의뢰기관
   const { rows }=inboxRows(p, r, pageId);
   const mine=(x)=>{ const v=r.labVals[x.it.id]; return v!==undefined && String(x.cur).trim()===String(v).trim(); };   // 전에 시험기록부가 넣은 값 그대로 (손으로 안 고침)
   const picks=rows.filter(x=>!x.hard.length && (x.kind==='new' || (x.kind==='chg' && mine(x))));
@@ -5652,6 +5663,7 @@ window.__lvSchedule=()=>reportList().filter(r=>!r.issued).map(r=>{ let d={pages:
 window.__lvIssued=(rid,code)=>{ if(!inbox.ready) return null; const k=inboxKey(String(code||'').replace(/^#+/,'')); const l=Object.values(state.reports||{}).filter(x=>x && rid && x.labRound===rid && inboxKey(String(x.stackCode||'').replace(/^#+/,''))===k); return l.length>0 && l.every(x=>!!x.issued); };
 // 기본정보에 넣은 시험성적서 번호가 곧 발급번호 (손으로 고친 번호·발급한 성적서는 그대로)
 window.__lvIssueNo=(id,no)=>{ no=String(no||'').trim().slice(0,60); if(!no) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]){ if(!r) continue; const free=!r.issued && (!r.issueNo || r.issueNo===r.lvIssue); if(free && r.issueNo!==no){ r.issueNo=no; hit=true; } if(r.lvIssue!==no){ r.lvIssue=no; hit=true; } } if(hit && state.cur && state.cur.id===id){ const el=$('#f-issueNo'); if(el && !el.matches(':focus')) el.value=state.cur.issueNo||''; try{ setEditTitle(state.cur.issueNo, false); }catch(e){} } if(hit && state.reports[id]){ try{ Store.set('reports', id, state.reports[id]); }catch(e){} } return hit; };
+window.__lvDropRound=async(id)=>{ if(!id) return 0; let n=0; for(const x of Object.values(state.reports)){ if(x && x.labRound===id && !x.issued){ await Store.del('reports', x.id); delete state.reports[x.id]; if(state.cur && state.cur.id===x.id){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } n++; } } if(n){ try{ renderReports(); }catch(e){} } return n; };
 window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
 // LABVAULT 성적서 탭: 결과를 넣기 전에도 이 배출구 성적서 초안을 만듦 (허가증 항목 · 의뢰문서 · 분석기간)
 window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWrite) return false;

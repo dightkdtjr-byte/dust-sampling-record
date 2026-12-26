@@ -418,13 +418,17 @@ async function scrollStep(at) {   // 시험기록부 안 「측정」 판의 그
 }
 
 // ── 지금 회차 (시험기록부가 브라우저에 둔 값)
-async function curDelete() {   // 진행 중인 측정 삭제: 이 PC의 진행 값 + 서버의 측정 폴더
+async function curDelete() {   // 진행 중인 측정 삭제: 이 PC의 진행 값 + 이 측정이 만든 공유 폴더의 측정 폴더 + 발급 전 성적서 초안
+  let tag = null, w = null; try { w = await winOf('labform', lfReady); if (w && typeof w.__lvRoundIds === 'function') tag = w.__lvRoundIds(); } catch (e) {}   // 지우기 직전의 저장 자리·표식
   const R = RD(); if (!R) return; const d = rdDate(R), site = String(R.site || '').trim();
-  if (!confirm(`「${site || '사업장 없음'} · ${kdate(d)} 측정」을 삭제할까요?\n\n넣은 값과 서버의 측정 폴더(채취기록부·시험기록부·성적서)가 함께 지워집니다. 되돌릴 수 없습니다.`)) return;
+  if (!tag || tag.rid !== R.id) tag = { rid: R.id, ids: Object.values(R.jobs || {}).map(j => j && j.sh && j.sh.id).filter(Boolean) };
+  if (!confirm(`「${site || '사업장 없음'} · ${kdate(d)} 측정」(배출구 ${R.stacks.join(', ') || '없음'})을 삭제할까요?\n\n넣은 값과 이 측정이 만든 공유 폴더의 측정 폴더(채취기록부·시험기록부·성적서), 발급 전 성적서 초안이 함께 지워집니다. 되돌릴 수 없습니다.`)) return;
   let n = 0;
-  try { const w = await winOf('labform', lfReady); if (w && typeof w.__lvDropRound === 'function') w.__lvDropRound(); else { try { localStorage.removeItem(RSTORE); } catch (e) {} } } catch (e) { try { localStorage.removeItem(RSTORE); } catch (e2) {} }
-  try { const h = window.LVShare && await LVShare.ready(false); if (h && h.dropRound && site && d) n = await h.dropRound(LVShare.safe(site), LVShare.ROUND(d)); } catch (e) {}
-  toast(n ? `측정을 삭제했습니다 (서버 폴더 ${n}개)` : '측정을 삭제했습니다'); try { fwLoad(); } catch (e) {} if (where().v === 'home') homeRedraw(); else location.hash = '';
+  try { if (w && typeof w.__lvDropRound === 'function') w.__lvDropRound(); else { try { localStorage.removeItem(RSTORE); } catch (e) {} } } catch (e) { try { localStorage.removeItem(RSTORE); } catch (e2) {} }
+  try { const h = window.LVShare && await LVShare.ready(false); if (h && h.dropMine) n = await h.dropMine(tag.rid, tag.ids); } catch (e) {}   // 같은 날 다른 측정·다른 PC가 저장한 측정은 그대로 둠
+  try { const rw = await winOf('report', repReady, frames.report && frames.report.contentWindow ? 60000 : 20000); if (rw && typeof rw.__lvDropRound === 'function') await rw.__lvDropRound(R.id);   // 발급 전 성적서 초안 (발급완료한 것은 남김)
+    const o = readLS('suite-results-v2', null); if (o && Array.isArray(o.batches)) { o.batches = o.batches.filter(b => b && b.round !== R.id); writeLS('suite-results-v2', o); } } catch (e) {}
+  toast(n ? `측정을 삭제했습니다 (측정 폴더 ${n}개)` : '측정을 삭제했습니다'); try { fwLoad(); } catch (e) {} if (where().v === 'home') homeRedraw(); else location.hash = '';
 }
 const RD = () => { const r = readLS(RSTORE, null); return r && Array.isArray(r.stacks) ? r : null; };
 function rdPath(r) { for (const c of [r.cur, ...r.stacks]) { const p = r.jobs && r.jobs[c] && r.jobs[c].sh && r.jobs[c].sh.path; if (Array.isArray(p) && /^\d{4}-\d{2}-\d{2} 회차$/.test(p[1] || '')) return p.slice(0, 2); } return null; }

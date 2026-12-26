@@ -99,8 +99,8 @@
     const saveIdx = async () => { try { await wjson([P], IDX, { v: 1, items: X.items || [] }); } catch (e) {} };
     async function scan() {   // 연도 폴더를 훑어 목록을 다시 만듦
       const items = [];
-      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const dir of await names([y])) { const m = await rjson([y, dir, P], MF); if (m && m.site) items.push({ y, dir, site: m.site, round: m.round, stack: m.stack, no: m.no }); }
-      X.items = items; X.at = Date.now(); await saveIdx(); return items;
+      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const dir of await names([y])) { const m = await rjson([y, dir, P], MF); if (m && m.site) items.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: m.no }, m.rid ? { rid: m.rid } : {})); }
+      X.items = items; X.at = X.full = Date.now(); await saveIdx(); return items;
     }
     async function items() {
       if (X.items && Date.now() - X.at < 4000) return X.items;
@@ -115,19 +115,26 @@
     let mkq = Promise.resolve();
     const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
     async function find(site, round, stack, create) { const it = await find0(site, round, stack, false); return it || !create ? it : one(() => find0(site, round, stack, true)); }
-    const WANT = new Map();
+    const WANT = new Map(), TAG = new Map();
     async function find0(site, round, stack, create) {   // 측정 폴더 {y, dir, …} 또는 null
       let it = (await items()).find(same(site, round, stack));
       if (it && await has([it.y, it.dir])) return it;
-      if (!it && !create) return null;
+      if (!it && !create) { if (Date.now() - (X.full || 0) < 15000) return null; return (await scan()).find(same(site, round, stack)) || null; }   // 다른 PC가 방금 만든 측정: 목록에 없으면 가끔 폴더를 다시 훑음
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
-      const y = round.slice(0, 4), wk = wkey(site, round, stack), no = WANT.get(wk) || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
-      const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
-      for (const k of MKINDS) await rsub([y, dir, k], true);
-      it = { y, dir, site, round, stack, no };
-      await wjson([y, dir, P], MF, { site, round, stack, no, made: new Date().toISOString() });
-      X.items.push(it); await saveIdx(); return it;
+      const y = round.slice(0, 4), wk = wkey(site, round, stack), want = WANT.get(wk), tag = TAG.get(wk); let no = want || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
+      const mkdir = async () => { const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
+        for (const k of MKINDS) await rsub([y, dir, k], true);
+        const made = new Date().toISOString(); await wjson([y, dir, P], MF, Object.assign({ site, round, stack, no, made }, tag ? { rid: tag } : {})); return { dir, made }; };
+      let cur = await mkdir();
+      // 다른 PC가 같은 순간에 만들었는지 다시 확인: 같은 측정이면 먼저 만든 폴더를 쓰고, 번호만 겹치면 나중에 만든 쪽이 다음 번호로 옮김
+      const later = async o => { const m = (await rjson([o.y, o.dir, P], MF)) || {}, a = String(m.made || ''); return a === cur.made ? String(o.dir) > cur.dir : a > cur.made; };
+      const drop = async () => { try { await (await rsub([y], false)).removeEntry(cur.dir, { recursive: true }); } catch (e) {} };
+      let all = await scan();
+      for (const o of all.filter(i => i.dir !== cur.dir && same(site, round, stack)(i))) { if (!(await later(o))) { await drop(); await scan(); return (X.items || []).find(i => i.y === o.y && i.dir === o.dir) || o; } }
+      if (!want) { for (let t = 0; t < 3; t++) { const hit = []; for (const o of all.filter(i => i.y === y && i.dir !== cur.dir && +i.no === no)) if (!(await later(o))) hit.push(o);
+        if (!hit.length) break; await drop(); no = Math.max(0, ...all.filter(i => i.y === y && i.dir !== cur.dir).map(i => +i.no || 0)) + 1; cur = await mkdir(); all = await scan(); } }
+      return (X.items || []).find(i => i.y === y && i.dir === cur.dir) || { y, dir: cur.dir, site, round, stack, no };
     }
     const base = (site, round) => [P, '회차', safe(site + ' ' + round)];
     async function permit(site, create) {   // 허가증\연도\사업장
@@ -203,11 +210,35 @@
       if (+it.no === n && (cur === undefined || +cur === n)) return it;
       let dir = cur !== undefined ? String(it.dir).replace(/^\d+\. /, n2 + '. ') : safe(`${n2}. ${site} ${stack}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]); k++) dir = `${d0} (${k})`;
       if (dir !== it.dir) { await cpTree(await rsub([it.y, it.dir], false), await rsub([it.y, dir], true)); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
-      await wjson([it.y, dir, P], MF, { site, round, stack, no: n, made: new Date().toISOString() }); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
+      const m0 = (await rjson([it.y, dir, P], MF)) || {}; await wjson([it.y, dir, P], MF, Object.assign({}, m0, { site, round, stack, no: n, made: m0.made || new Date().toISOString() })); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
     root.dropRound = (site, round) => one(async () => {   // 측정 하나(사업장·회차)를 서버에서 지움: 배출구별 측정 폴더 + 프로그램 자료. 지운 폴더 수
       let n = 0; for (const it of (await scan()).filter(i => nk(i.site) === nk(site) && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
       try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
       await scan(); return n; });
+    // 측정 삭제: 그 측정이 만든 폴더만 지움. 폴더.json 의 측정 표식(rid)이 같거나, 시험기록부\_프로그램용\측정.json 의 id 가 이 측정 것일 때만 (같은 날 다른 측정·다른 PC의 측정은 그대로)
+    root.dropMine = (rid, ids) => one(async () => { ids = Array.isArray(ids) ? ids.filter(Boolean) : []; if (!rid && !ids.length) return 0;
+      const all = await scan(), gone = []; 
+      for (const it of all) { const m = (await rjson([it.y, it.dir, P], MF)) || {}, j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json');
+        const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue;
+        try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); } catch (e) {} }
+      for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) continue;   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
+        try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
+      await scan(); return gone.length; });
+    // 측정 폴더에 「이 측정이 만든 폴더」 표식을 남김 (이미 다른 측정 것이면 그대로 둠)
+    root.own = (site, round, stack, rid) => { if (!rid) return null; TAG.set(wkey(site, round, stack), rid);
+      return one(async () => { const it = (await items()).find(same(site, round, stack)); if (!it || it.rid) return it || null; const m = await rjson([it.y, it.dir, P], MF); if (!m || m.rid) return it;
+        const j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json'); if (j && j.round && j.round !== rid) return it;   // 다른 측정이 쓰던 폴더
+        await wjson([it.y, it.dir, P], MF, Object.assign({}, m, { rid })); it.rid = rid; await saveIdx(); return it; }); };
+    // 채취일이 바뀜: 측정 폴더는 그대로 두고(번호·이름 유지) 폴더.json 의 회차만 바꿈. 새 회차 자리에 미리 만든 빈 폴더가 있으면 지움. 예전 회차에 측정이 더 없으면 회차 자료도 옮김
+    const bare = async d => { for await (const [n, x] of d.entries()) { if (x.kind === 'file') { if (n !== MF) return false; } else if (!(await bare(x))) return false; } return true; };
+    const cpNew = async (src, dst) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpNew(x, await dst.getDirectoryHandle(name, { create: true })); else { let had = true; try { await dst.getFileHandle(name); } catch (e) { had = false; } if (had) continue; const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
+    root.moveRound = (site, from, to, stack) => one(async () => { if (from === to) return null;
+      const xs = await scan(), it = xs.find(same(site, from, stack)), t = xs.find(same(site, to, stack));
+      if (!it || it.y !== String(to).slice(0, 4)) return null;   // 해가 바뀌면 옮기지 않음 (새 연도 폴더에 새로 만듦)
+      if (t) { let ok = false; try { ok = await bare(await rsub([t.y, t.dir], false)); } catch (e) {} if (!ok) return null; await (await rsub([t.y], false)).removeEntry(t.dir, { recursive: true }); }
+      const m = (await rjson([it.y, it.dir, P], MF)) || {}; await wjson([it.y, it.dir, P], MF, Object.assign({}, m, { site: it.site, round: to, stack: it.stack, no: it.no }));
+      if (!xs.some(i => i !== it && i !== t && nk(i.site) === nk(site) && i.round === from)) { try { const a = base(site, from), b = base(site, to); await cpNew(await rsub(a, false), await rsub(b, true)); await (await rsub(a.slice(0, -1), false)).removeEntry(a[a.length - 1], { recursive: true }); } catch (e) {} }
+      await scan(); return (X.items || []).find(i => i.y === it.y && i.dir === it.dir) || it; });
     root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(wkey(site, round, stack), n); };
     return root;
   }
@@ -253,7 +284,9 @@
   const who = () => { try { return (localStorage.getItem(WHO) || '').trim(); } catch (e) { return ''; } };
   const setWho = n => { try { localStorage.setItem(WHO, String(n || '').trim()); } catch (e) {} };
   // 윈도 파일 이름: 못 쓰는 글자 → _, 끝의 점·띄어쓰기 지움, 너무 길면 자름
-  const safe = s => String(s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80) || '_';
+  const safe = s => { let t = String(s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+    if (t.length > 80) { const e = (t.match(/\.[A-Za-z0-9]{1,5}$/) || [''])[0]; t = t.slice(0, 80 - e.length).replace(/[. ]+$/, '') + e; }   // 길면 자르되 확장자는 남김
+    return t || '_'; };
   async function sub(h, parts, create = true) { let d = h; for (const p of parts) d = await d.getDirectoryHandle(safe(p), { create }); return d; }
   async function write(h, parts, name, data) {   // data: string | Blob | Uint8Array
     const d = await sub(h, parts, true), f = await d.getFileHandle(safe(name), { create: true }), w = await f.createWritable();
