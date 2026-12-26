@@ -678,7 +678,7 @@ document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.so
 // 측정 화면에서는 지금 배출구 성적서를 누르지 않아도 오른쪽에 띄움 (닫으면 「보기」를 누를 때까지 그대로)
 // ── 성적서 서버 공유: 지금 측정의 성적서(발급번호·의뢰문서·수정한 값 포함)를 회차\성적서\_프로그램용 에 두고, 다른 PC가 저장한 것은 가져옴 (나중에 저장한 쪽이 남음)
 let repSyncBusy = false;
-const XLS = {}, XLN = {};
+const XLS = {}, XLN = {}, GONE = {}, XLGK = 'lv-xlsx-gone-v1';   // XLGK: 발급 취소로 치운 엑셀 (PC마다 한 번만 치움: 그 뒤 사람이 같은 이름으로 넣은 파일은 두게)
 async function repSync() {
   if (repSyncBusy || VS.st !== 'ok' || !window.LVShare) return; const r = RD(), f = frames.report, w = f && f.contentWindow; let p = r && rdPath(r);
   if (r && !p) { try { const sp = frames.labform.contentWindow.eval("typeof SHV !== 'undefined' && RD && RD.id === " + JSON.stringify(r.id) + " && SHV.path"); if (Array.isArray(sp) && /^\d{4}-\d{2}-\d{2} 회차$/.test(sp[1] || '')) p = sp.slice(0, 2); } catch (e) {} }   // 지금 열려 있는 배출구의 서버 위치는 시험기록부 화면이 알고 있음
@@ -692,17 +692,36 @@ async function repSync() {
       for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
         const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.find(i => sk(i.site) === sk(p[0]) && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
     const local = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) { const k = ckey(x.stackCode) + '|' + (x.splitPart || ''); if (!local[k] || String(x.updatedAt || '') > String(local[k].updatedAt || '')) local[k] = x; }
-    const server = {}, byId = {}; for (const e of await LVShare.list(h, dir)) { if (e.kind !== 'file' || !/^성적서_.*\.json$/.test(e.name)) continue; const j = await LVShare.readJSON(h, dir, e.name); if (!j || !j.report || j.report.labRound !== r.id) continue;
+    const server = {}, byId = {}, marks = {}; for (const e of await LVShare.list(h, dir)) { if (e.kind === 'file' && /^삭제_.*\.json$/.test(e.name)) { const m = await LVShare.readJSON(h, dir, e.name); if (m && m.id) marks[m.id] = { at: String(m.at || ''), name: e.name }; continue; }
+      if (e.kind !== 'file' || !/^성적서_.*\.json$/.test(e.name)) continue; const j = await LVShare.readJSON(h, dir, e.name); if (!j || !j.report || j.report.labRound !== r.id) continue;
       const k = ckey(j.report.stackCode) + '|' + (j.report.splitPart || ''), o = byId[j.report.id];   // 일부 먼저 발급하면 같은 성적서가 「-1」 파일로 옮겨 감: 예전 파일은 지움
       if (o && String(o.j.report.updatedAt || '') >= String(j.report.updatedAt || '')) { await LVShare.remove(h, dir, e.name).catch(() => {}); continue; }
       if (o) { delete server[o.k]; await LVShare.remove(h, dir, o.name).catch(() => {}); }
       server[k] = j; byId[j.report.id] = { j, k, name: e.name }; }
     { const mine = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) mine[x.id] = x;   // 이 PC에서 방금 나눈 성적서: 서버의 나누기 전 파일이 되돌리지 않게 지움
       for (const k of Object.keys(server)) { const S = server[k], L = mine[S.report.id]; if (L && (L.splitPart || '') !== (S.report.splitPart || '') && String(L.updatedAt || '') >= String(S.report.updatedAt || '')) { await LVShare.remove(h, dir, byId[S.report.id].name).catch(() => {}); delete server[k]; } } }
+    // 지운 성적서: 이 PC에서 지웠으면 공유 폴더의 사본도 지우고 표식(삭제_<id>.json)을 둠. 표식이 있는 성적서는 다른 PC도 자기 사본을 지움 (지운 뒤에 고쳐 저장한 것은 살림). 같은 측정에 새로 만든 성적서(다른 id)는 그대로
+    { const fn = id => `삭제_${String(id).replace(/[^\w-]/g, '_')}.json`;
+      for (const d of (st.deleted || [])) { if (!d || !d.id || d.labRound !== r.id || GONE[d.id + d.at]) continue; const S = byId[d.id];
+        if (S && String(S.j.report.updatedAt || '') > String(d.at || '')) continue;   // 지운 뒤에 다른 PC가 고쳐 저장함
+        if (S) { await LVShare.remove(h, dir, S.name).catch(() => {}); delete server[S.k]; delete byId[d.id]; }
+        if (d.xlsx && d.stackCode) await LVShare.remove(h, [...p, '성적서', d.stackCode], d.xlsx).catch(() => {});
+        if (!marks[d.id] || marks[d.id].at < String(d.at || '')) { await LVShare.write(h, dir, fn(d.id), JSON.stringify({ app: '성적서', id: d.id, at: d.at, who: LVShare.who() })); marks[d.id] = { at: String(d.at || ''), name: fn(d.id) }; }
+        GONE[d.id + d.at] = 1; }
+      for (const id of Object.keys(marks)) { const m = marks[id], S = byId[id]; let L = null; for (const x of Object.values(st.reports || {})) if (x && x.id === id) L = x;
+        if ((L && String(L.updatedAt || '') > m.at) || (S && String(S.j.report.updatedAt || '') > m.at)) { await LVShare.remove(h, dir, m.name).catch(() => {}); continue; }   // 지운 뒤에 고쳐 저장한 것이 있음: 표식을 거둠
+        if (S) { await LVShare.remove(h, dir, S.name).catch(() => {}); delete server[S.k]; delete byId[id]; }
+        if (L && typeof w.__lvDropReport === 'function' && await w.__lvDropReport(id) === true) { for (const k of Object.keys(local)) if (local[k].id === id) delete local[k]; } } }
+    // 같은 측정·배출구에 성적서가 둘(id 가 다름)이면 먼저 만든 쪽을 남김: 회차를 처음 연 PC의 새 초안이 공유 폴더의 성적서(손으로 고친 것·발급완료)를 덮지 않게
+    const older = (a, b) => !!a && !!b && a.id !== b.id && !!a.createdAt && !!b.createdAt && String(a.createdAt) < String(b.createdAt);
+    const split = L => !L.splitPart && Object.values(server).some(S => S.report.splitPart && ckey(S.report.stackCode) === ckey(L.stackCode) && !byId[L.id] && older(S.report, L));   // 다른 PC가 이미 나눠 둔 측정
     let got = 0;
-    for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (!L || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; } } }
-    for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (!S || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
+    for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (L && older(L, S.report)) continue; if (!L || older(S.report, L) || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; }
+      else if (ok === 'dirty' && repSync.warned !== S.report.id + S.report.updatedAt) { repSync.warned = S.report.id + S.report.updatedAt; toast('다른 PC에서 이 성적서를 고쳐 저장했습니다. 저장할 때 어느 쪽을 남길지 묻습니다'); } } }
+    for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (S ? older(S.report, L) : split(L)) continue; if (!S || older(L, S.report) || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
     if (typeof w.__lvXlsx === 'function') for (const L of Object.values(local)) {   // 발급한 성적서 엑셀 → 그 측정의 「성적서」 폴더 (고치면 다시 넣음)
+      if (!L.issued && L.stackCode && L.xlsxGone) { const gk = L.id + '|' + (L.xlsxGoneAt || ''), done = readLS(XLGK, []);
+        if (!done.includes(gk)) { delete XLS[L.id]; await LVShare.remove(h, [...p, '성적서', L.stackCode], L.xlsxGone).catch(() => {}); if (XLN[L.id] && XLN[L.id] !== L.xlsxGone) await LVShare.remove(h, [...p, '성적서', L.stackCode], XLN[L.id]).catch(() => {}); delete XLN[L.id]; writeLS(XLGK, [...readLS(XLGK, []), gk].slice(-300)); } }   // 발급을 취소하면 넣어 둔 엑셀을 치움 (프로그램이 넣은 이름만)
       if (!L.issued || !L.stackCode || XLS[L.id] === L.updatedAt) continue; XLS[L.id] = L.updatedAt;
       try { const x = await w.__lvXlsx(L.id); if (x) { const d = [...p, '성적서', L.stackCode]; for (const e of await LVShare.list(h, d).catch(() => [])) if (e.kind === 'file' && /^시험성적서\(.*\)\.xlsx$/.test(e.name) && e.name !== x.name && XLN[L.id] === e.name) await LVShare.remove(h, d, e.name).catch(() => {}); await LVShare.write(h, d, x.name, x.blob); XLN[L.id] = x.name; } } catch (e) { delete XLS[L.id]; } }
     if (got) { toast(`다른 PC에서 수정한 성적서 ${got}건을 반영했습니다`); if (document.body.classList.contains('rep')) repFit(w); }
