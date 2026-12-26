@@ -107,7 +107,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   // ⑧ 다른 사람이 연 측정: 자동 저장 멈춤 → 그래도 저장
   const at8 = await p.evaluate(async () => { const h = await LVShare.getDir(); await LVShare.write(h, [...SHV.path, LVShare.P], '편집중.json', JSON.stringify({ who: '다른사람', dev: 'otherpc', at: new Date().toISOString() })); SHV.lockOk = null; info.analysis = '2026-12-01'; saveInfo(); return SHV.at; });
   await p.waitForFunction(() => SHV.msg && SHV.msg.lock && !SHV.busy, null, { timeout: 30000 });
-  chk(/다른사람님이 .* 자동 저장 멈춤/.test(await p.$eval('#shAutoSt', e => e.textContent)), '다른 사람이 열면 자동 저장 멈춤 표시');
+  chk(/다른사람님이 .* 자동 저장이 멈췄습니다/.test(await p.$eval('#shAutoSt', e => e.textContent)), '다른 사람이 열면 자동 저장 멈춤 표시');
   await p.click('#shForce'); await saved(at8);
   chk(await p.evaluate(async () => (await LVShare.readJSON(await LVShare.getDir(), [...SHV.path, LVShare.P], '측정.json')).info.analysis === '2026-12-01'), '「그래도 저장」 → 저장됨');
   // ⑨ 폴더 화면: 맨 위 사업장 → 시험기록부·채취기록부·성적서·허가증 → 측정 「이어서 하기」
