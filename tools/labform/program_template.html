@@ -200,6 +200,12 @@
   .qa-p[aria-pressed="true"] { background:var(--acc-bg); border-color:rgba(35,131,226,.4); color:var(--acc-ink); font-weight:600; }
   .qa-add { display:inline-flex; gap:8px; margin-left:0; } .qa-add input { font:inherit; font-size:13px; width:12em; min-height:32px; box-sizing:border-box; padding:5px 10px; border:1px solid var(--line-2); border-radius:6px; background:var(--paper); color:var(--ink); }
   .stdpage td input { width:100%; min-width:7em; padding:5px 7px; border:1px solid var(--line-2); border-radius:6px; background:#fff; font:inherit; font-size:13px; } .stdpage td input.ch { border-color:#1668e3; background:#f3f8ff; } .stdpage td input[type=date] { min-width:9.5em; width:auto; } .std-over { margin-left:8px; padding:0; background:none; color:#c0392b; font-style:normal; font-size:12px; font-weight:600; white-space:nowrap; } .std-lot { display:block; font-size:12px; color:var(--faint); margin-top:4px; padding-left:2px; line-height:16px; } .std-use { color:var(--ink); font-weight:600; font-size:13px; min-width:9em; } .stdpage .qa-tab td { vertical-align:top; padding:8px 8px 6px; } .stdpage .qa-tab td.std-use { padding-top:14px; }
+  .qa-tab td.std-act { white-space:nowrap; text-align:right; } .std-act .linkbtn { font-size:12.5px; color:var(--soft); margin-left:10px; } .std-act .linkbtn:hover { color:var(--ink); }
+  .stdlog .qa-tab td { padding:10px 8px; vertical-align:top; font-size:13.5px; } .stdlog .lg-d { white-space:nowrap; font-variant-numeric:tabular-nums; } .stdlog .lg-d span { color:var(--soft); margin-left:8px; } .stdlog .lg-u { min-width:8em; font-weight:500; } .stdlog .lg-w { white-space:nowrap; }
+  .stdlog .lg-c div + div { margin-top:5px; } .stdlog .lg-k { display:inline-block; min-width:6em; color:var(--soft); font-size:12.5px; } .stdlog .lg-o { color:var(--soft); } .stdlog .lg-a { color:var(--soft); margin:0 8px; } .stdlog .lg-c b { font-weight:600; }
+  .stdlog .lg-b { display:flex; gap:8px; }
+  .stdlog .lg-f { margin:14px 0 0; font-size:13.5px; color:var(--soft); } .stdlog .lg-f b { color:var(--ink); font-weight:600; } .stdlog .lg-f .linkbtn { margin-left:8px; }
+  .std-fz { all:unset; cursor:pointer; font-size:12.5px; color:var(--soft, #6b6a65); white-space:nowrap; margin-left:auto; } .std-fz:hover { text-decoration:underline; } .std-fz:focus-visible { outline:2px solid #1668e3; outline-offset:2px; border-radius:4px; } #rdPv .rp-t .std-fz, #rdPv .rp-t .std-fz:hover { all:unset; cursor:pointer; font-size:12.5px; color:#6b6a65; white-space:nowrap; margin-left:auto; padding:8px 0; border:0; } #rdPv .rp-t .std-fz:hover { text-decoration:underline; }
   .qa-tab { overflow:auto; margin-top:12px; } .qa-tab table { border-collapse:collapse; width:100%; font-size:13px; }
   .qa-tab th, .qa-tab td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:left; vertical-align:middle; }
   .qa-tab thead th { position:sticky; top:0; background:var(--paper-2); white-space:nowrap; font-weight:600; font-size:12.5px; color:var(--soft); padding:8px; z-index:1; }
@@ -1542,8 +1548,10 @@ function stdMerge(j) {   // 서버 표에 이 PC가 고친 칸(stdCh)만 덮어�
   const v = {}; for (const [id, r] of Object.entries(j && j.v && typeof j.v === 'object' ? j.v : std.v)) if (r && typeof r === 'object') v[id] = Object.assign({}, r);
   for (const x of Object.keys(stdCh)) { const i = x.lastIndexOf('|'), id = x.slice(0, i), k = x.slice(i + 1), mine = std.v[id] && std.v[id][k]; if (mine) (v[id] = v[id] || {})[k] = mine; else if (v[id]) { delete v[id][k]; if (!Object.keys(v[id]).length) delete v[id]; } }
   return v; }
-function stdHint() { const el = $('.stdpage .qa-ft .hint'); if (el) el.textContent = stdFail && stdDirty ? '고친 값은 이 PC에 저장했습니다. 공유 폴더에는 연결되면 저장됩니다' : '고친 값은 그 표준물질을 쓰는 모든 기록부에 들어가고 서버에도 저장됩니다'; }
-const stdShow = () => { if (location.hash === '#std' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.stdpage'))) renderStdPage(); };
+function stdHint() { const el = $('.stdpage .qa-ft .hint'); if (!el) return; const n = Object.keys(stdLog.up).length;
+  if (stdView) el.textContent = stdLogFail && n ? `연혁 ${n}건은 이 PC에 저장했습니다. 공유 폴더에는 연결되면 저장됩니다` : '연혁은 지워지지 않고 공유 폴더에 함께 저장됩니다';
+  else el.textContent = stdFail && stdDirty ? '고친 값은 이 PC에 저장했습니다. 공유 폴더에는 연결되면 저장됩니다' : '고친 값은 그 표준물질을 쓰는 모든 기록부에 들어가고 공유 폴더에도 저장됩니다. 고친 내용은 연혁에 남습니다'; }
+const stdShow = () => { if (location.hash === '#std' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest(stdView ? '.stdpage input' : '.stdpage'))) renderStdPage(); };
 let stdPushing = false;
 async function stdPush() { if (!window.LVShare || !stdDirty || stdPushing) return; const h = await LVShare.ready(false).catch(() => null); if (!h) { stdFail = true; stdHint(); return; }
   stdPushing = true;
@@ -1560,22 +1568,125 @@ async function stdPull() { if (!window.LVShare) return; if (stdDirty) { await st
   if (!j || typeof j.saved !== 'string') { mine(); return; }
   if ((std.at || '') > j.saved && localStorage.getItem(STDSTORE + '-ch') === null) { mine(); return; }   // 예전 판에서 고쳐 두고 못 올린 값
   if (j.saved !== (std.at || '')) { const was = JSON.stringify(std.v); std = cleanStd({ at: j.saved, v: j.v }); stdSave(); if (JSON.stringify(std.v) !== was) { stdApplied(); stdShow(); } } }
+// ── 표준물질 연혁 ── 고칠 때마다 한 건 (같은 사람이 같은 줄을 10분 안에 또 고치면 한 건으로 묶음). 지우지 않음
+// 이 PC: labform-stdlog-v1 { log, up: 못 올린 id, before } · 공유 폴더: _공통\표준물질연혁.json { before, log } — id 로 합침 (같은 id 는 나중에 고친 쪽)
+// 올릴 때 공유 폴더 것 + 이 PC가 아는 것 모두를 합쳐 쓰므로 두 PC가 겹쳐 써도 다음 번에 다시 채워진다. 건수가 한도를 넘으면 오래된 것부터 _공통\표준물질연혁_묶음_연도.json 으로 옮기고 before(그 앞은 묶음에 있음)를 적는다
+const STDLOGSTORE = 'labform-stdlog-v1', STDLOG_FILE = '표준물질연혁.json', STDLOG_OLD = y => `표준물질연혁_묶음_${y}.json`, STDLOG_GROUP = 10 * 60000;
+let STDLOG_MAX = 1000, STDLOG_KEEP = 600;   // 한 파일에 두는 건수 (넘으면 STDLOG_KEEP 건만 남기고 묶음으로)
+const stdLogKey = e => e.to || e.at;
+function cleanStdLog(l) { const m = new Map(); for (const e of Array.isArray(l) ? l : []) { if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !e.id || typeof e.at !== 'string' || !Number.isFinite(Date.parse(e.at))) continue;
+    const ch = {}; for (const k of STD_K) { const c = e.ch && e.ch[k]; if (Array.isArray(c) && c.length === 2) ch[k] = [cut(stdNz(c[0]), 80), cut(stdNz(c[1]), 80)]; }
+    const x = { id: cut(e.id, 60), at: cut(e.at, 30), to: typeof e.to === 'string' && Number.isFinite(Date.parse(e.to)) ? cut(e.to, 30) : cut(e.at, 30), who: cut(stdNz(e.who), 20), dev: cut(stdNz(e.dev), 40), g: cut(String(e.g ?? ''), 200), use: cut(stdNz(e.use), 200), name: cut(stdNz(e.name), 80), ch };
+    const o = m.get(x.id); if (!o || stdLogKey(x) > stdLogKey(o)) m.set(x.id, x); }
+  return [...m.values()].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }
+const stdLogMerge = (a, b) => cleanStdLog([...(a || []), ...(b || [])]);
+let stdLog = { log: [], up: {}, before: '' }, stdLogBusy = false, stdLogT = 0, stdLogFail = false, stdLogOld = null, stdLogEmpty = 0, stdView = null;   // stdView: null = 표 · { g: 줄 id 또는 '' , n: 보여 줄 건수 } = 연혁
+try { const j = JSON.parse(localStorage.getItem(STDLOGSTORE) || 'null'); if (j && typeof j === 'object') { stdLog.log = cleanStdLog(j.log); stdLog.before = typeof j.before === 'string' ? cut(j.before, 30) : ''; const ids = new Set(stdLog.log.map(e => e.id)); for (const id of Object.keys(j.up && typeof j.up === 'object' ? j.up : {})) if (ids.has(id)) stdLog.up[id] = 1; } } catch (e) {}
+function stdLogSave() { const put = () => localStorage.setItem(STDLOGSTORE, JSON.stringify(stdLog));
+  try { put(); } catch (e) { try { const keep = stdLog.log.filter((x, i) => stdLog.up[x.id] || i >= stdLog.log.length - 200); stdLog.log = keep; put(); } catch (e2) {} } }   // 자리가 모자라면 이미 올린 옛 것은 이 PC에서만 덜어 냄 (공유 폴더에는 그대로)
+const stdDev = () => { try { if (window.LVShare && LVShare.dev) return LVShare.dev(); let d = localStorage.getItem('labform-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('labform-dev', d); } return d; } catch (e) { return 'x'; } };
+function stdLogAdd(g, was) {   // was: 고치기 전에 보이던 값 { 칸: 값 }
+  const now = Date.now(), iso = new Date(now).toISOString(), who = (typeof qa !== 'undefined' && qa.me) || '', dev = stdDev(), ch = {};
+  for (const k of STD_K) { const a = was[k] || '', b = stdVal(g, k); if (a !== b) ch[k] = [a, b]; }
+  if (!Object.keys(ch).length) return;
+  let e = null; for (let i = stdLog.log.length - 1; i >= 0 && !e; i--) { const x = stdLog.log[i]; if (x.g === g.id && x.dev === dev && x.who === who) { const t = now - Date.parse(x.at); if (t >= 0 && t < STDLOG_GROUP) e = x; break; } }   // 그 줄의 마지막 건이 방금 내가 고친 것이면 거기에 묶음
+  if (e) { for (const k of Object.keys(ch)) { if (e.ch[k]) e.ch[k] = [e.ch[k][0], ch[k][1]]; else e.ch[k] = ch[k]; if (e.ch[k][0] === e.ch[k][1]) delete e.ch[k]; } e.to = iso > e.to ? iso : e.to; e.name = stdVal(g, 'name'); }
+  else { e = { id: dev.slice(0, 8) + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6), at: iso, to: iso, who, dev, g: g.id, use: g.files.map(f => title(f)).join(', '), name: stdVal(g, 'name'), ch }; stdLog.log.push(e); }
+  stdLog.up[e.id] = 1; stdLogSave(); clearTimeout(stdLogT); stdLogT = setTimeout(stdLogSync, 1500);
+}
+async function stdLogRead(h, name) {   // { ok, log, before } · 파일이 없으면 빈 것 · 읽지 못했거나 깨져 있으면 ok:false (그때는 덮어쓰지 않음)
+  let t; try { const d = await LVShare.sub(h, STD_DIR, false); t = await (await (await d.getFileHandle(LVShare.safe(name))).getFile()).text(); } catch (e) { return e && e.name === 'NotFoundError' ? { ok: true, log: [], before: '', none: true } : { ok: false }; }
+  if (!t.trim()) return { ok: false, empty: true };   // 다른 PC가 쓰는 중일 수 있음
+  try { const j = JSON.parse(t); if (!j || !Array.isArray(j.log)) return { ok: false }; return { ok: true, log: cleanStdLog(j.log), before: typeof j.before === 'string' ? cut(j.before, 30) : '', raw: j.log.length }; } catch (e) { return { ok: false }; } }
+async function stdLogSync() {   // 공유 폴더 연혁과 합침 (받기 + 이 PC 것이 빠져 있으면 올리기)
+  if (!window.LVShare || stdLogBusy) return false; const h = await LVShare.ready(false).catch(() => null); if (!h) { if (Object.keys(stdLog.up).length) { stdLogFail = true; stdHint(); } return false; }
+  stdLogBusy = true;
+  try { let R = await stdLogRead(h, STDLOG_FILE);
+    if (!R.ok) { if (R.empty && ++stdLogEmpty >= 3) R = { ok: true, log: [], before: '' }; else { stdLogFail = true; return false; } }   // 빈 파일이 세 번(1분 넘게) 그대로면 쓰다 만 것으로 보고 이 PC가 아는 것으로 다시 채움
+    stdLogEmpty = 0;
+    const sent = {}; for (const id of Object.keys(stdLog.up)) { const e = stdLog.log.find(x => x.id === id); if (e) sent[id] = stdLogKey(e); }
+    let cutAt = R.before > stdLog.before ? R.before : stdLog.before, all = stdLogMerge(R.log, stdLog.log), old = all.filter(e => e.at < cutAt), keep = all.filter(e => !(e.at < cutAt));
+    if (keep.length > STDLOG_MAX) { const c = keep[keep.length - STDLOG_KEEP].at; old = old.concat(keep.filter(e => e.at < c)); keep = keep.filter(e => !(e.at < c)); cutAt = c; }
+    const known = new Set(R.log.map(e => e.id + '|' + stdLogKey(e)));
+    if (old.length) { const by = {}; for (const e of old) (by[e.at.slice(0, 4)] = by[e.at.slice(0, 4)] || []).push(e);   // 묶음 파일을 먼저 쓰고 나서 본 파일에서 뺌
+      for (const [y, l] of Object.entries(by)) { const A = await stdLogRead(h, STDLOG_OLD(y)); if (!A.ok) { stdLogFail = true; return false; } const m = stdLogMerge(A.log, l);
+        if (m.length !== A.log.length || m.some((e, i) => stdLogKey(e) !== stdLogKey(A.log[i]))) await LVShare.write(h, STD_DIR, STDLOG_OLD(y), JSON.stringify({ app: '시험기록부', saved: new Date().toISOString(), log: m }, null, 1)); }
+      stdLogOld = null; }
+    if (cutAt !== R.before || keep.length !== R.log.length || R.raw !== R.log.length && R.raw != null || keep.some(e => !known.has(e.id + '|' + stdLogKey(e))))
+      await LVShare.write(h, STD_DIR, STDLOG_FILE, JSON.stringify({ app: '시험기록부', saved: new Date().toISOString(), before: cutAt, log: keep }, null, 1));
+    const wasSig = stdLog.log.length + '|' + (stdLog.log.length ? stdLogKey(stdLog.log[stdLog.log.length - 1]) : '') + '|' + stdLog.before;
+    for (const [id, k] of Object.entries(sent)) { const e = stdLog.log.find(x => x.id === id); if (!e || stdLogKey(e) === k) delete stdLog.up[id]; }   // 올리는 사이 또 고친 건은 다음에 다시
+    stdLog.log = stdLogMerge(keep, stdLog.log.filter(e => !(e.at < cutAt))); stdLog.before = cutAt; stdLogFail = false; stdLogSave();
+    if (Object.keys(stdLog.up).length) { clearTimeout(stdLogT); stdLogT = setTimeout(stdLogSync, 1500); }
+    if (wasSig !== stdLog.log.length + '|' + (stdLog.log.length ? stdLogKey(stdLog.log[stdLog.log.length - 1]) : '') + '|' + stdLog.before) stdShow();
+    return true;
+  } catch (e) { stdLogFail = true; return false; } finally { stdLogBusy = false; stdHint(); } }
+async function stdLogOldLoad() {   // 묶음 파일로 옮긴 옛 연혁 (연혁 화면을 열 때만 읽음)
+  if (!window.LVShare || !stdLog.before || stdLogOld) return; const h = await LVShare.ready(false).catch(() => null); if (!h) return;
+  let out = []; try { for (const it of await LVShare.list(h, STD_DIR)) if (it.kind === 'file' && /^표준물질연혁_묶음_\d{4}\.json$/.test(it.name)) { const A = await stdLogRead(h, it.name); if (A.ok) out = stdLogMerge(out, A.log); } } catch (e) { return; }
+  stdLogOld = out; if (out.length) stdShow(); }
+const stdLogAll = () => stdLogMerge(stdLogOld || [], stdLog.log).filter(e => Object.keys(e.ch).length).sort((a, b) => stdLogKey(a) < stdLogKey(b) ? 1 : stdLogKey(a) > stdLogKey(b) ? -1 : 0);   // 최근 것부터
+const stdLogOf = id => stdLog.log.filter(e => e.g === id && Object.keys(e.ch).length).length;
+const stdKName = (k, gid) => k === 'lot' ? ((STD_G.find(g => g.id === gid) || {}).lot || 'lot NO.') : { name: '표준물질명', maker: '제조사', exp: '파기일', conc: '농도' }[k];
+const stdWhen = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return [`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, `${p(d.getHours())}:${p(d.getMinutes())}`]; };
+function renderStdLog() {
+  const G = stdView.g ? STD_G.find(g => g.id === stdView.g) : null, all = stdLogAll().filter(e => !stdView.g || e.g === stdView.g), n = stdView.n || 200;
+  const rows = all.slice(0, n).map(e => { const [d, t] = stdWhen(stdLogKey(e));
+    return `<tr><td class="lg-d">${d}<span>${t}</span></td><td class="lg-u">${e.use.split(', ').map(chem).join(', ')}</td><td>${esc(e.name)}</td><td class="lg-c">${STD_K.filter(k => e.ch[k]).map(k => `<div><span class="lg-k">${esc(stdKName(k, e.g))}</span><span class="lg-o">${e.ch[k][0] ? esc(e.ch[k][0]) : '빈칸'}</span><span class="lg-a">→</span><b>${e.ch[k][1] ? esc(e.ch[k][1]) : '빈칸'}</b></div>`).join('')}</td><td class="lg-w">${esc(e.who || '이름 없음')}</td></tr>`; }).join('');
+  $('#app').innerHTML = `
+  <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><button class="linkbtn" data-std-back>표준물질</button><span>/</span><span>연혁</span></nav>
+  <section class="panel qapage stdpage stdlog">
+    <div class="qa-hd"><h1>표준물질 연혁</h1><span class="lg-b"><button class="btn sm" type="button" data-std-back>돌아가기</button>${all.length ? '<button class="btn sm" type="button" data-std-xlsx>엑셀로 받기</button>' : ''}</span></div>
+    ${G ? `<p class="lg-f"><b>${esc(stdVal(G, 'name'))}</b> 줄만 보고 있습니다 <button class="linkbtn" type="button" data-std-log="">전체 보기</button></p>` : ''}
+    ${all.length ? `<div class="qa-tab"><table><thead><tr><th>날짜</th><th>기록부</th><th>표준물질</th><th>바뀐 내용</th><th>고친 사람</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${G ? '이 줄은 아직 고친 적이 없습니다' : '아직 고친 적이 없습니다. 표준물질을 고치면 여기에 남습니다'}</div>`}
+    <div class="qa-ft"><span class="hint"></span>${all.length > n ? `<button class="btn sm" type="button" data-std-more>이전 연혁 더 보기 (${all.length - n}건)</button>` : ''}</div>
+  </section>`;
+  stdHint();
+}
+function stdLogRows(list) {   // 엑셀: 바뀐 칸마다 한 줄
+  const out = []; for (const e of list) { const [d, t] = stdWhen(stdLogKey(e)); for (const k of STD_K) if (e.ch[k]) out.push([d, t, e.use, e.name, stdKName(k, e.g), e.ch[k][0], e.ch[k][1], e.who || '이름 없음']); } return out; }
+async function stdLogXlsx(list) {   // 연혁 엑셀 한 장 (머리글 굵게 · 칸 너비 · 첫 줄 고정)
+  const X = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const head = ['날짜', '시각', '기록부', '표준물질', '칸', '옛 값', '새 값', '고친 사람'], W = [12, 8, 30, 34, 14, 28, 28, 12], rows = [head, ...stdLogRows(list)];
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${W.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((v, c) => `<c r="${String.fromCharCode(65 + c)}${i + 1}" t="inlineStr" s="${i ? 0 : 1}"><is><t xml:space="preserve">${X(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const z = new JSZip(), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  z.file('[Content_Types].xml', H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+  z.file('_rels/.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  z.file('xl/workbook.xml', H + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="표준물질 연혁" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  z.file('xl/_rels/workbook.xml.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file('xl/styles.xml', H + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F0EC"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="표준" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+  z.file('xl/worksheets/sheet1.xml', sheet);
+  return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }); }
+function stdFrozen(code, f) {   // 발급완료한 배출구가 지금 표준물질과 다른(발급 때) 값을 쓰는가: 발급일 'YYYY-MM-DD' (모르면 '') · 아니면 null
+  try { if (!RD || !code || rdIssued(code) !== true) return null;
+    return withJob(code, () => { const was = entry.job && entry.job.std; if (!was) return null; if (!(f ? [f] : rdFilesSafe()).some(x => stdSig(was, x) !== stdSig(std.v, x))) return null;
+      let d = ''; try { d = window.parent.lvIssuedAt ? window.parent.lvIssuedAt(RD.id, code) || '' : ''; } catch (e) {} return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : Number.isFinite(Date.parse(d)) ? stdWhen(d)[0] : ''; }); } catch (e) { return null; } }
+const stdFrozenHtml = (code, f) => { const d = stdFrozen(code, f); return d === null ? '' : `<button type="button" class="std-fz" data-std-log="" title="발급완료한 배출구는 발급 때 표준물질 그대로 둡니다. 지금 표준물질과 다릅니다">발급 때 표준물질${d ? ` (${d})` : ''}</button>`; };
 function renderStdPage() {
+  if (stdView) { renderStdLog(); stdLogOldLoad(); return; }
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const rows = STD_G.map((g, i) => { const ex = stdVal(g, 'exp'), over = ex && ex < today, ch = k => std.v[g.id] && std.v[g.id][k] ? ' class="ch"' : '';
-    return `<tr><td class="std-use">${g.files.map(f => chem(title(f))).join(', ')}</td><td><input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명"></td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(g.lot)}</span></td><td>${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}">양식 값으로 되돌리기</button>` : ''}</td></tr>`; }).join('');
+    return `<tr><td class="std-use">${g.files.map(f => chem(title(f))).join(', ')}</td><td><input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명"></td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(g.lot)}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}">양식 값으로 되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>표준물질</span></nav>
   <section class="panel qapage stdpage">
-    <div class="qa-hd"><h1>표준물질</h1></div>
+    <div class="qa-hd"><h1>표준물질</h1><button class="btn sm" type="button" data-std-log="">연혁</button></div>
     <div class="qa-tab"><table><thead><tr><th>물질명</th><th>표준물질명</th><th>제조사</th><th>파기일</th><th>농도</th><th>lot · cat NO.</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="qa-ft"><span class="hint">고친 값은 그 표준물질을 쓰는 모든 기록부에 들어가고 서버에도 저장됩니다</span></div>
+    <div class="qa-ft"><span class="hint"></span></div>
   </section>`;
   stdHint();
 }
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.std == null || !t.dataset.k) return; const g = STD_G[+t.dataset.std], k = t.dataset.k; if (!g) return;
-  const v = stdNz(t.value), r = std.v[g.id] = std.v[g.id] || {}; if (v === '' || v === (g.d[k] || '')) delete r[k]; else r[k] = cut(v, 80); if (!Object.keys(r).length) delete std.v[g.id]; std = cleanStd({ at: std.at, v: std.v }); stdTouch([g.id + '|' + k]); renderStdPage(); });
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-std-reset]'); if (!t) return; const g = STD_G[+t.dataset.stdReset]; if (!g) return; delete std.v[g.id]; stdTouch(STD_K.map(k => g.id + '|' + k)); renderStdPage(); });
+  const was = {}; for (const x of STD_K) was[x] = stdVal(g, x);
+  const v = stdNz(t.value), r = std.v[g.id] = std.v[g.id] || {}; if (v === '' || v === (g.d[k] || '')) delete r[k]; else r[k] = cut(v, 80); if (!Object.keys(r).length) delete std.v[g.id]; std = cleanStd({ at: std.at, v: std.v }); stdLogAdd(g, was); stdTouch([g.id + '|' + k]); renderStdPage(); });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-std-reset]'); if (!t) return; const g = STD_G[+t.dataset.stdReset]; if (!g) return; const was = {}; for (const x of STD_K) was[x] = stdVal(g, x); delete std.v[g.id]; stdLogAdd(g, was); stdTouch(STD_K.map(k => g.id + '|' + k)); renderStdPage(); });
+document.addEventListener('click', e => { const C = q => e.target.closest && e.target.closest(q); let t;   // 연혁 보기 · 줄 하나만 · 돌아가기 · 더 보기 · 엑셀
+  if ((t = C('[data-std-log]'))) { const g = t.dataset.stdLog === '' ? null : STD_G[+t.dataset.stdLog]; stdView = { g: g ? g.id : '', n: 200 }; if (location.hash !== '#std') location.hash = '#std'; else renderStdPage(); stdLogSync(); scrollTo(0, 0); return; }
+  if (C('[data-std-back]')) { stdView = null; renderStdPage(); return; }
+  if (C('[data-std-more]') && stdView) { stdView.n = (stdView.n || 200) + 400; renderStdPage(); return; }
+  if (C('[data-std-xlsx]') && stdView) { const G = stdView.g ? STD_G.find(g => g.id === stdView.g) : null, list = stdLogAll().filter(x => !stdView.g || x.g === stdView.g);
+    stdLogXlsx(list).then(u => download(`표준물질연혁${G ? '_' + safeName(stdVal(G, 'name')) : ''}_${stamp()}.xlsx`, new Blob([u], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))).catch(() => toast('엑셀을 만들지 못했습니다')); } });
+window.addEventListener('hashchange', () => { if (location.hash !== '#std') stdView = null; });
 
 // ── QA/QC (실험자마다 다른 값) ── 이 PC: labform-qaqc-v1 · 서버: _공통\QAQC\이름.json (사람마다 파일 하나, 올릴 때 서버 것을 읽어 이 PC가 고친 칸만 덮어씀 · 같은 칸은 나중 것)
 const QASTORE = 'labform-qaqc-v1', QA_K = ['acc', 'prec', 'blank', 'mdl', 'loq'], QA_LAB = { acc: '정확도', prec: '정밀도', blank: '방법바탕시료', mdl: '방법검출한계', loq: '정량한계' }, QA_DIR = ['_공통', 'QAQC'];
@@ -3372,7 +3483,7 @@ function rdStackHtml(code) {
   const big = S.cls !== 'done';
   return `<section class="rd-stack rv-o ${S.cls}${code === RD.cur ? ' cur' : ''}" data-rd-o="${esc(code)}">
     <div class="rd-sh rv-oh"><b class="rv-num">${esc(code)}</b><span class="rv-oi">${esc(title2)}</span><span class="grow"></span><button type="button" class="rv-b ghost" data-rd-info="${esc(code)}">기본정보</button></div>
-    <div class="rv-rail">${rdStage(s1, '시료채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '등록 전')}${rdStage(s2, '결과', v2)}${rdStage(s3, '성적서', v3, a3)}</div>
+    <div class="rv-rail">${rdStage(s1, '시료채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '등록 전')}${rdStage(s2, '결과', v2)}${rdStage(s3, '성적서', v3, a3)}${stdFrozenHtml(code)}</div>
     <div class="rv-acts">${a1}${a2}</div>
     <div class="rv-tb"><div class="rv-r hd"><div class="rv-c1">항목</div><div class="rv-c2">최종값</div><div class="rv-c3">허가배출기준</div><div class="rv-c4">로우데이터</div><div class="rv-c6">시험기록부 파일</div><div class="rv-c5">시험기록부</div></div>${S.items.map(x => rdRowHtml(code, x)).join('')}</div>
 
@@ -4182,12 +4293,12 @@ async function cfgPull() {   // 서버 것이 더 새것이면 가져옴, 이 PC
   } else if (mine && (!j || mine > (j.saved || ''))) await cfgPush();
   else if (!j && (Object.keys(edits).length || userEditions.length)) { cfgDirty(); }
 }
-setInterval(() => { if (SHV.st === 'ok') { cfgPull(); qaPull().then(() => { if (qaDirtySet.size) qaPush(); }).catch(() => {}); stdPull(); } }, 30000);
+setInterval(() => { if (SHV.st === 'ok') { cfgPull(); qaPull().then(() => { if (qaDirtySet.size) qaPush(); }).catch(() => {}); stdPull(); stdLogSync(); } }, 30000);
 async function shRefresh() {
   if (!window.LVShare) { SHV.st = 'nosupport'; } else { try { SHV.st = (await LVShare.state()).st; } catch (e) { SHV.st = 'bad'; } }
   const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: 'LABVAULT 서버 연결됨 · 자동 저장', prompt: 'LABVAULT 서버: 다시 연결 필요', bad: 'LABVAULT 서버를 읽을 수 없음', none: 'LABVAULT 서버 연결 안 됨', nosupport: '이 브라우저에서는 폴더를 연결할 수 없습니다. Edge나 Chrome으로 여세요' }[SHV.st]; }
   shPaint();
-  if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); qaPull(); stdPull(); }
+  if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); qaPull(); stdPull(); stdLogSync(); }
 }
 const shAgo = t => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return !Number.isFinite(s) ? '' : s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
 const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -4470,8 +4581,9 @@ function rdPvSync(force) {
   if (!el) { el = document.createElement('aside'); el.id = 'rdPv'; el.setAttribute('aria-label', '시험기록부 미리보기'); document.body.appendChild(el); }
   const head = F ? `<b>파일 미리보기</b><span title="${esc(F.name)}">${esc(F.name)}</span><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>` : `<b>시험기록부 미리보기</b><span>${esc(RD.cur)}</span><span class="grow"></span><button type="button" class="btn sm" data-rd-print-one="${esc(f)}">인쇄용</button><button type="button" class="btn sm" data-dl="${esc(f)}">내려받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">×</button>`;
   const tabs = its.map(x => `<button type="button" class="${!F && x.f === f ? 'on' : ''}" data-rdpv-f="${esc(x.f)}">${chem(x.name)}</button>`).join('');
+  const fzn = F ? '' : stdFrozenHtml(RD.cur, f);
   if (!el.firstChild) { el.innerHTML = `<div class="rp-h"></div><div class="rp-t"></div><section class="pv" data-pv-f=""><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중…</div></div></section>`; RDPV.key = ''; }
-  const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.innerHTML !== head) hh.innerHTML = head; if (tt.dataset.h !== tabs) { tt.dataset.h = tabs; tt.innerHTML = tabs; }
+  const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.innerHTML !== head) hh.innerHTML = head; if (tt.dataset.h !== tabs + fzn) { tt.dataset.h = tabs + fzn; tt.innerHTML = tabs + fzn; }
   el.querySelector('.pv').dataset.pvF = f || ''; const was = B.contains('rd-pvon'); B.add('rd-pvon');
   if (F) { const key = 'file|' + F.key + '|' + F.stamp; if (key !== RDPV.key) { RDPV.key = key; const gen = ++PV.gen; pvRead(F.bytes).then(Bk => { if (gen !== PV.gen) return; PV.f = key; PV.hash = F.stamp; PV.book = Bk; PV.cache = {}; PV.sheet = 0; return pvDrawSheet(gen); }).catch(e => { console.warn(e); const b = $('#pvBox'); if (b) b.innerHTML = '<div class="empty">이 파일은 미리 볼 수 없습니다</div>'; }); } else if (!was) pvZoom(); return; }
   const key = [RD.cur, f, entryHash(f), isLive(f) ? 1 : 0, JSON.stringify(info)].join('|'); if (key !== RDPV.key || force) { RDPV.key = key; pvLoad(f); } else if (!was) pvZoom();

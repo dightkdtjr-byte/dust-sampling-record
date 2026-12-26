@@ -475,6 +475,7 @@ window.lvRepTabOff = () => { if (!REP.tab && !document.body.classList.contains('
 addEventListener('resize', () => { if (document.body.classList.contains('rept')) repTabFit(); });
 function repClose() { REP.off = true; REP.code = null; document.body.classList.remove('rep'); const f = frames.report; if (f && where().v === 'work') f.classList.remove('on'); }
 // 시험기록부가 물음: 이 회차·배출구의 성적서가 모두 발급완료인가 (true · false · 성적서가 아직 안 떴으면 null)
+window.lvIssuedAt = (rid, code) => { try { const fr = frames.report || frameOf('report'), w = fr && fr.contentWindow; return w && typeof w.__lvIssuedAt === 'function' ? w.__lvIssuedAt(rid, code) || '' : ''; } catch (e) { return ''; } };
 window.lvIssued = (rid, code) => { try { const fr = frames.report || frameOf('report'); if (!fr) return false; const w = fr.contentWindow; return w && typeof w.__lvIssued === 'function' ? w.__lvIssued(rid, code) : null; } catch (e) { return null; } };   // 성적서가 아직 없으면 뒤에서 띄움
 window.lvReport = async (code, mode) => {
   const r = RD(); if (!r) return false;
