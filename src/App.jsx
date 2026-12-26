@@ -9375,8 +9375,16 @@ export default function App() {
       //    - 농도 DC: 양식에는 설명과 달리 (21-4)/(21-5)로 숫자가 박혀 있어 Os·Oa와 무관한 값이 나왔다
       //    - 유량 Q = Qa ÷ (21-Os)/(21-Oa): 양식은 Os가 비면 0%로 보고 계산해 표준산소가 없는데도 유량이 줄어들었다
       const o2Cells = layout.o2 || O2_CALC_CELLS_A;
-      addUpdate('계산식', o2Cells.dcCell, { formula: 'IF(Os="",Ca,IF(Oa="","",Ca*((21-Os)/(21-Oa))))' });
-      o2Cells.qCells.slice(0, 1).forEach((ref) => addUpdate('계산식', ref, { formula: 'IF(Os="",Qa,IF(Oa="","",Qa/((21-Os)/(21-Oa))))' }));
+      //    - 결과 칸은 그 줄에 보이는 칸(G: Qa·Ca, I: 21, K: Os·Oa)만으로 계산한다 → 보이는 인자를 고치면 결과가 따라 바뀐다
+      const o2Block = (ref, op) => {
+        const r = parseCellRef(ref).row;
+        addUpdate('계산식', `K${r}`, { formula: 'IF(Os="","",Os)' });
+        addUpdate('계산식', `K${r + 1}`, { formula: 'IF(Oa="","",Oa)' });
+        const ratio = `((I${r}-K${r})/(I${r + 1}-K${r + 1}))`;
+        addUpdate('계산식', ref, { formula: `IF(K${r}="",G${r},IF(K${r + 1}="","",G${r}${op}${ratio}))` });
+      };
+      o2Block(o2Cells.dcCell, '*');
+      o2Cells.qCells.slice(0, 1).forEach((ref) => o2Block(ref, '/'));
       // 묶음 제목의 단위 Sm3/hr: 3을 위첨자로 (바로 위 '배출가스 유량 계산 (Sm³/hr)'과 같게)
       (o2Cells.flowBlocks || []).slice(0, 1).forEach(([titleRow]) => addUpdate('계산식', `A${titleRow}`, { font: { sz: 11, bold: true }, runs: [{ t: ' 표준산소 환산 배출가스 유량 (Sm' }, { t: '3', sup: true }, { t: '/hr)' }] }));
       if (sheetPathMap.has('먼지측정결과보고서')) {
