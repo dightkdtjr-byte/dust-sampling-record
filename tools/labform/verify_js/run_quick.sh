@@ -1,5 +1,5 @@
 #!/bin/bash
-# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l
+# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
 run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
@@ -16,4 +16,8 @@ case "${1:-a}" in
  j) run calc_rule "$H" "$R";;   # 계산·표기 규칙: 기록부와 성적서의 판정(표기값 기준)·음수·실측산소·없어진 결과 비우기
  k) run rep_first "$LV"; run rep_first_split "$LV"; run rep_dirty "$LV"; run rep_delete "$LV"; run rep_hold "$R"; run rep_xlsx_fit "$R" "$(mktemp -d "$T/rx.XXXXXX")";;   # 성적서 공유: 먼저 만든 쪽 남김·겹친 수정 물음·삭제 표식·발급 취소 엑셀 / 발급된 쪽 알림·없는 항목 알림 / 엑셀 한 장 맞춤
  l) run fw_pick "$LV" "$(mktemp -d "$T/fp.XXXXXX")"; run fb_ops "$H" "$(mktemp -d "$T/fo.XXXXXX")";;   # 홈 파일 브라우저·왼쪽 폴더 칸: 같은 이름 파일 고르기·두 번 누름·프로그램 폴더 지킴·덮기 전 물음·대소문자만 다른 이름
+ m) run std_unread "$H"; run open_other_stack "$H" "$(mktemp -d "$T/os.XXXXXX")"; run std_offline "$(mktemp -d "$T/so.XXXXXX")";;   # 읽지 않은 엑셀을 덮지 않음(표준물질·QA 변경) · 편집 중 표시가 남은 다른 배출구 읽기 · 끊긴 채 고친 표준물질
+ n) for n in qa_noexp qa_reopen; do run $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: 실험자 없는 PC가 넣은 기록부 · 넣은 사람을 지운 뒤
+ o) for n in qa_clock qa_offline; do run $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 시계가 다를 때 지움 · 끊긴 채 고치고 닫은 값
+ p) run flow_dup_vals "$LV"; run flow_del_open "$LV"; run rep_issued_first "$LV"; run rep_issue_ask "$LV"; run rep_stale_copy "$LV";;   # 값 바로 넣기 값이 있으면 저절로 이어 열지 않음 · 다른 PC가 삭제한 측정 · 성적서: 발급완료 먼저·발급완료 때도 물음·옛 사본은 묻지 않음
 esac

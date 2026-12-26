@@ -719,8 +719,8 @@ async function repSync() {
         if ((L && String(L.updatedAt || '') > m.at) || (S && String(S.j.report.updatedAt || '') > m.at)) { await LVShare.remove(h, dir, m.name).catch(() => {}); continue; }   // 지운 뒤에 고쳐 저장한 것이 있음: 표식을 거둠
         if (S) { await LVShare.remove(h, dir, S.name).catch(() => {}); delete server[S.k]; delete byId[id]; }
         if (L && typeof w.__lvDropReport === 'function' && await w.__lvDropReport(id) === true) { for (const k of Object.keys(local)) if (local[k].id === id) delete local[k]; } } }
-    // 같은 측정·배출구에 성적서가 둘(id 가 다름)이면 먼저 만든 쪽을 남김: 회차를 처음 연 PC의 새 초안이 공유 폴더의 성적서(손으로 고친 것·발급완료)를 덮지 않게
-    const older = (a, b) => !!a && !!b && a.id !== b.id && !!a.createdAt && !!b.createdAt && String(a.createdAt) < String(b.createdAt);
+    // 같은 측정·배출구에 성적서가 둘(id 가 다름)이면 먼저 만든 쪽을 남김: 회차를 처음 연 PC의 새 초안이 공유 폴더의 성적서(손으로 고친 것·발급완료)를 덮지 않게. 발급완료한 쪽이 있으면 그쪽이 먼저
+    const older = (a, b) => !!a && !!b && a.id !== b.id && (!!a.issued !== !!b.issued ? !!a.issued : !!a.createdAt && !!b.createdAt && String(a.createdAt) < String(b.createdAt));   // 한쪽만 발급완료면 그쪽을 남김
     const split = L => !L.splitPart && Object.values(server).some(S => S.report.splitPart && ckey(S.report.stackCode) === ckey(L.stackCode) && !byId[L.id] && older(S.report, L));   // 다른 PC가 이미 나눠 둔 측정
     let got = 0;
     for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (L && older(L, S.report)) continue; if (!L || older(S.report, L) || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; }

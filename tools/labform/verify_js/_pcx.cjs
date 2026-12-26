@@ -1,0 +1,22 @@
+// 시험 도우미 (PC 여럿 · 배출구 둘 측정): _pcs.cjs 위에 측정 만들기·값 넣기·공유 폴더 파일 읽기 · 이름은 모두 지어낸 것
+const L = require('./_pcs.cjs'); const { fs, path, sleep, F1 } = L;
+const IT = [{ name: '염화수소', unit: 'ppm', masterId: 'hcl', limits: ['5'] }];
+const PM = (site = '(주)가나다') => ({ site, permitNo: '제2026-3호', fileName: '허가증(견본).pdf', periods: [], stacks: [{ code: '#1', items: IT }, { code: '#2', items: IT }] });
+const walk = (d, o = []) => { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) walk(p, o); else o.push(p); } return o; };
+const KC = k => `${F1}|시험기록부|0|${k}`;
+async function boot(b, S, name, init) { const P = await L.pc(b, S, { name }); await P.ctx.addInitScript(() => { window.__LABFORM_TEST = true; }); if (init) await P.ctx.addInitScript(init.fn, init.arg); P.boot = async () => { const p = await P.open(); await p.evaluate(() => { location.hash = '#work'; }); const A = await P.frame(); await A.waitForFunction(() => window.__labTest && SHV.st === 'ok', null, { timeout: 90000 }); return A; }; await P.boot(); return P; }
+async function qaPage(P) { await P.F.evaluate(() => { location.hash = '#qaqc'; }); await P.F.waitForSelector('.qapage'); }
+async function home(P) { await P.F.evaluate(() => { location.hash = ''; }); await sleep(300); }
+async function make(P, pm, day = '2026-11-20') { const A = P.F; await A.evaluate(P => { location.hash = ''; window.__labTest.setPermit(P); }, pm); await sleep(500);
+  for (const c of ['#1', '#2']) if (!(await A.evaluate(c => RD && RD.stacks.includes(c), c))) await A.click(`[data-rd-stack="${c}"]`); await sleep(500);
+  for (const c of ['#2', '#1']) { await A.evaluate(async c => { await rdUse(c); }, c); await sleep(300); await A.evaluate(d => window.__labTest.setInfo(Object.assign(window.__labTest.info(), { client: '견본기관', sample: d, receipt: d, analysis: d })), day); await sleep(300); }
+  return A.evaluate(() => rdMakeFolders()); }
+async function typeH3(P, v, f = F1) { const A = P.F; await A.evaluate(f => { location.hash = '#f=' + encodeURIComponent(f) + '&t=in'; }, f); await A.waitForSelector('.entry [data-ec]', { timeout: 60000 }); await A.fill('[data-ec="계산과정!H3"]', v); await A.press('[data-ec="계산과정!H3"]', 'Tab'); await sleep(1000); await A.evaluate(() => { location.hash = ''; }); await sleep(300); }
+// 서버 파일의 [담당, 정확도 D16, 채취량 H3, 표준물질 lot J31]
+async function cells(F, file) { return F.evaluate(async ([b64, f]) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const B = await readBook(u); const g = (s, r) => { const x = B.sheets[s] && B.sheets[s].get(r); return x ? x.v : null; };
+  let who; for (const [s, c] of Object.entries((INFO[f] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) { who = g(s, c.tester.cell); break; } return [who == null ? '' : who, g('시험기록부', 'D16'), g('계산과정', 'H3'), ...(() => { const G = STD_G.find(x => x.use.some(u => u.f === f)), u = G.use.find(u => u.f === f); return [g(u.sheet, u.c.lot), g(u.sheet, u.c.conc)]; })()]; }, [fs.readFileSync(file).toString('base64'), F1]); }
+async function snap(F, S, tag, site) { const o = {}; for (const f of walk(S.root).filter(f => /염화수소[^\\/]*시험기록부\.xlsx$/.test(f) && (!site || f.includes(site))).sort()) { const r = path.relative(S.root, f).split(path.sep); o[r.slice(0, 2).join('/').replace(/^\d+\//, '')] = await cells(F, f); } console.log('  [' + tag + '] 공유 폴더 파일 [담당, 정확도, 채취량, lot, 농도]:', JSON.stringify(o)); return o; }
+const waitFor = async (fn, ms = 60000, step = 2000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v) return v; await sleep(step); } return v; };
+async function setStd(P, k, val) { await P.p.evaluate(() => { location.hash = '#std'; }); await P.F.waitForSelector('.stdpage', { timeout: 30000 }); const i = await P.F.evaluate(f => STD_G.findIndex(g => g.use.some(u => u.f === f)), F1); const sel = `input[data-std="${i}"][data-k="${k}"]`; await P.F.fill(sel, val); await P.F.dispatchEvent(sel, 'change'); await sleep(300); await P.F.evaluate(() => document.activeElement && document.activeElement.blur()); }
+const force = async (P, n = 4) => { for (let i = 0; i < n; i++) { await sleep(5000); const m = await P.F.evaluate(() => { const m = SHV.msg; if (m && m.lock) shForce(); return m; }); if (m) console.log('  ' + P.name + ' 멈춤', JSON.stringify(m).slice(0, 160)); } };
+module.exports = Object.assign({}, L, { setStd, force, IT, PM, walk, KC, boot, qaPage, home, make, typeH3, cells, snap, waitFor });
