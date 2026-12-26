@@ -118,7 +118,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await snap('narrow');
     await p.setViewportSize({ width: 600, height: 800 }); await p.waitForTimeout(400);
     const n2 = await p.evaluate(() => ({ side: document.querySelector('.side').getBoundingClientRect().right, over: document.documentElement.scrollWidth, bar: document.querySelector('#fwBar').getBoundingClientRect().right, nd: document.querySelector('#newDrop').getBoundingClientRect().right }));
-    await p.click('[data-side-home]'); await p.waitForTimeout(400); const n3 = await p.evaluate(() => document.querySelector('.side').getBoundingClientRect().left); await snap('phone');
+    await snap('small'); await p.click('[data-side-home]'); await p.waitForTimeout(400); const n3 = await p.evaluate(() => document.querySelector('.side').getBoundingClientRect().left); await snap('phone');
     ok(n2.side <= 0 && n2.over <= 600 && n2.nd <= 600 && n3 === 0, '⑨ 더 좁으면 왼쪽 칸은 단추로 잠깐 꺼냄 · 단추가 화면 밖으로 나가지 않음', [n2, n3]);
     await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
     // ⑩ 「이어서 하기」 · 메뉴

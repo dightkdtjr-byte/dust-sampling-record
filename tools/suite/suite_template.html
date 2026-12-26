@@ -213,6 +213,7 @@
   .si.job:hover, .side .hm-sch:hover { background:var(--hover); } .si.job[aria-current="page"] { background:#e9e8e3; }
   .side .nt { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.35; } .side .nt b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .side .nt small { font-size:12.5px; font-weight:400; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .hm-d { flex:none; font-style:normal; font-size:13px; font-weight:500; color:var(--soft); background:none; padding:0; border-radius:0; white-space:nowrap; font-variant-numeric:tabular-nums; line-height:1.35; } .hm-d.warn { color:#b4610e; font-weight:600; background:none; padding:0; } .hm-d.bad { color:#d44c47; font-weight:600; background:none; padding:0; }
+  .side .hm-sch { position:relative; } .side .hm-sch .hm-d { position:absolute; right:12px; top:8px; } .side .hm-sch .nt b { padding-right:46px; }   /* 기한은 첫 줄 오른쪽, 둘째 줄은 칸 너비를 다 씀 */
   .srvline { flex:none; margin:8px 12px 14px; padding:6px 12px; width:calc(100% - 24px); gap:8px; border-radius:6px; font-size:13px; } .srvline .d { border-radius:50%; }
   body.athome .sidepin { display:none; }
   body.athome .mtop { display:none; } body.athome #home { top:0; overflow:hidden; } body.athome .doc { max-width:none; height:100%; padding:0; } body.athome .brand { display:none; } body.athome .sheetbox, #fwDock { height:100%; }
