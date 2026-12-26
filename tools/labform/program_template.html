@@ -4448,7 +4448,8 @@ setInterval(() => { try { rdPvSync(false); } catch (e) { console.warn(e); } }, 9
 document.addEventListener('click', e => { const C = q => e.target.closest && e.target.closest(q);
   if (C('[data-rdpv-x]')) { RDPV.hide = true; rdPvSync(false); return; }
   { const t = C('[data-rdpv-f]'); if (t) { RDPV.file = null; RDPV.f = t.dataset.rdpvF; rdPvSync(false); rdFoldPaint(); return; } }
-  { const t = C('[data-fb-pv]'); if (t) { const [code, f] = t.dataset.fbPv.split('|'); RDPV.f = f; RDPV.file = null; RDPV.hide = false;
+  { const t = C('[data-fb-pv]'); if (t) { if (e.detail >= 2 && C('#rdTree') && fbRoot()) { if (fbDbl()) fbPvSys(t); return; }   // 첫 누름에 폴더 칸을 다시 그려 dblclick 이 오지 않음
+      const [code, f] = t.dataset.fbPv.split('|'); RDPV.f = f; RDPV.file = null; RDPV.hide = false;
       (RD.cur !== code ? rdUse(code) : Promise.resolve()).then(() => { if (innerWidth < 1100 || !(rdStep === 'in' || rdStep === 'ck')) { location.hash = '#f=' + encodeURIComponent(f) + '&t=pv'; return; } rdPvSync(false); rdFoldPaint.h = ''; rdFoldPaint(); }); return; } }
   if (C('[data-rd-step="in"], [data-rd-step="ck"], #rdStepNext')) RDPV.hide = false; if (C('[data-rd-step="rep"], [data-rd-report]')) RDPV.hide = true; }, true);
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.rdQ === undefined || !RD) return; const [c, f, row] = t.dataset.rdQ.split('|'); if (row === 'o2' || c !== RD.cur) return;
@@ -4459,6 +4460,9 @@ function fbGo(p) { FB.path = p; FB.auto = false; FB.items = []; FB.at = null; rd
 async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 폴더에 그대로 (엑셀은 곧 자동으로 읽음)
   const list = Array.from(files || []).filter(f => f && f.name); if (!list.length) return; let n = 0;
   try { const h = await LVShare.ready(false); if (!h) { toast('LABVAULT 서버에 먼저 연결하세요'); return; }
+    { let had = []; try { had = (await LVShare.list(LVShare.raw(h), dir)).filter(y => y.kind === 'file').map(y => y.name.normalize('NFC').toLowerCase()); } catch (e) {}   // 같은 이름이 있으면 덮기 전에 한 번만 물음
+      const dup = list.filter(f => f.size <= 60e6).map(f => LVShare.safe(f.name)).filter(y => had.includes(y.normalize('NFC').toLowerCase()));
+      if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
     for (const f of list) { if (f.size > 60e6) { toast(`${f.name}: 60MB가 넘어 넣을 수 없습니다`); continue; } await LVShare.write(LVShare.raw(h), dir, f.name, new Uint8Array(await f.arrayBuffer())); fsForget(fbKey(dir, LVShare.safe(f.name))); n++; }
   } catch (e) { console.error(e); toast('파일을 넣지 못했습니다'); }
   if (n) toast(`${dir[dir.length - 1] || LVShare.HOME_NAME} 폴더에 ${n}개 넣었습니다`); FB.at = null; await fbLoad();
@@ -4468,12 +4472,16 @@ async function fbExcel(dir, name) {   // 엑셀 프로그램으로 열 때: 경�
   const path = [LVShare.HOME_PATH, ...dir, name].join('\\'); let ok = false; try { await navigator.clipboard.writeText(path); ok = true; } catch (e) {}
   toast(ok ? '경로를 복사했습니다. 탐색기 주소창에 붙여 넣으면 열립니다' : path);
 }
-async function fbSys(dir, name) {   // 두 번 누름 = 그 파일을 원래 프로그램으로 엶 (파인더처럼). 도우미 → 오피스 주소 → 브라우저 새 탭 → 내려받기 순
+let fbDblAt = 0; const fbDbl = () => { const t = Date.now(); if (t - fbDblAt < 500) return false; fbDblAt = t; return true; };   // 두 번 누름은 한 번만 처리 (click 의 둘째 누름 · dblclick 어느 쪽이 와도)
+function fbPvSys(d) {   // 기록부 줄을 두 번 누름 = 폴더의 그 파일을 원래 프로그램으로
+  const [code, f] = d.dataset.fbPv.split('|'); const [nm, dd] = withJob(code, () => [LVShare.safe(outName(f)), outDir(f)]);
+  if (dd && FB.items.some(x => x.name === dd)) fbSys([...FB.path, dd], nm); else if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다. 잠시 뒤 다시 눌러 주세요'); }
+async function fbSys(dir, name, twice) {   // 두 번 누름 = 그 파일을 원래 프로그램으로 엶 (파인더처럼). 도우미 → 오피스 주소 → 브라우저 새 탭 → 내려받기 순
   try { const h = await LVShare.ready(false); if (h && await LVShare.osOpen(h, [...dir, name])) { toast(`${name} 여는 중`); return; } } catch (e) {}
   const app = /\.(xlsx|xlsm|xls|csv)$/i.test(name) ? 'ms-excel' : /\.(docx?|rtf)$/i.test(name) ? 'ms-word' : /\.pptx?$/i.test(name) ? 'ms-powerpoint' : '';
   if (/\.(xlsx|xlsm)$/i.test(name) && innerWidth >= 1100) return fbOpen(dir, name);   // 엑셀은 오른쪽 미리보기로 (경고 없이 바로 보임)
   if (app) return fbExcel(dir, name);
-  if (/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(name)) return fbOpen(dir, name);
+  if (/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(name)) return twice ? undefined : fbOpen(dir, name);   // 두 번 누름이면 첫 누름에 이미 새 탭이 열림
   try { const h = LVShare.raw(await LVShare.ready(false)), d = await LVShare.sub(h, dir, false), file = await (await d.getFileHandle(name)).getFile(), u = URL.createObjectURL(file), a = document.createElement('a');
     a.href = u; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(`${name} 내려받았습니다. 받은 파일을 여세요`);
   } catch (e) { console.warn(e); toast('파일을 열지 못함'); }
@@ -4509,7 +4517,10 @@ async function fbRename(k) {
   if (x.dir && (LVShare.RKINDS.includes(x.name) || (!dir.length && /^(\d{4}|허가증|기타)$/.test(x.name)))) { toast('프로그램이 쓰는 폴더는 이름을 바꿀 수 없습니다'); return; }
   const raw = prompt('새 이름', x.name); if (raw == null) return; let nn = LVShare.safe(String(raw).trim()); if (!nn || nn === x.name) return;
   const ext = x.dir ? '' : (x.name.match(/\.[^.]+$/) || [''])[0]; if (ext && !nn.toLowerCase().endsWith(ext.toLowerCase())) nn += ext;
-  if (FB.items.some(y => y.name === nn)) { toast('같은 이름이 이미 있습니다'); return; }
+  const lc = s => String(s).normalize('NFC').toLowerCase();   // 윈도 폴더는 대소문자를 가리지 않음: 대소문자만 다른 이름으로 복사하면 같은 파일을 덮고 지우게 됨
+  if (lc(nn) === lc(x.name)) { toast('대소문자만 다른 이름으로는 바꿀 수 없습니다'); return; }
+  if (FB.items.some(y => lc(y.name) === lc(nn))) { toast('같은 이름이 이미 있습니다'); return; }
+  try { const par = await LVShare.sub(h, dir, false); let ex = false; try { await par.getFileHandle(nn); ex = true; } catch (e) { try { await par.getDirectoryHandle(nn); ex = true; } catch (e2) {} } if (ex) { toast('같은 이름이 이미 있습니다'); FB.at = null; fbLoad(); return; } } catch (e) {}   // 다른 PC가 방금 만든 이름
   const copy = async (from, to, name, isDir) => { if (!isDir) { const d = await LVShare.sub(h, from.slice(0, -1), false), f = await (await d.getFileHandle(from[from.length - 1])).getFile(); await LVShare.write(h, to.slice(0, -1), name, new Uint8Array(await f.arrayBuffer())); return; }
     await LVShare.sub(h, to, true); for (const y of await LVShare.list(h, from)) await copy([...from, y.name], [...to, y.name], y.name, y.kind === 'directory'); };
   try { await copy([...dir, x.name], [...dir, nn], nn, x.dir); await LVShare.remove(h, dir, x.name, x.dir); fsForget(fbKey(dir, x.name)); if (x.dir && vh.rescan) await vh.rescan(); toast(`이름을 바꿨습니다: ${nn}`); } catch (e) { console.error(e); toast('이름을 바꾸지 못했습니다'); }
@@ -4523,11 +4534,10 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
   if (C('[data-fb-up]')) { if (FB.path.length) fbGo(FB.path.slice(0, -1)); return; }
   if (C('[data-fb-new]')) { LVShare.ready(false).then(h => h && LVShare.mkdir(LVShare.raw(h), FB.path, toast)).then(n => { if (n) { FB.at = null; fbLoad(); } }); return; }
   { const t = C('.fb-r.dir'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) { FB.sel = x.name; document.querySelectorAll('#rdTree .fb-r.sel').forEach(y => y.classList.remove('sel')); t.classList.add('sel'); } return; } }   // 한 번 = 고름 · 두 번 = 엶 (파인더처럼)
-  { const t = C('.fb-r.open'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x) fbOpen(FB.path.slice(), x.name); } } });
-document.addEventListener('dblclick', e => { const d = e.target.closest && e.target.closest('#rdTree [data-fb-pv]'); if (!d || !fbRoot()) return; const [code, f] = d.dataset.fbPv.split('|');
-  const [nm, dd] = withJob(code, () => [LVShare.safe(outName(f)), outDir(f)]); if (dd && FB.items.some(x => x.name === dd)) fbSys([...FB.path, dd], nm); else if (FB.items.some(x => x.name === nm)) fbSys(FB.path.slice(), nm); else toast('아직 서버에 파일이 없습니다. 잠시 뒤 다시 눌러 주세요'); });
+  { const t = C('.fb-r.open'); if (t) { const x = FB.items[+t.dataset.fbI]; if (!x) return; if (e.detail >= 2) { if (!e.target.closest('.fb-rn') && fbDbl()) fbSys(FB.path.slice(), x.name, true); return; } fbOpen(FB.path.slice(), x.name); } } });   // 둘째 누름은 새 탭을 또 열지 않고 원래 프로그램으로
+document.addEventListener('dblclick', e => { const d = e.target.closest && e.target.closest('#rdTree [data-fb-pv]'); if (!d || !fbRoot()) return; if (fbDbl()) fbPvSys(d); });
 document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); if (!t || e.target.closest('.fb-rn') || !fbRoot()) return; const x = FB.items[+t.dataset.fbI]; if (!x) return; e.preventDefault();
-  if (x.dir) { fbGo([...FB.path, x.name]); return; } fbSys(FB.path.slice(), x.name); });
+  if (x.dir) { fbGo([...FB.path, x.name]); return; } if (fbDbl()) fbSys(FB.path.slice(), x.name, true); });
 document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.fb-r.dir'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const x = FB.items[+t.dataset.fbI]; if (x) fbGo([...FB.path, x.name]); } if (e.key === 'F2' && e.target.closest && e.target.closest('.fb-r')) { e.preventDefault(); fbRename(+e.target.closest('.fb-r').dataset.fbI); } });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPick') { const fs = Array.from(e.target.files || []); e.target.value = ''; if (FB.path) fbPut(fs, FB.path.slice()); } });
 { const hot = e => fbRoot() && e.target.closest && e.target.closest('#rdTree'), clear = () => document.querySelectorAll('#rdTree.over, .fb-r.over').forEach(x => x.classList.remove('over'));

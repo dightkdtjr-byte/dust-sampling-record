@@ -619,6 +619,8 @@ async function fwDo(act, t) {
   if (act === 'new') { const at = t && t.kind === 'directory' ? [...t.path, t.name] : FW.path.slice(); const n = await LVShare.mkdir(R, at, toast); if (n) { FW.path = at; await fwAfter(); } return; }
   t = t || fwSel(); if (!t) return; const isDir = t.kind === 'directory';
   if ((act === 'del' || act === 'rename') && !t.path.length) { toast('맨 위 폴더와 파일은 이름을 바꾸거나 삭제할 수 없습니다'); return; }
+  if ((act === 'del' || act === 'rename') && isDir && (LVShare.RKINDS.includes(t.name) || /^_/.test(t.name) || (t.path.length === 1 && t.name === '허가증'))) { toast('프로그램이 쓰는 폴더는 이름을 바꾸거나 삭제할 수 없습니다'); return; }
+  if (act === 'rename' && isDir && t.path.length === 1 && (FW.ms || []).some(i => i.y === t.path[0] && i.dir === t.name)) { toast('측정 폴더는 이름을 바꿀 수 없습니다'); return; }
   if (act === 'open') { if (isDir) { FW.path = [...t.path, t.name]; FW.file = null; fwLoad(); } else { const fh = await (await LVShare.sub(R, t.path, false)).getFileHandle(t.name); await fwSys(t.path, t.name, await fh.getFile()); } return; }
   if (act === 'del') {
     if (!confirm(`「${t.name}」${isDir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n서버에서 지워지며 되돌릴 수 없습니다.`)) return;
@@ -627,6 +629,7 @@ async function fwDo(act, t) {
     toast(`「${t.name}」 삭제했습니다`); await fwAfter(); return; }
   if (act === 'rename') {
     let n = prompt('새 이름', t.name); if (n == null) return; n = LVShare.safe(String(n).trim()); if (!n || n === t.name) return;
+    if (!isDir) { const ext = (t.name.match(/\.[^.]+$/) || [''])[0]; if (ext && !n.toLowerCase().endsWith(ext.toLowerCase())) n += ext; if (n === t.name) return; }
     try { const par = await LVShare.sub(R, t.path, false); let ex = false; try { isDir ? await par.getDirectoryHandle(n) : await par.getFileHandle(n); ex = true; } catch (e) {}
       if (ex) { toast('같은 이름이 이미 있습니다'); return; }
       if (isDir) await fwCopyTree(await par.getDirectoryHandle(t.name), await par.getDirectoryHandle(n, { create: true }));
@@ -648,6 +651,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fwMenuClose(
 async function fwDrop(files, path) {
   const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('서버에 연결해야 등록됩니다'); return; }
   if (!path.length) { toast('폴더 안에 놓아 주세요'); return; }
+  { let had = []; try { had = (await LVShare.list(LVShare.raw(h), path)).filter(x => x.kind === 'file').map(x => x.name.normalize('NFC').toLowerCase()); } catch (e) {}   // 같은 이름이 있으면 덮기 전에 한 번만 물음
+    const dup = [...files].map(f => LVShare.safe(f.name)).filter(x => had.includes(x.normalize('NFC').toLowerCase()));
+    if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
   let n = 0; for (const f of files) { try { await LVShare.write(LVShare.raw(h), path, f.name, f); n++; } catch (e) {} }
   toast(n ? `「${path[path.length - 1]}」 폴더에 ${n}개를 등록했습니다` : '등록하지 못했습니다'); FW.nos = null; await fwLoad(); if (n) { watch(); homeRedraw(); }
 }
@@ -661,9 +667,10 @@ document.addEventListener('click', e => {
   const it = e.target.closest('[data-fw-p]'); if (!it) return;
   const p = JSON.parse(it.dataset.fwP);
   if (it.dataset.fwK === 'directory') { FW.path = p; FW.file = null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; } fwKeep(); fwLoad(); }
-  else { FW.path = p.slice(0, -1); const all = [...(FW.hits || []), ...FW.cols.flatMap(c => c.items)]; FW.file = all.find(x => x.kind === 'file' && x.name === p[p.length - 1]) || null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; fwLoad(); } else fwPaint(); }
+  else { const dk = p.slice(0, -1).join('/'), nm = p[p.length - 1];
+    if (e.detail >= 2 && FW.file && FW.file.name === nm && FW.path.join('/') === dk) { fwAct('open'); return; }   // 두 번 누름 = 열기 (한 번 누를 때 목록을 다시 그려 dblclick 은 오지 않음)
+    FW.path = p.slice(0, -1); FW.file = (FW.hits || []).find(x => x.kind === 'file' && x.name === nm && x.at.join('/') === dk) || (FW.cols.find(c => c.path.join('/') === dk) || { items: [] }).items.find(x => x.kind === 'file' && x.name === nm) || null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; fwLoad(); } else fwPaint(); }
 });
-document.addEventListener('dblclick', e => { const it = e.target.closest('#fw [data-fw-p][data-fw-k="file"]'); if (it && FW.file) fwAct('open'); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'fwQ') { FW.q = t.value; clearTimeout(fwLoad.t); fwLoad.t = setTimeout(fwLoad, 200); } else if (t.id === 'fwSize') { FW.size = +t.value; $('#fw').style.setProperty('--fz', FW.size + 'px'); fwKeep(); } });
 document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.sort = e.target.value; fwKeep(); fwLoad(); } });
 { const el = () => $('#fw'); let d = null, rs = null;
