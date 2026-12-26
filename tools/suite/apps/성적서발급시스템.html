@@ -2982,7 +2982,9 @@ const renderScene = (themeId, time, scope, opts) => {
     const v = parseNum(value);
     if (isNaN(v)) return String(value).trim();
     const d = parseNum(dl);
-    if (!isNaN(d) && v < d) return '불검출';
+    // 판정은 표기 자릿수로 맺은 값으로 (시험기록부와 같게: 0.47 · 검출한계 0.5 · 소수 첫째 자리 → 0.5 → 검출)
+    const vr = parseNum(roundDecimalStr(value, digits, mode || 'half-up'));
+    if (!isNaN(d) && (isNaN(vr) ? v : vr) < d) return '불검출';
     // 고정 자릿수에 맞춤 (0.2 → 0.200, 길면 반올림). 소수 4자리 이상은 세 자리씩 띄어 씀 (0.0032 → 0.003 2, 0.00025 → 0.000 25)
     const out = roundDecimalStr(value, digits, mode || 'half-up') || String(value).trim();
     const m = out.match(/^(-?\d+)\.(\d{4,})$/);
@@ -3513,12 +3515,14 @@ const renderScene = (themeId, time, scope, opts) => {
   const LIMIT_UNIT_RE = /(?:ng|µg|μg|ug|㎍|mg|㎎)\s*\/\s*S?\s*(?:m³|m3)|㎎\/S?㎥|㎍\/S?㎥|ppm|ppb/i;
   function limitUnitOf(limit) { const m = String(limit == null ? '' : limit).match(LIMIT_UNIT_RE); return m ? unitKey(m[0]) : ''; }
   // unit: 측정결과의 단위. 허가배출기준에 다른 단위가 적혀 있으면(예: 결과 ng/Sm³, 기준 "0.05 mg/Sm³") 같은 단위로 바꿔 비교
-  function exceedFlag(result, dl, limit, unit) {
-    const v = parseNum(result); if (isNaN(v)) return '';
+  // digits: 표기 자릿수. 주면 그 자리로 맺은 값(성적서에 찍히는 값)으로 판정 (10.04 · 기준 10 · 소수 첫째 자리 → 10.0 → 초과 아님)
+  function exceedFlag(result, dl, limit, unit, digits) {
+    if (isNaN(parseNum(result))) return '';
+    const rs = digits == null || digits === '' ? null : roundDecimalStr(result, digits, 'half-up'), vs = rs == null ? String(result).replace(/[\s,]/g, '') : rs, v = parseNum(vs);
     const d = parseNum(dl); if (!isNaN(d) && v < d) return '';
     const l = firstNumber(limit); if (isNaN(l)) return '';
     const k = unit ? unitShift(unit, limitUnitOf(limit)) : null;
-    const x = k ? parseFloat(`${String(result).replace(/[\s,]/g, '')}e${k}`) : v;
+    const x = k ? parseFloat(`${vs}e${k}`) : v;
     return x > l ? '초과' : '';
   }
   async function buildRawWorkbook(ExcelJS, reports, master, settings) {
@@ -3542,7 +3546,7 @@ const renderScene = (themeId, time, scope, opts) => {
           const rawNum = parseNum(it.result);
           const row = ws.addRow({ no: r.issueNo || '', stack: r.stackName || '', client: r.client || '', pg: pi + 1, sd: fmtDateDots(pg.sampleDate), ap: pg.analysisPeriod || '',
             name: it.name, unit: it.unit || '', dl: numIfExact(it.dlNote || it.dl), lim: numIfExact(it.limit), raw: isNaN(rawNum) ? (it.result || '') : rawNum,
-            disp: formatResult(it.result, it.dl, it.digits), ex: exceedFlag(it.result, it.dl, it.limit, it.unit), dg: digitsWord(it.digits), method: String(it.method || '').replace(/\n/g, ' '), inst: it.instrument || '' });
+            disp: formatResult(it.result, it.dl, it.digits), ex: exceedFlag(it.result, it.dl, it.limit, it.unit, it.digits), dg: digitsWord(it.digits), method: String(it.method || '').replace(/\n/g, ' '), inst: it.instrument || '' });
           if (row.getCell('ex').value === '초과') row.getCell('ex').font = { bold: true, color: { argb: 'FFB4232C' } };
         });
       });
@@ -3567,7 +3571,7 @@ const renderScene = (themeId, time, scope, opts) => {
           sd: fmtDateDots(pg.sampleDate), rd: fmtDateDots(pg.receiptDate || pg.sampleDate), ap: pg.analysisPeriod || '',
           f1: numOrText(fl.before, ''), f2: numOrText(fl.after, ''), o2: numOrText(fl.o2, ''), so2: numOrText(fl.stdO2, ''),
           n: its.length, filled: its.filter((it) => String(it.result || '').trim() !== '').length,
-          exs: its.filter((it) => exceedFlag(it.result, it.dl, it.limit, it.unit)).map((it) => it.name).join(', '), dd: fmtDateDots(pdl), up: String(r.updatedAt || '').slice(0, 10) });
+          exs: its.filter((it) => exceedFlag(it.result, it.dl, it.limit, it.unit, it.digits)).map((it) => it.name).join(', '), dd: fmtDateDots(pdl), up: String(r.updatedAt || '').slice(0, 10) });
       });
     });
     ws2.getRow(1).eachCell((cell) => Object.assign(cell, head)); ws2.getRow(1).height = 42;
@@ -4950,7 +4954,7 @@ $('#btnIssue').addEventListener('click', async()=>{ const r=state.cur; if(!r) re
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
 $('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
 // ── 일부 먼저 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
-const itOver=(it)=>{ try{ return SGS.exceedFlag(it.result, it.dl, it.limit, it.unit)==='초과'; }catch(e){ return false; } };
+const itOver=(it)=>{ try{ return SGS.exceedFlag(it.result, it.dl, it.limit, it.unit, it.digits)==='초과'; }catch(e){ return false; } };
 async function splitReport(pickIds){
   const r=state.cur; if(!r) return null; const ids=new Set(pickIds), keep=(r.items||[]).filter(it=>ids.has(it.id)), rest=(r.items||[]).filter(it=>!ids.has(it.id));
   if(!keep.length || !rest.length){ toast('먼저 나갈 항목과 남는 항목이 하나씩은 있어야 합니다'); return null; }
@@ -5418,17 +5422,20 @@ function inboxRows(p, r, pageId){
       const pt=plain(pi.text), sameUnit=!pi.unit || unitKey(pi.unit)===unitKey(nx.unit);   // 기록부 표시는 기록부 단위 글자라 단위가 같을 때만 견줌
       if(!hard.length && sameUnit && fr!=='불검출' && pt && !isNaN(SGS.parseNum(pt)) && pt!==plain(fr)) soft.push(['표시 다름', `기록부 표시: ${pi.text} ↔ 성적서 표시: ${show(val, nx)}${es?' '+nx.unit:''}`]);
     }
-    rows.push({ pi, it, cur, val, curDisp:show(cur, es ? it : null), newDisp:show(val, nx), curUnit:unitOf(cur, es ? it : null), newUnit:unitOf(val, nx), kind: val===''?'none' : same?'same' : cur===''?'new':'chg', hard, soft, note, es:!!es, over: val!=='' && !same && SGS.exceedFlag(nx.result, nx.dl, nx.limit, nx.unit)==='초과' });
+    rows.push({ pi, it, cur, val, curDisp:show(cur, es ? it : null), newDisp:show(val, nx), curUnit:unitOf(cur, es ? it : null), newUnit:unitOf(val, nx), kind: val===''?'none' : same?'same' : cur===''?'new':'chg', hard, soft, note, es:!!es, over: val!=='' && !same && SGS.exceedFlag(nx.result, nx.dl, nx.limit, nx.unit, nx.digits)==='초과' });
   });
   return { rows, miss, dup };
 }
-// 실측산소농도: 받은 값이 하나로 같고, 고른 회차의 실측산소 칸이 모두 비어 있을 때만 권함
+// 실측산소농도: 받은 값이 하나로 같고, 고른 회차의 실측산소 칸이 모두 비어 있거나 전에 프로그램이 넣은 한 칸 그대로일 때만 권함 (손으로 고친 칸·기록지에서 온 여러 칸은 그대로)
 function inboxO2(rows, r, pageId){
   const ms=[...new Set(rows.filter(x=>x.pi.o2 && x.pi.o2.meas!=='').map(x=>x.pi.o2.meas))]; if(ms.length!==1) return '';
   const v=+ms[0]; if(!(v>=0 && v<21)) return '';
   const pg=(r.pages||[]).find(x=>x.id===pageId); if(!pg) return '';
   const f=ensureRuns(JSON.parse(JSON.stringify(pg)));   // 복사본으로만 봄 (원본을 바꾸지 않게)
-  return f.days.every(d=>(d.o2s||[]).every(x=>String(x==null?'':x).trim()==='')) ? ms[0] : '';
+  const filled=f.days.map(d=>(d.o2s||[]).map(x=>String(x==null?'':x).trim()).filter(x=>x!=='')).filter(a=>a.length);
+  const mine=!!r.labFlowO2 && filled.length===1 && filled[0].length===1 && String(f.days[0].o2s[0]==null?'':f.days[0].o2s[0]).trim()!=='' && JSON.stringify(filled)===r.labFlowO2;
+  if(mine && filled[0][0]===String(ms[0]).trim()) return '';
+  return (!filled.length || mine) ? ms[0] : '';
 }
 function inboxOpen(p){
   if(inbox.closeDlg) inbox.closeDlg(false); const old=$('#inboxDlg'); if(old) old.remove();
@@ -5538,6 +5545,7 @@ function inboxParse2(raw){
   if(!o || typeof o!=='object' || o.v!==2 || o.from!=='labform' || !Array.isArray(o.batches)) return [];
   return o.batches.slice(-50).map(b=>{ if(!b || typeof b!=='object' || Array.isArray(b)) return null; let p=null; try{ p=inboxParse(JSON.stringify(Object.assign({}, b, { v:1, from:'labform', noItems:true }))); }catch(e){} if(!p) return null;
     p.round=inboxCut(b.round,60); p.permit=inboxPermitIn(b.permit); p.auto=true;
+    p.blank=(Array.isArray(b.blank)?b.blank:[]).slice(0,80).map(x=>x && typeof x==='object' ? { masterId:inboxCut(x.masterId,40), item:inboxCut(x.item,80) } : null).filter(x=>x && (x.masterId||x.item));   // 전에 보낸 기록부에서 결과가 없어진 물질
     p.skips=(Array.isArray(b.skips)?b.skips:[]).slice(0,80).map(x=>x && typeof x==='object' ? { masterId:inboxCut(x.masterId,40), name:inboxCut(x.name,80) } : null).filter(x=>x && (x.masterId||x.name));   // 허가증 대조에서 제외한 물질
     p.reqNo=inboxCut(b.reqNo,80); p.reqDate=SGS.toISODate(inboxCut(b.reqDate,20))||''; p.anaStart=SGS.toISODate(inboxCut(b.anaStart,20))||''; p.anaEnd=SGS.toISODate(inboxCut(b.anaEnd,20))||''; p.o2days=(Array.isArray(b.o2days)?b.o2days:[]).slice(0,DAY_MAX).map(d=>d && typeof d==='object' ? { date:SGS.toISODate(inboxCut(d.date,20))||'', o2s:(Array.isArray(d.o2s)?d.o2s:[]).slice(0,3).map(inboxNum).filter(v=>v!=null && v>=0 && v<21) } : null).filter(d=>d && d.o2s.length); return p; }).filter(Boolean);
 }
@@ -5601,6 +5609,11 @@ async function inboxAutoOne(p, only){
   const picks=rows.filter(x=>!x.hard.length && (x.kind==='new' || (x.kind==='chg' && mine(x))));
   const left=rows.filter(x=>x.kind!=='none' && x.kind!=='same' && !picks.includes(x));
   picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; });
+  let gone=0;   // 기록부에서 결과가 없어진 물질: 전에 프로그램이 넣은 값 그대로일 때만 비움 (손으로 넣거나 고친 값은 그대로)
+  if(Array.isArray(p.blank) && p.blank.length){ const first=((r.pages||[])[0]||{}).id, got=new Set(rows.map(x=>x.it.id));
+    for(const k of p.blank){ const n=SGS.normName(k.item||''), it=(r.items||[]).find(x=>(x.pageId||first)===pageId && !got.has(x.id) && ((k.masterId && x.masterId===k.masterId) || (n && SGS.normName(x.name)===n)));
+      if(!it) continue; got.add(it.id); const v=r.labVals[it.id]; if(v===undefined || String(resultInputOf(it)).trim()!==String(v).trim()) continue;
+      if(!esSet(it, '')) it.result=''; delete r.labVals[it.id]; gone++; } if(gone) extra=true; }
   let o2=inboxO2(rows, r, pageId);
   const sd0=pg ? SGS.toISODate(pg.sampleDate)||'' : '';
   // 날짜 순서는 한 번만 정함: 유량·실측산소의 날짜를 합쳐 이른 날부터 (날짜 없는 것은 첫날). 두 블록이 같은 날 자리에 씀
@@ -5634,7 +5647,7 @@ async function inboxAutoOne(p, only){
   if(isLive){ state.curDirty=true; await saveReport(); if(state.curDirty) return { msg:`${p.stack} 저장 실패`, held:true }; if(state.view==='edit') renderEditor(); }
   else { r.updatedAt=new Date().toISOString(); r.deadline=SGS.computeDeadlines(r, master(), settings()).deadline||''; await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); }
   if(left.length) inboxHold(p.id); else inboxMark(p.id,true);
-  return { msg:`${p.stack} 성적서${made?' 초안 ·':''} 결과 ${picks.length}건${o2?' · 실측산소':''}${flowSet?' · 배출가스 유량':''}${left.length?` · 확인 필요 ${left.length}건`:''}`, id:r.id, held:!!left.length };
+  return { msg:`${p.stack} 성적서${made?' 초안 ·':''} 결과 ${picks.length}건${gone?` · 비운 결과 ${gone}건`:''}${o2?' · 실측산소':''}${flowSet?' · 배출가스 유량':''}${left.length?` · 확인 필요 ${left.length}건`:''}`, id:r.id, held:!!left.length };
 }
 async function inboxAuto(){
   if(inbox.busy || !inbox.ready || !Store.canWrite) return;
