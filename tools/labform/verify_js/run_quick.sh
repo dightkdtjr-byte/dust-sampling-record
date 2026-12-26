@@ -1,5 +1,5 @@
 #!/bin/bash
-# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f
+# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
 run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
@@ -10,4 +10,5 @@ case "${1:-a}" in
  d) for n in qa_owner qa_blank qa_merge; do run $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 여럿 (d·e) · 표준물질: 배출구 여럿·PC 여럿 (f)
  e) for n in qa_delete qa_typing qa_refresh; do run $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;
  f) run std_all "$LV"; run std_merge "$LV";;
+ g) run folder_guard "$H"; run switch_race "$H"; run save_guard "$H" "$(mktemp -d "$T/sg.XXXXXX")"; run save_retry "$H" "$(mktemp -d "$T/sr.XXXXXX")";;   # 폴더의 시험기록부 읽기 · 저장 중 배출구 전환 · 낡은 화면·막힌 파일·지워진 폴더
 esac
