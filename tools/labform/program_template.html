@@ -167,6 +167,8 @@
   .sheet-h { display:flex; align-items:center; gap:10px; padding:16px 22px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--paper); border-radius:8px 8px 0 0; }
   .sheet-h h2 { font-size:17px; font-weight:800; }
   .sheet-b { padding:16px 22px 22px; }
+  .item-b .fields { align-items:start; } .item-b .fields .field > input, .item-b .fields .field > select { margin-top:0; } .hint a { color:#1664e3; text-decoration:none; } .hint a:hover { text-decoration:underline; }
+  .onel > div { display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); } .onel > div:last-child { border-bottom:0; } .onel b { font-size:15px; font-weight:600; } .onel span { flex:1; font-size:13px; color:var(--muted-out); }
   figure { margin:0 0 18px; }
   figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; background:#fff; }
   figcaption { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
@@ -1159,8 +1161,8 @@ function renderFile(f) {
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>${chem(title(f))}</span></nav>
   <section class="panel fhead" style="--c:${g.color}">
-    <div><div class="kicker">${esc(g.name)}${CODE_SEP}${esc(codesOf(f).join(CODE_SEP) || '원문 대조 없음')}</div><h1>${chem(title(f))}</h1><span class="stroke"></span>${fileTabs(f, 'std')}
-      <div class="tags">${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}<span class="kicker">파일: ${esc(f)}</span></div></div>
+    <div><div class="kicker">${esc(g.name)}${CODE_SEP}${esc(codesOf(f).join(CODE_SEP) || '원문 대조 없음')}</div><h1>${chem(title(f))}</h1><span class="stroke"></span>
+      <div class="tags">${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}<span class="kicker">파일: ${esc(f)}</span></div>${fileTabs(f, 'std')}</div>
     <div class="acts"><button class="btn" data-reset-file="${esc(f)}">이 기록부 처음 값으로 되돌리기</button><button class="btn fill" data-dl="${esc(f)}">이 기록부 내려받기</button></div>
   </section>
   ${tabPanel(f)}
@@ -1545,6 +1547,12 @@ function showEvidence(heading, list) {
   $('#modalTitle').innerHTML = heading;
   const cap = x => String(x.title || '').replace(` (ES ${x.code})`, '');   // 바로 옆에 'ES 번호 · 쪽'이 있으니 제목 끝의 같은 번호는 뺌
   $('#modalBody').innerHTML = list.map(x => `<figure><figcaption><b>${esc(cap(x))}</b><span>ES ${esc(x.code || '')} · ${x.page}쪽</span></figcaption><img alt="${esc(cap(x))} 원문" src="data:image/jpeg;base64,${EV.img[x.img]}"></figure>`).join('') || '<div class="empty">원문 그림 없음</div>';
+  $('#modal').classList.add('open'); $('#modalClose').focus();
+}
+function openForms() {   // LABVAULT 「시험기록부 내려받기 › 하나씩 고르기」: 측정 중에는 기록부 목록 화면이 숨으므로 창으로
+  const on = new Set(permitFiles()), L = [...FILE_LIST].sort((a, b) => on.has(b) - on.has(a));
+  $('#modalTitle').textContent = '시험기록부 하나씩 받기';
+  $('#modalBody').innerHTML = `<div class="onel">${L.map(f => `<div><b>${chem(title(f))}</b><span>${on.has(f) ? (RD && RD.cur ? esc(RD.cur) + ' 측정 물질' : '허가 물질') : ''}</span><button type="button" class="btn sm" data-dl="${esc(f)}">받기</button></div>`).join('')}</div>`;
   $('#modal').classList.add('open'); $('#modalClose').focus();
 }
 function closeModal() { $('#modal').classList.remove('open'); $('#modalBody').innerHTML = ''; if (pmAskEnd) { const f = pmAskEnd; pmAskEnd = null; f(); } }
@@ -2392,7 +2400,7 @@ function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장
   }
   for (const [f, s] of Object.entries(m.shared)) if (done.has(f)) { const sb = s.src; ((entry.samp[f] = entry.samp[f] || {})['*'] = {}).baro = { v: s.baro, f: sb.f, r: cut(sb.r, 40), n: cut(sb.n, 80) }; }
   for (const f of done) { const d = m.dates[f]; wbOf(f).date = d && d !== info.sample ? d : null; }
-  if (info.sample !== oldS) rdSameDate(oldS, oldR);
+  if (info.sample !== oldS) { if (RD) limitsByDay(info, RD.cur, oldS); rdSameDate(oldS, oldR); }
   saveInfo(); saveEntry();
   try { const t = JSON.stringify(snap); if (t.length <= 60000) localStorage.setItem(SPSTORE, t); else localStorage.removeItem(SPSTORE); } catch (e) {}
   return { n: done.size, files: [...done], blanks: spBlanks(m) };
@@ -2539,7 +2547,7 @@ document.addEventListener('input', e => {
   if (e.isComposing) return;     // 한글 조합 중 (다시 그리면 글자가 겹친다)
   if (e.target.id === 'q') { view.q = e.target.value; clearTimeout(window.__tq); window.__tq = setTimeout(render, 120); return; }
   if (e.target.dataset.i) {   // 기본정보 칸: 다시 그리지 않고 값만 저장 (날짜 고르는 창이 닫히지 않게)
-    const f = e.target.dataset.i; info[f] = e.target.value; e.target.classList.toggle('changed', e.target.value.trim() !== '');
+    const f = e.target.dataset.i, was = info[f]; info[f] = e.target.value; if (f === 'sample') dayTyped(was); e.target.classList.toggle('changed', e.target.value.trim() !== '');
     e.target.classList.toggle('invalid', (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis'].includes(f) && !!info[f] && !dateOk(info[f])));
     if (info.src && !/고침\)$/.test(info.src)) { info.src += ' (직접 고침)'; const pl = $('#infoPanel .info-h .pill'); if (pl) pl.textContent = info.src; }
     if (f === 'sample' || f === 'receipt') { const se = $('#ip-edition'); if (se) se.innerHTML = editionOptions(); }
@@ -2600,6 +2608,7 @@ function applyPick() {
 function openEntry(f) { location.hash = '#f=' + encodeURIComponent(f) + '&t=in'; }
 function openFile(f, std) { location.hash = '#f=' + encodeURIComponent(f) + (!std && isLive(f) ? '&t=in' : ''); }   // 값을 넣은 기록부 카드는 값 넣기로
 document.addEventListener('click', e => {
+  const lk = e.target.closest('a[href^="#"]:not([data-home])'); if (lk) { e.preventDefault(); location.hash = lk.getAttribute('href'); return; }   // LABVAULT 틀(srcdoc) 안에서는 #링크가 바깥 주소로 풀려 LABVAULT 가 틀 안에 또 열림
   const t = e.target.closest('button, article.card, a[data-home]'); if (!t) return;
   if (t.matches('a[data-home]')) { e.preventDefault(); location.hash = ''; return; }
   if (t.dataset.flt) { view.flt = t.dataset.flt; render(); return; }
@@ -3446,10 +3455,25 @@ try { const o = JSON.parse(localStorage.getItem(RSTORE) || 'null'); if (o && o.v
 const rdJSON = () => JSON.stringify(RD, (k, v) => k.startsWith('_') ? undefined : v);
 function rdSave() { try { RD ? localStorage.setItem(RSTORE, rdJSON()) : localStorage.removeItem(RSTORE); } catch (e) { toast('브라우저 저장 공간이 모자랍니다. 공유 폴더에 저장하거나 파일로 내려받으세요'); } }
 const calcSnap = () => { const o = {}; for (const [f, c] of Object.entries(CALC)) if (c && c.h) o[f] = { h: c.h, at: c.at, rows: c.rows, der: c.der }; return clone(o); };
+function limitsByDay(I, code, oldS) {   // 채취일이 바뀌어 허가 기준 시기가 달라지면 허가배출기준도 그 시기 값으로. 손으로 고친 값(예전 시기 값과 다름)은 그대로
+  const P = pm.permit, S = RD && rdStackOf(code), ps = P && P.periods; if (!S || pm.period >= 0 || !Array.isArray(ps) || ps.length < 2 || !I || !I.permit || rdCodeKey(P.site) !== rdCodeKey(RD.site)) return 0;
+  const a = pickPeriod(ps, oldS), b = pickPeriod(ps, I.sample); if (a === b) return 0;
+  const A = importFrom(P, S, a), B = importFrom(P, S, b), was = A.permit, now = B.permit; let n = 0;
+  for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) { if (String(I.permit[k] ?? '') !== String(was[k] ?? '') || was[k] === now[k]) continue; if (now[k] === undefined) delete I.permit[k]; else I.permit[k] = now[k]; n++; }
+  const la = ps[a] && `, 기준 ${ps[a].label || a + 1}`, lb = ps[b] && `, 기준 ${ps[b].label || b + 1}`; if (I.src && la && lb) I.src = I.src.replace(la, () => lb);
+  I.notes = B.notes; return n;
+}
+let dayWas = null;   // 날짜 칸에 연도를 치는 동안(0002, 0202 …)은 시기를 바꾸지 않고, 바꾸기 전 날을 기억
+function dayTyped(prev) {
+  if (dayWas === null) dayWas = prev; if (info.sample && !(dateOk(info.sample) && info.sample >= '2000')) return;
+  const old = dayWas; dayWas = null; if (RD && limitsByDay(info, RD.cur, old)) {   // 날짜 칸은 그대로 두고 아래 허가배출기준 줄만 다시 그림
+    const d = document.createElement('div'); d.innerHTML = infoPanel(true); for (const q of ['.lims', '.info-h .pill']) { const x = document.querySelector('#infoPanel ' + q), y = d.querySelector(q); if (x && y) x.replaceWith(y); }
+    toast('허가배출기준을 채취일에 맞는 시기 값으로 바꿨습니다'); }
+}
 function rdSameDate(oldS, oldR) {   // 한 배출구 채취일이 정해지면 같은 회차의 다른 배출구도 (비었거나 예전 날 그대로인 것만)
   if (!RD) return;
   for (const c of RD.stacks) { const J = RD.jobs[c]; if (c === RD.cur || !J || !J.info) continue;
-    if (!J.info.sample || J.info.sample === oldS) { if (!J.info.receipt || J.info.receipt === oldR) J.info.receipt = info.receipt || ''; J.info.sample = info.sample; delete J._info; } }
+    if (!J.info.sample || J.info.sample === oldS) { if (!J.info.receipt || J.info.receipt === oldR) J.info.receipt = info.receipt || ''; const os = J.info.sample; J.info.sample = info.sample; limitsByDay(J.info, c, os); delete J._info; } }
   rdSave();
 }
 function rdStash() {   // 지금 화면의 배출구 값 → RD

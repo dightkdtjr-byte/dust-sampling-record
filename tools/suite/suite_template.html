@@ -1000,7 +1000,7 @@ function dlOpen(btn) {
 }
 async function dlDo(k) {
   dlClose();
-  if (k === 'pick') { STEP = 2; location.hash = '#work'; const w = await winOf('labform', lfReady); if (!w) return; if (w.location.hash) w.location.hash = ''; await new Promise(r => setTimeout(r, 80)); const c = w.document.querySelector('#cards') || w.document.querySelector('#board'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); paintBar(); return; }
+  if (k === 'pick') { STEP = 2; location.hash = '#work'; const w = await winOf('labform', lfReady); if (!w) return; paintBar(); w.openForms(); return; }
   const w = await winOf('labform', lfReady); if (!w) { toast('시험기록부를 열지 못했습니다'); return; }
   if (/^btn/.test(k)) { const x = w.document.getElementById(k); if (!x) return; if (k === 'btnEditions') { STEP = 2; location.hash = '#work'; paintBar(); } x.click(); return; }   // 시험기록부 위 막대 단추 (틀 안에서는 숨김)
   const b = w.document.createElement('button'); b.textContent = '내려받기'; toast('만드는 중…');
