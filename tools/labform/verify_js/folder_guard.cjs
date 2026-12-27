@@ -12,7 +12,7 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   for (let i = 0; i < 60; i++) { await t.idle(); if (await p.evaluate(async () => { for (const c of ['#1', '#2']) if (!((await H.ls(H.path(c))) || []).some(x => /^\d\d\./.test(x))) return false; return true; })) break; await p.waitForTimeout(700); }
   await require('./_sp_make.cjs').blank(p, false);
   for (const c of ['#1', '#2']) { await t.idle(); await p.evaluate(c => window.__labTest.rdUse(c), c); await p.waitForTimeout(600);
-    for (let i = 0; i < 90; i++) { if (await p.evaluate(async c => { const d = (await H.ls(H.path(c)) || []).find(x => /황화수소\/$/.test(x)); return !!d && ((await H.ls([...H.path(c), d.replace('/', '')])) || []).length > 0; }, c)) break; await p.waitForTimeout(700); } await t.idle(); }
+    for (let i = 0; i < 90; i++) { if (await p.evaluate(async c => { const d = (await H.ls(H.path(c)) || []).find(x => /황화수소\/$/.test(x)); return !!d && RD.cur === c && !!SHV.path && ((await H.ls([...H.path(c), d.replace('/', '')])) || []).length > 0; }, c)) break; await p.waitForTimeout(700); } await t.idle(); }
   await p.evaluate(() => window.__labTest.rdUse('#1')); await p.waitForTimeout(500); await t.scan();
   await p.evaluate(async () => { for (const c of ['#1', '#2']) { const d = (await H.ls(H.path(c))).find(x => /황화수소\/$/.test(x)).replace('/', ''), dir = [...H.path(c), d], n = (await H.ls(dir))[0];
     window['__d' + c] = dir; window['__n' + c] = n; window['__b' + c] = (await H.edit(await H.get(dir, n), { '계산과정!B6': { v: 0.42 }, '계산과정!B7': { v: 0.44 }, '계산과정!B8': { v: 0.43 }, '계산과정!K3': { v: 20.5 } })).bytes; } });
@@ -43,7 +43,8 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   g = await scan(); ts = await t.toastsOf(); ok(g === 0 && !ts.length, '④ 같은 파일은 다시 알리지 않음', ts);
   // ⑤ 같은 항목 파일이 둘: 나중에 저장한 것  ⑥ 항목 폴더 안의 읽음 표시
   await p.evaluate(async () => { const mk = async v => (await H.edit(window['__b#1'], { '계산과정!B6': { v }, '계산과정!B7': { v }, '계산과정!B8': { v } })).bytes;
-    await H.put(window['__d#1'], '황화수소 최종.xlsx', await mk(0.2)); await new Promise(r => setTimeout(r, 1200)); await H.put(window['__d#1'], '황화수소 (1).xlsx', await mk(0.9)); });
+    const x = await mk(0.2), y = await mk(0.9); fsBusy = true;   // 두 파일을 넣는 사이에 15초마다 도는 폴더 읽기가 끼지 않게
+    await H.put(window['__d#1'], '황화수소 최종.xlsx', x); await new Promise(r => setTimeout(r, 1200)); await H.put(window['__d#1'], '황화수소 (1).xlsx', y); fsBusy = false; });
   g = await scan(); ts = await t.toastsOf();
   ok(g === 1 && String(await B6('#1')) === '0.9', '⑤ 같은 항목 파일이 둘이면 나중에 저장한 파일 값이 남음', { g, b: await B6('#1') });
   ok(ts.some(x => /가장 나중에 저장한 「황화수소 \(1\)\.xlsx」/.test(x)), '⑤ 어느 파일을 넣었는지 알림', ts);

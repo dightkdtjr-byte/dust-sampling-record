@@ -340,8 +340,9 @@
   // 이 PC(브라우저) 표시: 이름을 따로 받지 않고, 「편집 중」은 PC로 가름 (보이는 이름은 시험기록부 담당 칸)
   const DEV = 'suite-share-dev';
   const dev = () => { try { let d = localStorage.getItem(DEV); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(DEV, d); } return d; } catch (e) { return 'x'; } };
-  const lockedBy = lock => { if (!lock || !lock.at) return null; if (lock.dev ? lock.dev === dev() : (!lock.who || lock.who === who())) return null; const t = Date.parse(lock.at); return Number.isFinite(t) && Date.now() - t < LOCK_MS ? lock : null; };
-  const lockOf = name => JSON.stringify({ who: name || '담당 없음', dev: dev(), at: new Date().toISOString() }, null, 1);
+  const LIVE_MS = 15 * 60e3;   // 뒤에서 읽는 창은 15분 안에 새로 쓴 표시만 「편집 중」으로 봄 (연 PC는 일하는 동안 몇 분마다 다시 씀). 그 창이 남긴 표시(work)도 15분까지만
+  const lockedBy = (lock, ms) => { if (!lock || !lock.at) return null; if (lock.dev ? lock.dev === dev() : (!lock.who || lock.who === who())) return null; const t = Date.parse(lock.at); return Number.isFinite(t) && Date.now() - t < (lock.work || window.__lvWorker ? LIVE_MS : ms || LOCK_MS) ? lock : null; };
+  const lockOf = name => JSON.stringify({ who: name || '담당 없음', dev: dev(), at: new Date().toISOString(), work: window.__lvWorkId || undefined }, null, 1);
   async function mark(h, path, what, name) {   // 편집 중 + 이 PC 기록 (PC마다 파일 하나라 동기화 충돌 없음)
     const at = new Date().toISOString(), f = `기록_${dev()}.json`;
     await write(h, [...path, P], '편집중.json', lockOf(name));
@@ -574,5 +575,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
