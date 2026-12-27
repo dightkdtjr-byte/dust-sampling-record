@@ -521,6 +521,9 @@ function rdDate(r) {
   const ds = []; for (const j of Object.values(r.jobs || {})) { const i = (j && j.info) || {}; for (const k of ['sample', 'sampleDate']) if (/^\d{4}-\d{2}-\d{2}/.test(String(i[k] || ''))) ds.push(String(i[k]).slice(0, 10)); }
   return ds.sort()[0] || String(r.at || '').slice(0, 10);
 }
+function rdDay(r) {   // 화면에 보이는 측정 날짜: 배출구마다 넣은 채취일 중 첫날 (폴더 이름은 다음 저장 때 따라감)
+  const ds = Object.values(r.jobs || {}).map(j => String((j && j.info && j.info.sample) || '')).filter(d => /^2\d{3}-\d{2}-\d{2}$/.test(d)).sort(); return ds[0] || rdDate(r);
+}
 function progress(r) {
   const n = r ? r.stacks.length : 0, sent = r ? r.stacks.filter(c => r.sent && r.sent[c]).length : 0;
   const done = readLS(DONE, []), inR = r ? r.stacks.filter(c => r.sent && r.sent[c] && Array.isArray(done) && done.includes(r.sent[c].id)).length : 0;
@@ -536,7 +539,7 @@ function paintBar() {
   if (w.v === 'rep') path += SEP + (w.page === 'config' ? '<button type="button" data-set>설정</button>' + SEP : '') + `<span class="here">${REPT[w.page]}</span>`;
   if (w.v === 'set') path += SEP + '<span class="here">설정</span>';
   if (w.v === 'qa') path += SEP + `<span class="here">${w.std ? '표준물질' : 'QA/QC'}</span>`;
-  if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(rdDate(r))} 측정</span>` : SEP + '<span class="here">새 측정</span>';
+  if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(rdDay(r))} 측정</span>` : SEP + '<span class="here">새 측정</span>';
   $('#crumb').innerHTML = path;
   paintVault(); paintSide();
 }
@@ -711,7 +714,7 @@ function fwHero() {   // 공유 폴더에 연결 전: 같은 틀 안에 「폴�
     bad: ['공유 폴더를 읽을 수 없습니다', `${HOME_PATH} 폴더가 보이는지 확인한 뒤 다시 연결하세요.`, '다시 연결'], login: ['브리티에 로그인하세요', `로그인한 뒤 ${HOME_PATH} 폴더가 보이면 다시 연결하세요.`, '다시 연결'],
     nosupport: ['Edge나 Chrome으로 여세요', '이 브라우저에서는 공유 폴더에 저장할 수 없습니다.', ''] }[VS.st]
     || ['공유 폴더를 연결하세요', `${HOME_PATH} 폴더를 한 번만 고르면 다음부터 자동으로 연결됩니다.${VS.wrong ? ` 지금 고른 폴더는 ${VS.wrong} 입니다.` : ''}`, '폴더 연결'];
-  const R = RD(), cur = R ? `<div class="fw-hcur"><span>진행 중인 측정</span><b>${esc(R.site || '사업장 없음')}</b><span>${esc(kdate(rdDate(R)))}</span><button type="button" class="fp-q" data-go="labform" data-at="3">이어서 하기</button><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>` : '';
+  const R = RD(), cur = R ? `<div class="fw-hcur"><span>진행 중인 측정</span><b>${esc(R.site || '사업장 없음')}</b><span>${esc(kdate(rdDay(R)))}</span><button type="button" class="fp-q" data-go="labform" data-at="3">이어서 하기</button><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>` : '';
   return `<div class="fw-hero" id="vault"><h2>${esc(T[0])}</h2><p>${esc(T[1])}</p>${T[2] ? `<button type="button" class="btn fill" data-vault>${T[2]}</button>` : ''}${cur}</div>`;
 }
 function fwPaint() {
@@ -760,7 +763,7 @@ function fwDirHtml(p, picked) {
 function fwHomeHtml() {   // 맨 위 폴더, 고른 것 없음: 이 PC에서 하던 측정 · 새로 들어온 허가증
   const R = RD(); let h = '';
   if (R) { const p = progress(R), n = rdStepNo(R), iv = c => (ISS && ISS.rid === R.id && ISS.by[c]) || null, allIss = R.stacks.length > 0 && R.stacks.every(c => (iv(c) || {}).all);
-    h += `<h3>${esc(R.site || '사업장 없음')}</h3><p class="fp-kind">${esc(kdate(rdDate(R)))} 측정${R.permit ? ', ' + esc(R.permit) : ''}</p>${fwStepBar(allIss ? 6 : n)}<dl class="kv">${fwKv('단계', allIss ? '발급완료' : esc(fwStepText(n)))}${R.stacks.map(c => { const sent = R.sent && R.sent[c], inR = sent && Array.isArray(p.done) && p.done.includes(sent.id), j = R.jobs && R.jobs[c], nf = ((j && j.info && j.info.files) || []).length, v = iv(c), of = (sent && sent.of) || 0, ok = (sent && sent.ok) || 0;
+    h += `<h3>${esc(R.site || '사업장 없음')}</h3><p class="fp-kind">${esc(kdate(rdDay(R)))} 측정${R.permit ? ', ' + esc(R.permit) : ''}</p>${fwStepBar(allIss ? 6 : n)}<dl class="kv">${fwKv('단계', allIss ? '발급완료' : esc(fwStepText(n)))}${R.stacks.map(c => { const sent = R.sent && R.sent[c], inR = sent && Array.isArray(p.done) && p.done.includes(sent.id), j = R.jobs && R.jobs[c], nf = ((j && j.info && j.info.files) || []).length, v = iv(c), of = (sent && sent.of) || 0, ok = (sent && sent.ok) || 0;
       return fwKv(esc(c), v && v.all ? esc(['발급완료', mday(v.at)].filter(Boolean).join(' ')) : sent && of && ok < of ? `결과 ${ok}/${of}` : inR ? '성적서 준비 완료' : sent ? '결과 입력됨' : nf ? `시험기록부 ${nf}종` : '시작 전'); }).join('') || fwKv('배출구', '아직 고르지 않음')}</dl>
       <button type="button" class="fp-go" data-go="labform" data-at="3">${allIss ? '열어 보기' : '이어서 하기'}</button><div class="fp-sub"><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>`; }
   if (AUTO.permits.length) h += `<p class="fp-cap">허가증 폴더에 새로 들어온 파일</p>${AUTO.permits.map((x, i) => `<div class="fp-new"><b>${esc(x.f.name)}</b><span>${esc(x.site)} ${esc(when(new Date(x.f.lastModified).toISOString()))}</span><div class="fp-sub"><button type="button" class="fp-q" data-auto-permit="${i}">이 허가증으로 새 측정</button><button type="button" class="fp-q" data-auto-skip="${i}">무시</button></div></div>`).join('')}`;
@@ -1105,7 +1108,7 @@ function paintSide() {
   let cur = '';
   const byDue = (a, b) => (a.deadline || '9') < (b.deadline || '9') ? -1 : 1, used = new Set(), dd = x => x && x.deadline ? `<i class="hm-d ${x.left < 0 ? 'bad' : x.left <= 2 ? 'warn' : 'good'}">${dday(x.left)}</i>` : '';
   if (R) {   // 이 PC에서 하던 측정: 배출구마다 한 줄 (이름 + 성적서 기한까지 남은 날, 아래에 단계). 같은 배출구의 발급 전 성적서는 이 줄에 합침
-    const stp = fwStepText(rdStepNo(R)), day = rdDate(R), site = R.site || '사업장 없음';
+    const stp = fwStepText(rdStepNo(R)), day = rdDay(R), site = R.site || '사업장 없음';
     const row = (c, name, sub, x) => `<button class="si job cur" type="button" data-go="labform" data-at="3"${c ? ` data-stack="${esc(c)}"` : ''} title="${esc(kdate(day))} 측정" ${r.v === 'work' && (!c || c === R.cur || !R.stacks.includes(R.cur)) ? 'aria-current="page"' : ''}><span class="nt"><b class="lbl">${esc(name)}</b><small>${esc(sub)}</small></span>${dd(x)}</button>`;
     if (!R.stacks.length) cur += row('', site, stp, null);
     for (const c of R.stacks) { const k = ckey((R.site || '') + c), xs = (SCHED || []).filter(x => ckey(x.name) === k && (!x.sample || !day || x.sample === day)).sort(byDue), v = ISS && ISS.rid === R.id ? ISS.by[c] : null; xs.forEach(x => used.add(x.id));
