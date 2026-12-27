@@ -171,7 +171,7 @@
   #fwQ { width:160px; height:30px; border:1px solid #e6e5df; border-radius:6px; padding:0 10px; font:inherit; font-size:13px; background:#fff; } #fwSort { height:30px; border:1px solid #e6e5df; border-radius:6px; padding:0 6px; font:inherit; font-size:13px; background:#fff; }
   .fw-vs { display:flex; background:#ecebe6; border-radius:6px; padding:2px; } .fw-vs button { width:30px; height:26px; border:0; background:none; border-radius:4px; display:grid; place-items:center; color:var(--soft); } .fw-vs button.on { background:#fff; color:var(--ink); box-shadow:none; }
   #fwSize { width:70px; accent-color:#6f6e69; } #fwX { width:30px; height:30px; border:0; background:none; border-radius:7px; display:grid; place-items:center; color:var(--soft); } #fwX:hover { background:rgba(0,0,0,.07); color:var(--ink); }
-  #fwBody { flex:1; min-height:0; display:flex; font-size:var(--fz); } #fwBody { position:relative; } #fwBody.fw-over { box-shadow:inset 0 0 0 2px #1668e3; background:#f1f6ff; } #fwBody[data-drop]::after { content:attr(data-drop); position:absolute; left:50%; bottom:24px; transform:translateX(-50%); max-width:calc(100% - 48px); padding:12px 20px; border-radius:8px; background:#1668e3; color:#fff; font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; z-index:5; }
+  #fwBody { flex:1; min-height:0; display:flex; font-size:var(--fz); } #fwBody { position:relative; } #fwBody.fw-over { box-shadow:inset 0 0 0 2px #1668e3; background:#f1f6ff; }
   .fw-tools { display:flex; gap:6px; } .fw-del { color:#b42318; } #fwMenu { position:fixed; z-index:9000; min-width:150px; padding:5px; background:#fff; border:1px solid var(--line-2); border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.16); font-size:13.5px; } #fwMenu button { display:block; width:100%; text-align:left; padding:7px 10px; border:0; background:none; border-radius:6px; font:inherit; cursor:pointer; } #fwMenu button:hover { background:#f0efea; } #fwMenu button.d { color:#b42318; }
   #fwFoot { min-height:38px; height:auto; gap:8px; flex:none; display:flex; align-items:center; padding:0 12px 0 16px; border-top:1px solid var(--line); font-size:12px; color:var(--soft); }
   #fwGrip { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; }
@@ -642,7 +642,7 @@ let fwSeq = 0;
 async function fwLoad() {
   const seq = ++fwSeq, hv = VS.st === 'ok' && window.LVShare ? await LVShare.ready(false).catch(() => null) : null, h = hv ? LVShare.raw(hv) : null;   // 공유 폴더의 실제 폴더 그대로 (연도 › 「번호 사업장 배출구」)
   FW.vs = VS.st;
-  if (!h) { if (seq !== fwSeq) return; FW.cols = []; FW.top = []; FW.hits = null; FW.file = null; FW.dsel = null; FW.err = VS.st === 'nosupport' ? 'Edge나 Chrome에서 열어야 폴더를 볼 수 있습니다' : '공유 폴더에 연결하면 폴더가 보입니다'; fwPaint(); paintSide(); return; }
+  if (!h) { if (seq !== fwSeq) return; FW.cols = []; FW.top = []; FW.hits = null; FW.file = null; FW.dsel = null; FW.err = VS.st === 'nosupport' ? 'Edge나 Chrome에서 열어야 폴더를 볼 수 있습니다' : '공유 폴더에 연결되지 않았습니다'; fwPaint(); paintSide(); return; }
   FW.err = ''; await fwNos(); try { FW.ms = hv.measures ? await hv.measures() : []; } catch (e) { FW.ms = []; }
   for (;;) { try { if (FW.path.length) await LVShare.sub(h, FW.path, false); break; } catch (e) { FW.path = FW.path.slice(0, -1); } }   // 지워진 폴더면 위로
   const top = fwSort([], await fwList(h, [])), q = FW.q.trim().toLowerCase();
@@ -713,7 +713,7 @@ function fwHero() {   // 공유 폴더에 연결 전: 같은 틀 안에 「폴�
   const T = { prompt: ['공유 폴더를 다시 연결하세요', '브라우저가 물으면 「방문할 때마다 허용」을 고르세요. 다음부터는 묻지 않습니다.', '폴더 연결'],
     bad: ['공유 폴더를 읽을 수 없습니다', `${HOME_PATH} 폴더가 보이는지 확인한 뒤 다시 연결하세요.`, '다시 연결'], login: ['브리티에 로그인하세요', `로그인한 뒤 ${HOME_PATH} 폴더가 보이면 다시 연결하세요.`, '다시 연결'],
     nosupport: ['Edge나 Chrome으로 여세요', '이 브라우저에서는 공유 폴더에 저장할 수 없습니다.', ''] }[VS.st]
-    || ['공유 폴더를 연결하세요', `${HOME_PATH} 폴더를 한 번만 고르면 다음부터 자동으로 연결됩니다.${VS.wrong ? ` 지금 고른 폴더는 ${VS.wrong} 입니다.` : ''}`, '폴더 연결'];
+    || ['공유 폴더를 연결하세요', `${HOME_PATH} 폴더를 고르세요.${VS.wrong ? ` 지금 고른 폴더는 ${VS.wrong} 입니다.` : ''}`, '폴더 연결'];
   const R = RD(), cur = R ? `<div class="fw-hcur"><span>진행 중인 측정</span><b>${esc(R.site || '사업장 없음')}</b><span>${esc(kdate(rdDay(R)))}</span><button type="button" class="fp-q" data-go="labform" data-at="3">이어서 하기</button><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>` : '';
   return `<div class="fw-hero" id="vault"><h2>${esc(T[0])}</h2><p>${esc(T[1])}</p>${T[2] ? `<button type="button" class="btn fill" data-vault>${T[2]}</button>` : ''}${cur}</div>`;
 }
@@ -732,13 +732,13 @@ function fwPaint() {
   else if (FW.view === 'cols') { n = (FW.cols[FW.cols.length - 1] || { items: [] }).items.length;
     html = `<div class="fw-cols">${FW.cols.map((c, i) => `<div class="fw-col">${c.items.length ? c.items.map(it => fwItem(c.path, it, it.name === FW.path[i] ? ' par' + (i === FW.path.length - 1 && !FW.file ? ' cur' : '') : (FW.file && FW.file.name === it.name && i === FW.path.length ? ' on' : ''))).join('') : '<div class="fw-none">비어 있음</div>'}</div>`).join('')}</div>`; }
   else { const c = FW.cols[FW.cols.length - 1] || { path: FW.path, items: [] }, items = fwShown(c); n = items.length;
-    html = !n ? `<div class="fw-empty">${FW.site ? '이 사업장의 측정 폴더가 아직 없습니다' : FW.path.length ? '비어 있습니다. 파일을 여기에 끌어 놓으면 이 폴더에 들어갑니다.' : '아직 폴더가 없습니다. 새 측정을 시작하면 자동으로 만들어집니다.'}</div>`
+    html = !n ? `<div class="fw-empty">${FW.site ? '이 사업장의 측정 폴더가 아직 없습니다' : FW.path.length ? '빈 폴더' : '폴더가 없습니다'}</div>`
       : FW.view === 'icons' ? `<div class="fw-grid">${items.map(it => fwItem(c.path, it, (it.kind === 'file' ? FW.file && FW.file.name === it.name : FW.dsel === it.name) ? ' on' : '')).join('')}</div>` : `<div class="fw-list">${fwRows(c, items)}</div>`; }
   main.innerHTML = html; main.__k = key; main.classList.toggle('tight', !!FW.file); if (top && main.firstElementChild) main.firstElementChild.scrollTop = top;
   fwPvPaint();
   const sel = fwSel(), tools = sel ? '<button type="button" class="btn sm" data-fw-do="rename">이름 바꾸기</button><button type="button" class="btn sm fw-del" data-fw-do="del">삭제</button>' : '';
-  $('#fwFoot').innerHTML = FW.err ? '' : dock ? `<nav class="fw-crumb" aria-label="위치">${fwCrumbs(true)}</nav><span class="grow"></span><span class="fw-hint">${FW.path.length ? '파일을 끌어 놓으면 이 폴더에 들어갑니다' : '허가증 PDF나 사진을 끌어 놓으면 새 측정이 시작됩니다'}</span><span class="fw-cnt">${n}개 항목${FW.file || FW.dsel ? ' 중 1개 선택' : ''}</span><span class="fw-tools">${tools}</span><input type="range" data-fw-size min="12" max="30" step="1" value="${FW.size}" title="글자 크기" aria-label="글자 크기">`
-    : `파일을 끌어 놓으면 ${FW.path.length ? '「' + esc(FW.path[FW.path.length - 1]) + '」 폴더' : '폴더'}에 들어갑니다${fwJob(FW.path) ? '<button type="button" class="btn sm fill" data-fw-act="job">이 측정 열기</button>' : ''}<span class="grow"></span><span class="fw-tools"><button type="button" class="btn sm" data-fw-do="new">새 폴더</button>${tools}</span>`;
+  $('#fwFoot').innerHTML = FW.err ? '' : dock ? `<nav class="fw-crumb" aria-label="위치">${fwCrumbs(true)}</nav><span class="grow"></span><span class="fw-cnt">${n}개 항목${FW.file || FW.dsel ? ' 중 1개 선택' : ''}</span><span class="fw-tools">${tools}</span><input type="range" data-fw-size min="12" max="30" step="1" value="${FW.size}" title="글자 크기" aria-label="글자 크기">`
+    : `${fwJob(FW.path) ? '<button type="button" class="btn sm fill" data-fw-act="job">이 측정 열기</button>' : ''}<span class="grow"></span><span class="fw-tools"><button type="button" class="btn sm" data-fw-do="new">새 폴더</button>${tools}</span>`;
   const cs = main.querySelector('.fw-cols'); if (cs) cs.scrollLeft = cs.scrollWidth;
 }
 // ── 미리보기 칸: 폴더 = 그 측정의 요약과 「이어서 하기」 · 파일 = 내용(엑셀은 시트 모양 그대로, 그림·PDF·글) · 맨 위 = 이 PC에서 하던 측정
@@ -767,7 +767,7 @@ function fwHomeHtml() {   // 맨 위 폴더, 고른 것 없음: 이 PC에서 하
       return fwKv(esc(c), v && v.all ? esc(['발급완료', mday(v.at)].filter(Boolean).join(' ')) : sent && of && ok < of ? `결과 ${ok}/${of}` : inR ? '성적서 준비 완료' : sent ? '결과 입력됨' : nf ? `시험기록부 ${nf}종` : '시작 전'); }).join('') || fwKv('배출구', '아직 고르지 않음')}</dl>
       <button type="button" class="fp-go" data-go="labform" data-at="3">${allIss ? '열어 보기' : '이어서 하기'}</button><div class="fp-sub"><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>`; }
   if (AUTO.permits.length) h += `<p class="fp-cap">허가증 폴더에 새로 들어온 파일</p>${AUTO.permits.map((x, i) => `<div class="fp-new"><b>${esc(x.f.name)}</b><span>${esc(x.site)} ${esc(when(new Date(x.f.lastModified).toISOString()))}</span><div class="fp-sub"><button type="button" class="fp-q" data-auto-permit="${i}">이 허가증으로 새 측정</button><button type="button" class="fp-q" data-auto-skip="${i}">무시</button></div></div>`).join('')}`;
-  return h ? { busy: true, html: `<div class="fp-sum">${R ? '<p class="fp-kind">이 PC에서 하던 측정</p>' : ''}${h}</div>` } : { busy: false, html: `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>전체 폴더</h3><p class="fp-kind">폴더나 파일을 고르면 여기에 내용이 보입니다</p></div>` };
+  return h ? { busy: true, html: `<div class="fp-sum">${R ? '<p class="fp-kind">이 PC에서 하던 측정</p>' : ''}${h}</div>` } : { busy: false, html: `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>전체 폴더</h3></div>` };
 }
 function fwFileHtml(f) {
   const p = FW.path, job = fwJob(p), k = fwKind(f.name), read = p.includes('채취기록부') && k === 'xl', st = fwStat(p, { name: f.name, kind: 'file' });
@@ -915,7 +915,7 @@ document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.so
   document.addEventListener('mousemove', e => { const w = el(); if (d) { FW.x = e.clientX - d[0]; FW.y = Math.max(0, e.clientY - d[1]); w.style.left = FW.x + 'px'; w.style.top = FW.y + 'px'; } if (rs) { FW.w = Math.max(560, rs[2] + e.clientX - rs[0]); FW.h = Math.max(360, rs[3] + e.clientY - rs[1]); w.style.width = FW.w + 'px'; w.style.height = FW.h + 'px'; } });
   document.addEventListener('mouseup', () => { if (d || rs) fwKeep(); d = rs = null; });
   document.addEventListener('dragover', e => { const w = e.target.closest && e.target.closest('#fw'); if (!w) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over')); const t = e.target.closest('[data-fw-k="directory"]'); (t || $('#fwBody')).classList.add('fw-over');
-    const p = t ? JSON.parse(t.dataset.fwP) : FW.path, top = w.classList.contains('dock') && !t && (FW.err || !p.length); $('#fwBody').dataset.drop = top ? '허가증을 놓으면 새 측정이 시작됩니다' : p.length ? `놓으면 「${p[p.length - 1]}」 폴더에 들어갑니다` : '놓으면 이 폴더에 들어갑니다'; clearTimeout(FW.dropT); FW.dropT = setTimeout(() => { delete $('#fwBody').dataset.drop; document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over')); }, 600); }, true);
+    clearTimeout(FW.dropT); FW.dropT = setTimeout(() => { document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over')); }, 600); }, true);
   document.addEventListener('dragleave', e => { if (e.target.closest && e.target.closest('#fw') && !e.relatedTarget) document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over')); }, true);
   document.addEventListener('drop', e => { const w = e.target.closest && e.target.closest('#fw'); if (!w) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over'));
     const t = e.target.closest('[data-fw-k="directory"]'), fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return;
@@ -1171,12 +1171,12 @@ function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기�
     <div class="set-g"><h2>백업</h2>
       ${row('백업 폴더', '공유 폴더 말고 다른 곳(D 드라이브·외장 하드·NAS)에 10분마다 한 벌 더 복사합니다', `<span class="sub" id="bkLbl">${esc(bkText(false))}</span> <button class="btn" type="button" id="bkSide">백업 폴더 지정</button>`)}</div>
     <div class="set-g"><h2>화면</h2>
-      ${row('성적서 미리보기 자동으로 열기', '결과를 입력하면 측정 화면 오른쪽에 엽니다', `<label class="set-sw"><input type="checkbox" id="setRepAuto" ${readLS('lv-rep-auto', true) === false ? '' : 'checked'}><span>사용</span></label>`)}
+      ${row('성적서 미리보기 자동으로 열기', '측정 화면 오른쪽', `<label class="set-sw"><input type="checkbox" id="setRepAuto" ${readLS('lv-rep-auto', true) === false ? '' : 'checked'}><span>사용</span></label>`)}
       ${row('폴더 보기', '보기 방식·정렬·창 크기는 이 PC에 기억됩니다', '<button class="btn" type="button" id="setFwReset">처음 상태로</button>')}</div>
     <div class="set-g"><h2>성적서 · 기준</h2>
       ${row('성적서 설정', '기관 정보, 발급번호 형식, 서명, 양식', '<button class="btn" type="button" data-rep="config">열기</button>')}
       ${row('물질목록', '측정 항목, 분석 방법, 처리 기간', '<button class="btn" type="button" data-rep="master">열기</button>')}
-      ${row('표준물질', '표준물질명, 제조사, 파기일, 농도, lot NO.를 고치면 모든 기록부에 반영되고 공유 폴더로 나눠 씁니다', '<button class="btn" type="button" data-std-open>고치기</button>')}
+      ${row('표준물질', '표준물질명, 제조사, 파기일, 농도, lot NO. (모든 기록부 공통)', '<button class="btn" type="button" data-std-open>고치기</button>')}
       ${row('공정시험기준 개정 이력', '개정 시행일별 ES 번호', '<button class="btn" type="button" data-rep="editions">열기</button>')}
       ${row('시험기록부 양식', '19종 엑셀 양식 · 기준표', '<button class="btn" type="button" data-dl>내려받기</button>')}</div>`;
 }
@@ -1200,7 +1200,7 @@ async function sitePermit(site) {
   const el = $('#sitePermit'); if (!el) return; const h = await LVShare.ready(false); if (!h) return;
   const j = await LVShare.readJSON(h, [site, '허가증', LVShare.P], '허가증.json'), c = j && j.permit;
   sitePermit.c = c || null;
-  if (!c) { el.textContent = '없음. 허가증 폴더에 PDF를 넣으면 홈에 표시됩니다'; return; }
+  if (!c) { el.textContent = '없음'; return; }
   el.className = ''; el.innerHTML = `<span>${esc(c.fileName || '')}${c.permitNo ? ` · 제${esc(String(c.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''} · 배출구 ${(c.stacks || []).length}개</span> <button class="btn sm fill" type="button" id="usePermit">이 허가증으로 새 측정</button>`;
 }
 let FS = null;

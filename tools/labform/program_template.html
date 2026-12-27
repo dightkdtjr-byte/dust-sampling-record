@@ -718,7 +718,7 @@
   /* 값 넣기 줄: 아이콘 단추는 줄에 올리거나 칸에 들어갔을 때만, 자릿수 안내는 그 칸에 들어갔을 때만 */
   @media (hover:hover) and (pointer:fine) { body .rv .rv-r .rv-c5 .rv-ib { opacity:0; transition:opacity .12s; } body .rv .rv-r:hover .rv-c5 .rv-ib, body .rv .rv-r:focus-within .rv-c5 .rv-ib { opacity:1; } }
   /* 끌어 넣는 칸: 넣기 전(옅은 바탕 + 문서 그림) → 끌고 오는 중(파란 바탕) → 넣은 뒤(파일 이름). 점선·화살표 없음 */
-  .dz-doc { flex:none; width:34px; height:41px; display:block; } .dz-1 { display:none; }
+  .dz-doc { flex:none; width:34px; height:41px; display:block; }
   body .rv .rv-spd { min-height:76px; padding:14px 16px 14px 18px; gap:16px; border:2px solid transparent; border-radius:8px; background:#f7f7f5; transition:background .12s, border-color .12s; }
   body .rv .rv-spd .dz-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; } body .rv .rv-spd .rv-sps { flex:none; font-size:13px; line-height:1.45; }
   body .rv .rv-spd b { font-size:15px; letter-spacing:-.01em; } body .rv .rv-spd .rv-b { background:#fff; border:1px solid #dcdbd5; } body .rv .rv-spd:hover { background:#f1f1ee; border-color:transparent; }
@@ -728,7 +728,6 @@
   .rawpaste { border:2px solid transparent; background:#f7f7f5; } .rawpaste:focus { outline:0; border-color:var(--rv-blue, #1668e3); background:#fff; } .spdrop { border-style:solid; }
   body.dz-on .rv .rv-spd, body.dz-on .rv .rv-hero, body.dz-on .rawpaste { background:#f1f6ff; border:2px solid #a9c8f7; } body.dz-on .rv .rv-spd.has { padding:8px 16px 8px 18px; }
   body.dz-on .rv .rd-stack.rv-o.over .rv-spd, body.dz-on .rv .rv-spd.over, body.dz-on .rv .rv-hero.over, body.dz-on .rawbox.over .rawpaste { background:#e3eeff; border-color:#1668e3; } body.dz-on .rv .rv-hero > *, body.dz-on .rv .rv-spd > * { pointer-events:none; }
-  body.dz-on .over .rv-spd .dz-0, body.dz-on .rv-spd.over .dz-0, body.dz-on .rv-hero.over .dz-0 { display:none; } body.dz-on .over .rv-spd .dz-1, body.dz-on .rv-spd.over .dz-1, body.dz-on .rv-hero.over .dz-1 { display:block; color:#1457c4; }
   @media (max-width:600px) { body .rv .rv-spd { flex-wrap:wrap; } body .rv .rv-spd .rv-b { width:100%; justify-content:center; } body .rv .rv-spd .rv-sps { white-space:normal; } }
   body .rv .rv-qh { visibility:hidden; } body .rv .rv-q:focus-within .rv-qh { visibility:visible; }
   .field input:not(:placeholder-shown) ~ .hint [data-repno-ex] { display:none; }
@@ -1540,7 +1539,7 @@ function pickBody() {
   const P = pm.permit; if (!P) return '<div class="empty">허가증 없음</div>';
   const opt = (v, t, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
   const S = P.stacks.find(x => x.code === pm.stack), many = P.periods.length > 1, pidx = pmPidx();
-  const prev = S ? `<div class="cmp"><div class="wrap"><table><thead><tr><th>물질</th><th>단위</th>${(many ? P.periods : [{ label: '허가배출기준' }]).map((q, i) => `<th class="${i === pidx ? 'now' : ''}">${esc(q.label || `${i + 1}번째`)}</th>`).join('')}</tr></thead><tbody>${S.items.map(i => `<tr><td>${esc(i.name || i.rawName)}${i.tms ? '<span class="tag">TMS</span>' : ''}${i.needsCheck ? '<span class="tag">확인 필요</span>' : ''}</td><td>${esc(unitShow(i.unit || ''))}</td>${(many ? P.periods : [0]).map((q, k) => `<td class="${k === pidx ? 'now' : ''}">${esc((i.limits || [])[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>` : '<p class="hint">배출구를 고르면 물질과 허가배출기준이 여기에 보입니다.</p>';
+  const prev = S ? `<div class="cmp"><div class="wrap"><table><thead><tr><th>물질</th><th>단위</th>${(many ? P.periods : [{ label: '허가배출기준' }]).map((q, i) => `<th class="${i === pidx ? 'now' : ''}">${esc(q.label || `${i + 1}번째`)}</th>`).join('')}</tr></thead><tbody>${S.items.map(i => `<tr><td>${esc(i.name || i.rawName)}${i.tms ? '<span class="tag">TMS</span>' : ''}${i.needsCheck ? '<span class="tag">확인 필요</span>' : ''}</td><td>${esc(unitShow(i.unit || ''))}</td>${(many ? P.periods : [0]).map((q, k) => `<td class="${k === pidx ? 'now' : ''}">${esc((i.limits || [])[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>` : '<p class="hint">배출구를 고르세요</p>';
   return `<p class="hint" style="margin:0 0 10px">${esc(P.site || '')}${P.fileName ? ` · ${esc(P.fileName)}` : ''}</p>
     <div class="pick-row"><select id="pmStack" aria-label="배출구">${opt('', '배출구를 고르세요', !S)}${P.stacks.map(x => opt(x.code, `${x.code || '번호 없음'} (${x.items.filter(i => !i.skip).length}물질)`, S && x.code === S.code)).join('')}</select>
     ${many ? `<select id="pmPeriod" aria-label="기준 시기">${opt('-1', '기준 시기: 채취일로 자동', pm.period < 0)}${P.periods.map((q, i) => opt(String(i), q.label || `${i + 1}번째 기준`, pm.period === i)).join('')}</select>` : ''}
@@ -1777,7 +1776,7 @@ function renderStdLog() {
   <section class="panel qapage stdpage stdlog">
     <div class="qa-hd"><h1>표준물질 연혁</h1><span class="lg-b"><button class="btn sm" type="button" data-std-back>돌아가기</button>${all.length ? '<button class="btn sm" type="button" data-std-xlsx>엑셀로 받기</button>' : ''}</span></div>
     ${G ? `<p class="lg-f"><b>${esc(stdVal(G, 'name'))}</b> 줄만 보고 있습니다 <button class="linkbtn" type="button" data-std-log="">전체 보기</button></p>` : ''}
-    ${all.length ? `<div class="qa-tab"><table><thead><tr><th>날짜</th><th>기록부</th><th>표준물질</th><th>바뀐 내용</th><th>고친 사람</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${G ? '이 줄은 아직 고친 적이 없습니다' : '아직 고친 적이 없습니다. 표준물질을 고치면 여기에 남습니다'}</div>`}
+    ${all.length ? `<div class="qa-tab"><table><thead><tr><th>날짜</th><th>기록부</th><th>표준물질</th><th>바뀐 내용</th><th>고친 사람</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${G ? '고친 내역이 없습니다' : '고친 내역이 없습니다'}</div>`}
     <div class="qa-ft"><span class="hint"></span>${all.length > n ? `<button class="btn sm" type="button" data-std-more>이전 연혁 더 보기 (${all.length - n}건)</button>` : ''}</div>
   </section>`;
   stdHint();
@@ -3277,7 +3276,7 @@ function rawHtml(f) {
     return `<div class="rawbox" data-raw-slot="${esc(R.slot)}">
       <div class="rawbox-h"><b>${chem(sheetLabel(R.lab))}</b><span class="hint">${R.mode === 'sheet' ? `「${esc(R.sheet)}」 시트에 통째로` : `「${esc(R.sheet)}」 시트 ${rawRange(R)}`}</span></div>
       <p class="rawst">${st}</p>
-      <div class="rawpaste" tabindex="0" role="textbox" aria-label="${esc(R.lab)} 로우데이터 붙여넣기" data-raw-paste="${esc(R.slot)}">기기 프로그램이나 엑셀에서 표를 복사한 뒤 여기를 누르고 <b>Ctrl+V</b>로 붙여넣으세요. 결과 파일(.xlsx, .csv)을 끌어다 놓아도 됩니다.</div>
+      <div class="rawpaste" tabindex="0" role="textbox" aria-label="${esc(R.lab)} 로우데이터 붙여넣기" data-raw-paste="${esc(R.slot)}">복사한 표 붙여넣기 (<b>Ctrl+V</b>) 또는 결과 파일(.xlsx, .csv) 넣기</div>
       <div class="rawacts"><label class="btn sm tall">파일 고르기<input type="file" data-raw-file="${esc(R.slot)}" accept=".xlsx,.xlsm,.csv,.txt" hidden></label>${m ? `<button type="button" class="btn sm tall" data-raw-clear="${esc(R.slot)}">지우기</button>` : ''}</div>
       ${tbl}</div>`;
   };
@@ -3643,7 +3642,7 @@ function rdStackHtml(code) {
   const v2 = !S.n ? '항목 없음' : S.done ? `${S.done}/${S.n} 완료` : `${S.n}건 넣기 전`;
   const v3 = s3 === 'done' ? '준비 완료' : S.sent ? (S.inRep ? `${S.left[0] || '남은 항목'} 입력 후 발급 가능` : '반영 중') : S.left.length && S.any ? `${S.left[0]} 입력 후 발급 가능` : '결과를 넣은 뒤';
   const fn = S.files ? withJob(code, () => entry.job.files.map(x => x.name)) : [];
-  const a1 = `<label class="rv-spd${S.files ? ' has' : ''}" for="rdSpFile" data-rd-drop="${esc(code)}">${DZDOC('xls')}<span class="dz-t"><b class="dz-0">${S.files ? `넣은 시료채취기록부 ${S.files}개` : '시료채취기록부를 여기에 끌어 놓으세요'}</b><b class="dz-1">놓으면 ${esc(code)}에 들어갑니다</b><span class="rv-sps" title="${esc(fn.join('\n'))}">${S.files ? esc(fn.join(', ')) : '스택파일럿 엑셀을 넣으면 채취량이 자동으로 들어갑니다'}</span></span><span class="rv-b">${S.files ? '더 넣기' : '파일 고르기'}</span></label>`;
+  const a1 = `<label class="rv-spd${S.files ? ' has' : ''}" for="rdSpFile" data-rd-drop="${esc(code)}">${DZDOC('xls')}<span class="dz-t"><b>${S.files ? `시료채취기록부 ${S.files}개` : '시료채취기록부 넣기'}</b><span class="rv-sps" title="${esc(fn.join('\n'))}">${S.files ? esc(fn.join(', ')) : '스택파일럿 엑셀 파일'}</span></span><span class="rv-b">${S.files ? '더 넣기' : '파일 고르기'}</span></label>`;
   const a2 = '';   // 시험기록부는 항목 줄 맨 오른쪽 「받기」로 하나씩 받음
   const a3 = shell && S.sent ? `<button type="button" class="rv-b${s3 === 'done' ? ' pri' : ''}" data-rd-report="${esc(code)}">${RVI(RV.eye)}${s3 === 'done' ? '보기' : '미리보기'}</button>${s3 === 'done' ? `<button type="button" class="rv-b" data-rd-repx="${esc(code)}">${RVI(RV.down)}엑셀</button>` : ''}` : '';
   const big = S.cls !== 'done';
@@ -3706,10 +3705,10 @@ async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마�
 }
 function roundHtml() {
   const P = pm.permit, reading = pm.state === 'reading';
-  if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2><p>허가증을 넣으면 배출구와 항목, 허가배출기준이 자동으로 채워집니다</p></div></div>
-    <label class="rv-hero" id="rdPermitDrop">${DZDOC('pm')}<b class="dz-0">허가증을 여기에 끌어 놓으세요</b><b class="dz-1">놓으면 바로 읽습니다</b><span>PDF나 사진 모두 됩니다</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
+  if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2></div></div>
+    <label class="rv-hero" id="rdPermitDrop">${DZDOC('pm')}<b>허가증 넣기</b><span>PDF 또는 사진</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
-    <ol class="rv-next"><li><b>측정할 배출구 고르기</b><span>허가증에서 읽은 배출구 중 이번에 측정할 곳을 고릅니다</span></li><li><b>시료채취기록부와 시험기록부 넣기</b><span>파일을 끌어 놓거나 값을 직접 입력하면 바로 계산됩니다</span></li><li><b>성적서 자동 작성</b><span>결과가 모두 입력되면 같은 화면에서 확인하고 내려받습니다</span></li></ol></section>`; }
+    <ol class="rv-next"><li><b>측정할 배출구 고르기</b></li><li><b>시료채취기록부와 시험기록부 넣기</b></li><li><b>성적서 자동 작성</b></li></ol></section>`; }
   const ds = RD ? rdDates() : [], dl = ds.length ? (ds.length > 1 ? `${rdKDate(ds[0])} ~ ${rdKDate(ds[ds.length - 1]).replace(/^\d+년 /, '')}` : rdKDate(ds[0])) : '';
   const n = RD ? RD.stacks.length : 0, sts = RD ? RD.stacks.map(c => rdState(c).cls) : [], nd = sts.filter(c => c === 'done').length;
   const chips = P ? P.stacks.map(s => { const on = RD && RD.stacks.includes(s.code), k = s.items.filter(i => !i.skip).length;
@@ -3794,7 +3793,7 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
       <div class="pmc-h"><button type="button" class="pmc-ck" role="checkbox" aria-checked="${on}" data-rd-stack="${esc(S.code)}" aria-label="${esc(S.code)} 이번에 측정">${on ? RVI(RV.check) : ''}</button><b>${esc(S.code || '번호 없음')}</b><span>${S.items.filter(i => !i.skip).length}물질${per ? ' · ' + esc(per) : ''}</span><span class="grow"></span><button type="button" class="pmc-pick${on ? ' on' : ''}" data-rd-stack="${esc(S.code)}">${on ? '이번에 측정' : '측정할 배출구로 고르기'}</button></div>
       <div class="pmc-t"><div class="pmc-r hd"><span>물질</span><span>허가배출기준</span><span></span><span></span></div>${rows}</div></section>`; }).join('');
   const view = pmSrc.kind ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button></div><div class="pmv-box" id="pmvBox"></div>`
-    : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 파일을 열면 여기에 보입니다</b><span>값은 다시 읽지 않습니다</span><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
+    : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 보기</b><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
   setTimeout(pmvDraw, 0);
   return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${view}</div></div>
     <div class="pmc-ft"><span>${n ? `이번에 측정할 배출구 ${n}곳` : '이번에 측정할 배출구를 고르세요'}</span><span class="grow"></span><label class="rv-b ghost">허가증 다시 읽기<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label><button type="button" class="rv-b pri" id="rdStepNext"${n ? '' : ' disabled'}>다음</button></div>`;
@@ -4121,7 +4120,7 @@ function autoSend(manual) {
   let of = 0, okN = 0; try { const it = rdItems(code).filter(x => !x.none); of = it.length; okN = it.filter(x => x.done).length; } catch (e) {}   // 첫 화면의 「결과 n/m」
   RD.sent = RD.sent || {}; RD.sent[code] = { id: b.id, at: now, n: rows.length, of, ok: okN };
   saveEntry(); rdSave();
-  if (manual) toast(`${code} 결과 ${rows.length}건을 성적서로 보냈습니다${done.includes(b.id) ? ' (이미 들어감)' : '. 성적서 프로그램이 열려 있으면 바로 들어갑니다'}`);
+  if (manual) toast(`${code} 결과 ${rows.length}건을 성적서로 보냈습니다${done.includes(b.id) ? ' (이미 들어감)' : ''}`);
   const rd = $('#round'); if (rd && !route() && !rd.contains(document.activeElement)) { const y = window.scrollY; rd.outerHTML = roundHtml(); window.scrollTo(0, y); shPaint(); }
   return b;
 }
@@ -4620,12 +4619,12 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (!window.LVShare || SHV.st === 'nosupport') return null;
   if (SHV.msg === 'gone' && SHV.st === 'ok' && !SHV.busy) return ['다른 PC에서 이 측정을 삭제했습니다', '<button class="btn sm tall" id="shReup">다시 올리기</button>'];
   if (!hasVals()) return null;
-  if (SHV.st === 'none') return ['공유 폴더(K:\\협업 문서함\\LABVAULT)를 한 번 연결하면 측정 폴더에 자동 저장됩니다', '<button class="btn sm tall" id="btnShare2">폴더 연결</button>'];
+  if (SHV.st === 'none') return ['공유 폴더(K:\\협업 문서함\\LABVAULT)에 연결되지 않았습니다', '<button class="btn sm tall" id="btnShare2">폴더 연결</button>'];
   if (SHV.st === 'prompt') return ['브라우저를 새로 열어 공유 폴더 자동 저장이 멈췄습니다. 다시 연결하세요', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
   if (SHV.st === 'login') return ['공유 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
   if (SHV.st === 'bad') return ['공유 폴더를 읽을 수 없습니다. 브리티 로그인을 확인하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
   if (SHV.busy) return ['공유 폴더에 저장하는 중…', ''];
-  if (SHV.msg === 'site') return ['사업장명을 넣으면 공유 폴더에 자동 저장됩니다', ''];
+  if (SHV.msg === 'site') return ['사업장명이 없어 공유 폴더에 저장하지 않았습니다', ''];
   if (SHV.msg === 'dup' && SHV.dup) return ['같은 사업장·채취일·배출구의 측정이 공유 폴더에 있어 저장을 멈췄습니다', '<button class="btn sm tall fill" id="shDupOpen">공유 폴더의 측정 이어서 하기</button>'];
   if (SHV.msg === 'dup') return ['같은 이름의 측정이 공유 폴더에 있어 저장을 멈췄습니다. 채취일과 배출구를 확인하세요', '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
   if (SHV.msg && SHV.msg.lock) return [`${shBy(SHV.msg.lock.who)} ${shAgo(SHV.msg.lock.at)} 이 측정을 열어 자동 저장이 멈췄습니다`, '<button class="btn sm tall fill" id="shForce">그래도 저장</button>'];
@@ -4635,7 +4634,7 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (SHV.pending) return ['바뀐 값을 곧 저장합니다', ''];
   if (SHV.path && SHV.at) return [`공유 폴더에 자동 저장됨 (${shWhen(SHV.at).slice(11)}) · ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
   if (SHV.path) return [`공유 폴더: ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
-  return ['값을 넣으면 공유 폴더에 자동 저장됩니다', ''];
+  return ['공유 폴더에 저장한 값이 없습니다', ''];
 }
 function shPaint() { const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || (SHV.msg && (SHV.msg.lock || SHV.msg.newer || SHV.msg === 'gone' || (SHV.msg === 'dup' && SHV.dup)))));
   for (const el of [$('#shAutoSt'), $('#shStop')]) { if (!el) continue; const on = el.id === 'shStop' ? stop : !!s; el.hidden = !on;   // #shStop: 값 넣는 화면·검증·기본정보 단계에는 저장이 멈췄을 때만 보임
@@ -4721,7 +4720,7 @@ setInterval(() => { if (FB.auto && FB.path && !FB.path.length && fbRoot() && doc
 function rdTreeHtml() {
   const root = fbRoot(), picks = RD.stacks.map(c => `<input type="file" data-rd-file="${esc(c)}" accept=".xlsx,.xlsm" multiple hidden>`).join('');
   if (!root) return `<div class="rv-bar" id="rdTreeBar"><span class="cur">${FOLD}${esc(RD.site || '측정')}</span><span class="grow"></span><span class="rv-bs">연결 전</span></div>
-    <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><p class="rv-te">공유 폴더에 연결하면 여기에 측정 폴더가 열립니다. 폴더에 넣은 엑셀은 자동으로 읽습니다.</p><div class="fb-tb"><button type="button" class="fb-b" onclick="this.nextElementSibling.querySelector('input').click()">엑셀 파일 열기</button><span hidden>${picks}</span></div></aside>`;
+    <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><p class="rv-te">공유 폴더에 연결되지 않았습니다</p><div class="fb-tb"><button type="button" class="fb-b" onclick="this.nextElementSibling.querySelector('input').click()">엑셀 파일 열기</button><span hidden>${picks}</span></div></aside>`;
   { const rk = (RD.site || '') + '|' + rdRoundDate(); if (!FB.path || FB.rk !== rk) { FB.path = []; FB.rk = rk; FB.items = []; FB.at = null; FB.auto = true; } }
   if (FB.at !== FB.path.join('/')) setTimeout(fbLoad, 0);
   const rel = FB.path;
@@ -4732,9 +4731,9 @@ function rdTreeHtml() {
     return `<button type="button" class="fb-r file doc${x.done ? ' ok' : ''}${on ? ' sel' : ''}" data-fb-pv="${esc(oc)}|${esc(x.f)}" title="미리보기">${DOCI}<i>${chem(x.name)} 시험기록부</i><em class="${r && r.st === 'over' ? 'over' : ''}">${esc(v || (x.done ? '완료' : '값 없음'))}</em></button>`; }).join('');
   const rows = docs + FB.items.map((x, k) => { if (!x.dir && pvm[x.name]) return ''; if (x.dir && pvd[x.name]) return ''; const w = String(FSEEN[fbKey(FB.path, x.name)] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
     return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...FB.path, x.name].join('/') && pvOn ? ' sel' : ''}" data-fb-i="${k}" role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : FILEI(x.name)}<i>${esc(x.name)}</i><em>${x.dir ? '폴더' : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button><button type="button" class="fb-rn del" data-fb-del="${k}" title="삭제" aria-label="${esc(x.name)} 삭제">${RVI('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button></div>`; }).join('');
-  return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1] || LVShare.HOME_NAME)}</span><span class="grow"></span>${oc ? '<span class="rv-bs">넣은 엑셀은 자동으로 읽습니다</span>' : ''}<button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
+  return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1] || LVShare.HOME_NAME)}</span><span class="grow"></span><button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><div class="fb-hd"><span>이름</span><span>상태</span></div>
-      <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '빈 폴더입니다. 파일을 끌어다 놓으세요.' : '여는 중…'}</p>`}</div>
+      <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '빈 폴더' : '여는 중…'}</p>`}</div>
       <div class="fb-path">${crumbs}</div><span hidden>${picks}</span></aside>`;
 }
 // ── 옆 칸: 시험기록부 미리보기 (입력·검증 단계). 성적서는 마지막 단계에서만
@@ -4945,7 +4944,7 @@ async function shOpenList() {
     ${js.length ? `<div class="wrap"><table class="btab"><thead><tr><th>사업장</th><th>채취일</th><th>배출구</th><th>기록부</th><th>저장</th><th></th></tr></thead><tbody>${js.map((j, i) => { const H = j.meta.head || {}, lk = LVShare.lockedBy(j.lock);
       return `<tr${j.path.join('/') === cur ? ' class="me"' : ''}><td data-l="사업장">${esc(H.site || j.site)}</td><td data-l="채취일">${esc(j.round || H.date || '')}</td><td data-l="배출구">${esc(H.stack || '')}</td><td data-l="기록부">${(H.files || []).length}종</td>
         <td data-l="저장">${esc(j.meta.who || '')} · ${esc(shWhen(j.meta.saved))}${lk ? `<br><span class="pill warn">${esc(lk.who)} 편집 중 · ${esc(shAgo(lk.at))}</span>` : ''}</td><td><button class="btn sm fill" data-shopen="${i}">이어서 하기</button></td></tr>`; }).join('')}</tbody></table></div>`
-      : '<p>저장된 측정이 없습니다. 사업장명과 값을 넣으면 자동으로 저장됩니다.</p>'}</div>`;
+      : '<p>저장된 측정이 없습니다</p>'}</div>`;
 }
 async function shOpenRound(h, j, d, took) {   // LABVAULT 서버 회차\시험기록부\배출구들 → RD (배출구마다 측정.json) → 고른 배출구로
   const P = LVShare.P, rp = j.path.slice(0, 2), R = await LVShare.readJSON(h, [...rp, P], '회차.json');
@@ -5018,7 +5017,7 @@ async function shPermitList() {
   for (const d of (await LVShare.list(h, [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) { const j = await LVShare.readJSON(h, [d.name, '허가증', LVShare.P], '허가증.json'); const c = j && cleanPermit(j.permit); if (c) out.push({ name: d.name, j, c }); }
   shPermitList.out = out;
   $('#modalBody').innerHTML = `<div class="shv">${out.length ? `<div class="wrap"><table class="btab"><thead><tr><th>사업장</th><th>허가증</th><th>배출구</th><th>넣은 때</th><th></th></tr></thead><tbody>${out.map((x, i) => `<tr><td data-l="사업장">${esc(x.c.site || x.name)}</td><td data-l="허가증">${esc(x.c.fileName || '')}${x.c.permitNo ? ` · 제${esc(String(x.c.permitNo).replace(/^\s*제\s*|\s*호\s*$/g, ''))}호` : ''}</td><td data-l="배출구">${x.c.stacks.length}개</td><td data-l="넣은 때">${esc(x.j.who || '')} · ${esc(shWhen(x.j.saved))}</td><td><button class="btn sm fill" data-shpermit="${i}">불러오기</button></td></tr>`).join('')}</tbody></table></div>`
-    : `<p>「${esc(h.name)}」의 사업장 폴더에 저장된 허가증이 없습니다. 허가증을 읽으면 자동으로 저장됩니다.</p>`}</div>`;
+    : `<p>「${esc(h.name)}」의 사업장 폴더에 저장된 허가증이 없습니다</p>`}</div>`;
 }
 function shPermitLoad(i) {
   const x = (shPermitList.out || [])[i]; if (!x) return;
@@ -5035,7 +5034,7 @@ async function shPanel() {   // 위 막대 「LABVAULT 서버」
     <div class="sp-acts">${SHV.st === 'nosupport' ? '' : `<button class="btn tall" id="shConnect">${SHV.st === 'prompt' ? '다시 연결' : dir ? '다시 고르기' : '폴더 연결'}</button>
       <button class="btn fill tall" id="shSp" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>폴더 보기</button>
       <button class="btn tall" id="shOpen" ${SHV.st === 'ok' || SHV.st === 'prompt' ? '' : 'disabled'}>저장된 측정 이어서 하기</button>`}</div>
-    <p class="hint">공유 폴더는 K:\\협업 문서함\\LABVAULT 하나입니다. 그 안에 연도 폴더와 「번호. 사업장 배출구」 측정 폴더를 프로그램이 만들고, 채취기록부·시험기록부·성적서를 나누어 저장합니다. 값은 넣는 대로 저장되며 탐색기에서 바로 열 수 있습니다.</p></div>`;
+    <p class="hint">공유 폴더는 K:\\협업 문서함\\LABVAULT 하나입니다. 그 안에 연도 폴더와 「번호. 사업장 배출구」 측정 폴더를 프로그램이 만들고, 채취기록부·시험기록부·성적서를 나누어 저장합니다.</p></div>`;
   $('#modal').classList.add('open');
 }
 document.addEventListener('click', async e => {

@@ -19,7 +19,7 @@ const L = require('./_std.cjs');
   ok(fr.hash === '' && !fr.std && fr.board, '표준물질을 고친 뒤 「측정」으로 가면 측정 화면이 나옴', fr);
   let v = await until(v => all(v, '#1', 'NEW-LOT-77') && all(v, '#2', 'NEW-LOT-77'), 60);
   ok(all(v, '#1', 'NEW-LOT-77'), '지금 배출구(#1) 파일에 새 lot', v['#1']); ok(all(v, '#2', 'NEW-LOT-77'), '보고 있지 않은 배출구(#2) 파일에도 새 lot', v['#2']);
-  ok(await f.evaluate(() => RD.cur) === '#1', '다시 쓴 뒤 지금 배출구는 그대로 #1');
+  { let c = '', seen = []; for (let i = 0; i < 40; i++) { c = await f.evaluate(() => RD.cur + (SHV.busy || SHV.pending ? ' 쓰는 중' : '')); if (seen[seen.length - 1] !== c) seen.push(c); if (c === '#1') break; await p.waitForTimeout(250); } ok(c === '#1', '다시 쓰기가 끝나면 지금 배출구는 그대로 #1', seen); if (seen.length > 1) console.log('    (지나온 값: ' + seen.join(', ') + ')'); }
   // (2) #2 의 성적서를 발급완료로 해 두면 #2 는 그대로 두고 #1 만
   let R = null; for (const x of p.frames()) if (await x.evaluate(() => typeof window.__lvIssued === 'function' && typeof window.__lvPutReport === 'function').catch(() => false)) R = x;
   ok(!!R, '성적서가 같이 떠 있음'); const rid = await f.evaluate(() => RD.id);

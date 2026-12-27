@@ -554,7 +554,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
     <div id="homeDrop" class="drop homedrop">
       <svg class="dropicon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 23h14M17 28h14M17 33h8" fill="none" stroke="#a9b4c4" stroke-width="2"/><path d="M25 32h7.500v7.500H25z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.4"/><path d="M27.300 34v3.500M30.200 34v3.500" stroke="#d2453c" stroke-width="1.200"/></svg>
       <div class="droptitle">새 성적서 만들기</div>
-      <div class="dropsub">누르거나 허가증 PDF·사진을 여기로 끌어 놓기</div>
+      <div class="dropsub">허가증 PDF 또는 사진</div>
       <input type="file" id="homePdf" accept="application/pdf,.pdf,image/*" multiple>
       <button class="small" id="homeBlank" type="button" style="margin-top:4px">빈 성적서로 시작</button>
     </div>
@@ -583,7 +583,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
   <div id="quickDrop" class="drop" style="margin-bottom:14px">
     <svg class="dropicon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 23h14M17 28h14M17 33h8" fill="none" stroke="#a9b4c4" stroke-width="2"/><path d="M25 32h7.500v7.500H25z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.4"/><path d="M27.300 34v3.500M30.200 34v3.500" stroke="#d2453c" stroke-width="1.200"/></svg>
     <div class="droptitle">허가증 PDF·사진</div>
-    <div class="dropsub">누르거나 여기로 끌어 놓기</div>
+    <div class="dropsub">파일 고르기</div>
     <input type="file" id="quickPdf" accept="application/pdf,.pdf,image/*" multiple>
     <div id="quickProgress" class="help"></div>
     <div id="quickStacks" class="row" style="justify-content:center;margin-top:8px" hidden></div>
@@ -687,7 +687,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
       <div id="drop" class="drop">
         <svg class="dropicon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 23h14M17 28h14M17 33h8" fill="none" stroke="#a9b4c4" stroke-width="2"/><path d="M25 32h7.500v7.500H25z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.4"/><path d="M27.300 34v3.500M30.200 34v3.500" stroke="#d2453c" stroke-width="1.200"/></svg>
         <div class="droptitle">허가증 PDF·사진</div>
-        <div class="dropsub">누르거나 여기로 끌어 놓기</div>
+        <div class="dropsub">파일 고르기</div>
         <input type="file" id="pdfFile" accept="application/pdf,.pdf,image/*" multiple>
         <div id="parseProgress" class="help"></div>
         <div id="permitAsk" hidden style="margin-top:8px"></div>
@@ -4373,7 +4373,7 @@ function renderEditor(){
   const permit = state.permits[r.permitId];
   $('#f-stack').innerHTML = '<option value="">(배출구 선택)</option>' + ((permit&&permit.stacks)||[]).map(s=>`<option value="${esc(s.code)}" ${s.code===r.stackCode?'selected':''}>${esc(s.code)} · ${esc((s.items||[]).length)}항목</option>`).join('');
   const st = permit && (permit.stacks||[]).find(s=>s.code===r.stackCode);
-  $('#permitInfo').innerHTML = permit ? `허가 적용기간: ${(permit.periods||[]).map((p,i)=>`<span class="badge gray">${esc(p.label||('기간'+(i+1)))}${p.start?' ('+esc(p.start)+'~)':''}</span>`).join(' ')}${st?` · 방지시설: ${esc(st.control||'-')}`:''}${st&&(st.items||[]).some(x=>x.tms)?` · <span class="badge tms">TMS</span> 성적서 제외: <b>${esc(st.items.filter(x=>x.tms).map(x=>x.name).join(', '))}</b>`:''}` : '허가증을 선택하면 배출구 항목과 허가배출기준을 자동으로 채웁니다.';
+  $('#permitInfo').innerHTML = permit ? `허가 적용기간: ${(permit.periods||[]).map((p,i)=>`<span class="badge gray">${esc(p.label||('기간'+(i+1)))}${p.start?' ('+esc(p.start)+'~)':''}</span>`).join(' ')}${st?` · 방지시설: ${esc(st.control||'-')}`:''}${st&&(st.items||[]).some(x=>x.tms)?` · <span class="badge tms">TMS</span> 성적서 제외: <b>${esc(st.items.filter(x=>x.tms).map(x=>x.name).join(', '))}</b>`:''}` : '허가증을 고르세요';
   renderPagesBox(); renderItems(); renderEntryGrid(); renderDeadline(); renderPreview(); renderCompare();
   $('#addMasterSel').innerHTML = activeMaster().map(m=>`<option value="${esc(m.id)}">${esc(m.order)}. ${esc(m.name)}</option>`).join('');
   $('#extraDaysLabel').textContent = settings().extraDays;
