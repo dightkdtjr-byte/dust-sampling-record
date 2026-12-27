@@ -3311,7 +3311,7 @@ const renderScene = (themeId, time, scope, opts) => {
     const cell = (a, v, st) => { const c = fs.getCell(a); c.value = v; c.font = F(st && st.font); c.alignment = Object.assign({ vertical: 'middle', horizontal: 'center', wrapText: true }, st && st.align); if (!st || st.border !== false) c.border = BOX; if (st && st.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fill } }; if (st && st.fmt) c.numFmt = st.fmt; return c; };
     const fx = (formula, result) => ({ formula, result });
     const L = (n) => String.fromCharCode(64 + n);
-    const dd = (d) => { const t = fmtDateDots(d); return t && !/\.$/.test(t) ? t + '.' : t; };   // 유량 시트 날짜도 끝에 점 (2026.12.24.)
+    const dd = (d) => { const t = fmtDateDots(d); return t ? `(${(/\.$/.test(t) ? t : t + '.').replace(/^20(?=\d\d\.)/, '')})` : ''; };   // 유량 시트 날짜: (26.12.24.)
     const R2 = (v) => Math.round(v * 100) / 100;
     const avg = (a) => (a.length ? R2(a.reduce((s2, v) => s2 + v, 0) / a.length) : '');
     // 회차의 날짜 묶음 (예전 저장본: runs/o2s 하나 → 하루짜리)
@@ -3340,7 +3340,7 @@ const renderScene = (themeId, time, scope, opts) => {
         const runs = (day.runs || []).filter((x) => x && (num(x.hr) != null || num(x.before) != null));
         const o2list = (day.o2s || []).slice(0, 3); while (o2list.length < 3) o2list.push('');
         const date = multi ? (day.date || (di === 0 ? g.sampleDate : '') || '') : (g.sampleDate || day.date || '');
-        fs.mergeCells(`A${r}:${LC}${r}`); cell(`A${r}`, `${gi + 1}회차${multi ? ` · ${di + 1}일차` : ''}${date ? `   ·   시료채취일 ${dd(date)}` : ''}`, { font: { bold: true, size: 11 }, align: { horizontal: 'left', indent: 1 }, fill: 'FFE2EFF1' });
+        fs.mergeCells(`A${r}:${LC}${r}`); cell(`A${r}`, `${gi + 1}회차${multi ? ` · ${di + 1}일차` : ''}${date ? ` ${dd(date)}` : ''}`, { font: { bold: true, size: 11 }, align: { horizontal: 'left', indent: 1 }, fill: 'FFE2EFF1' });
         const h = r + 1; fs.getRow(h).height = 34;
         [['구분'], ['종류'], ['유량(보정 전)\n(Sm³/hr)'], ['유량(보정 전)\n(Sm³/min)']].concat(anyNeed ? [['유량(보정 후)\n(Sm³/hr)'], ['유량(보정 후)\n(Sm³/min)']] : [])
           .forEach(([v], k) => cell(`${L(k + 1)}${h}`, v, HD));
