@@ -202,9 +202,9 @@
   .qa-p[aria-pressed="true"] { background:var(--acc-bg); border-color:rgba(35,131,226,.4); color:var(--acc-ink); font-weight:600; }
   .qa-add { display:inline-flex; gap:8px; margin-left:0; } .qa-add input { font:inherit; font-size:13px; width:12em; min-height:32px; box-sizing:border-box; padding:5px 10px; border:1px solid var(--line-2); border-radius:6px; background:var(--paper); color:var(--ink); }
   .stdpage td input { width:100%; min-width:7em; padding:5px 7px; border:1px solid var(--line-2); border-radius:6px; background:#fff; font:inherit; font-size:13px; } .stdpage td input.ch { border-color:#1668e3; background:#f3f8ff; } .stdpage td input[type=date] { min-width:9.5em; width:auto; } .std-over { margin-left:8px; padding:0; background:none; color:#c0392b; font-style:normal; font-size:12px; font-weight:600; white-space:nowrap; } .std-lot { display:block; font-size:12px; color:var(--faint); margin-top:4px; padding-left:2px; line-height:16px; } .std-use { color:var(--ink); font-weight:600; font-size:13px; min-width:9em; } .stdpage .qa-tab td { vertical-align:top; padding:8px 8px 6px; } .stdpage .qa-tab td.std-use { padding-top:14px; }
-  .qa-tab td.std-act { white-space:nowrap; text-align:right; } .std-act .linkbtn { font-size:12.5px; color:var(--soft); margin-left:10px; } .std-act .linkbtn:hover { color:var(--ink); }
+  .qa-tab td.std-act { white-space:nowrap; text-align:right; } .std-act .linkbtn { font-size:12.5px; color:var(--soft); margin-left:10px; } .std-act .linkbtn:hover { color:var(--ink); } .std-act .btn, .std-act .linkbtn { display:block; margin:0 0 4px auto; }
   .stdlog .qa-tab td { padding:10px 8px; vertical-align:top; font-size:13.5px; } .stdlog .lg-d { white-space:nowrap; font-variant-numeric:tabular-nums; } .stdlog .lg-d span { color:var(--soft); margin-left:8px; } .stdlog .lg-u { min-width:8em; font-weight:500; } .stdlog .lg-w { white-space:nowrap; }
-  .stdlog .lg-c div + div { margin-top:5px; } .stdlog .lg-k { display:inline-block; min-width:6em; color:var(--soft); font-size:12.5px; } .stdlog .lg-o { color:var(--soft); } .stdlog .lg-a { color:var(--soft); margin:0 8px; } .stdlog .lg-c b { font-weight:600; }
+  .stdlog .lg-c div + div { margin-top:5px; } .stdlog .lg-k { display:inline-block; min-width:6em; color:var(--soft); font-size:12.5px; } .stdlog .lg-o { color:var(--soft); text-decoration:line-through; margin-right:10px; } .stdlog .lg-o.no { text-decoration:none; } .stdlog .lg-c b { font-weight:600; }
   .stdlog .lg-b { display:flex; gap:8px; }
   .stdlog .lg-f { margin:14px 0 0; font-size:13.5px; color:var(--soft); } .stdlog .lg-f b { color:var(--ink); font-weight:600; } .stdlog .lg-f .linkbtn { margin-left:8px; }
   .std-fz { all:unset; cursor:pointer; font-size:12.5px; color:var(--soft, #6b6a65); white-space:nowrap; margin-left:auto; } .std-fz:hover { text-decoration:underline; } .std-fz:focus-visible { outline:2px solid #1668e3; outline-offset:2px; border-radius:4px; } #rdPv .rp-t .std-fz, #rdPv .rp-t .std-fz:hover { all:unset; cursor:pointer; font-size:12.5px; color:#6b6a65; white-space:nowrap; margin-left:auto; padding:8px 0; border:0; } #rdPv .rp-t .std-fz:hover { text-decoration:underline; }
@@ -489,7 +489,7 @@
   .ck-ps { display:flex; flex-wrap:wrap; gap:4px 12px; } .ck-p { display:inline-flex; align-items:center; gap:6px; border-radius:0; padding:0; font-size:13px; font-weight:400; background:none; color:#b26a00; } .ck-p::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; } .ck-p.ok::before { display:none; } .ck-p.bad { background:none; color:#c0392b; } .ck-p.ok { background:none; color:var(--rv-faint); font-weight:400; padding-left:0; } .ck-p .rv-i { width:14px; height:14px; }
   @media (max-width:700px) { .ck-r { grid-template-columns:1fr 64px; } .ck-v { display:none; } .ck-ps { grid-column:1 / -1; grid-row:2; } }
   .pmc { display:grid; grid-template-columns:minmax(360px, 5fr) minmax(0, 6fr); gap:16px; align-items:start; }
-  .pmc-list { display:grid; gap:12px; min-width:0; } .pmc-s { border:1px solid var(--rv-line); border-radius:8px; background:#fff; overflow:hidden; cursor:pointer; opacity:.72; } .pmc-s.on { opacity:1; } .pmc-s.sel { border-color:var(--rv-blue); box-shadow:0 0 0 1px var(--rv-blue); opacity:1; }
+  .pmc-list { display:grid; gap:12px; min-width:0; } .pmc-s { border:1px solid var(--rv-line); border-radius:8px; background:#fff; overflow:hidden; cursor:pointer; opacity:.72; } .pmc-s.on { opacity:1; } .pmc-s.sel { border-color:var(--rv-blue); opacity:1; }
   .pmc-h { display:flex; align-items:center; gap:8px; padding:12px 16px; } .pmc-h b { font-size:16px; } .pmc-h span { color:var(--rv-sub); font-size:13px; }
   .pmc-ck { flex:none; width:22px; height:22px; border-radius:6px; border:1.5px solid #c9c8c2; background:#fff; display:grid; place-items:center; color:#fff; cursor:pointer; padding:0; } .pmc-ck[aria-checked=true] { background:var(--rv-blue); border-color:var(--rv-blue); } .pmc-ck .rv-i { width:14px; height:14px; }
   .pmc-t { border-top:1px solid var(--rv-line); } .pmc-r { display:grid; grid-template-columns:minmax(0, 1.3fr) minmax(0, 1.1fr) 72px 64px; align-items:center; gap:8px; height:40px; padding:0 16px; border-bottom:1px solid var(--rv-line); font-size:14px; } .pmc-r:last-child { border-bottom:0; }
@@ -644,7 +644,7 @@
   body .rv .rv-c5 { grid-area:a; display:flex; align-items:center; gap:2px; min-width:0; height:40px; } body .rv .rv-r.multi .rv-c5 { padding-top:0; }
   body .rv .rv-c6 { grid-area:s; display:block; padding-top:6px; } body .rv .rv-c4 { grid-area:w; display:block; padding-top:6px; } body .rv .rv-c4 > .rv-emp, body .rv .rv-c6 > .rv-emp { display:none; } body .rv .rv-c4:empty, body .rv .rv-c6:empty { padding:0; } body .rv .rv-c6:has(> .rv-emp:only-child), body .rv .rv-c4:has(> .rv-emp:only-child) { padding:0; } body .rv .rv-r.multi .rv-c6 { padding-top:6px; }
   body .rv .rv-qs { gap:10px; padding:0; } body .rv .rv-q { gap:6px 10px; } body .rv .rv-q > i { width:auto; flex-basis:100%; font-size:13px; white-space:normal; margin-bottom:-2px; }
-  body .rv .rv-qi { width:8.5em; height:40px; padding:0 12px; border:1px solid #d9d8d2; border-radius:6px; background:#fff; font-size:16px; font-weight:500; } body .rv .rv-qi::placeholder { color:#b3b2ac; font-weight:400; } body .rv .rv-qi:hover { border-color:#b9b7b0; } body .rv .rv-qi:focus { border-color:var(--rv-blue); box-shadow:0 0 0 3px rgba(22,104,227,.16); } body .rv .rv-r.todo .rv-qi { background:#fff; }
+  body .rv .rv-qi { width:8.5em; height:40px; padding:0 12px; border:1px solid #d9d8d2; border-radius:6px; background:#fff; font-size:16px; font-weight:500; } body .rv .rv-qi::placeholder { color:#b3b2ac; font-weight:400; } body .rv .rv-qi:hover { border-color:#b9b7b0; } body .rv .rv-q.bad > .rv-qi, body .rv .rv-qo.bad .rv-qi { border-color:#c0392b; } body .rv .rv-qi:focus { border-color:var(--rv-blue); box-shadow:0 0 0 3px rgba(22,104,227,.16); } body .rv .rv-r.todo .rv-qi { background:#fff; }
   body .rv .rv-qo .rv-qi { width:5.4em; } body .rv .rv-qo { gap:8px; margin-left:8px; } body .rv .rv-qo > i { font-size:13px; } body .rv .rv-qu { font-size:13.5px; color:var(--rv-sub); min-width:0; } body .rv .rv-q > b { font-size:15px; font-weight:700; margin-left:4px; } body .rv .rv-q.bad > b { font-size:13px; font-weight:500; }
   body .rv .rv-qh { font-size:12.5px; color:var(--rv-faint); } body .rv .rv-qw { font-size:12.5px; } body .rv .rv-multi { gap:4px 18px; padding-top:9px; } body .rv .rv-multi b { font-size:15px; }
   body .rv .rv-ib { width:34px; height:34px; border-radius:6px; color:var(--rv-sub); } body .rv .rv-ib:hover { background:#f1f1ee; color:var(--rv-ink); } body .rv .rv-ib .rv-i { width:17px; height:17px; }
@@ -733,7 +733,8 @@
   .field input:not(:placeholder-shown) ~ .hint [data-repno-ex] { display:none; }
   .fb-path .sg { white-space:nowrap; gap:5px; }
   /* 표준물질: 긴 이름이 잘리지 않게 표준물질명 칸을 넓게 */
-  .stdpage:not(.stdlog) .qa-tab table { table-layout:fixed; width:100%; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:150px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:132px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:160px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:172px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:198px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:72px; } .stdpage:not(.stdlog) td input, .stdpage:not(.stdlog) td input[type=date] { min-width:0; width:100%; }
+  .stdpage:not(.stdlog) .qa-tab table { table-layout:fixed; width:100%; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:140px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:132px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:150px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:186px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:198px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:92px; } .stdpage:not(.stdlog) td input, .stdpage:not(.stdlog) td input[type=date] { min-width:0; width:100%; }
+  @media (max-width:1200px) { .stdpage:not(.stdlog) .qa-tab :is(th,td) { padding-left:4px; padding-right:4px; } .stdpage:not(.stdlog) td input { padding-left:7px; padding-right:7px; font-size:13px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:124px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:118px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:128px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:164px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:166px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:88px; } }
   /* 자세히 넣는 화면: 아무것도 넣기 전에는 빈칸을 빨갛게 하지 않음 · 결과 상자는 선 하나 · 꼬리표는 글자만 */
   .entry.fresh .e-red .ein { border-color:#d9d8d2; background:#fff; } .entry.fresh .e-red .emsg { color:#9b9a97; }
   .rcard, .rcard.st-ok, .rcard.st-over, .rcard.st-nd, .rcard.st-need, .rcard.st-o2, .rcard.st-raw, .rcard.st-empty, .rcard.st-err { border-left:1px solid #e6e5df; } .rcard.st-over, .rcard.st-err { border-color:#e9b7b2; }
@@ -1770,7 +1771,7 @@ const stdWhen = iso => { const d = new Date(iso), p = n => String(n).padStart(2,
 function renderStdLog() {
   const G = stdView.g ? STD_G.find(g => g.id === stdView.g) : null, all = stdLogAll().filter(e => !stdView.g || e.g === stdView.g), n = stdView.n || 200;
   const rows = all.slice(0, n).map(e => { const [d, t] = stdWhen(stdLogKey(e));
-    return `<tr><td class="lg-d">${d}<span>${t}</span></td><td class="lg-u">${e.use.split(', ').map(chem).join(', ')}</td><td>${esc(e.name)}</td><td class="lg-c">${STD_K.filter(k => e.ch[k]).map(k => `<div><span class="lg-k">${esc(stdKName(k, e.g))}</span><span class="lg-o">${e.ch[k][0] ? esc(e.ch[k][0]) : '빈칸'}</span><span class="lg-a">→</span><b>${e.ch[k][1] ? esc(e.ch[k][1]) : '빈칸'}</b></div>`).join('')}</td><td class="lg-w">${esc(e.who || '이름 없음')}</td></tr>`; }).join('');
+    return `<tr><td class="lg-d">${d}<span>${t}</span></td><td class="lg-u">${e.use.split(', ').map(chem).join(', ')}</td><td>${esc(e.name)}</td><td class="lg-c">${STD_K.filter(k => e.ch[k]).map(k => `<div><span class="lg-k">${esc(stdKName(k, e.g))}</span><span class="lg-o${e.ch[k][0] ? '' : ' no'}">${e.ch[k][0] ? esc(e.ch[k][0]) : '빈칸'}</span><b>${e.ch[k][1] ? esc(e.ch[k][1]) : '빈칸'}</b></div>`).join('')}</td><td class="lg-w">${esc(e.who || '이름 없음')}</td></tr>`; }).join('');
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><button class="linkbtn" data-std-back>표준물질</button><span>/</span><span>연혁</span></nav>
   <section class="panel qapage stdpage stdlog">
@@ -1804,7 +1805,7 @@ function renderStdPage() {
   if (stdView) { renderStdLog(); stdLogOldLoad(); return; }
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const rows = STD_G.map((g, i) => { const ex = stdVal(g, 'exp'), over = ex && ex < today, ch = k => std.v[g.id] && std.v[g.id][k] ? ' class="ch"' : '';
-    return `<tr><td class="std-use">${g.files.map(f => chem(title(f))).join(', ')}</td><td><input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명"></td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(stdLotName(g.lot))}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}">양식 값으로 되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
+    return `<tr><td class="std-use">${g.files.map(f => chem(title(f))).join(', ')}</td><td><input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명"></td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(stdLotName(g.lot))}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}" title="양식 값으로 되돌리기">되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>표준물질</span></nav>
   <section class="panel qapage stdpage">
@@ -3129,6 +3130,19 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.ec && route() && routeIn()) scheduleCalc(route(), 0); });
 document.addEventListener('paste', e => { const t = e.target; if (t.dataset && t.dataset.ec && route() && routeIn()) setTimeout(() => scheduleCalc(route(), 0), 0); });
+document.addEventListener('keydown', e => {   // 최종값 칸: Enter·Tab 으로 다음 최종값 칸, Shift 를 같이 누르면 앞 칸
+  const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || e.isComposing || (e.key !== 'Enter' && e.key !== 'Tab') || e.ctrlKey || e.altKey || e.metaKey) return;
+  const all = [...document.querySelectorAll('[data-rd-q]')].filter(x => x.offsetParent !== null), nx = all[all.indexOf(t) + (e.shiftKey ? -1 : 1)];
+  if (nx) { e.preventDefault(); nx.focus(); nx.select(); } else if (e.key === 'Enter') { e.preventDefault(); t.blur(); }
+});
+document.addEventListener('focusin', e => { const t = e.target; if (t.dataset && t.dataset.i) t.dataset.was = info[t.dataset.i] || ''; });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.i) infoShare(t.dataset.i, t.dataset.was || '', String(info[t.dataset.i] || '')); });
+const INFO_ALL = ['client', 'reqno', 'reqdate', 'receipt', 'hour', 'analysis', 'ana1', 'ana2', 'manager'];
+function infoShare(k, was, v) {   // 배출구마다 같은 값: 비었거나 고치기 전 값과 같은 배출구에만 옮김 (따로 넣은 값·발급완료한 배출구는 그대로)
+  if (!INFO_ALL.includes(k) || v.trim() === '' || !RD || !RD.cur || RD.stacks.length < 2) return; let n = 0;
+  for (const c of RD.stacks) { const J = c !== RD.cur && RD.jobs[c]; if (!J || !J.info || rdIssued(c) === true) continue; const o = String(J.info[k] || ''); if (o.trim() === '' || o === was) { if (o !== v) { J.info[k] = v; n++; } } }
+  if (n) { rdStash(); rdSave(); shAllSoon(true); }
+}
 document.addEventListener('keydown', e => {   // Enter: 다음 칸 (읽는 순서)
   const t = e.target; if (e.key !== 'Enter' || !t.dataset || !t.dataset.ec || e.isComposing) return;
   e.preventDefault(); const all = [...document.querySelectorAll('.entry [data-ec]')].filter(x => x.offsetParent !== null), i = all.indexOf(t);
@@ -3535,6 +3549,7 @@ async function rdUse(code) {   // 배출구 바꿈: 지금 값 저장 → 그 �
   for (const k in RAWG) delete RAWG[k];
   const s = J.sh || {}; clearTimeout(shTimer); SHV.pending = false; SHV.path = Array.isArray(s.path) ? s.path : null; SHV.id = s.id || null; SHV.saved = s.saved || {}; SHV.seen = s.seen || null; SHV.newerOk = null; SHV.held = null; SHV.at = null; SHV.msg = null; SHV.err = null; shKeep();
   pm.stack = code; savePick(); rdSave();
+  if (FB.path && FB.home && FB.path.length && FB.path.join('/') === FB.home.join('/')) { FB.path = []; FB.items = []; FB.at = null; FB.auto = true; rdFoldPaint.h = ''; rdFoldPaint(); }   // 왼쪽 폴더가 앞 배출구의 측정 폴더면 이 배출구로 (다른 폴더를 보고 있으면 그대로)
   rawLoadAll().then(() => render()).catch(() => {});
 }
 function withJob(code, fn) {   // 다른 배출구 값으로 잠깐 계산 (화면 그리기용, 동기만)
@@ -3615,12 +3630,15 @@ function rdRepTabOff() { try { if (window.parent !== window && typeof window.par
 setInterval(() => { if (typeof RD_STEP !== 'undefined' && RD_STEP === 'rep') rdRepTabOn(); }, 1200);
 const rdInShell = () => { try { return window.parent !== window && typeof window.parent.lvReport === 'function'; } catch (e) { return false; } };
 function rdItems(code) {   // 배출구 하나의 시험기록부 줄 (허가 물질 기록부 + 값을 넣은 기록부)
-  return withJob(code, () => rdFiles().map(f => {
+  const S = rdStackOf(code), al = S && new Set(S.items.filter(i => !i.skip).map(itemOf).filter(Boolean));
+  const o = f => Math.min(...((info.ord || {})[f] || [999]));   // 항목 폴더 번호와 같은 순서
+  return withJob(code, () => rdFiles().sort((a, b) => o(a) - o(b)).map(f => {
     const E = ENTRY[f]; if (!E) return { f, none: true, name: title(f), res: [] };
     const c = calcOf(f), w = entry.wb[f] || {}, live = isDeep(f), rs = E.raw || [], rm = w.raw || {}, snd = !live && E.results.some(x => x.send);
-    const res = E.results.filter(x => !(E.sel && info.sel[f] && !info.sel[f].includes(String(x.row))) && (!snd || x.send)).map(x => { const R = rowOf(f, x.row), r = c && c.rows.find(y => y.row === x.row);
+    let res = E.results.filter(x => !(E.sel && info.sel[f] && !info.sel[f].includes(String(x.row))) && (!snd || x.send)).map(x => { const R = rowOf(f, x.row), r = c && c.rows.find(y => y.row === x.row);
       const q = !live ? quickEval(f, x.row) : null;
       return { row: x.row, unit: R ? cur(R).unit : '', raw: !live ? String((quickOf(f + '|' + x.row) || {}).v ?? '') : '', warn: q ? q.warn || '' : '', label: R ? itemLabel(R, cur(R)) : '', st: !live ? (q ? q.st : '') : r ? r.st : 'busy', text: !live ? (q ? q.text : '') : r ? resText(r) : '계산 중', limit: R ? (P => P.tpl ? '' : P.t)(permitOf(R)) : '' }; });   // 합친 시트 줄(암모니아 전체)은 원래 줄의 허가배출기준
+    const inP = x => al.has((rowOf(f, x.row) || {}).item); if (al && res.some(inP)) res = res.filter(x => inP(x) || x.raw !== '' || ['ok', 'over', 'nd'].includes(x.st));   // 한 기록부에 물질이 여럿이면 허가증에 있는 것만 (값을 넣은 것은 그대로)
     const quick = !live && res.some(x => x.raw !== ''), R0 = (BY_FILE[f] || [])[0], needO2 = !live && !!(R0 && cur(R0).o2) && res.some(x => parsePermit(x.limit).O2 !== null);
     const O = needO2 ? quickO2(f, res[0].row) : { v: '', auto: false };
     if (quick) return { f, name: title(f), live: false, quick, needO2, mo: O.v, moAuto: O.auto, res, raw: 0, rawN: 0, src: null, done: res.every(x => ['ok', 'over', 'nd'].includes(x.st)) };
@@ -3641,12 +3659,12 @@ function rdRowHtml(code, x) {
   if (x.none) return `<div class="rv-r"><div class="rv-c1">${chem(x.name)}</div><div class="rv-c2"><span class="rv-emp">입력 화면 없음</span></div><div class="rv-c3"></div><div class="rv-c4"></div><div class="rv-c6"></div><div class="rv-c5"></div></div>`;
   const one = x.res.length === 1, lims = [...new Set(x.res.map(r => r.limit).filter(Boolean))];
   const val = r => `<b class="st-${r.st}">${esc(r.text)}</b>`;
-  const qo2 = x.needO2 && !x.live ? `<span class="rv-qo"><i>실측산소</i><input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|o2" value="${esc(x.mo || '')}" placeholder="%" aria-label="${esc(plain(x.name))} 실측산소"${x.moAuto ? ' title="시료채취기록부에서 읽은 값"' : ''}>${x.moAuto ? '<em>시료채취기록부</em>' : ''}</span>` : '';
-  const qin = r => `<span class="rv-q${r.st === 'bad' || r.st === 'o2' ? ' bad' : r.warn ? ' warn' : ''}">${one ? '' : `<i>${chem(r.label)}</i>`}<input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|${esc(r.row)}" value="${esc(r.raw)}" placeholder="최종값" aria-label="${esc(plain(chem(r.label)) || plain(x.name))} 최종값"><span class="rv-qu">${chem(r.unit || '')}</span>${one ? qo2 : ''}${r.text ? `<b class="st-${r.st}">${esc(r.text)}</b>` : ''}${r.warn ? `<span class="rv-qw">${esc(r.warn)}</span>` : `<span class="rv-qh">${esc(quickRule(x.f, r.row))}</span>`}</span>`;
+  const qo2 = x.needO2 && !x.live ? `<span class="rv-qo${x.mo && x.res.some(r => r.st === 'o2') ? ' bad' : ''}"><i>실측산소</i><input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|o2" value="${esc(x.mo || '')}" placeholder="%" aria-label="${esc(plain(x.name))} 실측산소"${x.moAuto ? ' title="시료채취기록부에서 읽은 값"' : ''}>${x.moAuto ? '<em>시료채취기록부</em>' : ''}</span>` : '';
+  const qin = r => `<span class="rv-q${r.st === 'bad' ? ' bad' : r.warn ? ' warn' : ''}">${one ? '' : `<i>${chem(r.label)}</i>`}<input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|${esc(r.row)}" value="${esc(r.raw)}" placeholder="최종값" aria-label="${esc(plain(chem(r.label)) || plain(x.name))} 최종값"><span class="rv-qu">${chem(r.unit || '')}</span>${one ? qo2 : ''}${r.text ? `<b class="st-${r.st}">${esc(r.text)}</b>` : ''}${r.warn ? `<span class="rv-qw">${esc(r.warn)}</span>` : `<span class="rv-qh">${esc(quickRule(x.f, r.row))}</span>`}</span>`;
   const res = !x.live ? `<span class="rv-qs">${x.res.map(qin).join('')}${one ? '' : qo2}</span>` : one ? val(x.res[0]) : `<span class="rv-multi">${x.res.slice(0, 6).map(r => `<span><i>${chem(r.label)}</i> ${val(r)}</span>`).join('')}${x.res.length > 6 ? `<span class="rv-emp">외 ${x.res.length - 6}</span>` : ''}</span>`;
   const src = x.src ? `<span class="rv-src" title="${esc(x.src.name)}">${RVI(RV.doc)}<span>${esc(x.src.name)}</span></span>` : x.live || x.quick ? '<span class="rv-src plain">직접 입력</span>' : '<span class="rv-emp">—</span>';
   const raw = x.raw ? `<span class="rv-src raw">넣음${x.rawN > 1 ? ` ${x.raw}/${x.rawN}` : ''}</span>` : x.rawN ? '<span class="rv-emp">—</span>' : '';
-  const sub = false && !one && !x.live && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${x.res.slice(0, 4).map(r => plain(chem(r.label))).join(', ')}${x.res.length > 4 ? ` 외 ${x.res.length - 4}` : ''}</span>` : '';
+  const sub = one && x.res[0].label && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${chem(x.res[0].label)}</span>` : '';
   const A = `data-rd-entry="${esc(code)}" data-f="${esc(x.f)}"`, B = `data-rd-attach="${esc(code)}|${esc(x.f)}"`;
   const act = x.live ? `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${A} title="수정" aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
     : `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${A} title="기록부에 자세히 입력" aria-label="${esc(plain(x.name))} 기록부에 자세히 입력">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
@@ -3712,10 +3730,10 @@ async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마�
         if (h.own) await h.own(q0[0], q0[1], q0[3], RD.id);
         for (const k of ['채취기록부', '시험기록부', '성적서']) { const q = LVShare.jobPath(round, site, code, k, round); if (no && h.wantNo) h.wantNo(q[0], q[1], q[3], no); await LVShare.sub(h, q, true); if (no && h.setNo && k === '성적서') await h.setNo(q[0], q[1], q[3], no); } n++; } catch (e) {} }
     // 배출구마다 시험기록부 안에 항목 폴더(「01. 먼지」)를 만듦
-    const back = RD.cur; let files = 0;   // files = 항목 폴더 수
+    let files = 0;   // files = 항목 폴더 수
     for (const code of RD.stacks) { try { await rdUse(code); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); if (SHV.msg === 'dup' && SHV.dup && !dupAt) dupAt = code; files += Object.keys(SHV.saved || {}).filter(k => !/^(채취|로우):/.test(k)).length; rdStash(); } catch (e) {} }
     if (dupAt) { if (RD.cur !== dupAt) await rdUse(dupAt); }   // 공유 폴더에 같은 측정이 있음: 그 배출구에서 이어서 엶
-    else if (back && RD.cur !== back) await rdUse(back);
+    else if (RD.stacks[0] && RD.cur !== RD.stacks[0]) await rdUse(RD.stacks[0]);   // 화면 맨 위 배출구부터
     if (n) { try { if (h.rescan) await h.rescan(); } catch (e) {} try { window.parent !== window && window.parent.fwLoad && window.parent.fwLoad(); } catch (e) {} if (!dupAt) toast(`측정 폴더 ${n}개와 항목 폴더 ${files}개를 만들었습니다`); }
   } finally { rdMaking = false; }
   if (dupAt) shAuto(100);
@@ -3791,7 +3809,7 @@ function ckStepHtml() {   // 3단계: 배출구별 검증 결과
   const tag = q => `<span class="ck-p ${q.lv}">${esc(q.msg)}</span>`;
   const secs = RD.stacks.map(code => { const K = rdCheck(code), ok = !K.bad && !K.warn;
     return `<section class="ck-s ${K.bad ? 'bad' : K.warn ? 'warn' : 'ok'}" data-ck-o="${esc(code)}"><div class="ck-h"><b class="rv-num">${esc(code)}</b><span class="ck-sum">${ok ? `${RVI(RV.check)}이상 없음` : [K.bad ? `<i class="b">고칠 곳 ${K.bad}건</i>` : '', K.warn ? `<i class="w">확인할 곳 ${K.warn}건</i>` : ''].filter(Boolean).join('')}</span><span class="grow"></span>${K.top.map(tag).join('')}${K.rows.some(r => r.x.live) ? `<button type="button" class="rv-b" data-rd-print="${esc(code)}">${RVI(RV.down)}인쇄용</button>` : ''}</div>
-      ${K.rows.map(({ x, ps }) => `<div class="ck-r"><span class="ck-n">${chem(x.name)}</span><span class="ck-v">${x.live && x.res.length === 1 ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : x.live ? `${x.res.filter(r => ['ok', 'over', 'nd'].includes(r.st)).length}/${x.res.length} 계산` : x.quick && x.res.length === 1 && ['ok', 'over', 'nd'].includes(x.res[0].st) ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : ''}</span><span class="ck-ps">${ps.length ? ps.map(tag).join('') : `<span class="ck-p ok">${RVI(RV.check)}이상 없음</span>`}</span><span class="ck-a">${x.none ? '' : x.live ? `<button type="button" class="rv-b ghost" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}" data-pv>미리보기</button><button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}">수정</button>` : `<button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-step="in">${x.quick ? '수정' : '값 넣기'}</button>`}</span></div>`).join('')}</section>`; }).join('');
+      ${K.rows.map(({ x, ps }) => `<div class="ck-r"><span class="ck-n">${chem(x.name)}</span><span class="ck-v">${x.live && x.res.length === 1 ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : x.live ? `${x.res.filter(r => ['ok', 'over', 'nd'].includes(r.st)).length}/${x.res.length} 계산` : x.quick && x.res.length === 1 && ['ok', 'over', 'nd'].includes(x.res[0].st) ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : ''}</span><span class="ck-ps">${ps.length ? ps.map(tag).join('') : `<span class="ck-p ok">${RVI(RV.check)}이상 없음</span>`}</span><span class="ck-a">${x.none ? '' : x.live ? `<button type="button" class="rv-b ghost" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}" data-pv>미리보기</button><button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}">수정</button>` : `<button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-step="in" data-ck-go="${esc(code)}|${esc(x.f)}">${x.quick ? '수정' : '값 넣기'}</button>`}</span></div>`).join('')}</section>`; }).join('');
   const T = RD.stacks.map(rdCheck), bad = T.reduce((a, k) => a + k.bad, 0), warn = T.reduce((a, k) => a + k.warn, 0);
   return `<div class="ck-top ${bad ? 'bad' : warn ? 'warn' : 'ok'}"><b>${bad ? `고칠 곳 ${bad}건` : warn ? `확인할 곳 ${warn}건` : '모두 이상 없음'}</b><span>${bad ? '빠진 값이나 계산 안 된 기록부가 있습니다' : warn ? '값은 다 들어갔습니다. 표시된 곳만 한 번 확인하세요' : '성적서로 넘어가도 됩니다'}</span></div>
     <div class="ck-list">${secs}</div>
@@ -3904,7 +3922,8 @@ document.addEventListener('click', e => {
   const C = q => e.target.closest && e.target.closest(q);
   { const k = C('[data-rd-step], #rdStepNext'); if (k) { const v = k.id === 'rdStepNext' ? 'info' : k.dataset.rdStep;
       if (k.id === 'rdInfoSave') { k.disabled = true; k.textContent = '만드는 중…'; rdMakeFolders().catch(() => {}).then(() => rdSetStep('in')); return; } if (RD && !RD.made && RD.stacks.length && /^(in|ck|rep)$/.test(v)) { RD.made = true; rdSave(); }   // 단계 단추로 기본정보를 지나감: 「만들기」를 누른 것으로 봄
-      rdSetStep(v); return; } }
+      rdSetStep(v); if (k.dataset.ckGo) { const q = [...document.querySelectorAll('[data-rd-q]')].filter(e => e.dataset.rdQ.startsWith(k.dataset.ckGo + '|')), n = q.find(e => !e.value) || q[0]; if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); n.select(); } }
+      return; } }
   { const k = C('[data-pm-ok]'); if (k) { const [c, i] = k.dataset.pmOk.split('|'), S = rdStackOf(c), it = S && S.items[+i]; if (it) { it.needsCheck = false; savePermit(); render(); } return; } }
   { const k = C('[data-pmv]'); if (k) { const a = k.dataset.pmv, Z = [1, 1.25, 1.5, 2, 3], zi = Math.max(0, Z.indexOf(pmView.zoom));
       if (a === 'prev') pmView.page--; else if (a === 'next') pmView.page++; else if (a === 'fit') pmView.zoom = 1; else pmView.zoom = Z[Math.max(0, Math.min(Z.length - 1, zi + (a === 'in' ? 1 : -1)))];
@@ -3985,7 +4004,7 @@ function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, 
   if (!digitOk(c.calc) || !digitOk(c.final)) return { st: 'bad', text: '자릿수 기준 확인' };
   const cd = Number(c.calc), fd = Number(c.final), d = ((raw.replace(/,/g, '').split(/e/i)[0].split('.')[1]) || '').length, mo = quickO2(f, row).v;
   const ev = evaluate(c, p.n, P.t, '', mo); if (!ev) return { st: 'bad', text: '숫자만 입력' };
-  if (ev.need) return { st: 'o2', text: '실측산소 입력' };
+  if (ev.need) return { st: 'o2', text: String(mo ?? '').trim() ? '실측산소 값 확인' : '실측산소 입력' };
   let x = p.n; const corr = c.o2 && pp.O2 !== null; if (corr) x = x * ((21 - pp.O2) / (21 - num(mo)));
   const warn = d > cd ? `소수 ${d}자리로 입력 · ${dgAt(cd)}까지만 씀` : d < fd && !ev.nd ? `소수 ${d}자리로 입력 · 표기는 ${dgAt(fd)}까지` : '';   // 자릿수 판독
   return { st: ev.nd ? 'nd' : ev.over ? 'over' : 'ok', text: ev.text, value: trunc(x, cd) < 0 ? (ev.nd ? '' : '0') : plainDec(trunc(x, cd)), warn, o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: corr ? String(mo).trim() : '' } : null, limit: String(info.permit[key(R)] ?? '').trim(), P };

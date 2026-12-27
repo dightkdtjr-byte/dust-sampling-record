@@ -503,7 +503,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-side-pin]')) { const off = document.body.classList.contains('sideoff'); try { localStorage.setItem('lv-side', off ? 'show' : 'hide'); } catch (x) {} document.body.classList.remove('sideon'); sideApply(); return; }
   if (e.target.closest('[data-side]')) { document.body.classList.toggle('sideon'); return; }
   if (document.body.classList.contains('sideon') && !e.target.closest('.side')) document.body.classList.remove('sideon');
-  { const mo = e.target.closest('[data-side-more]'); if (mo) { const o = readLS(OPENK, {}); o.more = !$('#sideMore').classList.contains('open'); writeLS(OPENK, o); paintSide(); return; } }
+  { const mo = e.target.closest('[data-side-more]'); if (mo) { const o = readLS(OPENK, {}); o.more = !$('#sideMore').classList.contains('open'); writeLS(OPENK, o); paintSide(); if (o.more) $('#sideMore').scrollIntoView({ block: 'end' }); return; } }
   const tw = e.target.closest('.tw'); if (tw) { e.preventDefault(); e.stopPropagation(); const n = tw.closest('[data-node]'); const o = readLS(OPENK, {}); o[n.dataset.node] = !n.classList.contains('open'); writeLS(OPENK, o); n.classList.toggle('open'); return; }
   const t = e.target.closest('[data-go]'); if (!t || t.disabled) return;
   const g = t.dataset.go;
@@ -674,7 +674,9 @@ async function fwLoad() {
   FW.err = ''; await fwNos(); try { FW.ms = hv.measures ? await hv.measures() : []; } catch (e) { FW.ms = []; }
   for (;;) { try { if (FW.path.length) await LVShare.sub(h, FW.path, false); break; } catch (e) { FW.path = FW.path.slice(0, -1); } }   // 지워진 폴더면 위로
   const top = fwSort([], await fwList(h, [])), q = FW.q.trim().toLowerCase();
-  if (q) { const hits = await fwFind(h, FW.path, q, 4, []); if (seq !== fwSeq) return; FW.hits = hits; }
+  if (q) { const hits = await fwFind(h, FW.path, q, 4, []);
+    for (const m of FW.ms || []) { const M = FW.meta && FW.meta[m.y + '/' + m.dir], no = String((M && M.info && M.info.repno) || '').toLowerCase(); if (no.includes(q) && (!FW.path.length || FW.path[0] === String(m.y)) && FW.path.length < 2 && !hits.some(x => x.name === m.dir && x.at.join('/') === String(m.y))) hits.unshift({ name: m.dir, kind: 'directory', at: [String(m.y)] }); }   // 성적서 번호로도 찾음
+    if (seq !== fwSeq) return; FW.hits = hits; }
   else { FW.hits = null; const cols = []; for (let i = FW.view === 'cols' ? 0 : FW.path.length; i <= FW.path.length; i++) { const p = FW.path.slice(0, i); cols.push({ path: p, items: i ? fwSort(p, await fwList(h, p)) : FW.view === 'cols' ? top : await fwHome(h, top) }); }
     const kids = {}; if (FW.view === 'list') for (const k of [...FW.xp]) { const p = JSON.parse(k); try { await LVShare.sub(h, p, false); kids[k] = await fwKidsOf(h, p); } catch (e) { FW.xp.delete(k); } } if (seq !== fwSeq) return; FW.kids = kids; if (seq !== fwSeq) return; FW.cols = cols; }
   const ps = {}; for (const d of top) if (d.kind !== 'file' && /^\d{4}$/.test(d.name)) { try { ps[d.name] = (await LVShare.list(h, [d.name, '허가증'])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name)).map(x => x.name); } catch (e) { ps[d.name] = []; } }   // 허가증만 넣어 둔 사업장
@@ -1365,7 +1367,7 @@ function siteHtml(site) {
     return `<tr class="${mine ? 'cur' : ''}"><td><span class="name">${I.cal}${esc(roundDate(rn))}</span>${mine ? ' <span class="tag blue">진행 중</span>' : ''}</td><td>${js.map(j => `<span class="tag">${esc(j.path[3])}</span>`).join('')}</td><td class="sub">${esc(last.who || '')} ${esc(when(last.saved))}</td>
       <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}">${mine ? '이어서 하기' : '열기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
   const old = s.old.map((j, i) => `<tr><td><span class="name">${I.page}${esc(j.name)}</span> <span class="tag">예전 판</span></td><td><span class="tag">${esc((j.meta.head || {}).stack || '')}</span></td><td class="sub">${esc(j.meta.who || '')} ${esc(when(j.meta.saved))}</td><td class="act"><button class="btn sm" type="button" data-open-old="${i}">열기</button></td></tr>`).join('');
-  return head + `<div class="props">${prop(I.srv, '폴더', `<span class="sub">${esc(HOME_PATH)}\\${esc(site)}</span>`)}${prop(I.page, '허가증', '<span id="sitePermit" class="sub">—</span>')}${prop(I.cal, '측정', rs.length + '회')}</div>
+  return head + `<div class="props">${prop(I.page, '허가증', '<span id="sitePermit" class="sub">—</span>')}${prop(I.cal, '측정', rs.length + '회')}</div>
     <div class="h2"><h2>측정</h2></div>
     ${rows || old ? `<table class="tbl rounds"><thead><tr><th>측정일</th><th>배출구</th><th>마지막 저장</th><th></th></tr></thead><tbody>${rows}${old}</tbody></table>` : '<p class="empty">측정 없음</p>'}
     <div class="h2"><h2>폴더</h2><span class="grow"></span><button class="tbtn" type="button" data-files-site>폴더 열기</button></div>
