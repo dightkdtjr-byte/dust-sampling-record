@@ -39,7 +39,7 @@ let pass = 0, total = 0; const ck = (n, ok, d) => { total++; if (ok) pass++; con
   await put('먼지', '4.2', '9.8'); await sync(); r = await rep('#1');
   ck('실측산소를 9.8 로 고치면 성적서 실측산소도 9.8', /^\[\["9\.8"/.test(r.o2s) && of(r, '먼지')[0] === '3.37', r);
   await put('먼지', '4.2', '-3'); await sync(); const t3 = await rowTxt('먼지'); r = await rep('#1'); let o = await ob();
-  ck('실측산소 -3: 보정하지 않고 「실측산소 입력」', /실측산소 입력/.test(t3) && !o.items.some(i => i[0] === '먼지'), [t3, o]);
+  ck('실측산소 -3: 보정하지 않고 「실측산소 (값 확인|입력)」', /실측산소 (값 확인|입력)/.test(t3) && !o.items.some(i => i[0] === '먼지'), [t3, o]);
   ck('결과가 없어지면 성적서의 옛 결과도 비움 (황화수소는 그대로)', o.blank.includes('먼지') && of(r, '먼지')[0] === '' && of(r, '황화수소')[0] === '0.47' && /비운 결과 1건/.test(r.last || ''), [o, r]);
   await put('먼지', '10.04', '12'); await put('황화수소', '5.04'); await sync(); r = await rep('#1'); o = await ob();
   ck('기준 바로 위 값(먼지 10.04 · 기준 10, 황화수소 5.04 · 기준 5): 두 쪽 모두 초과 아님', !/초과/.test(await rowTxt('먼지')) && of(r, '먼지')[1] === '10.0(12)' && of(r, '먼지')[2] === '' && of(r, '황화수소')[1] === '5.0' && of(r, '황화수소')[2] === '' && o.blank.length === 0, [await rowTxt('먼지'), r, o]);

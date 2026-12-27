@@ -1,4 +1,4 @@
-const H = require('./_flow.cjs');
+const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs');
 // 허가증 대조 → 기본정보 → 입력 → 검증을 사람이 하듯: 다음 칸으로 넘어가기, 배출구끼리 같은 기본정보, 허가증에 없는 물질, 항목 순서, 실측산소 표시, 검증에서 그 칸으로
 (async () => { const T = await H.start(), R = H.report('step_keys'); try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p), it = (name, unit, l, masterId) => ({ name, unit, limits: [l], masterId });
@@ -22,6 +22,11 @@ const H = require('./_flow.cjs');
   // 왼쪽 폴더
   await f.waitForFunction(() => FB.path && FB.home && FB.path.join('/') === FB.home.join('/') && /#1$/.test(FB.path[FB.path.length - 1]), null, { timeout: 15000 }).catch(() => {}); const l1 = await f.evaluate(() => FB.path.join('/')); const k2 = await f.evaluate(() => [...document.querySelectorAll('[data-rd-q]')].map(e => e.dataset.rdQ).find(k => k.startsWith('#2|') && /암모니아/.test(k)));
   await f.fill(`[data-rd-q="${k2}"]`, '1.5'); await f.press(`[data-rd-q="${k2}"]`, 'Enter'); await f.waitForFunction(() => /#2$/.test(FB.path[FB.path.length - 1] || ''), null, { timeout: 15000 }).catch(() => {}); const l2 = await f.evaluate(() => FB.path.join('/')); R.chk(/#1$/.test(l1) && /#2$/.test(l2), '값을 넣는 배출구의 폴더가 왼쪽에 보임', [l1, l2]); await T.idle(f);
+  // 커서가 다음 칸에 남아 있어도 폴더에 넣은 파일이 들어가고 커서는 그대로
+  { const b = await SP.form(f, '#1', '염화수소'); await f.evaluate(() => rdUse('#1')); await T.idle(f); const kk = await q('암모니아'); await f.click(`[data-rd-q="${kk}"]`); await p.keyboard.press('Enter'); await p.waitForTimeout(400); const c0 = await now();
+    await f.evaluate(async b => { const h = await LVShare.ready(false), P = rdFoldPath('#1'), d = (await LVShare.list(h, P)).map(x => x.name).find(x => /염화수소/.test(x)); await LVShare.write(h, [...P, d], '내가.xlsx', Uint8Array.from(atob(b), c => c.charCodeAt(0))); }, b);
+    await f.waitForFunction(() => { const x = FILE_LIST.find(x => /염화수소/.test(x)); return entry.wb[x] && entry.wb[x].src && entry.wb[x].src.name === '내가.xlsx'; }, null, { timeout: 45000 }).catch(() => {}); await p.waitForTimeout(1200);
+    const s = await f.evaluate(() => { const x = FILE_LIST.find(x => /염화수소/.test(x)); return entry.wb[x] && entry.wb[x].src && entry.wb[x].src.name; }), c1 = await now(); R.chk(/\|/.test(c0) && s === '내가.xlsx', '커서가 칸에 남아 있어도 폴더에 넣은 파일이 들어감', [c0, s]); R.chk(c1 === c0, '읽은 뒤에도 커서는 그 칸에', [c0, c1]); }
   // 기본정보 같이
   await f.evaluate(() => rdUse('#1')); await f.evaluate(() => rdSetStep('info')); await f.waitForSelector('[data-i="reqno"]'); const set = async (k, v) => { await f.fill(`[data-i="${k}"]`, v); await f.press(`[data-i="${k}"]`, 'Tab'); };
   await set('reqno', '대기과-1234'); await set('manager', '오설록'); const g1 = await f.evaluate(() => { const i = RD.jobs['#2'].info; return [i.reqno, i.manager, i.repno]; }); R.chk(g1[0] === '대기과-1234' && g1[1] === '오설록' && g1[2] === 'MAMO-2026-38', '기본정보는 빈 배출구에도 같이 들어가고 성적서 번호는 따로', g1);

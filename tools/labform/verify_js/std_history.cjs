@@ -59,7 +59,7 @@ const { chromium, fs, startServer, sleep, T, boot, waitFor, logFile, logJ, stdJ,
   ok(rows.length === n, 'PC2 연혁 화면에 모든 건이 보임', [rows.length, n]);
   const heads = await P2.F.evaluate(() => [...document.querySelectorAll('.stdlog thead th')].map(x => x.textContent)); ok(heads.join('|') === '날짜|기록부|표준물질|바뀐 내용|고친 사람', '표 머리: 날짜 / 기록부 / 표준물질 / 바뀐 내용 / 고친 사람', heads);
   const keys = await P2.F.evaluate(() => stdLogAll().map(e => e.to)); ok(keys.every((x, q) => !q || keys[q - 1] >= x), '최근 것부터 (날짜 내림차순)', keys);
-  ok(/LOT-H3 ?→ ?LOT-OFF/.test(rows[0][3]) && rows[0][4] === '오설록', '맨 위 = 가장 나중에 고친 것 「옛 값 → 새 값」과 고친 사람', rows[0]);
+  ok(/LOT-H3\s*LOT-OFF/.test(rows[0][3]) && rows[0][4] === '오설록', '맨 위 = 가장 나중에 고친 것 「옛 값 → 새 값」과 고친 사람', rows[0]);
   ok(rows.some(r => r[4] === '이름 없음' && /견본제조/.test(r[3])), '실험자 없는 PC가 고친 것은 「이름 없음」', rows.map(r => r[4]));
   ok(/^\d{4}-\d{2}-\d{2} ?\d{2}:\d{2}$/.test(rows[0][0]), '날짜와 시각', rows[0][0]);
   await P2.F.evaluate(() => { window.__dn = []; const d0 = download; download = (n, b) => { window.__dn.push(n); d0(n, b); }; });

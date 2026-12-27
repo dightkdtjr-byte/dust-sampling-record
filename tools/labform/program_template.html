@@ -519,7 +519,7 @@
   .rv-stg.now .rv-nd { border-color:var(--rv-blue); } .rv-stg.now .rv-nd:after { content:""; width:7px; height:7px; border-radius:50%; background:var(--rv-blue); }
   .rv-st { flex:1 1 5.5em; min-width:5.5em; } .rv-sl { font-size:12px; color:var(--rv-sub); word-break:keep-all; } .rv-sv { font-weight:650; font-size:14px; line-height:1.3; word-break:keep-all; } .rv-stg.wait .rv-sv { color:var(--rv-faint); font-weight:500; } .rv-sa { display:flex; gap:6px; margin-left:auto; flex:none; }
   .rv-tb { border:0; } .rv-tb > .rv-r:last-child { border-bottom:0; } .rv-r { display:grid; grid-template-columns:1.1fr minmax(260px, 1.7fr) .8fr .6fr 1.1fr auto; align-items:center; min-height:44px; border-bottom:1px solid var(--rv-line); padding:4px 16px; gap:8px; } .rv-r:hover:not(.hd) { background:#fafaf8; }
-  .rv-r.hd { min-height:32px; font-size:12px; color:var(--rv-faint); padding:0 16px; } .rv-c1 { font-weight:600; min-width:0; } .rv-nsub { font-weight:400; color:var(--rv-sub); font-size:13px; margin-left:8px; } .rv-c2 { min-width:0; } .rv-c2 b { font-weight:650; font-size:15px; }
+  .rv-r.hd { min-height:32px; font-size:12px; color:var(--rv-faint); padding:0 16px; } .rv-c1 { font-weight:600; min-width:0; } .rv-nsub { display:block; font-weight:400; color:var(--rv-sub); font-size:13px; } .rv-c2 { min-width:0; } .rv-c2 b { font-weight:650; font-size:15px; }
   .rv-qs { display:flex; flex-direction:column; gap:4px; padding:3px 0; } .rv-q { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } .rv-q > i { font-style:normal; font-size:13px; color:var(--rv-sub); width:9.5em; flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .rv-qi { font:inherit; font-variant-numeric:tabular-nums; width:7.2em; height:32px; padding:0 9px; border:1px solid var(--rv-line); border-radius:6px; background:#fff; color:inherit; } .rv-qi:hover { border-color:#b9b7b0; } .rv-qi:focus { outline:none; border-color:#2383e2; box-shadow:0 0 0 3px rgba(35,131,226,.16); }
   .rv-r.todo .rv-qi { background:#fbfbfa; } .rv-q.bad .rv-qi { border-color:#c0392b; } .rv-q.bad b { color:#c0392b; font-weight:500; font-size:13px; } .rv-qu { font-size:12.5px; color:var(--rv-faint); min-width:3.2em; } .rv-qw { font-size:12px; color:#9a6400; background:#fdf3dc; border-radius:4px; padding:1px 7px; }
@@ -660,7 +660,7 @@
   /* 4단계 검증 */
   body .rv .ck-top { display:block; padding:0; margin:0 0 28px; border:0; background:none; } body .rv .ck-top b { display:block; font-size:20px; font-weight:700; letter-spacing:-.02em; } body .rv .ck-top span { display:block; margin-top:4px; font-size:14px; color:var(--rv-sub); }
   body .rv .ck-list { gap:44px; } body .rv .ck-s { border:0; border-radius:0; overflow:visible; background:none; } body .rv .ck-h { padding:0 0 12px; min-height:0; gap:6px 14px; align-items:baseline; } body .rv .ck-h .rv-num { font-size:22px; font-weight:700; letter-spacing:-.02em; padding:0; background:none; color:var(--rv-ink); } body .rv .ck-sum { font-size:14px; }
-  body .rv .ck-h > .ck-p { flex-basis:100%; } body .rv .ck-p { font-size:13.5px; } body .rv .ck-r { grid-template-columns:minmax(0, 1.1fr) minmax(0, .7fr) minmax(0, 2.2fr) auto; min-height:60px; padding:10px 0; gap:16px; font-size:15px; } body .rv .ck-s > .ck-r:last-child { border-bottom:1px solid var(--rv-line); } body .rv .ck-n { font-size:16px; font-weight:600; }
+  body .rv .ck-h > .ck-p { flex-basis:100%; } body .rv .ck-p { font-size:13.5px; } body .rv .ck-r { grid-template-columns:minmax(0, 1.1fr) minmax(0, .7fr) minmax(0, 2.2fr) minmax(76px, auto); min-height:60px; padding:10px 0; gap:16px; font-size:15px; } body .rv .ck-s > .ck-r:last-child { border-bottom:1px solid var(--rv-line); } body .rv .ck-n { font-size:16px; font-weight:600; }
   body .rv .ck-a { gap:6px; } body .rv .ck-a .rv-b.tint { background:#f1f1ee; border:0; color:var(--rv-ink); } body .rv .ck-a .rv-b.tint:hover { background:#e8e7e2; }
   /* 1단계 허가증 대조 */
   body .rv .pmc { gap:28px; grid-template-columns:minmax(380px, 5fr) minmax(0, 6fr); } body .rv .pmc-list { gap:14px; } body .rv .pmc-s { border-radius:8px; border-color:var(--rv-line); opacity:1; } body .rv .pmc-s:not(.on) .pmc-t { opacity:.55; } body .rv .pmc-s.sel { border-color:var(--rv-blue); box-shadow:0 0 0 1px var(--rv-blue); }
@@ -3664,7 +3664,7 @@ function rdRowHtml(code, x) {
   const res = !x.live ? `<span class="rv-qs">${x.res.map(qin).join('')}${one ? '' : qo2}</span>` : one ? val(x.res[0]) : `<span class="rv-multi">${x.res.slice(0, 6).map(r => `<span><i>${chem(r.label)}</i> ${val(r)}</span>`).join('')}${x.res.length > 6 ? `<span class="rv-emp">외 ${x.res.length - 6}</span>` : ''}</span>`;
   const src = x.src ? `<span class="rv-src" title="${esc(x.src.name)}">${RVI(RV.doc)}<span>${esc(x.src.name)}</span></span>` : x.live || x.quick ? '<span class="rv-src plain">직접 입력</span>' : '<span class="rv-emp">—</span>';
   const raw = x.raw ? `<span class="rv-src raw">넣음${x.rawN > 1 ? ` ${x.raw}/${x.rawN}` : ''}</span>` : x.rawN ? '<span class="rv-emp">—</span>' : '';
-  const sub = one && x.res[0].label && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${chem(x.res[0].label)}</span>` : '';
+  const sub = one && x.res[0].label && !plain(chem(x.res[0].label)).includes(plain(x.name)) && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${chem(x.res[0].label)}</span>` : '';
   const A = `data-rd-entry="${esc(code)}" data-f="${esc(x.f)}"`, B = `data-rd-attach="${esc(code)}|${esc(x.f)}"`;
   const act = x.live ? `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${A} title="수정" aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
     : `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${A} title="기록부에 자세히 입력" aria-label="${esc(plain(x.name))} 기록부에 자세히 입력">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
@@ -3699,10 +3699,18 @@ function shStale(code, all) {   // 이 배출구의 공유 폴더 파일이 지�
   try { return withJob(code, () => { const sv = (code === RD.cur ? SHV.saved : (RD.jobs[code].sh || {}).saved) || {}, was = (entry.job && entry.job.std) || {};
     const up = Array.isArray((code === RD.cur ? SHV : RD.jobs[code].sh || {}).path);   // 올린 자리가 있는데 기록에 없는 기록부(올리다 끊김)도 낡은 것
     return rdFilesSafe().some(f => { const k = sv[outKey(f)]; return k ? (all ? k !== entryHash(f) : stdSig(was, f) !== stdSig(std.v, f)) : up; }); }); } catch (e) { return false; } }
+// 칸에 커서가 있어도, 최종값 칸을 고치지 않은 채 8초 넘게 손을 떼고 있으면 쓰는 중이 아님 (Enter로 다음 칸에 커서가 남아 있어도 폴더 읽기가 멈추지 않게)
+let keyAt = 0; for (const t of ['keydown', 'input', 'pointerdown']) document.addEventListener(t, () => { keyAt = Date.now(); }, true);
+function typingNow() { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea, select, [contenteditable]')) return false;
+  return !(a.dataset.rdQ !== undefined && a.value === a.defaultValue && Date.now() - keyAt > 8000); }
+function qKeep() {   // 화면을 다시 그린 뒤 커서를 있던 최종값 칸으로
+  const a = document.activeElement, k = a && a.dataset ? a.dataset.rdQ : undefined, t0 = keyAt; if (k === undefined) return () => {};
+  const go = () => { const b = document.activeElement; if (keyAt !== t0 || document.documentElement.inert || (b && b !== document.body)) return; const n = [...document.querySelectorAll('[data-rd-q]')].find(e => e.dataset.rdQ === k); if (n) { n.focus({ preventScroll: true }); n.select(); } };
+  return () => { go(); setTimeout(go, 400); }; }
 async function shAllStacks() {
   if (shAllBusy || !shAllWant || !RD || !RD.cur || !window.LVShare || SHV.st !== 'ok' || fsBusy || SHV.busy || SHV.pending || route()) return;
   if (RD.stacks.length < 2) { shAllWant = ''; return; }
-  if ($('#modal').classList.contains('open') || document.documentElement.inert) return; const a = document.activeElement; if (a && a.matches && a.matches('input, textarea, select, [contenteditable]')) return;   // 쓰는 중이면 미룸
+  if ($('#modal').classList.contains('open') || document.documentElement.inert) return; if (typingNow()) return; const keep = qKeep();   // 쓰는 중이면 미룸
   rdStash(); const back = RD.cur, others = RD.stacks.filter(c => c !== back && RD.jobs[c]);
   if (others.some(c => rdIssued(c) === null)) return;   // 성적서 쪽이 뜰 때까지 기다림
   const all = shAllWant === 'all', need = others.filter(c => rdIssued(c) !== true && shStale(c, all)); shAllWant = ''; if (!need.length) return;
@@ -3710,7 +3718,7 @@ async function shAllStacks() {
   try { for (const code of need) { try { await rdUse(code); await rawLoadAll().catch(() => {}); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100));
         for (const f of FILE_LIST.filter(isLive)) if (!calcOf(f) && !ENTRY[f].heavy) await calcNow(f); rdStash(); } catch (e) { console.warn(e); } }
     if (RD.cur !== back && RD.jobs[back]) await rdUse(back); rdSave(); }
-  finally { root.inert = false; shAllBusy = fsBusy = false; }
+  finally { root.inert = false; shAllBusy = fsBusy = false; keep(); }
 }
 setInterval(() => { shAllStacks().catch(() => {}); }, 2000);
 async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마다 서버에 측정 폴더(채취기록부·시험기록부·성적서)를 만들어 둠
@@ -3792,14 +3800,14 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
     if (x.none) ps.push({ lv: 'warn', msg: '입력 화면 없음 (엑셀에서 직접 작성)' });
     else if (x.quick) { for (const r of x.res) { const nm = x.res.length > 1 ? plain(chem(r.label)) : '';
         if (!r.st) ps.push({ lv: 'bad', msg: `${nm} 값 없음`.trim() }); else if (r.st === 'bad' || r.st === 'o2') ps.push({ lv: 'bad', msg: `${nm} ${r.text}`.trim() });
-        else { if (r.warn) ps.push({ lv: 'warn', msg: `${nm} ${r.warn}`.trim() }); if (r.st === 'over') ps.push({ lv: 'warn', msg: `${nm} 허가배출기준 초과 (${r.text}${r.limit ? ' / 기준 ' + r.limit : ''})` }); } } }
+        else { if (r.warn) ps.push({ lv: 'warn', msg: `${nm} ${r.warn}`.trim() }); if (r.st === 'over') ps.push({ lv: 'warn', msg: `${nm} 허가배출기준 초과 (${r.text.replace(' (초과)', '')}${r.limit ? ' / 기준 ' + r.limit : ''})` }); } } }
     else if (!x.live) ps.push({ lv: 'bad', msg: '값 없음' });
     else { const iss = withJob(code, () => issuesOf(x.f)), miss = iss.filter(isMiss).length, by = new Map();
       if (miss) ps.push({ lv: 'bad', msg: `필수 칸 ${miss}개 빔` });
       for (const y of iss) if (!isMiss(y) && y.chk.lv && y.chk.msg && y.chk.lv !== 'need') { const k = (y.chk.lv === 'red' ? 'bad' : 'warn') + '|' + y.chk.msg; by.set(k, (by.get(k) || 0) + 1); }
       for (const [k, n] of by) { const [lv, msg] = k.split('|'); ps.push({ lv, msg: `${msg} ${n}칸` }); }
       if (x.res.some(r => !['ok', 'over', 'nd'].includes(r.st))) ps.push({ lv: 'bad', msg: '결과 계산 안 됨' });
-      for (const r of x.res) if (r.st === 'over') ps.push({ lv: 'warn', msg: `${plain(chem(r.label)) || plain(x.name)} 허가배출기준 초과 (${r.text}${r.limit ? ' / 기준 ' + r.limit : ''})` });
+      for (const r of x.res) if (r.st === 'over') ps.push({ lv: 'warn', msg: `${plain(chem(r.label)) || plain(x.name)} 허가배출기준 초과 (${r.text.replace(' (초과)', '')}${r.limit ? ' / 기준 ' + r.limit : ''})` });
       if (x.rawN && x.raw < x.rawN) ps.push({ lv: 'warn', msg: `로우데이터 ${x.raw}/${x.rawN}` }); }
     return { x, ps }; });
   const all = [...top, ...rows.flatMap(r => r.ps)];
@@ -4935,10 +4943,13 @@ document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPi
   document.addEventListener('drop', e => { const t = hot(e); if (!t) return; e.preventDefault(); clear(); const r = e.target.closest('.fb-r.dir'), x = r && FB.items[+r.dataset.fbI]; fbPut(e.dataTransfer.files, x ? [...FB.path, x.name] : FB.path.slice()); }); }
 async function rdFolderScan() {
   if (fsBusy || !RD || !RD.stacks.length || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || route() || !rdMadeOk()) return 0;
-  if ($('#modal').classList.contains('open')) return 0; const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return 0;
+  if ($('#modal').classList.contains('open')) return 0; if (typingNow()) return 0; const keep = qKeep();
   fsBusy = true; let got = 0, sp = 0, held = false, late = false; const root = document.documentElement;
   try {
-    const h = await LVShare.ready(false); if (!h) return 0; let back = RD.cur; const spBy = [], pend = [], misfit = [], offday = [], bads = [], notes = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
+    const h = await LVShare.ready(false); if (!h) return 0;
+    if (SHV.msg === 'gone') return 0;
+    if (SHV.path && !SHV.msg && !(await LVShare.readJSON(h, [...SHV.path, LVShare.P], '측정.json')) && await shAlive(h) && await shGoneMark(h)) { shGoneStop(); return 0; }   // 가만히 열어 둔 측정을 다른 PC가 삭제함: 저장할 때까지 기다리지 않고 알림
+    let back = RD.cur; const spBy = [], pend = [], misfit = [], offday = [], bads = [], notes = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
     const take = async (dir, code0, depth = 0) => {   // 폴더 하나: 새로 들어왔거나 고쳐 저장한 엑셀만 읽음 (code0 없음 = 파일의 배출구로 맞춤)
       for (const x of await LVShare.list(h, dir)) {
         if (x.kind === 'directory' && code0 && depth < 1 && /^\d{2}\./.test(x.name)) { await take([...dir, x.name], code0, depth + 1); continue; }   // 항목 폴더 「01. 먼지」 안
@@ -4987,7 +4998,7 @@ async function rdFolderScan() {
       for (const dir of [path, ck, ...olds].filter(Boolean)) await take(dir, code);   // olds: 채취일이 바뀌기 전 폴더에 넣은 파일도
     }
     if (rootP) for (const dir of [rootP, [...rootP, '시험기록부'], [...rootP, '채취기록부']]) await take(dir, '');   // 배출구 폴더 밖에 넣은 파일
-    { const a = document.activeElement; if (!RD || (root.inert && !shAllBusy) || (a && a.matches && a.matches('input, textarea, select, [contenteditable]'))) { late = true; pend.length = 0; spBy.length = 0; }   // 읽는 사이에 배출구를 바꾸는 중이거나 쓰기 시작함: 다음에 넣음
+    { if (!RD || (root.inert && !shAllBusy) || typingNow()) { late = true; pend.length = 0; spBy.length = 0; }   // 읽는 사이에 배출구를 바꾸는 중이거나 쓰기 시작함: 다음에 넣음
       else if (pend.length || spBy.length) { root.inert = held = true; } back = RD ? RD.cur : null; }   // back: 폴더를 보는 사이 사람이 고른 배출구 (처음 배출구로 되돌리면 그 뒤에 넣는 번호·값이 다른 배출구로 들어감)
     { const by = {}; for (const q of pend) (by[q.code + '|' + q.R.f] = by[q.code + '|' + q.R.f] || []).push(q);   // 같은 배출구·같은 기록부 파일이 여럿이면 가장 나중에 저장한 것만 넣음
       for (const g of Object.values(by)) { g.sort((a, b) => a.lm - b.lm); const last = g[g.length - 1];
@@ -5009,7 +5020,7 @@ async function rdFolderScan() {
     if (notes.length) toast([readMsg, ...notes].filter(Boolean).join(' / '), { label: '확인', fn() {} }); else if (readMsg) toast(readMsg);
     FB.at = null; fbLoad();
     if (fsUnread && !late) { fsUnread = false; for (const k of fsWait) fsTry[k] = (fsTry[k] || 0) + 1; fsWait.clear(); shAllSoon(true); shAuto(300); }   // 읽기를 기다리던 기록부를 이제 다시 저장
-  } catch (e) { console.warn(e); } finally { fsBusy = false; if (held) root.inert = false; }
+  } catch (e) { console.warn(e); } finally { fsBusy = false; if (held) root.inert = false; keep(); }
   return got + sp;
 }
 if (!window.__lvWorker) { setInterval(() => { rdFolderScan(); }, 15000); setTimeout(() => { rdFolderScan(); }, 4000);
