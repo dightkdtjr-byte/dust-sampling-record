@@ -40,11 +40,12 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
     await p.click('[data-fw-view="cols"]'); await p.waitForTimeout(700);
     // ④ 같은 이름 파일을 끌어 넣음
     const drop = list => p.evaluate(names => { const dt = new DataTransfer(); for (const [n, t] of names) dt.items.add(new File([t], n)); document.querySelector('#fwBody').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, list);
-    let d0 = dl.length; yes = false; await drop([['결과.xlsx', 'NEW-CONTENT']]); await p.waitForTimeout(1500);
+    const till = async f => { for (let i = 0; i < 60 && !f(); i++) await p.waitForTimeout(200); await p.waitForTimeout(700); };   // 다른 검사와 같이 돌면 늦어짐
+    let d0 = dl.length; yes = false; await drop([['결과.xlsx', 'NEW-CONTENT']]); await till(() => dl.length > d0);
     ok(fs.readFileSync(path.join(kd, '결과.xlsx'), 'utf8') === 'OLD-CONTENT' && dl.length === d0 + 1 && /이미 있습니다/.test(dl[d0]), '④ 같은 이름: 묻고, 「취소」면 그대로 둠', dl.slice(d0));
-    d0 = dl.length; yes = true; await drop([['결과.xlsx', 'NEW-CONTENT'], ['자료.csv', 'c,d'], ['새파일.txt', 'N']]); await p.waitForTimeout(2000);
+    d0 = dl.length; yes = true; await drop([['결과.xlsx', 'NEW-CONTENT'], ['자료.csv', 'c,d'], ['새파일.txt', 'N']]); await till(() => fs.existsSync(path.join(kd, '새파일.txt')));
     ok(fs.readFileSync(path.join(kd, '결과.xlsx'), 'utf8') === 'NEW-CONTENT' && fs.existsSync(path.join(kd, '새파일.txt')) && dl.length === d0 + 1, '④ 여러 개가 겹쳐도 한 번만 묻고, 「확인」이면 바꿔 넣음', dl.slice(d0));
-    d0 = dl.length; await drop([['처음.txt', 'F']]); await p.waitForTimeout(1500);
+    d0 = dl.length; await drop([['처음.txt', 'F']]); await till(() => fs.existsSync(path.join(kd, '처음.txt')));
     ok(fs.existsSync(path.join(kd, '처음.txt')) && dl.length === d0, '④ 새 이름은 묻지 않고 넣음', dl.slice(d0));
     // ⑤ 프로그램이 쓰는 폴더는 이름 바꾸기·삭제를 막음
     const menu = async (loc, m) => { await loc.click({ button: 'right' }); await p.click(`#fwMenu [data-m="${m}"]`); await p.waitForTimeout(1500); };

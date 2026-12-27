@@ -108,7 +108,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const v1 = await p.evaluate(() => ({ pv: /배출구 #1/.test(document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')) && !!document.querySelector('#fwPv .fp-go'), cur: document.querySelectorAll('#fwMain .fw-it.par.cur').length })); await snap('cols');
     await p.click('[data-fw-up="1"]'); await p.waitForFunction(() => FW.path.length === 1); await p.click('[data-fw-view="icons"]'); await p.waitForSelector('#fwMain .fw-grid .fw-it'); await p.locator('#fwMain .fw-grid .fw-it').filter({ hasText: '30. 가람산업(주) #2' }).click(); await p.waitForTimeout(400);
     const v2 = await p.evaluate(() => ({ path: FW.path.join('/'), on: [...document.querySelectorAll('#fwMain .fw-it.on')].map(e => e.innerText.trim()), pv: /배출구 #2/.test(document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')) })); await snap('icons');
-    ok(v1.pv && v1.cur === 1 && v2.path === '2026' && v2.on.join() === '30. 가람산업(주) #2' && v2.pv, '⑧ 칸 보기 · 아이콘 보기에서도 미리보기에 그 측정 요약', [v1, v2]);
+    ok(v1.pv && v1.cur === 1 && v2.path === '2026' && v2.on.join() === '30. 가람산업(주) #2\n3단계 시료채취·시험기록부' && v2.pv, '⑧ 칸 보기 · 아이콘 보기에서도 미리보기에 그 측정 요약', [v1, v2]);
     await p.click('[data-fw-view="list"]'); await p.waitForSelector('#fwMain .fw-row.d'); ok(await p.evaluate(() => JSON.parse(localStorage.getItem('lv-folder-v2')).view === 'list'), '⑧ 보기 방식은 PC마다 기억');
     // ⑨ 좁은 화면: 미리보기가 아래로 · 고른 것이 없으면 접힘
     await p.setViewportSize({ width: 900, height: 800 }); await p.waitForTimeout(400);
