@@ -401,7 +401,7 @@
 .lvfs .fs-b.sm{padding:3px 11px;min-height:30px;font-size:12.5px}
 .lvfs .fs-b:disabled{opacity:.45;cursor:default}
 .lvfs .fs-b:focus-visible,.lvfs .fs-name:focus-visible,.lvfs .fs-crumbs button:focus-visible{outline:3px solid var(--sp-accent,#c4523a);outline-offset:2px}
-.lvfs .fs-drop{border:1.5px dashed var(--f-line2);border-radius:12px;padding:12px 14px;margin-bottom:12px;color:var(--f-soft);font-size:13px;background:var(--f-paper2)}
+.lvfs .fs-drop{border:0;border-radius:8px;padding:14px 16px;margin-bottom:12px;color:var(--f-soft);font-size:13px;background:var(--f-paper2)}
 .lvfs .fs-drop b{color:var(--f-ink)}
 .lvfs table{width:100%;border-collapse:collapse}
 .lvfs th{font-size:12px;color:var(--f-soft);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--f-line);white-space:nowrap}

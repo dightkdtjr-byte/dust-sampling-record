@@ -717,6 +717,19 @@
   body .panel.round.rv[data-step="rep"] .rv-h1 { font-size:28px; } body .panel.round.rv[data-step="rep"] .rv-hd { align-items:flex-start; margin-bottom:24px; } body .panel.round.rv[data-step="rep"] .rv-hd p { font-size:15px; margin-top:6px; }
   /* 값 넣기 줄: 아이콘 단추는 줄에 올리거나 칸에 들어갔을 때만, 자릿수 안내는 그 칸에 들어갔을 때만 */
   @media (hover:hover) and (pointer:fine) { body .rv .rv-r .rv-c5 .rv-ib { opacity:0; transition:opacity .12s; } body .rv .rv-r:hover .rv-c5 .rv-ib, body .rv .rv-r:focus-within .rv-c5 .rv-ib { opacity:1; } }
+  /* 끌어 넣는 칸: 넣기 전(옅은 바탕 + 문서 그림) → 끌고 오는 중(파란 바탕) → 넣은 뒤(파일 이름). 점선·화살표 없음 */
+  .dz-doc { flex:none; width:34px; height:41px; display:block; } .dz-1 { display:none; }
+  body .rv .rv-spd { min-height:76px; padding:14px 16px 14px 18px; gap:16px; border:2px solid transparent; border-radius:8px; background:#f7f7f5; transition:background .12s, border-color .12s; }
+  body .rv .rv-spd .dz-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; } body .rv .rv-spd .rv-sps { flex:none; font-size:13px; line-height:1.45; }
+  body .rv .rv-spd b { font-size:15px; letter-spacing:-.01em; } body .rv .rv-spd .rv-b { background:#fff; border:1px solid #dcdbd5; } body .rv .rv-spd:hover { background:#f1f1ee; border-color:transparent; }
+  body .rv .rv-spd.has { background:#fff; border:1px solid var(--rv-line); padding:9px 17px 9px 19px; min-height:64px; } body .rv .rv-spd.has:hover { background:#f7f7f5; } body .rv .rv-spd.has .dz-doc { width:28px; height:34px; } body .rv .rv-spd.has .rv-b { border-color:transparent; background:#f1f1ee; }
+  body .rv .rv-hero { border:2px solid transparent; background:#f7f7f5; border-radius:8px; min-height:360px; } body .rv .rv-hero > .dz-doc { width:72px; height:87px; margin-bottom:18px; } body .rv .rv-hero > b { font-size:22px; } body .rv .rv-hero:hover { background:#f1f1ee; border-color:transparent; }
+  body .rv .pmv:has(label.pmv-emp) { border:0; background:#f7f7f5; } .pmv-emp .dz-doc { width:52px; height:62px; margin:0 auto 8px; } body .rv .pmv-emp .rv-b { background:#fff; border:1px solid #dcdbd5; }
+  .rawpaste { border:2px solid transparent; background:#f7f7f5; } .rawpaste:focus { outline:0; border-color:var(--rv-blue, #1668e3); background:#fff; } .spdrop { border-style:solid; }
+  body.dz-on .rv .rv-spd, body.dz-on .rv .rv-hero, body.dz-on .rawpaste { background:#f1f6ff; border:2px solid #a9c8f7; } body.dz-on .rv .rv-spd.has { padding:8px 16px 8px 18px; }
+  body.dz-on .rv .rd-stack.rv-o.over .rv-spd, body.dz-on .rv .rv-spd.over, body.dz-on .rv .rv-hero.over, body.dz-on .rawbox.over .rawpaste { background:#e3eeff; border-color:#1668e3; } body.dz-on .rv .rv-hero > *, body.dz-on .rv .rv-spd > * { pointer-events:none; }
+  body.dz-on .over .rv-spd .dz-0, body.dz-on .rv-spd.over .dz-0, body.dz-on .rv-hero.over .dz-0 { display:none; } body.dz-on .over .rv-spd .dz-1, body.dz-on .rv-spd.over .dz-1, body.dz-on .rv-hero.over .dz-1 { display:block; color:#1457c4; }
+  @media (max-width:600px) { body .rv .rv-spd { flex-wrap:wrap; } body .rv .rv-spd .rv-b { width:100%; justify-content:center; } body .rv .rv-spd .rv-sps { white-space:normal; } }
   body .rv .rv-qh { visibility:hidden; } body .rv .rv-q:focus-within .rv-qh { visibility:visible; }
   .field input:not(:placeholder-shown) ~ .hint [data-repno-ex] { display:none; }
   .fb-path .sg { white-space:nowrap; gap:5px; }
@@ -836,11 +849,11 @@ function editions() {
   userEditions.forEach(e => { const x = by.get(e.date); if (x) x.changes = x.changes.concat(e.changes.map(c => [...c, true])); else by.set(e.date, { date: e.date, name: e.name, changes: e.changes.map(c => [...c, true]) }); });
   return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
-// 그 날 시행 중이던 개정 (고른 개정이 있으면 그 개정, 날짜가 없으면 마지막 판, 첫 개정보다 앞서면 첫 개정)
+// 그 날 시행 중이던 개정 (고른 개정이 있으면 그 개정, 날짜가 없으면 오늘 시행 중인 판, 첫 개정보다 앞서면 첫 개정)
 function editionAt(date, choice) {
   const eds = editions(); if (!eds.length) return '';
   if (choice && eds.some(e => e.date === choice)) return choice;
-  if (!date) return eds[eds.length - 1].date;
+  if (!date) date = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   let cur = eds[0].date; for (const e of eds) if (e.date <= date) cur = e.date; return cur;
 }
 const methodEdition = () => editionAt(dateOk(info.sample) ? info.sample : dateOk(info.receipt) ? info.receipt : '', info.edition);
@@ -3569,6 +3582,11 @@ function rdSentAll() { if (!RD || !RD.stacks.length) return false; const d = inb
 function rdRoundDate() { const ds = rdDates(); return ds[0] || isoDate(info.sample || '') || String(RD.at || new Date().toISOString()).slice(0, 10); }
 function rdDates() { const ds = new Set(); for (const c of RD.stacks) withJob(c, () => jobDates().forEach(d => ds.add(d))); return [...ds].sort(); }
 // ── 측정 화면 (v3.0): 허가증 → 배출구마다 시료채취기록부 → 시험기록부 → 성적서 한 줄 (tools/suite/design 구상)
+// 끌어 넣는 칸의 문서 그림: 넣을 파일이 엑셀인지 허가증인지 바로 보이게 (표 = 엑셀, 글줄·도장 = 허가증)
+const DZDOC = k => `<svg class="dz-doc" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 1.500h20.500L37 13v31a2.500 2.500 0 0 1-2.500 2.500h-29.500A2.500 2.500 0 0 1 2.500 44V4A2.500 2.500 0 0 1 5 1.500z" fill="#fff" stroke="#c9c8c2" stroke-width="1.500"/><path d="M25.500 1.500V11a2 2 0 0 0 2 2H37" fill="#f1f1ee" stroke="#c9c8c2" stroke-width="1.500"/>${k === 'xls' ? '<path d="M9 21h22v18H9z" fill="#e6f3ea"/><path d="M9 21h22v5H9z" fill="#2c8a55"/><path d="M9 21h22v18H9zM9 26h22M9 32.500h22M16.500 21v18M24 21v18" fill="none" stroke="#2c8a55" stroke-width="1.300"/>' : '<path d="M9 20h22M9 25.500h22M9 31h13M9 36.500h9" stroke="#a9b4c4" stroke-width="2" fill="none"/><path d="M23.500 31.500h8.500v8.500h-8.500z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.500"/><path d="M26 34v3.500M29.500 34v3.500" stroke="#d2453c" stroke-width="1.300"/>'}</svg>`;
+// 창 어디로든 파일을 끌고 오면 넣을 수 있는 칸을 모두 밝힘 (놓거나 나가면 바로 꺼짐)
+{ let t = 0; const off = () => { clearTimeout(t); document.body.classList.remove('dz-on'); };
+  document.addEventListener('dragover', e => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; document.body.classList.add('dz-on'); clearTimeout(t); t = setTimeout(off, 600); }, true); document.addEventListener('drop', off, true); }
 const RVI = (d, c) => `<svg class="rv-i${c ? ' ' + c : ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const RV = { fold: '<path d="M3.5 8a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', up: '<path d="M12 16V5M7.5 9.500 12 5l4.500 4.500M5 19h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
   clip: '<path d="M19 11.500l-7.200 7.200a4.200 4.200 0 0 1-6-6L13 5.500a2.800 2.800 0 0 1 4 4L9.800 16.700a1.400 1.400 0 0 1-2-2L14 8.500"/>', doc: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4"/>',
@@ -3624,7 +3642,8 @@ function rdStackHtml(code) {
   const s1 = S.files ? 'done' : S.any ? 'wait' : 'now', s2 = S.n && S.done === S.n ? 'done' : (S.any || S.files) ? 'now' : 'wait', s3 = S.cls === 'done' ? 'done' : S.sent ? 'now' : 'wait';
   const v2 = !S.n ? '항목 없음' : S.done ? `${S.done}/${S.n} 완료` : `${S.n}건 넣기 전`;
   const v3 = s3 === 'done' ? '준비 완료' : S.sent ? (S.inRep ? `${S.left[0] || '남은 항목'} 입력 후 발급 가능` : '반영 중') : S.left.length && S.any ? `${S.left[0]} 입력 후 발급 가능` : '결과를 넣은 뒤';
-  const a1 = `<label class="rv-spd" for="rdSpFile" data-rd-drop="${esc(code)}">${RVI(RV.up)}<b>시료채취기록부를 여기에 끌어 놓으세요</b><span class="rv-sps">${S.files ? `넣은 파일 ${S.files}개 · 더 넣으려면 다시 끌어 놓으세요` : '스택파일럿 엑셀을 넣으면 채취량이 자동으로 들어갑니다'}</span><span class="rv-b">파일 고르기</span></label>`;
+  const fn = S.files ? withJob(code, () => entry.job.files.map(x => x.name)) : [];
+  const a1 = `<label class="rv-spd${S.files ? ' has' : ''}" for="rdSpFile" data-rd-drop="${esc(code)}">${DZDOC('xls')}<span class="dz-t"><b class="dz-0">${S.files ? `넣은 시료채취기록부 ${S.files}개` : '시료채취기록부를 여기에 끌어 놓으세요'}</b><b class="dz-1">놓으면 ${esc(code)}에 들어갑니다</b><span class="rv-sps" title="${esc(fn.join('\n'))}">${S.files ? esc(fn.join(', ')) : '스택파일럿 엑셀을 넣으면 채취량이 자동으로 들어갑니다'}</span></span><span class="rv-b">${S.files ? '더 넣기' : '파일 고르기'}</span></label>`;
   const a2 = '';   // 시험기록부는 항목 줄 맨 오른쪽 「받기」로 하나씩 받음
   const a3 = shell && S.sent ? `<button type="button" class="rv-b${s3 === 'done' ? ' pri' : ''}" data-rd-report="${esc(code)}">${RVI(RV.eye)}${s3 === 'done' ? '보기' : '미리보기'}</button>${s3 === 'done' ? `<button type="button" class="rv-b" data-rd-repx="${esc(code)}">${RVI(RV.down)}엑셀</button>` : ''}` : '';
   const big = S.cls !== 'done';
@@ -3688,7 +3707,7 @@ async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마�
 function roundHtml() {
   const P = pm.permit, reading = pm.state === 'reading';
   if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2><p>허가증을 넣으면 배출구와 항목, 허가배출기준이 자동으로 채워집니다</p></div></div>
-    <label class="rv-hero" id="rdPermitDrop">${RVI(RV.up)}<b>허가증을 여기에 끌어 놓으세요</b><span>PDF나 사진 모두 됩니다</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
+    <label class="rv-hero" id="rdPermitDrop">${DZDOC('pm')}<b class="dz-0">허가증을 여기에 끌어 놓으세요</b><b class="dz-1">놓으면 바로 읽습니다</b><span>PDF나 사진 모두 됩니다</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
     <ol class="rv-next"><li><b>측정할 배출구 고르기</b><span>허가증에서 읽은 배출구 중 이번에 측정할 곳을 고릅니다</span></li><li><b>시료채취기록부와 시험기록부 넣기</b><span>파일을 끌어 놓거나 값을 직접 입력하면 바로 계산됩니다</span></li><li><b>성적서 자동 작성</b><span>결과가 모두 입력되면 같은 화면에서 확인하고 내려받습니다</span></li></ol></section>`; }
   const ds = RD ? rdDates() : [], dl = ds.length ? (ds.length > 1 ? `${rdKDate(ds[0])} ~ ${rdKDate(ds[ds.length - 1]).replace(/^\d+년 /, '')}` : rdKDate(ds[0])) : '';
@@ -3775,7 +3794,7 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
       <div class="pmc-h"><button type="button" class="pmc-ck" role="checkbox" aria-checked="${on}" data-rd-stack="${esc(S.code)}" aria-label="${esc(S.code)} 이번에 측정">${on ? RVI(RV.check) : ''}</button><b>${esc(S.code || '번호 없음')}</b><span>${S.items.filter(i => !i.skip).length}물질${per ? ' · ' + esc(per) : ''}</span><span class="grow"></span><button type="button" class="pmc-pick${on ? ' on' : ''}" data-rd-stack="${esc(S.code)}">${on ? '이번에 측정' : '측정할 배출구로 고르기'}</button></div>
       <div class="pmc-t"><div class="pmc-r hd"><span>물질</span><span>허가배출기준</span><span></span><span></span></div>${rows}</div></section>`; }).join('');
   const view = pmSrc.kind ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button></div><div class="pmv-box" id="pmvBox"></div>`
-    : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp"><b>허가증 파일을 열면 여기에 보입니다</b><span>값은 다시 읽지 않습니다</span><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
+    : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 파일을 열면 여기에 보입니다</b><span>값은 다시 읽지 않습니다</span><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
   setTimeout(pmvDraw, 0);
   return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${view}</div></div>
     <div class="pmc-ft"><span>${n ? `이번에 측정할 배출구 ${n}곳` : '이번에 측정할 배출구를 고르세요'}</span><span class="grow"></span><label class="rv-b ghost">허가증 다시 읽기<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label><button type="button" class="rv-b pri" id="rdStepNext"${n ? '' : ' disabled'}>다음</button></div>`;
@@ -3859,7 +3878,7 @@ async function rdDropTo(code, files, only) {   // 배출구(또는 항목 줄)�
   if (only) { toast(`${plain(title(only))} 시험기록부 양식 파일이 아닙니다`); return; }
   spOpen(rest);
 }
-const rdOver = el => { document.querySelectorAll('.rv-o.over, .rv-tg.over, #rdPermitDrop.over').forEach(x => { if (x !== el) x.classList.remove('over'); }); if (el) el.classList.add('over'); };
+const rdOver = el => { document.querySelectorAll('.rv-o.over, .rv-tg.over, .rv-spd.over, #rdPermitDrop.over').forEach(x => { if (x !== el) x.classList.remove('over'); }); if (el) el.classList.add('over'); };
 document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('#rdPermitDrop, [data-rd-o], [data-rd-drop]'); if (d) { e.preventDefault(); rdOver(d); } });
 document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#rdPermitDrop, [data-rd-o], [data-rd-drop]'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
 document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#rdPermitDrop, [data-rd-o], [data-rd-drop]'); if (!d) return; e.preventDefault(); rdOver(null);

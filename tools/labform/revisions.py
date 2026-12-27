@@ -30,6 +30,8 @@ REVISED = {
     '01515.1d': ('01515.1e', '에틸렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음'),
     '01522.1b': ('01522.1c', '프로필렌옥사이드 시료채취 주머니: 방법검출한계·정량한계 산출 제조범위(정량범위 하한의 1~10배) 제시, 제시값 같음'),
 }
+# 시행일이 다른 것: 제2026-48호 부칙 ① 단서 「ES 01507.1e …, ES 01507.2f … 은 2027년 7월 1일부터 시행한다」
+LATER = {'01507.1d': '2027-07-01', '01507.2e': '2027-07-01'}
 NEW = {'01303.2': '암모니아 - 이온크로마토그래피 신설'}
 TMS = ['01902.1b', '01904.1b', '01905.1b', '01908.1b', '01910.1e', '01911.1c', '01915.1d']   # 굴뚝연속자동측정기기 (기록부에서 안 씀)
 
@@ -38,9 +40,9 @@ TMS = ['01902.1b', '01904.1b', '01905.1b', '01908.1b', '01910.1e', '01911.1c', '
 #   채취일에 시행 중이던 개정(시행일 ≤ 채취일인 마지막 판)의 번호로 적는다. 첫 개정보다 앞선 날은 첫 개정 번호.
 EDITIONS = [
     {'date': PREV_DATE, 'name': '2025-08-14 개정', 'changes': []},
-    {'date': REV_DATE, 'name': '2026-12-07 개정', 'changes': [[o, n, why] for o, (n, why) in REVISED.items()],
+    {'date': REV_DATE, 'name': '2026-12-07 개정', 'changes': [[o, n, why] for o, (n, why) in REVISED.items() if o not in LATER],
      'new': [[c, why] for c, why in NEW.items()]},
-]
+] + [{'date': d, 'name': f'{d} 개정', 'changes': [[o, REVISED[o][0], REVISED[o][1]] for o in LATER if LATER[o] == d]} for d in sorted(set(LATER.values()))]
 _STEP = {}   # 옛 번호 → 새 번호 (모든 판)
 for _e in EDITIONS:
     for _o, _n, _w in _e['changes']:
@@ -71,7 +73,7 @@ def apply(text):
 
 
 def note(changes):
-    return '; '.join(f'ES {a} → ES {b}' for a, b in changes) + f' (공정시험기준 개정 {REV_DATE} 시행, 이전 개정 {PREV_DATE}; 번호만 바뀜·자릿수 같음)' if changes else ''
+    return '; '.join(f'ES {a} → ES {b}' for a, b in changes) + f' (공정시험기준 개정 {max(LATER.get(a, REV_DATE) for a, _ in changes) if changes else REV_DATE} 시행, 이전 개정 {PREV_DATE}; 번호만 바뀜·자릿수 같음)' if changes else ''
 
 
 def history_rows():

@@ -1,7 +1,7 @@
 # 원본 폴더 없이 프로그램 다시 만들기: 전에 만든 시험기록부.html 에서 양식·기준표 자료만 가져와 지금 프로그램 틀에 넣는다.
 #   python3 -I tools/labform/rebuild_from_built.py <전에 만든 시험기록부.html> <결과 html>
 # 화면·동작(program_template.html, share_core.js, 허가증 인식, 계산 엔진)은 지금 저장소 것, 자료(양식 파일·기준표·칸 지도)는 전 것 그대로.
-# 양식이나 기준표·칸 지도 쪽 코드(*.py, entry_rules.json)를 고쳤다면 이 방법으로는 반영되지 않는다 → build_program.py 로 만들 것.
+# 개정 이력(revisions.py)만은 저장소 것을 쓴다. 양식이나 기준표·칸 지도 쪽 코드(그 밖의 *.py, entry_rules.json)를 고쳤다면 이 방법으로는 반영되지 않는다 → build_program.py 로 만들 것.
 import sys, os, re, datetime
 old_p, out = sys.argv[1:3]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +22,13 @@ def line_sub(m):
 html2 = re.sub(r'^const ([A-Z]+) = "__[A-Z]+__";.*$', line_sub, html, flags=re.M)
 assert n == 10, f'자료 자리 {n}개 (10개여야 함)'
 html = html2
+# 공정시험기준 개정 이력은 전 프로그램 것이 아니라 저장소 revisions.py 것 (시행일을 고치면 바로 반영)
+sys.path.insert(0, HERE)
+import json, revisions as RV
+rv = 'const REVISIONS = ' + json.dumps({'editions': [{'date': e['date'], 'name': e['name'], 'changes': e['changes']} for e in RV.EDITIONS]}, ensure_ascii=False).replace('</', '<\\/') + ';'
+html, k = re.subn(r'^const REVISIONS = .*$', lambda m: rv, html, flags=re.M); assert k == 1
+for o, d in RV.LATER.items():   # 기준표 비고의 시행일
+    html = html.replace(f'ES {o} → ES {RV.REVISED[o][0]} (공정시험기준 개정 {RV.REV_DATE} 시행', f'ES {o} → ES {RV.REVISED[o][0]} (공정시험기준 개정 {d} 시행')
 jz = re.search(r'<script id="jszipSrc">(.*?)</script>', old, re.S).group(1); assert len(jz) > 50000
 V = os.path.join(HERE, '..', 'suite', 'vendor'); rd = lambda p: open(p, encoding='utf8').read()
 esc = lambda t: t.replace('</script', '<\\/script')

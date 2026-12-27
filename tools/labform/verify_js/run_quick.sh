@@ -22,7 +22,7 @@ case "${1:-a}" in
  p) run flow_dup_vals "$LV"; run flow_del_open "$LV"; run rep_issued_first "$LV"; run rep_issue_ask "$LV"; run rep_stale_copy "$LV";;   # 값 바로 넣기 값이 있으면 저절로 이어 열지 않음 · 다른 PC가 삭제한 측정 · 성적서: 발급완료 먼저·발급완료 때도 물음·옛 사본은 묻지 않음
  q) run std_history "$(mktemp -d "$T/sh.XXXXXX")"; run std_history2 "$(mktemp -d "$T/sh2.XXXXXX")";;   # 표준물질 연혁: 한 건·묶기·따라가기·두 PC 합치기·끊김 뒤 복구·연혁 화면·엑셀 / 묶음 파일·발급완료 고정 표시
  r) run home_browser "$LV";;   # 첫 화면 = 파일 브라우저: 연결 전·3분할·폴더/파일 미리보기·뒤로 앞으로·경로 복사·엑셀 받기·왼쪽 칸 접기·보기 방식·좁은 화면·끌어 넣기
- s) run work_design "$LV"; run day_limit "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
+ s) run work_design "$LV"; run day_limit "$LV"; run drop_zone "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
  t) run wording;;   # 화면 글 지킴이(원본만 읽음): 「서버」·느낌표 없음 · 이어서 하기/고르기/읽기/삭제/자동으로 한 가지 말 · 성적서 알림 글 · 사용법.txt
  u) run std_history3 "$(mktemp -d "$T/sh3.XXXXXX")"; run home_state "$LV";;   # 표준물질 연혁: 두 PC가 같은 줄을 번갈아 고치면 세 건 · 첫 화면 상태 글: 배출구마다 한 줄·바로 넣은 값도 셈·결과 n/m·발급완료 날짜·1280 폭 이름·단계마다 같은 제목 위치
 esac
