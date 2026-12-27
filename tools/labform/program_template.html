@@ -709,9 +709,10 @@
   .entry .panel.eblk { border:0; border-bottom:1px solid #e6e5df !important; border-radius:0; background:none; padding:28px 0; } .entry .eblk h2, .entry .eblk summary { font-size:18px; font-weight:700; letter-spacing:-.01em; margin-bottom:14px; }
   .efs { gap:18px 16px; } .ef > label, .etab th { font-size:13px; font-weight:500; color:#6b6a65; margin-bottom:6px; } .ein, .ef-date input { min-height:42px; border-radius:6px; border-color:#d9d8d2; font-size:15px; } .e-need .ein { background:#fff; border-color:#d9d8d2; } .e-red .ein { background:#fdf3f2; }
   .ein:focus, .ef-date input:focus { border-color:#1668e3; box-shadow:0 0 0 3px rgba(22,104,227,.16); } .emsg { font-size:12.5px; }
-  /* 단계가 바뀌어도 제목·단계 줄·아래 막대는 같은 가운데 기둥(920px)에. 넓어야 하는 본문(허가증 대조의 두 칸)만 그 아래에서 넓힘 */
-  body .panel.round.rv[data-step="pm"], body .panel.round.rv[data-step="rep"] { max-width:none; } body .panel.round.rv[data-step="pm"] > *, body .panel.round.rv[data-step="rep"] > * { width:100%; max-width:920px; margin-left:auto; margin-right:auto; }
-  body .panel.round.rv[data-step="pm"] > .pmc { max-width:1280px; } body .panel.round.rv[data-step="rep"] .rv-h1 { font-size:28px; } body .panel.round.rv[data-step="rep"] .rv-hd { align-items:flex-start; margin-bottom:24px; } body .panel.round.rv[data-step="rep"] .rv-hd p { font-size:15px; margin-top:6px; } body .panel.round.rv[data-step="rep"] { padding-top:20px; }
+  /* 모든 단계가 홈·표준물질·QA/QC 처럼 같은 왼쪽 선에서 시작하고, 아래 막대는 끝까지. 본문만 단계에 맞는 너비 (허가증 대조·성적서는 전체) */
+  body .panel.round.rv[data-step] { max-width:none; margin:0; padding-top:20px; } body .panel.round.rv[data-step="new"] { max-width:760px; }
+  body .panel.round.rv[data-step="info"] > *, body .panel.round.rv[data-step="in"] > *, body .panel.round.rv[data-step="ck"] > * { max-width:1400px; } body .panel.round.rv[data-step] > .rv-hd, body .panel.round.rv[data-step] > .rv-steps, body .panel.round.rv[data-step] > .pmc-ft { max-width:none; }
+  body .panel.round.rv[data-step="rep"] .rv-h1 { font-size:28px; } body .panel.round.rv[data-step="rep"] .rv-hd { align-items:flex-start; margin-bottom:24px; } body .panel.round.rv[data-step="rep"] .rv-hd p { font-size:15px; margin-top:6px; }
   /* 값 넣기 줄: 아이콘 단추는 줄에 올리거나 칸에 들어갔을 때만, 자릿수 안내는 그 칸에 들어갔을 때만 */
   @media (hover:hover) and (pointer:fine) { body .rv .rv-r .rv-c5 .rv-ib { opacity:0; transition:opacity .12s; } body .rv .rv-r:hover .rv-c5 .rv-ib, body .rv .rv-r:focus-within .rv-c5 .rv-ib { opacity:1; } }
   body .rv .rv-qh { visibility:hidden; } body .rv .rv-q:focus-within .rv-qh { visibility:visible; }
@@ -851,8 +852,8 @@ function methodForEdition(t, ed = methodEdition()) { return String(t ?? '').repl
 const editionName = d => (editions().find(e => e.date === d) || {}).name || d;
 function editionOptions() {
   const cur = info.edition || '';
-  return `<option value="" ${!cur ? 'selected' : ''}>자동 (${esc(editionName(editionAt(dateOk(info.sample) ? info.sample : dateOk(info.receipt) ? info.receipt : '', '')))})</option>` +
-    editions().slice().reverse().map(e => `<option value="${esc(e.date)}" ${cur === e.date ? 'selected' : ''}>${esc(e.name)} (${esc(e.date)} 시행)</option>`).join('');
+  return `<option value="" ${!cur ? 'selected' : ''}>자동 (${esc(editionName(editionAt(dateOk(info.sample) ? info.sample : dateOk(info.receipt) ? info.receipt : '', '')).replace(/ 개정$/, ''))})</option>` +
+    editions().slice().reverse().map(e => `<option value="${esc(e.date)}" ${cur === e.date ? 'selected' : ''}>${esc(e.name.includes(e.date) ? e.name : `${e.name} (${e.date} 시행)`)}</option>`).join('');
 }
 function methodRows() {   // 기록부 시험방법 칸의 ES 번호마다 한 줄 (번호가 같으면 기록부를 묶음)
   const by = new Map();

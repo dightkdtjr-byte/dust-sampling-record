@@ -47,7 +47,7 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     R.chk(/단계 발급완료 \d+월 \d+일/.test(s.dir.pv) && s.dir.go === '열어 보기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === 'g,g,g,g,g', '미리보기: 단계 「발급완료 날짜」 · 단추 「열어 보기」 · 「N개 남음」 줄 없음 · 단계 막대 모두 지남', [s.dir.pv, s.dir.go, s.dir.bar]);
     R.chk(/#1.*발급완료/.test(s.root.side[0]) && /#2.*\d단계/.test(s.root.side[1]), '왼쪽 칸: 발급한 배출구 줄은 「발급완료 날짜」', s.root.side);
     R.chk(/#1 발급완료 \d+월 \d+일/.test(s.root.pv), '맨 위 미리보기(이 PC에서 하던 측정): #1 발급완료', s.root.pv);
-    // (4) 단계마다 제목 위치가 같은가 (1280 폭: 허가증 대조·기본정보·검증·성적서 모두 같은 가운데 기둥)
+    // (4) 단계마다 제목 위치가 같은가 (1280 폭: 허가증 대조·기본정보·검증·성적서 모두 같은 왼쪽 선)
     const xs = {}; await T.go(p, '#work'); await p.waitForTimeout(600);
     for (const st of ['pm', 'info', 'ck']) { await f.click(`.rv-stp[data-rd-step="${st}"], [data-rd-step="${st}"]`).catch(() => {}); await p.waitForTimeout(900); xs[st] = await f.evaluate(() => { const h = document.querySelector('#round .rv-h1'); return h ? { x: Math.round(h.getBoundingClientRect().left), fs: getComputedStyle(h).fontSize, step: document.getElementById('round').dataset.step } : null; }); }
     xs.rep = hd;

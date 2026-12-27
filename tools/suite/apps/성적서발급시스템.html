@@ -1819,9 +1819,9 @@ const renderScene = (themeId, time, scope, opts) => {
     id: key, order, name, unit, dl: String(dl), method, instrument, digits, aliases: aliases || [], active: true, testDays: testDays === undefined ? '' : testDays,
   });
   const DEFAULT_MASTER = [
-    M(1, '황산화물(SO2)', 'ppm', 5, '대기오염공정시험기준 ES 01307.1c', '자동측정기', 1, ['황산화물', 'SO2', '아황산가스'], 'so2'),
-    M(2, '일산화탄소', 'ppm', 5, '대기오염공정시험기준 ES 01304.2d', '자동측정기', 1, ['CO'], 'co'),
-    M(3, '질소산화물(NOx)', 'ppm', 5, '대기오염공정시험기준 ES 01308.1c', '자동측정기', 1, ['질소산화물', 'NOx', 'NO2'], 'nox'),
+    M(1, '황산화물(SO2)', 'ppm', '-', '대기오염공정시험기준 ES 01307.1c', '자동측정기', 1, ['황산화물', 'SO2', '아황산가스'], 'so2'),
+    M(2, '일산화탄소', 'ppm', '-', '대기오염공정시험기준 ES 01304.2d', '자동측정기', 1, ['CO'], 'co'),
+    M(3, '질소산화물(NOx)', 'ppm', '-', '대기오염공정시험기준 ES 01308.1c', '자동측정기', 1, ['질소산화물', 'NOx', 'NO2'], 'nox'),
     M(4, '납화합물', 'mg/Sm³', 0.008, '대기오염공정시험기준 ES 01403.2d', 'ICP-OES', 3, ['납', 'Pb', '납및그화합물'], 'pb'),
     M(5, '벤젠', 'ppm', 0.03, '대기오염공정시험기준 ES 01506.1d', 'ATD-GC/MSD', 2, [], 'benzene'),
     M(6, '먼지', 'mg/Sm³', '-', '대기오염공정시험기준 ES 01301.1f', '중량법', 1, ['총먼지', '입자상물질'], 'dust'),
@@ -1844,7 +1844,7 @@ const renderScene = (themeId, time, scope, opts) => {
     M(23, '페놀화합물', 'ppm', 0.32, '대기오염공정시험기준 ES 01503.2c', 'UV/VIS', 2, ['페놀'], 'phenol'),
     M(24, '포름알데히드', 'ppm', 0.003, '대기오염공정시험기준 ES 01501.1d', 'LC', 3, ['포름알데하이드', 'HCHO', '폼알데하이드'], 'hcho'),
     M(25, '아세트알데히드', 'ppm', 0.003, '대기오염공정시험기준 ES 01501.1d', 'LC', 3, ['아세트알데하이드'], 'acetaldehyde'),
-    M(26, '총탄화수소', 'ppm', 3, '대기오염공정시험기준 ES 01507.1e', 'FID', 1, ['탄화수소', 'THC'], 'thc'),
+    M(26, '총탄화수소', 'ppm', '-', '대기오염공정시험기준 ES 01507.1e', 'FID', 1, ['탄화수소', 'THC'], 'thc'),
     M(27, '1,3 부타디엔', 'ppm', 0.01, '대기오염공정시험기준 ES 01512.1d', 'ATD-GC/MSD', 2, ['1,3-부타디엔', '부타디엔', '1,3-뷰타다이엔'], 'butadiene'),
     M(28, '아크릴로니트릴', 'ppm', 0.03, '대기오염공정시험기준 ES 01511.1d', 'ATD-GC/MSD', 2, [], 'acrylonitrile'),
     M(29, '1,2-디클로로에탄', 'ppm', 0.03, '대기오염공정시험기준 ES 01511.1d', 'ATD-GC/MSD', 2, ['1,2 디클로로에탄', '디클로로에탄'], 'dce'),
@@ -1937,9 +1937,13 @@ const renderScene = (themeId, time, scope, opts) => {
     return added;
   }
 
+  // 공정시험기준 원문에 방법검출한계가 없는 항목: 예전 기본값(5·3 ppm)이 남은 물질목록·발급 전 성적서를 「-」로 (시험기록부 기준표와 같게). 직접 고친 값(dlUser)은 그대로
+  const NO_DL = { so2: '5', co: '5', nox: '5', thc: '3' };
+  function clearOldDl(x, id) { return x && NO_DL[id] && !x.dlUser && String(x.dl).trim() === NO_DL[id] ? { ...x, dl: '-' } : x; }
   const FIELD_IDS = ['co', 'thc'];   // 황산화물(2일)·질소산화물(4일)은 별표2
   function applyFieldMeasure(list) {
-    return (list || []).map((m) => {
+    return (list || []).map((m0) => {
+      const m = clearOldDl(m0, m0.id);
       if (FIELD_IDS.includes(m.id) && !m.testDaysUser) return { ...m, testDays: 0, testDaysBasis: TEST_DAYS_BY_ID[m.id][1] };
       // 예전에 현장측정(0일)으로 저장된 질소산화물 등은 별표2 값으로 되돌림 (직접 바꾼 값은 그대로)
       const d = TEST_DAYS_BY_ID[m.id]; if (d && d[0] > 0 && !m.testDaysUser && String(m.testDays) === '0' && /현장측정/.test(m.testDaysBasis || '')) return { ...m, testDays: d[0], testDaysBasis: d[1] };
@@ -3722,7 +3726,7 @@ const renderScene = (themeId, time, scope, opts) => {
   function uid(prefix) { return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   return {
-    DEFAULT_MASTER, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
+    DEFAULT_MASTER, clearOldDl, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
     parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, unitKey, UNIT_POW, UNIT_NAME, unitShift, shiftDecimal, limitUnitOf, LIMIT_UNIT_RE, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
@@ -4874,6 +4878,7 @@ function renderItems(){
       if((k==='dl'||k==='digits') && esOn(it)) return;
       if(k==='methodIdx'){ const o=methodOptions(m)[+el.value]; if(o){ it.method=o.method; it.instrument=o.instrument; it.dl=o.dl; it.digits=o.digits; } markDirty(); renderItems(); renderDeadline(); renderPreview(); return; }
       it[k] = k==='digits' ? (el.value===''?1:Math.max(0,Math.min(8,parseInt(el.value,10)||0))) : el.value;
+      if(k==='dl') it.dlUser=true;
       if(k==='limit'){ it.limitAuto=false; el.classList.toggle('lu', !!SGS.limitUnitOf(el.value)); }
       if(k==='pageId'){ refreshLimits(); renderItems(); renderDeadline(); }
       else if(k==='result'||k==='digits'||k==='dl'||k==='limit') dispSync(tr, it, r);
@@ -5257,7 +5262,7 @@ function renderMaster(){
         const field = m.testDays===0; const bd=$('[data-fieldbadge]',tr); if(bd) bd.hidden=!field;
         const bi=$('[data-mk=testDaysBasis]',tr);
         if(!field && /현장측정/.test(m.testDaysBasis||'')){ m.testDaysBasis='직접 입력'; if(bi) bi.value=m.testDaysBasis; }
-        else if(field && !/현장측정/.test(m.testDaysBasis||'')){ m.testDaysBasis='현장측정'; if(bi) bi.value=m.testDaysBasis; } } else if(k==='method') m.method=el.value.replace(/\s*\/\s*/g,'\n'); else m[k]=el.value; }));
+        else if(field && !/현장측정/.test(m.testDaysBasis||'')){ m.testDaysBasis='현장측정'; if(bi) bi.value=m.testDaysBasis; } } else if(k==='method') m.method=el.value.replace(/\s*\/\s*/g,'\n'); else { m[k]=el.value; if(k==='dl') m.dlUser=true; } }));
     $('[data-act=del]',tr).addEventListener('click',()=>{ masterDraft=masterDraft.filter(x=>x.id!==m.id); renderMaster(); });
   });
 }
@@ -5754,7 +5759,7 @@ window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWri
 window.__lvOpenReport=async(id)=>{ if(!state.reports[id]) return false; if(state.cur && state.cur.id===id && state.view==='edit') return true;
   if(state.cur && state.cur.id!==id && state.curDirty && state.reports[state.cur.id]){ if(srvNewerHit()) return false; await saveReport(); if(state.curDirty) return false; }   // 다른 성적서로 넘어가기 전에 고치던 것을 저장   // 이미 열려 있으면 다시 열지 않음 (고치던 내용이 사라지던 것)
   openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
-window.__sgsTest={ toggleIssued:(id)=>toggleIssued(state.reports[id]), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxParse2:(x)=>inboxParse2(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
+window.__sgsTest={ store:Store, toggleIssued:(id)=>toggleIssued(state.reports[id]), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxParse2:(x)=>inboxParse2(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
 // LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
 window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return false;
   const same=(x)=>x && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'') && (x.splitPart||0)===(rep.splitPart||0);
@@ -5844,7 +5849,7 @@ async function boot(){
   await Store.init();
   const chip=$('#storeChip'); setStatus(Store.mode==='db' ? '공유 저장소 정상' : (Store.mode==='file' ? '데이터 저장 정상' : '저장 위치: 이 브라우저'), Store.mode==='local'?'warn':'ok');
   if(!Store.canWrite){ setStatus('읽기 전용','bad'); }
-  Store.subscribe('reports',(map,err)=>{ if(map){ state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); inbox.ready=true; if(inbox.refresh) inbox.refresh(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
+  Store.subscribe('reports',(map,err)=>{ if(map){ Object.values(map).forEach(r=>{ if(r && !r.issued && Array.isArray(r.items)) r.items=r.items.map(it=>SGS.clearOldDl(it, it&&it.masterId)); }); state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); inbox.ready=true; if(inbox.refresh) inbox.refresh(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
   Store.subscribe('permits',(map)=>{ if(map){ const quiet = state.permitQuietUntil && Date.now()<state.permitQuietUntil; if(quiet){ Object.keys(map).forEach(k=>{ if(!state.permits[k]) state.permits[k]=map[k]; }); return; } state.permits=map; if(state.view==='permits') renderPermits(); if(state.view==='edit') renderEditor(); } });
   Store.subscribe('settings',(map)=>{ if(map){ state.master=map.master||null; state.settings=map.main||null; applySky(); masterDraft=null; if(state.view==='master') renderMaster(); if(state.view==='settings') renderSettings(); if(state.view==='reports') renderReports(); if(state.view==='edit') renderEditor(); } });
   window.addEventListener('beforeunload',(e)=>{ if(state.curDirty){ e.preventDefault(); e.returnValue=''; } });
