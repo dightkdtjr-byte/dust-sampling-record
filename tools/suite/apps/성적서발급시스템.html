@@ -3313,7 +3313,7 @@ const renderScene = (themeId, time, scope, opts) => {
     const fx = (formula, result) => ({ formula, result });
     const L = (n) => String.fromCharCode(64 + n);
     const dd = (d) => { const t = fmtDateDots(d); return t && !/\.$/.test(t) ? t + '.' : t; };   // 유량 시트 날짜도 첫 장처럼 끝에 점, 괄호 없음 (2026.12.24.)
-    // 자릿수: 회차 값은 둘째 자리까지 보이고(값은 맺지 않음) 평균과 첫 장은 첫째 자리로 한 번만 맺음 (총칙 ES 01000.b 2.14.2, 양식 「유량」 시트 칸 서식과 같음)
+    // 자릿수: 회차 값은 둘째 자리까지 보이고(값은 맺지 않음) 평균과 첫 장은 첫째 자리로 한 번만 맺음 (유량 자릿수 조항은 원문에 없음: 양식 「유량」 시트 서식과 산소농도 ES 01314 8.1 에 맞춤, 맺음법은 총칙 2.14.2)
     const avg = (a) => (a.length ? round1(a.reduce((s2, v) => s2 + v, 0) / a.length) : '');
     // 회차의 날짜 묶음 (예전 저장본: runs/o2s 하나 → 하루짜리)
     const daysOf = (fl) => {
