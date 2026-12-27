@@ -3299,6 +3299,7 @@ const renderScene = (themeId, time, scope, opts) => {
     if (!o2OfLimit(it.limit) || v === '' || v == null || /불검출|^-$/.test(String(v))) return v;
     return `${v}(${o2OfLimit(it.limit)})`;
   }
+  const round1 = (v) => Math.round(+(v * 10).toFixed(7)) / 10;   // 첫째 자리로 한 번 4사5입
   // ---- 유량 시트 (새 배치): 회차마다 표 하나. 구분 | 종류 | 측정시각 | 보정 전(Sm³/hr, Sm³/min) | 실측산소 | 보정 후(Sm³/hr, Sm³/min) ----
   function fillFlowSheet(wb, report, groups) {
     let fs = wb.getWorksheet('유량'); if (!fs) return null;
@@ -3311,9 +3312,9 @@ const renderScene = (themeId, time, scope, opts) => {
     const cell = (a, v, st) => { const c = fs.getCell(a); c.value = v; c.font = F(st && st.font); c.alignment = Object.assign({ vertical: 'middle', horizontal: 'center', wrapText: true }, st && st.align); if (!st || st.border !== false) c.border = BOX; if (st && st.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fill } }; if (st && st.fmt) c.numFmt = st.fmt; return c; };
     const fx = (formula, result) => ({ formula, result });
     const L = (n) => String.fromCharCode(64 + n);
-    const dd = (d) => { const t = fmtDateDots(d); return t ? `(${(/\.$/.test(t) ? t : t + '.').replace(/^20(?=\d\d\.)/, '')})` : ''; };   // 유량 시트 날짜: (26.12.24.)
-    const R2 = (v) => Math.round(v * 100) / 100;
-    const avg = (a) => (a.length ? R2(a.reduce((s2, v) => s2 + v, 0) / a.length) : '');
+    const dd = (d) => { const t = fmtDateDots(d); return t && !/\.$/.test(t) ? t + '.' : t; };   // 유량 시트 날짜도 첫 장처럼 끝에 점, 괄호 없음 (2026.12.24.)
+    // 자릿수: 회차 값은 둘째 자리까지 보이고(값은 맺지 않음) 평균과 첫 장은 첫째 자리로 한 번만 맺음 (총칙 ES 01000.b 2.14.2, 양식 「유량」 시트 칸 서식과 같음)
+    const avg = (a) => (a.length ? round1(a.reduce((s2, v) => s2 + v, 0) / a.length) : '');
     // 회차의 날짜 묶음 (예전 저장본: runs/o2s 하나 → 하루짜리)
     const daysOf = (fl) => {
       if (Array.isArray(fl.days) && fl.days.length) return fl.days;
@@ -3340,7 +3341,7 @@ const renderScene = (themeId, time, scope, opts) => {
         const runs = (day.runs || []).filter((x) => x && (num(x.hr) != null || num(x.before) != null));
         const o2list = (day.o2s || []).slice(0, 3); while (o2list.length < 3) o2list.push('');
         const date = multi ? (day.date || (di === 0 ? g.sampleDate : '') || '') : (g.sampleDate || day.date || '');
-        fs.mergeCells(`A${r}:${LC}${r}`); cell(`A${r}`, `${gi + 1}회차${multi ? ` · ${di + 1}일차` : ''}${date ? ` ${dd(date)}` : ''}`, { font: { bold: true, size: 11 }, align: { horizontal: 'left', indent: 1 }, fill: 'FFE2EFF1' });
+        fs.mergeCells(`A${r}:${LC}${r}`); cell(`A${r}`, `${gi + 1}회차${multi ? ` · ${di + 1}일차` : ''}${date ? `   ·   시료채취일 ${dd(date)}` : ''}`, { font: { bold: true, size: 11 }, align: { horizontal: 'left', indent: 1 }, fill: 'FFE2EFF1' });
         const h = r + 1; fs.getRow(h).height = 34;
         [['구분'], ['종류'], ['유량(보정 전)\n(Sm³/hr)'], ['유량(보정 전)\n(Sm³/min)']].concat(anyNeed ? [['유량(보정 후)\n(Sm³/hr)'], ['유량(보정 후)\n(Sm³/min)']] : [])
           .forEach(([v], k) => cell(`${L(k + 1)}${h}`, v, HD));
@@ -3355,8 +3356,8 @@ const renderScene = (themeId, time, scope, opts) => {
           if (!x) { for (let c = 1; c <= NF; c++) cell(`${L(c)}${rr}`, null, {}); continue; }
           const hr = num(x.hr) != null ? num(x.hr) : num(x.before) * 60;
           cell(`A${rr}`, k + 1, {}); cell(`B${rr}`, x.kind || '', {});
-          cell(`C${rr}`, hr, { fmt: '#,##0.00' }); cell(`D${rr}`, need ? fx(`IF(C${rr}="","",C${rr}/60)`, hr / 60) : fx(`IF(C${rr}="","",ROUND(C${rr}/60,2))`, R2(hr / 60)), { fmt: '#,##0.00' });
-          hrs.push(hr); mins.push(need ? hr / 60 : R2(hr / 60));
+          cell(`C${rr}`, hr, { fmt: '#,##0.00' }); cell(`D${rr}`, fx(`IF(C${rr}="","",C${rr}/60)`, hr / 60), { fmt: '#,##0.00' });
+          hrs.push(hr); mins.push(hr / 60);
           if (!anyNeed) continue;
           if (need) {
             let gHr = null;
@@ -3364,36 +3365,36 @@ const renderScene = (themeId, time, scope, opts) => {
             else if (o2avg != null && o2avg < 21 && std < 21) gHr = hr * (21 - o2avg) / (21 - std);
             if (gHr != null) {
               cell(`E${rr}`, x.afterManual ? gHr : fx(`IF(C${rr}="","",C${rr}*(21-$${OB}$${ra})/(21-$${OB}$${rs}))`, gHr), { fmt: '#,##0.00' });
-              cell(`F${rr}`, fx(`IF(E${rr}="","",ROUND(E${rr}/60,2))`, R2(gHr / 60)), { fmt: '#,##0.00' }); afterHrs.push(gHr); afters.push(R2(gHr / 60));
+              cell(`F${rr}`, fx(`IF(E${rr}="","",E${rr}/60)`, gHr / 60), { fmt: '#,##0.00' }); afterHrs.push(gHr); afters.push(gHr / 60);
             } else { cell(`E${rr}`, null, { fmt: '#,##0.00' }); cell(`F${rr}`, null, { fmt: '#,##0.00' }); }
           } else { cell(`E${rr}`, '-', {}); cell(`F${rr}`, '-', {}); }
         }
         fs.mergeCells(`A${ra}:B${ra}`); cell(`A${ra}`, '평균', AV);
-        cell(`C${ra}`, fx(`IF(COUNT(C${first}:C${last})=0,"",ROUND(AVERAGE(C${first}:C${last}),2))`, avg(hrs)), Object.assign({ fmt: '#,##0.00' }, AV));
-        cell(`D${ra}`, fx(`IF(COUNT(D${first}:D${last})=0,"",ROUND(AVERAGE(D${first}:D${last}),2))`, avg(mins)), Object.assign({ fmt: '#,##0.00' }, AV));
+        cell(`C${ra}`, fx(`IF(COUNT(C${first}:C${last})=0,"",ROUND(AVERAGE(C${first}:C${last}),1))`, avg(hrs)), Object.assign({ fmt: '#,##0.0' }, AV));
+        cell(`D${ra}`, fx(`IF(COUNT(D${first}:D${last})=0,"",ROUND(AVERAGE(D${first}:D${last}),1))`, avg(mins)), Object.assign({ fmt: '#,##0.0' }, AV));
         if (anyNeed) {
-          if (need) { cell(`E${ra}`, fx(`IF(COUNT(E${first}:E${last})=0,"",ROUND(AVERAGE(E${first}:E${last}),2))`, avg(afterHrs)), Object.assign({ fmt: '#,##0.00' }, AV)); cell(`F${ra}`, fx(`IF(COUNT(F${first}:F${last})=0,"",ROUND(AVERAGE(F${first}:F${last}),2))`, avg(afters)), Object.assign({ fmt: '#,##0.00' }, AV)); }
+          if (need) { cell(`E${ra}`, fx(`IF(COUNT(E${first}:E${last})=0,"",ROUND(AVERAGE(E${first}:E${last}),1))`, avg(afterHrs)), Object.assign({ fmt: '#,##0.0' }, AV)); cell(`F${ra}`, fx(`IF(COUNT(F${first}:F${last})=0,"",ROUND(AVERAGE(F${first}:F${last}),1))`, avg(afters)), Object.assign({ fmt: '#,##0.0' }, AV)); }
           else { cell(`E${ra}`, '-', AV); cell(`F${ra}`, '-', AV); }
         }
         cell(`${OA}${ra}`, '평균', AV);
         cell(`${OB}${ra}`, fx(`IF(COUNT(${OB}${first}:${OB}${last})=0,"",ROUND(AVERAGE(${OB}${first}:${OB}${last}),2))`, o2avg == null ? '' : o2avg), Object.assign({ fmt: '0.00' }, AV));
         cell(`${OA}${rs}`, '표준산소', { font: { size: 9.5 } }); cell(`${OB}${rs}`, need ? std : '-', need ? { fmt: '0.00' } : {});
-        blocks.push({ first, last, ra, rs, mins, afters, o2avg });
+        blocks.push({ first, last, ra, rs, mins, afters, o2avg, o2one: avg(o2v) });
         mins.forEach((v) => allMins.push(v)); afters.forEach((v) => allAfters.push(v));
         r = rs + 2;
       });
       // 성적서에 들어가는 값: 하루면 그 평균, 이틀 이상이면 날짜 합친 평균 (실측산소는 날짜별 평균의 평균)
       const b0 = blocks[0]; const dayO2 = blocks.map((b) => b.o2avg).filter((v) => v != null);
-      const vO2 = dayO2.length ? Math.round(avg(dayO2) * 100) / 100 : '';
+      const vO2 = dayO2.length ? (multi ? avg(dayO2) : b0.o2one) : '';
       let ref;
-      if (!multi) ref = { before: `유량!${cMin}${b0.ra}`, after: cAm ? `유량!${cAm}${b0.ra}` : null, o2: `유량!${OB}${b0.ra}`, stdRef: `유량!${OB}${b0.rs}` };
+      if (!multi) ref = { before: `유량!${cMin}${b0.ra}`, after: cAm ? `유량!${cAm}${b0.ra}` : null, o2: `AVERAGE(유량!${OB}${b0.first}:${OB}${b0.last})`, o2n: `COUNT(유량!${OB}${b0.first}:${OB}${b0.last})=0`, stdRef: `유량!${OB}${b0.rs}` };
       else {
         const t = r; const rng = (c) => blocks.map((b) => `${c}${b.first}:${c}${b.last}`).join(',');
         fs.mergeCells(`A${t}:C${t}`); cell(`A${t}`, `${gi + 1}회차 날짜 합친 평균 (성적서)`, Object.assign({}, AV, { fill: 'FFE2EFF1' }));
-        cell(`${cMin}${t}`, fx(`IF(COUNT(${rng(cMin)})=0,"",ROUND(AVERAGE(${rng(cMin)}),2))`, avg(allMins)), Object.assign({ fmt: '#,##0.00' }, AV, { fill: 'FFE2EFF1' }));
-        if (anyNeed) { cell(`${cAh}${t}`, '', Object.assign({}, AV, { fill: 'FFE2EFF1' })); cell(`${cAm}${t}`, need ? fx(`IF(COUNT(${rng(cAm)})=0,"",ROUND(AVERAGE(${rng(cAm)}),2))`, avg(allAfters)) : '-', Object.assign({ fmt: '#,##0.00' }, AV, { fill: 'FFE2EFF1' })); }
+        cell(`${cMin}${t}`, fx(`IF(COUNT(${rng(cMin)})=0,"",ROUND(AVERAGE(${rng(cMin)}),1))`, avg(allMins)), Object.assign({ fmt: '#,##0.0' }, AV, { fill: 'FFE2EFF1' }));
+        if (anyNeed) { cell(`${cAh}${t}`, '', Object.assign({}, AV, { fill: 'FFE2EFF1' })); cell(`${cAm}${t}`, need ? fx(`IF(COUNT(${rng(cAm)})=0,"",ROUND(AVERAGE(${rng(cAm)}),1))`, avg(allAfters)) : '-', Object.assign({ fmt: '#,##0.0' }, AV, { fill: 'FFE2EFF1' })); }
         cell(`${OA}${t}`, '평균', Object.assign({}, AV, { fill: 'FFE2EFF1' }));
-        cell(`${OB}${t}`, fx(`IF(COUNT(${blocks.map((b) => `${OB}${b.ra}`).join(',')})=0,"",ROUND(AVERAGE(${blocks.map((b) => `${OB}${b.ra}`).join(',')}),2))`, vO2), Object.assign({ fmt: '0.00' }, AV, { fill: 'FFE2EFF1' }));
+        cell(`${OB}${t}`, fx(`IF(COUNT(${blocks.map((b) => `${OB}${b.ra}`).join(',')})=0,"",ROUND(AVERAGE(${blocks.map((b) => `${OB}${b.ra}`).join(',')}),1))`, vO2), Object.assign({ fmt: '0.0' }, AV, { fill: 'FFE2EFF1' }));
         ref = { before: `유량!${cMin}${t}`, after: cAm ? `유량!${cAm}${t}` : null, o2: `유량!${OB}${t}`, stdRef: `유량!${OB}${b0.rs}` };
         r = t + 2;
       }
@@ -3450,10 +3451,9 @@ const renderScene = (themeId, time, scope, opts) => {
       setV(tp.hdr.stack, report.stackName || '');
       const fr = flowRefs[groupList.indexOf(g)];
       if (fr) {
-        const r2 = (v) => (typeof v === 'number' ? Math.round(Math.round(v * 100) / 10) / 10 : v);   // 둘째 자리 평균 → 첫째 자리
-        ws.getCell(tp.flow.before).value = { formula: `IF(${fr.before}="","",ROUND(${fr.before},1))`, result: r2(fr.vBefore) };
-        if (tp.flow.after) ws.getCell(tp.flow.after).value = fr.need ? { formula: `IF(${fr.after}="","-",ROUND(${fr.after},1))`, result: fr.vAfter === '' ? '-' : r2(fr.vAfter) } : '-';
-        ws.getCell(tp.flow.o2).value = { formula: `IF(${fr.o2}="","",ROUND(${fr.o2},1))`, result: r2(fr.vO2) };
+        ws.getCell(tp.flow.before).value = { formula: `IF(${fr.before}="","",${fr.before})`, result: fr.vBefore };
+        if (tp.flow.after) ws.getCell(tp.flow.after).value = fr.need ? { formula: `IF(${fr.after}="","-",${fr.after})`, result: fr.vAfter === '' ? '-' : fr.vAfter } : '-';
+        ws.getCell(tp.flow.o2).value = { formula: `IF(${fr.o2n || fr.o2 + '=""'},"",ROUND(${fr.o2},1))`, result: fr.vO2 };
         [tp.flow.before, tp.flow.after, tp.flow.o2].filter(Boolean).forEach((ad) => { const ce = ws.getCell(ad); ce.style = Object.assign({}, ce.style, { numFmt: '0.0' }); });
         if (fr.need) ws.getCell(tp.flow.std).value = { formula: fr.stdRef, result: fr.std }; else setN(tp.flow.std, '-');
       } else {
@@ -3726,7 +3726,7 @@ const renderScene = (themeId, time, scope, opts) => {
   function uid(prefix) { return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   return {
-    DEFAULT_MASTER, clearOldDl, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
+    DEFAULT_MASTER, round1, clearOldDl, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
     parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, unitKey, UNIT_POW, UNIT_NAME, unitShift, shiftDecimal, limitUnitOf, LIMIT_UNIT_RE, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
@@ -4525,15 +4525,14 @@ function computeFlow(r, p){
   if(!f.stdO2Manual) f.stdO2 = lo.value;            // 표준산소농도: 허가배출기준 ( ) 값 자동 (직접 고치면 그 값)
   const need = !!lo.value || (!!f.stdO2Manual && numV(f.stdO2)!=null);
   const os=numV(f.stdO2);
-  const allB=[], allA=[], dayO2=[];
-  f.days.forEach(day=>{ const ov=day.o2s.map(numV).filter(v=>v!=null); const oa = ov.length ? Math.round(meanOf(ov)*100)/100 : null; day.o2avg=oa; if(oa!=null) dayO2.push(oa);
+  const allB=[], allA=[], dayO2=[]; const one=(v)=>SGS.round1(v).toFixed(1);   // 평균·성적서에 올리는 값: 첫째 자리
+  f.days.forEach(day=>{ const ov=day.o2s.map(numV).filter(v=>v!=null); const oa = ov.length ? Math.round(meanOf(ov)*100)/100 : null; day.o2avg=oa; if(oa!=null) dayO2.push(f.days.length>1 ? oa : meanOf(ov));
     day.runs.forEach(run=>{ const hr=numV(run.hr); run.before = hr==null ? '' : fixN(hr/60, 2);
-      if(!run.afterManual){ const gHr = need && hr!=null ? corrFlow(hr, oa, os) : null; run.after = gHr==null ? '' : fixN(gHr/60, 2); }   // 산소보정: 중간 반올림 없이 맨 마지막에만
-      if(hr!=null){ allB.push(need ? hr/60 : numV(run.before)); if(numV(run.after)!=null) allA.push(numV(run.after)); } });
-    const b=day.runs.filter(x=>numV(x.hr)!=null); day.beforeAvg = b.length?fixN(meanOf(b.map(x=>need ? numV(x.hr)/60 : numV(x.before))),2):''; const a=b.map(x=>numV(x.after)).filter(v=>v!=null); day.afterAvg = need&&a.length?fixN(meanOf(a),2):''; });
+      if(!run.afterManual){ const gHr = need && hr!=null ? corrFlow(hr, oa, os) : null; run.after = gHr==null ? '' : fixN(gHr/60, 2); run._a = gHr==null ? null : gHr/60; } else run._a = numV(run.after);   // 회차 값은 둘째 자리까지 보이기만 하고, 평균은 맺지 않은 값으로 내서 첫째 자리로 한 번만 맺음
+      if(hr!=null){ allB.push(hr/60); if(run._a!=null) allA.push(run._a); } });
+    const b=day.runs.filter(x=>numV(x.hr)!=null); day.beforeAvg = b.length?one(meanOf(b.map(x=>numV(x.hr)/60))):''; const a=b.map(x=>x._a).filter(v=>v!=null); day.afterAvg = need&&a.length?one(meanOf(a)):''; day.runs.forEach(x=>{ delete x._a; }); });
   const o2all = dayO2.length ? Math.round(meanOf(dayO2)*100)/100 : null;
-  const one=(v)=>fixN(Math.round(Math.round(v*100)/10)/10,1);   // 성적서에 올리는 값: 둘째 자리 평균 → 첫째 자리
-  f.before = allB.length?one(meanOf(allB)):''; f.o2 = o2all==null ? '' : one(o2all); f.after = need&&allA.length ? one(meanOf(allA)) : '';
+  f.before = allB.length?one(meanOf(allB)):''; f.o2 = o2all==null ? '' : one(meanOf(dayO2)); f.after = need&&allA.length ? one(meanOf(allA)) : '';
   f.needO2=need; f.o2Items=lo.items; f.o2All=lo.all; f.o2avg=o2all;
   return f;
 }
