@@ -360,12 +360,12 @@
     await write(h, [], '읽어보기.txt', '﻿' + [
       'LABVAULT 공유 폴더 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
       '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호는 그해 측정 순서)',
-      '      채취기록부\\   스택파일럿 채취기록부 엑셀',
+      '      채취기록부\\   스택파일럿 시료채취기록부 엑셀',
       '      시험기록부\\   시험기록부 엑셀 (값을 넣는 대로 자동 저장) · 로우데이터',
       '      성적서\\       발급한 성적서',
       '  「연도」\\허가증\\「사업장」\\   허가증 원본',
       '',
-      '채취기록부·시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
+      '시료채취기록부·시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
       '측정 폴더 이름은 바꿔도 됩니다. 그 안의 채취기록부·시험기록부·성적서 폴더 이름은 그대로 두세요.',
       '_프로그램용 폴더는 프로그램이 다시 열 때 쓰는 값입니다. 지우거나 고치지 마세요.',
       '같은 측정을 두 사람이 동시에 고치면 나중에 저장한 것이 남습니다. 프로그램의 「편집 중」 표시를 보세요.'].join('\r\n'));
@@ -494,12 +494,12 @@
     const acts = [];
     if (S.path.length) acts.push(`<button type="button" class="fs-b" data-fs-act="up">위로</button>`);
     if (job && S.path.length === job.length && S.opt.onJob) acts.push(`<button type="button" class="fs-b fill" data-fs-act="job">시험기록부에서 이어서 하기</button>`);
-    if (ck && S.opt.onRead && items.some(x => x.kind === 'file' && isXL(x.name))) acts.push(`<button type="button" class="fs-b" data-fs-act="readall">채취기록부 모두 읽기</button>`);
-    acts.push(`<label class="fs-b" tabindex="0">${root ? '채취기록부 넣기' : '파일 넣기'}<input type="file" class="fs-up" multiple hidden></label>`);
+    if (ck && S.opt.onRead && items.some(x => x.kind === 'file' && isXL(x.name))) acts.push(`<button type="button" class="fs-b" data-fs-act="readall">시료채취기록부 모두 읽기</button>`);
+    acts.push(`<label class="fs-b" tabindex="0">${root ? '시료채취기록부 넣기' : '파일 넣기'}<input type="file" class="fs-up" multiple hidden></label>`);
     acts.push(`<button type="button" class="fs-b" data-fs-act="mkdir">새 폴더</button>`);
     acts.push(`<button type="button" class="fs-b" data-fs-act="refresh">새로 고침</button>`);
     acts.push(`<div class="fs-seg" role="group" aria-label="보기"><button type="button" data-fs-view="list" aria-pressed="${S.view === 'list'}">간략히</button><button type="button" data-fs-view="big" aria-pressed="${S.view === 'big'}">크게</button></div>`);
-    const drop = root ? '채취기록부(스택파일럿 엑셀) 끌어 놓기' : ck ? '채취기록부 끌어 놓기' : '';
+    const drop = root ? '시료채취기록부(스택파일럿 엑셀) 끌어 놓기' : ck ? '시료채취기록부 끌어 놓기' : '';
     const note = it => {
       if (it.kind !== 'directory') return '';
       if (S.path.length === 0) return '';
@@ -559,7 +559,7 @@
     const xl = real.filter(f => isXL(f.name)), root = !S.path.length;
     if (root) {   // 맨 위: 채취기록부는 읽기만 (사업장·채취일은 읽은 뒤 알게 되므로 시험기록부가 자동 저장할 때 사업장 폴더에 넣음)
       if (xl.length && S.opt.onRead) S.opt.onRead(xl);
-      if (real.length > xl.length) S.say('맨 위에는 채취기록부(엑셀)만 넣습니다. 다른 파일은 사업장 폴더 안에 넣으세요.');
+      if (real.length > xl.length) S.say('맨 위에는 시료채취기록부(엑셀)만 넣습니다. 다른 파일은 사업장 폴더 안에 넣으세요.');
       if (!xl.length && !S.opt.onRead) S.say('사업장 폴더 안에 넣으세요.');
       return;
     }

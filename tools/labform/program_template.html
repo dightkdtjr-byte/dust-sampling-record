@@ -3606,7 +3606,7 @@ function rdRowHtml(code, x) {
   if (x.none) return `<div class="rv-r"><div class="rv-c1">${chem(x.name)}</div><div class="rv-c2"><span class="rv-emp">입력 화면 없음</span></div><div class="rv-c3"></div><div class="rv-c4"></div><div class="rv-c6"></div><div class="rv-c5"></div></div>`;
   const one = x.res.length === 1, lims = [...new Set(x.res.map(r => r.limit).filter(Boolean))];
   const val = r => `<b class="st-${r.st}">${esc(r.text)}</b>`;
-  const qo2 = x.needO2 && !x.live ? `<span class="rv-qo"><i>실측산소</i><input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|o2" value="${esc(x.mo || '')}" placeholder="%" aria-label="${esc(plain(x.name))} 실측산소"${x.moAuto ? ' title="시료채취기록부에서 읽은 값"' : ''}>${x.moAuto ? '<em>채취기록부</em>' : ''}</span>` : '';
+  const qo2 = x.needO2 && !x.live ? `<span class="rv-qo"><i>실측산소</i><input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|o2" value="${esc(x.mo || '')}" placeholder="%" aria-label="${esc(plain(x.name))} 실측산소"${x.moAuto ? ' title="시료채취기록부에서 읽은 값"' : ''}>${x.moAuto ? '<em>시료채취기록부</em>' : ''}</span>` : '';
   const qin = r => `<span class="rv-q${r.st === 'bad' || r.st === 'o2' ? ' bad' : r.warn ? ' warn' : ''}">${one ? '' : `<i>${chem(r.label)}</i>`}<input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|${esc(r.row)}" value="${esc(r.raw)}" placeholder="최종값" aria-label="${esc(plain(chem(r.label)) || plain(x.name))} 최종값"><span class="rv-qu">${chem(r.unit || '')}</span>${one ? qo2 : ''}${r.text ? `<b class="st-${r.st}">${esc(r.text)}</b>` : ''}${r.warn ? `<span class="rv-qw">${esc(r.warn)}</span>` : `<span class="rv-qh">${esc(quickRule(x.f, r.row))}</span>`}</span>`;
   const res = !x.live ? `<span class="rv-qs">${x.res.map(qin).join('')}${one ? '' : qo2}</span>` : one ? val(x.res[0]) : `<span class="rv-multi">${x.res.slice(0, 6).map(r => `<span><i>${chem(r.label)}</i> ${val(r)}</span>`).join('')}${x.res.length > 6 ? `<span class="rv-emp">외 ${x.res.length - 6}</span>` : ''}</span>`;
   const src = x.src ? `<span class="rv-src" title="${esc(x.src.name)}">${RVI(RV.doc)}<span>${esc(x.src.name)}</span></span>` : x.live || x.quick ? '<span class="rv-src plain">직접 입력</span>' : '<span class="rv-emp">—</span>';
@@ -3624,13 +3624,13 @@ function rdStackHtml(code) {
   const s1 = S.files ? 'done' : S.any ? 'wait' : 'now', s2 = S.n && S.done === S.n ? 'done' : (S.any || S.files) ? 'now' : 'wait', s3 = S.cls === 'done' ? 'done' : S.sent ? 'now' : 'wait';
   const v2 = !S.n ? '항목 없음' : S.done ? `${S.done}/${S.n} 완료` : `${S.n}건 넣기 전`;
   const v3 = s3 === 'done' ? '준비 완료' : S.sent ? (S.inRep ? `${S.left[0] || '남은 항목'} 입력 후 발급 가능` : '반영 중') : S.left.length && S.any ? `${S.left[0]} 입력 후 발급 가능` : '결과를 넣은 뒤';
-  const a1 = `<label class="rv-spd" for="rdSpFile" data-rd-drop="${esc(code)}">${RVI(RV.up)}<b>채취기록부를 여기에 끌어 놓으세요</b><span class="rv-sps">${S.files ? `넣은 파일 ${S.files}개 · 더 넣으려면 다시 끌어 놓으세요` : '스택파일럿 엑셀을 넣으면 채취량이 자동으로 들어갑니다'}</span><span class="rv-b">파일 고르기</span></label>`;
+  const a1 = `<label class="rv-spd" for="rdSpFile" data-rd-drop="${esc(code)}">${RVI(RV.up)}<b>시료채취기록부를 여기에 끌어 놓으세요</b><span class="rv-sps">${S.files ? `넣은 파일 ${S.files}개 · 더 넣으려면 다시 끌어 놓으세요` : '스택파일럿 엑셀을 넣으면 채취량이 자동으로 들어갑니다'}</span><span class="rv-b">파일 고르기</span></label>`;
   const a2 = '';   // 시험기록부는 항목 줄 맨 오른쪽 「받기」로 하나씩 받음
   const a3 = shell && S.sent ? `<button type="button" class="rv-b${s3 === 'done' ? ' pri' : ''}" data-rd-report="${esc(code)}">${RVI(RV.eye)}${s3 === 'done' ? '보기' : '미리보기'}</button>${s3 === 'done' ? `<button type="button" class="rv-b" data-rd-repx="${esc(code)}">${RVI(RV.down)}엑셀</button>` : ''}` : '';
   const big = S.cls !== 'done';
   return `<section class="rd-stack rv-o ${S.cls}${code === RD.cur ? ' cur' : ''}" data-rd-o="${esc(code)}">
     <div class="rd-sh rv-oh"><b class="rv-num">${esc(code)}</b><span class="rv-oi">${esc(title2)}</span><span class="grow"></span><button type="button" class="rv-b ghost" data-rd-info="${esc(code)}">기본정보</button></div>
-    <div class="rv-rail">${rdStage(s1, '채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '넣기 전')}${rdStage(s2, '결과', v2)}${rdStage(s3, '성적서', v3, a3)}${stdFrozenHtml(code)}</div>
+    <div class="rv-rail">${rdStage(s1, '시료채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '넣기 전')}${rdStage(s2, '결과', v2)}${rdStage(s3, '성적서', v3, a3)}${stdFrozenHtml(code)}</div>
     <div class="rv-acts">${a1}${a2}</div>
     <div class="rv-tb"><div class="rv-r hd"><div class="rv-c1">항목</div><div class="rv-c2">최종값</div><div class="rv-c3">허가배출기준</div><div class="rv-c4">로우데이터</div><div class="rv-c6">시험기록부 파일</div><div class="rv-c5">시험기록부</div></div>${S.items.map(x => rdRowHtml(code, x)).join('')}</div>
 
@@ -3690,7 +3690,7 @@ function roundHtml() {
   if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2><p>허가증을 넣으면 배출구와 항목, 허가배출기준이 자동으로 채워집니다</p></div></div>
     <label class="rv-hero" id="rdPermitDrop">${RVI(RV.up)}<b>허가증을 여기에 끌어 놓으세요</b><span>PDF나 사진 모두 됩니다</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
-    <ol class="rv-next"><li><b>측정할 배출구 고르기</b><span>허가증에서 읽은 배출구 중 이번에 측정할 곳을 고릅니다</span></li><li><b>채취기록부와 시험기록부 넣기</b><span>파일을 끌어 놓거나 값을 직접 입력하면 바로 계산됩니다</span></li><li><b>성적서 자동 작성</b><span>결과가 모두 입력되면 같은 화면에서 확인하고 내려받습니다</span></li></ol></section>`; }
+    <ol class="rv-next"><li><b>측정할 배출구 고르기</b><span>허가증에서 읽은 배출구 중 이번에 측정할 곳을 고릅니다</span></li><li><b>시료채취기록부와 시험기록부 넣기</b><span>파일을 끌어 놓거나 값을 직접 입력하면 바로 계산됩니다</span></li><li><b>성적서 자동 작성</b><span>결과가 모두 입력되면 같은 화면에서 확인하고 내려받습니다</span></li></ol></section>`; }
   const ds = RD ? rdDates() : [], dl = ds.length ? (ds.length > 1 ? `${rdKDate(ds[0])} ~ ${rdKDate(ds[ds.length - 1]).replace(/^\d+년 /, '')}` : rdKDate(ds[0])) : '';
   const n = RD ? RD.stacks.length : 0, sts = RD ? RD.stacks.map(c => rdState(c).cls) : [], nd = sts.filter(c => c === 'done').length;
   const chips = P ? P.stacks.map(s => { const on = RD && RD.stacks.includes(s.code), k = s.items.filter(i => !i.skip).length;
@@ -3838,7 +3838,7 @@ async function rdSpFiles(files) {
   rdQ.length = 0; for (const c of RD.stacks) if (by[c]) rdQ.push([c, by[c]]);
   rdNext();
 }
-async function rdNext() { const x = rdQ.shift(); if (!x) return; await rdUse(x[0]); toast(`${x[0]} 채취기록부 ${x[1].length}개`); spOpen(x[1]); }
+async function rdNext() { const x = rdQ.shift(); if (!x) return; await rdUse(x[0]); toast(`${x[0]} 시료채취기록부 ${x[1].length}개`); spOpen(x[1]); }
 document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
   if (t.dataset && t.dataset.rdFile !== undefined) { const fs = Array.from(t.files || []); const c = t.dataset.rdFile; t.value = ''; rdDropTo(c, fs); return; }
@@ -4469,7 +4469,7 @@ function shHead() {
 }
 function shInfoText(H, who, list) {
   const L = [['사업장', H.site], ['배출구', H.stack], ['채취일', H.date], ['인수일', info.receipt], ['분석일', info.analysis], ['의뢰기관', info.client], ['담당', info.tester], ['기술책임자', info.manager],
-    ['저장한 사람', who], ['저장한 때', shWhen(new Date().toISOString())], ['시험기록부', list.map(f => outName(f)).join('\r\n          ')], ['채취기록부', SP_KEEP.map(x => x.name).join(', ')]];
+    ['저장한 사람', who], ['저장한 때', shWhen(new Date().toISOString())], ['시험기록부', list.map(f => outName(f)).join('\r\n          ')], ['시료채취기록부', SP_KEEP.map(x => x.name).join(', ')]];
   return '﻿' + L.filter(x => String(x[1] ?? '').trim()).map(([k, v]) => `${k.padEnd(6, ' ')}: ${v}`).join('\r\n') + '\r\n';
 }
 // ── 자동 저장: 값·기본정보·채취기록부가 바뀌면 4초 뒤 사업장\시험기록부\「채취일 배출구」에 완성 엑셀 (바뀐 기록부만)

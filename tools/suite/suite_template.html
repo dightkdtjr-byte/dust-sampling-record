@@ -1076,7 +1076,7 @@ async function watch() {
       const fresh = (await filesIn(h, [...p, '채취기록부'], true)).filter(x => isXL(x.f) && !used.has(x.f.name) && !seen[fkey(x.path, x.f)]);
       if (fresh.length) {
         fresh.forEach(x => { seen[fkey(x.path, x.f)] = Date.now(); }); writeLS(SEEN, seen);
-        toast(`폴더에 넣은 채취기록부 ${fresh.length}개를 찾았습니다`); STEP = 2;
+        toast(`폴더에 넣은 시료채취기록부 ${fresh.length}개를 찾았습니다`); STEP = 2;
         await inLabform(w => w.rdSpFiles(asFiles(w, fresh.map(x => x.f))));
       }
     }
