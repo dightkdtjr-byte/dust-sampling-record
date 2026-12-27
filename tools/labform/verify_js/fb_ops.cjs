@@ -31,6 +31,7 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
     await go(KD); say = '메모 새이름'; await A.evaluate(k => fbRename(k), await rowOf('memo.txt')); await A.waitForTimeout(1000);
     ok(here().includes('메모 새이름.txt') && !here().includes('memo.txt') && fs.readFileSync(path.join(kd, '메모 새이름.txt'), 'utf8') === 'MEMO-DATA', '① 보통 이름 바꾸기는 그대로 됨 (확장자 붙임)', here());
     // ② 두 번 누름
+    await require('./_sp_make.cjs').blank(A);
     fs.writeFileSync(path.join(kd, '기기 #2 (재분석).csv'), 'a,b'); await go(KD);
     const dbl = async sel => { S.log.length = 0; await A.evaluate(() => { window.__opens.length = 0; }); const n = await A.locator(sel).count(); if (n) await A.locator(sel).first().dblclick(); await A.waitForTimeout(1500);
       return { n, osOpen: S.log.filter(l => /^OPEN /.test(l)).map(l => l.slice(-30)), opens: await A.evaluate(() => window.__opens.slice()) }; };

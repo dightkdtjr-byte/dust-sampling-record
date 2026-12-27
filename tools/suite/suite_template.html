@@ -228,11 +228,18 @@
   #fw.dock .fw-vs { background:#f1f1ee; } #fw.dock .fw-vs button { width:34px; height:30px; } #fw.dock #fwQ { flex:0 10 180px; width:180px; min-width:72px; height:34px; } #fw.dock #fwSort { height:34px; border:0; background:#f1f1ee; font-weight:600; padding:0 8px; }
   #fwBar .btn { min-height:34px; padding:0 14px; font-weight:600; font-size:13px; flex:none; } #fwBar .btn:not(.fill) { border-color:transparent; background:#f1f1ee; } #fwBar .btn:not(.fill):hover { background:#e8e7e2; } #newDrop { cursor:pointer; } #newDrop.over { outline:2px solid var(--acc); outline-offset:2px; }
   #fwMain { flex:1; min-width:0; min-height:0; display:flex; }
-  .fw-list { padding:0 8px 8px; } .fw-row, .fw-row.hit { grid-template-columns:22px minmax(0,1fr) 180px 116px 104px 60px; gap:10px; min-height:calc(var(--fz) * 2.86); padding:0 10px; border-radius:0; border-bottom:1px solid #f0efea; }
+  .fw-list { padding:0 8px 8px; } .fw-row, .fw-row.hit { grid-template-columns:18px 22px minmax(0,1fr) 180px 116px 104px 60px; gap:10px; min-height:calc(var(--fz) * 2.86); padding:0 10px; border-radius:0; border-bottom:1px solid #f0efea; }
   .fw-row.hit { grid-template-columns:22px minmax(0,1.4fr) minmax(0,2fr) 128px; }
+  .fw-row:not(.hit) { padding-left:calc(4px + var(--d, 0) * 24px); } .fw-row > i { width:18px; } #fw .fw-x { width:18px; height:26px; padding:0; border:0; background:none; display:flex; align-items:center; justify-content:center; color:#8b8a84; } #fw .fw-x svg { width:12px; height:12px; } .fw-row.op > .fw-x svg { transform:rotate(90deg); } #fw .fw-row.on .fw-x { color:#fff; }
+  .fw-gh { display:flex; gap:8px; align-items:baseline; padding:22px 10px 8px; border-bottom:1px solid var(--line); font-size:13px; } .fw-row.hd + .fw-gh { padding-top:12px; } .fw-gh b { font-weight:700; } .fw-gh span { color:var(--soft); }
+  .fw-nil { padding:9px 10px 9px calc(60px + var(--d) * 24px); border-bottom:1px solid #f0efea; color:var(--faint); font-size:.9em; } .fw-row.op + .fw-row, .fw-row.op { border-bottom-color:#f0efea; }
+  button.fw-put { border:0; font-family:inherit; } button.fw-put:disabled { color:#6b6a65; }
+  .fw-put { display:inline-flex; align-items:center; height:28px; padding:0 10px; border-radius:6px; background:#f1f1ee; color:var(--ink); font-size:12.5px; font-weight:600; cursor:pointer; } .fw-put:hover { background:#e6e5df; }
+  #fwAsk { width:min(680px, calc(100vw - 32px)); max-height:80vh; padding:24px; border:1px solid var(--line); border-radius:8px; color:var(--ink); } #fwAsk::backdrop { background:rgba(0,0,0,.3); } #fwAsk h2 { margin:0 0 14px; font-size:19px; font-weight:700; letter-spacing:-.02em; } .fa-l { border-top:1px solid var(--line); }
+  .fa-r { display:flex; align-items:center; gap:20px; padding:14px 0; border-bottom:1px solid var(--line); font-size:13px; } .fa-r > div { flex:1; min-width:0; } .fa-r b { display:block; font-size:14px; overflow-wrap:anywhere; } .fa-r span { display:block; margin-top:3px; color:var(--soft); } .fa-r span.no { color:#b42318; } .fa-r select { flex:none; width:280px; height:38px; padding:0 8px; border:1px solid var(--line); border-radius:6px; background:#fff; font:inherit; } .fa-b { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
   .fw-list > .fw-row:nth-child(odd):not(.hd):not(.on) { background:none; } .fw-row.hd { min-height:34px; padding-top:0; padding-bottom:0; border-bottom:1px solid var(--line); margin-bottom:4px; color:var(--soft); }
   .fw-row:hover:not(.hd):not(.on) { background:#f7f7f5; } .fw-row.on, .fw-row.on:hover:not(.hd) { background:#1668e3; color:#fff; border-radius:6px; border-bottom-color:transparent; }
-  #fwMain.tight .fw-row:not(.hit) { grid-template-columns:22px minmax(0,1fr) 76px 122px; } #fwMain.tight .fw-row .k4, #fwMain.tight .fw-row .s { display:none; } .fw-row.on .t, .fw-row.on .s, .fw-row.on .w, .fw-row.on u { color:#fff; }
+  #fwMain.tight .fw-row:not(.hit) { grid-template-columns:18px 22px minmax(0,1fr) 76px 122px; } #fwMain.tight .fw-row .k4, #fwMain.tight .fw-row .s { display:none; } .fw-row.on .t, .fw-row.on .s, .fw-row.on .w, .fw-row.on u { color:#fff; }
   .fw-row .t.no { color:#b4610e; font-weight:600; } .fw-row.on .t.no { color:#fff; } .fw-row u, .kv u { text-decoration:none; margin-left:8px; font-weight:600; color:var(--soft); } .fw-row u.bad, .kv u.bad { color:#d44c47; } .fw-row u.warn, .kv u.warn { color:#b4610e; }
   .fw-it.par.cur { background:#1668e3; color:#fff; } .fw-col .fw-it.par.cur:after { border-color:#fff; }
   .fw-empty { flex:1; text-align:center; }
@@ -268,17 +275,17 @@
   .fw-hero { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 24px 80px; text-align:center; } .fw-hero h2 { margin:0; font-size:26px; font-weight:700; letter-spacing:-.02em; } .fw-hero p { margin:10px 0 28px; max-width:30em; font-size:15px; color:var(--soft); }
   .fw-hero .btn.fill { min-height:48px; padding:0 32px; font-size:16px; font-weight:600; border-radius:8px; }
   .fw-hcur { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap:8px 12px; margin-top:56px; padding-top:20px; border-top:1px solid var(--line); font-size:13px; color:var(--soft); } .fw-hcur b { color:var(--ink); font-weight:600; }
-  @media (min-width:1101px) and (max-width:1500px) { .fw-row:not(.hit) { grid-template-columns:22px minmax(0,1fr) 176px 108px 84px; } .fw-row .s { display:none; } }   /* 이름이 잘리지 않게: 크기 칸은 미리보기에서 */
+  @media (min-width:1101px) and (max-width:1500px) { .fw-row:not(.hit) { grid-template-columns:18px 22px minmax(0,1fr) 176px 108px 84px; } .fw-row .s { display:none; } }   /* 이름이 잘리지 않게: 크기 칸은 미리보기에서 */
   @media (max-width:1280px) { #fw.dock #fwSort, #fwFoot input[type=range] { display:none; } .fw-hint { display:none; } }
   @media (max-width:1100px) {
     #fw.dock #fwBody { flex-direction:column; } #fw.dock #fwMain { min-height:150px; }
     #fw.dock #fwPv, #fw.dock #fwPv.wide { width:auto; max-height:56%; border-left:0; border-top:1px solid var(--line); } #fw.dock #fwPv.idle { display:none; }
     .fp-sum { padding:20px 20px 24px; } .fp-sum .fp-ic { display:none; } .fp-sum h3 { margin-top:0; }
-    .fw-row { grid-template-columns:22px minmax(0,1fr) 150px 112px; } .fw-row .k4, .fw-row .s { display:none; }
+    .fw-row:not(.hit) { grid-template-columns:18px 22px minmax(0,1fr) 150px 112px; } .fw-row .k4, .fw-row .s { display:none; }
   }
   @media (max-width:760px) {
     #fw.dock #fwBar { height:auto; flex-wrap:wrap; padding:8px 12px; gap:6px; } #fw.dock .fw-vs { display:none; } #fw.dock #fwQ { flex:1 1 120px; width:auto; min-width:0; } #fwTitle { flex:1 1 40%; }
-    .fw-row { grid-template-columns:22px minmax(0,1fr) 96px; } .fw-row > .t:nth-of-type(n + 4) { display:none; } .fw-cnt { display:none; } #fw.dock #fwFoot { padding:0 12px; }
+    .fw-row:not(.hit) { grid-template-columns:18px 22px minmax(0,1fr) 96px; } .fw-row > .t:nth-of-type(n + 4) { display:none; } .fw-cnt { display:none; } #fw.dock #fwFoot { padding:0 12px; }
   }
   /* ── 작업 화면도 첫 화면과 같은 틀: 위 막대 52px · 같은 왼쪽 칸 단추 · 제목 글자 ── */
   :root { --th:52px; }
@@ -346,6 +353,7 @@
     <select id="fwSort" class="fw-on" aria-label="정렬"><option value="name">가나다순</option><option value="date">날짜순</option><option value="no">성적서 번호순</option></select>
     <input type="search" id="fwQ" class="fw-on" placeholder="검색" aria-label="이름 검색">
     <input type="range" id="fwSize" class="fw-on fw-fo" min="12" max="30" step="1" title="글자 크기" aria-label="글자 크기">
+    <label class="btn fw-do fw-on" id="fwAdd">파일 넣기<input type="file" id="fwAddFile" multiple hidden></label>
     <button type="button" class="btn fw-do fw-on" data-fw-do="new">새 폴더</button>
     <label class="btn fill fw-do" id="newDrop">새 측정 시작<input type="file" id="newFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     <button type="button" id="fwX" class="fw-fo" aria-label="폴더 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -604,7 +612,8 @@ document.addEventListener('click', e => {
 // ── 폴더 창 (Finder 모양): 서버 폴더를 아이콘·목록·칸으로 보고, 정렬·검색, 끌어 놓으면 그 폴더에 등록
 //   보기 방식·정렬·글자 크기·창 위치는 PC마다 (브라우저에 저장)
 const FWK = 'lv-folder-v2';
-const FW = Object.assign({ open: false, path: [], view: 'list', sort: 'name', q: '', size: 14, x: null, y: null, w: 1080, h: 600 }, readLS(FWK, {}), { open: false, path: [], q: '', file: null, dsel: null, site: '', cols: [], top: [], hits: null, nos: null, meta: {}, hist: [], hi: -1, pv: null, pvUrl: '', vs: '' });   // 들어올 때마다 맨 위 폴더부터 (전에 열었던 곳은 기억하지 않음) · dsel = 목록에서 고른 폴더 · site = 왼쪽 칸에서 고른 사업장
+const FW = Object.assign({ open: false, path: [], view: 'list', sort: 'name', q: '', size: 14, x: null, y: null, w: 1080, h: 600 }, readLS(FWK, {}), { open: false, path: [], q: '', file: null, dsel: null, site: '', at: null, xp: new Set(), kids: {}, cols: [], top: [], hits: null, nos: null, meta: {}, hist: [], hi: -1, pv: null, pvUrl: '', vs: '' });   // 들어올 때마다 맨 위 폴더부터 (전에 열었던 곳은 기억하지 않음) · dsel = 목록에서 고른 폴더 · site = 왼쪽 칸에서 고른 사업장
+const fwAt = () => (FW.dsel || FW.file) && FW.at || FW.path;   // 고른 것이 든 폴더 (펼친 줄에서 고르면 지금 폴더보다 아래일 수 있음)
 const fwKeep = () => writeLS(FWK, { path: FW.path, view: FW.view, sort: FW.sort, size: FW.size, x: FW.x, y: FW.y, w: FW.w, h: FW.h });
 const FWI = { fo: '<svg class="fo" viewBox="0 0 32 26"><path class="b" d="M2 4.500A2.500 2.500 0 0 1 4.500 2h7.300c.700 0 1.300.300 1.800.800L15.600 5H27.500A2.500 2.500 0 0 1 30 7.500V10H2z"/><path class="f" d="M2 8.500h28v13A2.500 2.500 0 0 1 27.500 24h-23A2.500 2.500 0 0 1 2 21.500z"/></svg>', doc: '<svg class="fi" viewBox="0 0 26 32"><path class="p" d="M4.500 1.500h12L23 8v21a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 3 29V3a1.500 1.500 0 0 1 1.500-1.500z"/><path class="c" d="M16.500 1.500V8H23z"/><rect class="t" x="6.500" y="17" width="13" height="8" rx="1.500"/></svg>',
   grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>', list: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', cols: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.300 4v16M14.700 4v16"/></svg>',
@@ -623,10 +632,19 @@ async function fwNos() {   // 성적서 번호: 사업장·채취일·배출구 
 }
 function fwNoOf(path, it) { const p = [...path, it.name], site = p[0] || '', d = (p[1] || '').slice(0, 10), st = p.find((x, i) => i >= 2 && /^#|^[A-Za-z]?\d/.test(x) && !/회차|측정$/.test(x)); const m = FW.nos || {};
   return p.length === 1 ? m[site] : p.length === 2 ? m[site + '/' + d] : (st && m[site + '/' + d + '/' + ckey(st)]) || ''; }
+const FWORD = ['채취기록부', '시험기록부', '성적서'];
+// 첫 화면 맨 위: 연도 폴더 안의 측정 폴더를 바로 보여 줌 (올해 것, 없으면 가장 최근 해 · 1~2월에는 지난해 것도). it.at = 그 폴더가 든 자리
+function fwYears() { const ys = [...new Set((FW.ms || []).map(i => i.y))].sort(), t = new Date(), y = String(t.getFullYear()); if (!ys.length) return []; const top = ys.includes(y) ? y : ys[ys.length - 1]; return t.getMonth() < 2 ? ys.filter(x => x === top || x === String(+y - 1)).reverse() : [top]; }
+async function fwHome(h, top) {
+  const out = []; for (const y of fwYears()) { const xs = (await fwList(h, [y])).filter(it => it.kind !== 'file' && fwMs([y, it.name])).map(it => Object.assign(it, { at: [y] })), r = it => (fwMs([y, it.name]) || {}).round || '', nm = (a, b) => b.name.localeCompare(a.name, 'ko', { numeric: true });
+    out.push(...(FW.sort === 'no' ? fwSort([y], xs) : xs.sort(FW.sort === 'date' ? (a, b) => r(b).localeCompare(r(a)) || nm(a, b) : nm))); }
+  return [...out, ...top]; }
+const fwKidsOf = async (h, p) => fwSort(p, await fwList(h, p));
 function fwSort(path, items) {
   const dir = x => x.kind === 'directory' ? 0 : 1, nm = (a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true });
   const by = FW.sort === 'date' ? (a, b) => fwDateOf(b) - fwDateOf(a) || nm(a, b) : FW.sort === 'no' ? (a, b) => { const x = fwNoOf(path, a), y = fwNoOf(path, b); return x && y ? x.localeCompare(y, 'ko', { numeric: true }) : x ? -1 : y ? 1 : nm(a, b); } : nm;
-  return items.slice().sort((a, b) => dir(a) - dir(b) || by(a, b));
+  const ord = path.length === 2 && fwMs(path) ? x => (FWORD.indexOf(x.name) + 1) || 9 : () => 0;   // 측정 폴더 안은 일하는 순서로
+  return items.slice().sort((a, b) => dir(a) - dir(b) || ord(a) - ord(b) || by(a, b));
 }
 async function fwList(h, path) {
   const out = []; for (const it of await LVShare.list(h, path).catch(() => [])) { if (/^[_.~]/.test(it.name)) continue; const x = { name: it.name, kind: it.kind, handle: it.handle };
@@ -647,18 +665,20 @@ async function fwLoad() {
   for (;;) { try { if (FW.path.length) await LVShare.sub(h, FW.path, false); break; } catch (e) { FW.path = FW.path.slice(0, -1); } }   // 지워진 폴더면 위로
   const top = fwSort([], await fwList(h, [])), q = FW.q.trim().toLowerCase();
   if (q) { const hits = await fwFind(h, FW.path, q, 4, []); if (seq !== fwSeq) return; FW.hits = hits; }
-  else { FW.hits = null; const cols = []; for (let i = FW.view === 'cols' ? 0 : FW.path.length; i <= FW.path.length; i++) { const p = FW.path.slice(0, i); cols.push({ path: p, items: i ? fwSort(p, await fwList(h, p)) : top }); } if (seq !== fwSeq) return; FW.cols = cols; }
+  else { FW.hits = null; const cols = []; for (let i = FW.view === 'cols' ? 0 : FW.path.length; i <= FW.path.length; i++) { const p = FW.path.slice(0, i); cols.push({ path: p, items: i ? fwSort(p, await fwList(h, p)) : FW.view === 'cols' ? top : await fwHome(h, top) }); }
+    const kids = {}; if (FW.view === 'list') for (const k of [...FW.xp]) { const p = JSON.parse(k); try { await LVShare.sub(h, p, false); kids[k] = await fwKidsOf(h, p); } catch (e) { FW.xp.delete(k); } } if (seq !== fwSeq) return; FW.kids = kids; if (seq !== fwSeq) return; FW.cols = cols; }
   const ps = {}; for (const d of top) if (d.kind !== 'file' && /^\d{4}$/.test(d.name)) { try { ps[d.name] = (await LVShare.list(h, [d.name, '허가증'])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name)).map(x => x.name); } catch (e) { ps[d.name] = []; } }   // 허가증만 넣어 둔 사업장
   if (seq !== fwSeq) return; FW.top = top; FW.ps = ps; if (FW.path.length !== 1) FW.site = '';
-  { const cur = FW.cols[FW.cols.length - 1]; if (FW.dsel && (FW.hits || !cur || cur.path.join('/') !== FW.path.join('/') || !cur.items.some(x => x.kind !== 'file' && x.name === FW.dsel))) FW.dsel = null; }
+  { const cur = FW.cols[FW.cols.length - 1]; const at = fwAt(), k = at.join('/'), xs = cur && cur.path.join('/') === k ? cur.items.filter(x => !x.at) : cur && !cur.path.length && cur.items.some(x => x.at && x.at.join('/') === k) ? cur.items.filter(x => x.at && x.at.join('/') === k) : FW.kids[JSON.stringify(at)];
+    if (FW.dsel && (FW.hits || !xs || !xs.some(x => x.kind !== 'file' && x.name === FW.dsel))) FW.dsel = null; }
   { const k = JSON.stringify([FW.path, FW.site]); if (FW.hist[FW.hi] !== k) { FW.hist = FW.hist.slice(0, FW.hi + 1); FW.hist.push(k); if (FW.hist.length > 60) FW.hist.shift(); FW.hi = FW.hist.length - 1; } }   // 뒤로 · 앞으로
   fwPaint(); paintSide(); fwMetaLoad(h, seq);
 }
 function fwHist(d) { const i = FW.hi + d; if (i < 0 || i >= FW.hist.length) return; FW.hi = i; const [p, s] = JSON.parse(FW.hist[i]); FW.path = p; FW.site = s || ''; FW.file = null; FW.dsel = null; FW.q = ''; $('#fwQ').value = ''; fwLoad(); }
 // 측정 폴더의 지금 상태 (그 측정이 공유 폴더에 저장해 둔 값): 단계 · 값을 넣은 시험기록부 · 마지막 저장. 30초 동안은 다시 읽지 않음
 async function fwMetaLoad(R, seq) {
-  const y = FW.path[0]; if (!y) return; let ch = false;
-  for (const m of (FW.ms || []).filter(i => i.y === y)) { if (seq !== fwSeq) return; const k = m.y + '/' + m.dir, o = FW.meta[k]; if (o && Date.now() - o.t < 30000) continue;
+  const ys = FW.path[0] ? [FW.path[0]] : fwYears(); if (!ys.length) return; let ch = false, seen = 0;
+  for (const m of (FW.ms || []).filter(i => ys.includes(i.y)).sort((a, b) => a.y === b.y ? b.no - a.no : a.y < b.y ? 1 : -1)) { if (ch && ++seen % 8 === 0 && seq === fwSeq) { fwPaint(); ch = false; } if (seq !== fwSeq) return; const k = m.y + '/' + m.dir, o = FW.meta[k]; if (o && Date.now() - o.t < (o.issued ? 300000 : 30000)) continue;
     const j = await LVShare.readJSON(R, [m.y, m.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); let issued = false, issuedAt = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
     try { const hit = x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; if (x.mod > issuedAt) issuedAt = x.mod; } };
       for (const e of await LVShare.list(R, [m.y, m.dir, '성적서'])) { if (/^_/.test(e.name)) continue; if (e.kind === 'file') hit(e); else (await LVShare.list(R, [m.y, m.dir, '성적서', e.name])).forEach(hit); } } catch (e) {}
@@ -671,7 +691,7 @@ async function fwMetaLoad(R, seq) {
 const fwMs = p => p && p.length >= 2 ? (FW.ms || []).find(i => i.y === p[0] && i.dir === p[1]) || null : null;   // 이 폴더가 속한 측정
 const fwMeta = m => (m && FW.meta[m.y + '/' + m.dir]) || null;
 const fwJob = p => { const m = fwMs(p); return m ? [m.site, m.round, '시험기록부', m.stack] : null; };
-const fwTarget = () => FW.dsel ? [...FW.path, FW.dsel] : FW.path;   // 고른 폴더 (없으면 지금 폴더)
+const fwTarget = () => FW.dsel ? [...fwAt(), FW.dsel] : FW.path;   // 고른 폴더 (없으면 지금 폴더)
 const STEPS = ['허가증 대조', '기본정보', '시료채취·시험기록부', '검증', '성적서'];
 function rdStepNo(R) { let s = ''; try { s = sessionStorage.getItem('labform-rd-step-v1') || ''; } catch (e) {} const i = ['pm', 'info', 'in', 'ck', 'rep'].indexOf(s); if (i >= 0) return i + 1; const p = progress(R); return !p.n ? 1 : p.s3 ? 5 : p.s2 ? 4 : 3; }
 const rdStackStep = (R, c) => { const n = rdStepNo(R), s = R.sent && R.sent[c]; return n <= 3 || !c ? n : !s || (s.of && s.ok < s.of) ? 3 : n; };   // 배출구마다: 결과를 다 넣지 않은 배출구는 검증·성적서 단계로 치지 않음
@@ -697,18 +717,21 @@ const fwItem = (path, it, cls) => `<div class="fw-it ${it.kind === 'file' ? 'f '
 const fwShown = c => FW.site && c.path.length === 1 ? c.items.filter(it => it.kind !== 'file' && (FW.ms || []).some(i => i.y === c.path[0] && i.dir === it.name && i.site === FW.site)) : c.items;   // 왼쪽 칸에서 사업장을 골랐으면 그 사업장 측정만
 function fwStat(path, it) {   // 목록의 「상태」: 측정 폴더 = 단계 · 시험기록부(항목 폴더·엑셀) = 값 있음/없음
   const p = [...path, it.name], m = fwMs(p), M = fwMeta(m), dir = it.kind !== 'file';
-  if (dir && p.length === 2 && m) return { t: fwStateText(m, M) };
-  if (m && M && p[2] === '시험기록부' && p.length >= 4 && (dir ? p.length === 4 : /\.xls[xm]$/i.test(it.name))) { const nm = dir ? it.name.replace(/^\d+\.\s*/, '') : it.name;
+  if (dir && p.length === 2 && m) { const w = NEWS.st[m.y + '/' + m.dir]; return w === 'read' ? { t: '새 파일 읽는 중' } : w === 'ask' ? { t: '새 파일 확인 필요', cls: ' no' } : { t: fwStateText(m, M) }; }
+  if (dir && p.length === 3 && m && M && p[2] === '채취기록부') return M.sp ? { t: `파일 ${M.sp}개 읽음` } : { t: '파일 없음', cls: ' no' };
+  if (dir && p.length === 3 && m && M && p[2] === '시험기록부' && M.tpl.length) return { t: `값 있음 ${M.on.length}/${M.tpl.length}`, cls: M.on.length < M.tpl.length ? ' no' : '' };
+  if (m && M && p[2] === '시험기록부' && p.length >= 4 && (dir ? p.length === 4 : /\.xls[xm]$/i.test(it.name))) { const nm = dir ? it.name.replace(/^[\d.~,]+\s+/, '') : it.name;
     const f = M.tpl.find(t => { const x = t.replace(/^시험기록부_|\.xls[xm]$/gi, ''); return dir ? nm === x : nm.includes('_' + x + '_'); }); if (f) return M.on.includes(f) ? { t: '값 있음' } : { t: '값 없음', cls: ' no' }; }
   return { t: '' };
 }
 function fwRows(c, items) {
-  const ms = c.path.length === 1 && items.some(it => it.kind !== 'file' && fwMs([...c.path, it.name]));
-  return `<div class="fw-row hd"><span></span><span class="n">이름</span><span class="t">${FW.sort === 'no' ? '성적서 번호' : '상태'}</span><span class="t k4">${ms ? '성적서 기한' : '종류'}</span><span class="t">수정한 날</span><span class="s">크기</span></div>` + items.map(it => {
-    const p = [...c.path, it.name], dir = it.kind !== 'file', m = dir && c.path.length === 1 ? fwMs(p) : null, M = fwMeta(m), st = fwStat(c.path, it), due = m ? fwDue(m, M) : null, on = dir ? FW.dsel === it.name : !!FW.file && FW.file.name === it.name;
-    return `<div class="fw-row ${dir ? 'd' : fwKind(it.name)}${on ? ' on' : ''}" data-fw-p="${esc(JSON.stringify(p))}" data-fw-k="${it.kind}" title="${esc(it.name)}">${dir ? FWI.fo : FWI.doc}<span class="n">${esc(it.name)}</span><span class="t${FW.sort === 'no' ? '' : st.cls || ''}">${esc(FW.sort === 'no' ? fwNoOf(c.path, it) || '' : st.t)}</span><span class="t k4">${ms ? (due ? esc(kdate(due.deadline)) + fwDd(due) : '') : fwKindName(it)}</span><span class="t">${dir ? (M && M.saved ? fwDay(Date.parse(M.saved)) : fwDay(fwDateOf(it))) : fwDay(it.mod)}</span><span class="s">${fwSize(it.size)}</span></div>`; }).join('');
+  const top = !c.path.length && items.some(it => it.at), ms = top || (c.path.length === 1 && items.some(it => it.kind !== 'file' && fwMs([...c.path, it.name])));
+  return `<div class="fw-row hd"><i></i><span></span><span class="n">이름</span><span class="t">${FW.sort === 'no' ? '성적서 번호' : '상태'}</span><span class="t k4">${ms ? '성적서 기한' : '종류'}</span><span class="t">수정한 날</span><span class="s">크기</span></div>` + (function rows(path, items, d) { let grp = ''; return items.map(it => {
+    const at = it.at || path, g = top && !d ? (it.at ? it.at[0] + '년 측정' : '폴더') : '', gh = g !== grp ? `<div class="fw-gh"><b>${esc(g)}</b><span>${items.filter(x => (x.at ? x.at[0] + '년 측정' : '폴더') === g).length}</span></div>` : ''; grp = g;
+    const p = [...at, it.name], xk = JSON.stringify(p), open = it.kind !== 'file' && FW.xp.has(xk), kids = open ? FW.kids[xk] : null, put = it.kind !== 'file' && p.length === 3 && fwMs(p) && (it.name === '채취기록부' || it.name === '시험기록부'), here = fwAt().join('/') === at.join('/'), dir = it.kind !== 'file', m = dir && at.length === 1 ? fwMs(p) : null, M = fwMeta(m), st = fwStat(at, it), due = m ? fwDue(m, M) : null, on = here && (dir ? FW.dsel === it.name : !!FW.file && FW.file.name === it.name);
+    return gh + `<div class="fw-row ${dir ? 'd' : fwKind(it.name)}${on ? ' on' : ''}${open ? ' op' : ''}" style="--d:${d}" data-fw-p="${esc(xk)}" data-fw-k="${it.kind}" title="${esc(it.name)}">${dir ? `<button type="button" class="fw-x" data-fw-x aria-expanded="${open}" aria-label="${open ? '접기' : '펼치기'}">${FWI.chev}</button>` : '<i></i>'}${dir ? FWI.fo : FWI.doc}<span class="n">${esc(it.name)}</span><span class="t${FW.sort === 'no' ? '' : st.cls || ''}">${esc(FW.sort === 'no' ? fwNoOf(at, it) || '' : st.t)}</span><span class="t k4">${put ? `<label class="fw-put">파일 넣기<input type="file" data-fw-put multiple hidden></label>` : dir && p.length === 4 && p[2] === '시험기록부' && /^\d{2}\./.test(it.name) && fwMs(p) ? '<button type="button" class="fw-put" data-fw-get>받기</button>' : m ? (due ? esc(kdate(due.deadline)) + fwDd(due) : '') : fwKindName(it)}</span><span class="t">${dir ? (M && M.saved ? fwDay(Date.parse(M.saved)) : fwDay(fwDateOf(it))) : fwDay(it.mod)}</span><span class="s">${fwSize(it.size)}</span></div>` + (kids ? kids.length ? rows(p, kids, d + 1) : `<div class="fw-nil" style="--d:${d + 1}">빈 폴더</div>` : ''); }).join(''); })(c.path, items, 0);
 }
-const fwCrumbs = file => [`<button type="button" data-fw-up="0">전체 폴더</button>`, ...FW.path.map((p, i) => `${FWI.chev}<button type="button" data-fw-up="${i + 1}">${esc(p)}</button>`), ...(file && FW.file ? [`${FWI.chev}<b>${esc(FW.file.name)}</b>`] : [])].join('');
+const fwCrumbs = file => [`<button type="button" data-fw-up="0">전체 폴더</button>`, ...(file && FW.file ? fwAt() : FW.path).map((p, i) => `${FWI.chev}<button type="button" data-fw-up="${i + 1}">${esc(p)}</button>`), ...(file && FW.file ? [`${FWI.chev}<b>${esc(FW.file.name)}</b>`] : [])].join('');
 function fwHero() {   // 공유 폴더에 연결 전: 같은 틀 안에 「폴더 연결」 한 가지만
   const T = { prompt: ['공유 폴더를 다시 연결하세요', '브라우저가 물으면 「방문할 때마다 허용」을 고르세요. 다음부터는 묻지 않습니다.', '폴더 연결'],
     bad: ['공유 폴더를 읽을 수 없습니다', `${HOME_PATH} 폴더가 보이는지 확인한 뒤 다시 연결하세요.`, '다시 연결'], login: ['브리티에 로그인하세요', `로그인한 뒤 ${HOME_PATH} 폴더가 보이면 다시 연결하세요.`, '다시 연결'],
@@ -725,7 +748,7 @@ function fwPaint() {
   $('#fwPath').innerHTML = dock ? '' : fwCrumbs(false);
   $('#fwTitle').textContent = FW.err ? '' : FW.hits ? `「${FW.q.trim()}」 찾은 것` : (FW.path[FW.path.length - 1] || '전체 폴더') + (FW.site ? ' ' + FW.site : '');
   $('#fwBack').disabled = FW.hi <= 0; $('#fwFwd').disabled = FW.hi >= FW.hist.length - 1;
-  document.querySelectorAll('#fw [data-fw-view]').forEach(b => b.classList.toggle('on', b.dataset.fwView === FW.view)); $('#fwSort').value = FW.sort; $('#fwSize').value = FW.size;
+  document.querySelectorAll('#fw [data-fw-view]').forEach(b => b.classList.toggle('on', b.dataset.fwView === FW.view)); $('#fwSort').value = FW.sort; $('#fwSort').options[0].textContent = !FW.path.length && FW.view !== 'cols' && (FW.ms || []).length ? '최근 번호순' : '가나다순'; $('#fwAdd').hidden = !dock; $('#fwSize').value = FW.size;
   const main = $('#fwMain'), key = JSON.stringify([FW.path, FW.view, FW.q, FW.site]), top = main.firstElementChild && main.__k === key ? main.firstElementChild.scrollTop : 0; let html = '', n = 0;
   if (FW.err) html = dock ? fwHero() : `<div class="fw-empty">${esc(FW.err)}${VS.st !== 'ok' && VS.st !== 'nosupport' ? ' <button type="button" class="btn fill" data-vault>폴더 연결</button>' : ''}</div>`;
   else if (FW.hits) { n = FW.hits.length; html = n ? `<div class="fw-list">${FW.hits.map(it => `<div class="fw-row hit ${it.kind === 'file' ? fwKind(it.name) : 'd'}${FW.file && it.kind === 'file' && FW.file === it ? ' on' : ''}" data-fw-p="${esc(JSON.stringify([...it.at, it.name]))}" data-fw-k="${it.kind}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span class="n">${esc(it.name)}</span><span class="w">${esc(it.at.join(' › '))}</span><span class="t">${fwDay(it.mod)}</span></div>`).join('')}</div>` : '<div class="fw-empty">찾는 이름이 없습니다</div>'; }
@@ -733,7 +756,7 @@ function fwPaint() {
     html = `<div class="fw-cols">${FW.cols.map((c, i) => `<div class="fw-col">${c.items.length ? c.items.map(it => fwItem(c.path, it, it.name === FW.path[i] ? ' par' + (i === FW.path.length - 1 && !FW.file ? ' cur' : '') : (FW.file && FW.file.name === it.name && i === FW.path.length ? ' on' : ''))).join('') : '<div class="fw-none">비어 있음</div>'}</div>`).join('')}</div>`; }
   else { const c = FW.cols[FW.cols.length - 1] || { path: FW.path, items: [] }, items = fwShown(c); n = items.length;
     html = !n ? `<div class="fw-empty">${FW.site ? '이 사업장의 측정 폴더가 아직 없습니다' : FW.path.length ? '빈 폴더' : '폴더가 없습니다'}</div>`
-      : FW.view === 'icons' ? `<div class="fw-grid">${items.map(it => fwItem(c.path, it, (it.kind === 'file' ? FW.file && FW.file.name === it.name : FW.dsel === it.name) ? ' on' : '')).join('')}</div>` : `<div class="fw-list">${fwRows(c, items)}</div>`; }
+      : FW.view === 'icons' ? `<div class="fw-grid">${items.map(it => fwItem(it.at || c.path, it, fwAt().join('/') === (it.at || c.path).join('/') && (it.kind === 'file' ? FW.file && FW.file.name === it.name : FW.dsel === it.name) ? ' on' : '')).join('')}</div>` : `<div class="fw-list">${fwRows(c, items)}</div>`; }
   main.innerHTML = html; main.__k = key; main.classList.toggle('tight', !!FW.file); if (top && main.firstElementChild) main.firstElementChild.scrollTop = top;
   fwPvPaint();
   const sel = fwSel(), tools = sel ? '<button type="button" class="btn sm" data-fw-do="rename">이름 바꾸기</button><button type="button" class="btn sm fw-del" data-fw-do="del">삭제</button>' : '';
@@ -748,7 +771,7 @@ function fwMeasureHtml(m, p, picked) {
   const M = fwMeta(m), n = fwStep(m, M), due = fwDue(m, M), R = RD(), mine = !!(R && m.rid && m.rid === R.id), info = (M && M.info) || {}, no = fwNoOf(p.slice(0, -1), { name: p[p.length - 1] }) || info.repno || '', left = M ? M.tpl.length - M.on.length : 0, iss = fwIssued(m, M);
   return `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>${esc(m.dir)}</h3><p class="fp-kind">${mine ? '이 PC에서 하던 측정' : '측정 폴더'}</p>${fwStepBar(iss === 2 ? 6 : n)}
     <dl class="kv">${fwKv('사업장', `<button type="button" class="fp-lnk" data-go="site:${esc(m.site)}">${esc(m.site)}</button>`)}${fwKv('배출구', esc(m.stack))}${fwKv('채취일', esc(mday(info.sample || roundDate(m.round)) || kday(info.sample || roundDate(m.round))))}${fwKv('단계', iss || n ? esc(fwStateText(m, M)) : '읽는 중')}
-    ${M && M.tpl.length && iss !== 2 ? fwKv('값을 넣은 시험기록부', `${M.on.length} / ${M.tpl.length}<u>${left ? left + '개 남음' : '모두 넣음'}</u>`) : ''}${fwKv('성적서 기한', due && iss !== 2 ? esc(kdate(due.deadline)) + fwDd(due) : '')}${fwKv('성적서 번호', esc(no))}${M && M.saved ? fwKv('마지막 저장', esc([mday(M.saved, true), M.who].filter(Boolean).join(', '))) : ''}</dl>
+    ${M && M.tpl.length && iss !== 2 ? fwKv('값을 넣은 시험기록부', `${M.on.length} / ${M.tpl.length}<u>${left ? left + '개 남음' : '모두 넣음'}</u>`) : ''}${fwKv('성적서 기한', due && iss !== 2 ? esc(kdate(due.deadline)) + fwDd(due) : '')}${fwKv('성적서 번호', esc(no))}${M && M.saved ? fwKv('마지막 저장', esc([mday(M.saved, true), M.who === '담당 없음' ? '' : M.who].filter(Boolean).join(', '))) : ''}</dl>
     <button type="button" class="fp-go" data-fw-act="job">${iss === 2 ? '열어 보기' : '이어서 하기'}</button>
     <div class="fp-sub">${picked ? '<button type="button" class="fp-q" data-fw-do="open">폴더 열기</button>' : ''}${mine ? '<button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button>' : ''}</div></div>`;
 }
@@ -770,7 +793,7 @@ function fwHomeHtml() {   // 맨 위 폴더, 고른 것 없음: 이 PC에서 하
   return h ? { busy: true, html: `<div class="fp-sum">${R ? '<p class="fp-kind">이 PC에서 하던 측정</p>' : ''}${h}</div>` } : { busy: false, html: `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>전체 폴더</h3></div>` };
 }
 function fwFileHtml(f) {
-  const p = FW.path, job = fwJob(p), k = fwKind(f.name), read = p.includes('채취기록부') && k === 'xl', st = fwStat(p, { name: f.name, kind: 'file' });
+  const p = fwAt(), job = fwJob(p), k = fwKind(f.name), read = p.includes('채취기록부') && k === 'xl', st = fwStat(p, { name: f.name, kind: 'file' });
   return `<div class="fp-h"><div class="fp-t"><b title="${esc(f.name)}">${esc(f.name)}</b><span>${esc([fwKindName({ kind: 'file', name: f.name }), fwSize(f.size), st.t].filter(Boolean).join(', '))}, <i>${esc(mday(f.mod, true))}</i></span></div>
     <div class="fp-b"><button type="button" class="fp-q" data-fw-act="open">열기</button><button type="button" class="fp-q" data-fw-act="path">경로 복사</button><button type="button" class="fp-q" data-fw-act="save">${k === 'xl' && !/\.csv$/i.test(f.name) ? '엑셀 받기' : '내려받기'}</button></div></div>
     ${job || read ? `<div class="fp-more">${job ? '<button type="button" class="fp-q" data-fw-act="job">이 측정 이어서 하기</button>' : ''}${read ? '<button type="button" class="fp-q" data-fw-act="read">시료채취기록부로 읽기</button>' : ''}</div>` : ''}
@@ -830,14 +853,14 @@ async function fwSys(path, name, file) {   // 두 번 누름 = 원래 프로그�
 async function fwAct(act) {
   if (act === 'job') { const p = fwJob(fwTarget()); if (!p) return; if (!$('#fw').classList.contains('dock')) { FW.open = false; fwPaint(); } STEP = 2; await inLabform(w => w.shOpenPath(p)); return; }
   const f = FW.file; if (!f) return;
-  if (act === 'path') { const full = [LVShare.HOME_PATH, ...FW.path, f.name].join('\\'); let ok = false; try { await navigator.clipboard.writeText(full); ok = true; } catch (e) {} toast(ok ? '경로를 복사했습니다. 탐색기 주소창에 붙여 넣으면 열립니다' : full); return; }
+  if (act === 'path') { const full = [LVShare.HOME_PATH, ...fwAt(), f.name].join('\\'); let ok = false; try { await navigator.clipboard.writeText(full); ok = true; } catch (e) {} toast(ok ? '경로를 복사했습니다. 탐색기 주소창에 붙여 넣으면 열립니다' : full); return; }
   const file = await f.handle.getFile().catch(() => null); if (!file) { toast('파일을 읽지 못했습니다'); return; }
-  if (act === 'open') await fwSys(FW.path, f.name, file);
-  else if (act === 'read') { file.__lvFrom = [...FW.path, f.name]; if (!$('#fw').classList.contains('dock')) { FW.open = false; fwPaint(); } await inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, [file]))); }
+  if (act === 'open') await fwSys(fwAt(), f.name, file);
+  else if (act === 'read') { file.__lvFrom = [...fwAt(), f.name]; if (!$('#fw').classList.contains('dock')) { FW.open = false; fwPaint(); } await inLabform(w => (RD() ? w.rdSpFiles : w.spOpen)(asFiles(w, [file]))); }
   else { const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; if (act === 'save') a.download = f.name; else a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 }
 // 파인더에서 직접: 새 폴더 · 이름 바꾸기 · 삭제 (오른쪽 단추 메뉴 · 아래 단추 · Delete / F2)
-const fwSel = () => FW.file ? { path: FW.path.slice(), name: FW.file.name, kind: 'file' } : FW.dsel ? { path: FW.path.slice(), name: FW.dsel, kind: 'directory' } : FW.view === 'cols' && !FW.hits && FW.path.length ? { path: FW.path.slice(0, -1), name: FW.path[FW.path.length - 1], kind: 'directory' } : null;   // 고른 것: 파일 · 목록에서 고른 폴더 · (칸 보기) 지금 폴더
+const fwSel = () => FW.file ? { path: fwAt().slice(), name: FW.file.name, kind: 'file' } : FW.dsel ? { path: fwAt().slice(), name: FW.dsel, kind: 'directory' } : FW.view === 'cols' && !FW.hits && FW.path.length ? { path: FW.path.slice(0, -1), name: FW.path[FW.path.length - 1], kind: 'directory' } : null;   // 고른 것: 파일 · 목록에서 고른 폴더 · (칸 보기) 지금 폴더
 async function fwCopyTree(src, dst) { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await fwCopyTree(x, await dst.getDirectoryHandle(name, { create: true })); else { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } }
 async function fwAfter() { try { const h = await LVShare.ready(false); if (h && h.rescan) await h.rescan(); } catch (e) {} FW.file = null; FW.dsel = null; FW.nos = null; await fwLoad(); try { watch(); homeRedraw(); } catch (e) {} }
 async function fwDo(act, t) {
@@ -874,6 +897,65 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
   const d = e.target.closest && e.target.closest('#fw [data-fw-do]'); if (d) fwDo(d.dataset.fwDo); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fwMenuClose(); const el = $('#fw'); if (!el || el.hidden || !FW.open || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') || !fwSel()) return; if (!el.contains(document.activeElement) && document.activeElement !== document.body) return;
   if (e.key === 'Delete') { e.preventDefault(); fwDo('del'); } else if (e.key === 'Enter' && (FW.file || FW.dsel)) { e.preventDefault(); FW.file ? fwAct('open') : fwDo('open'); } else if (e.key === 'F2') { e.preventDefault(); fwDo('rename'); } });
+async function fwToggle(p, only) {   // 줄 펼치기·접기 · only = 첫 화면에서 측정을 고름: 그 측정만 펼침
+  const k = JSON.stringify(p); if (!only && FW.xp.has(k)) { FW.xp.delete(k); fwPaint(); return; }
+  if (only) { if (FW.xp.has(k)) return; for (const x of [...FW.xp]) if (JSON.parse(x)[0] !== p[0] || JSON.parse(x)[1] !== p[1]) FW.xp.delete(x); }
+  FW.xp.add(k); const hv = await LVShare.ready(false).catch(() => null); if (!hv) return; FW.kids[k] = await fwKidsOf(LVShare.raw(hv), p); if (FW.xp.has(k)) fwPaint();
+}
+// ── 놓은 파일을 알아보고 제자리에: 허가증(PDF·사진) = 새 측정 · 엑셀 = 열어 보고 시료채취기록부·시험기록부와 사업장·배출구·채취일로 측정을 찾아 그 폴더에 넣고 엶
+//   하나로 정해지지 않은 파일이 있을 때만 넣을 곳을 물음. 측정 폴더 밖의 다른 폴더(기타 등)에 놓은 것과 알아보지 못한 파일은 놓은 폴더에 그대로 둠
+async function fwTake(files, path) {
+  const m = fwMs(path), open = !path.length || (path.length === 1 && /^\d{4}$/.test(path[0])), auto = open || (m && (path.length === 2 || FWORD.indexOf(path[2]) === 0 || FWORD.indexOf(path[2]) === 1));
+  if (!auto) return fwDrop(files, path);
+  const xl = files.filter(f => /\.(xlsx|xlsm)$/i.test(f.name)), rest = files.filter(f => !xl.includes(f));
+  if (path.length && (!xl.length || !(FW.ms || []).length)) return fwDrop(files, path);
+  if (!path.length && rest.length) await takeFiles(rest);
+  if (xl.length) { if (!(FW.ms || []).length) await takeFiles(xl); else await fwAuto(xl, path, path.length ? rest : []); }
+}
+const kk = s => String(s ?? '').normalize('NFKC').replace(/\(주\)|주식회사|[\s#:：()\-_.,]/g, '').toLowerCase();
+function fwGuess(R, hint) {   // 파일에 적힌 것 → 측정. { m, sure }
+  const ms = FW.ms || [], tail = R.kind === 'form' ? kk(R.target) : '';
+  const siteOk = i => { const s = kk(i.site); return !!s && (tail ? tail.startsWith(s) : !!kk(R.site) && (kk(R.site) === s || kk(R.site).includes(s) || s.includes(kk(R.site)))); };
+  const stOk = i => { const s = kk(i.stack); return !!s && (tail ? tail.endsWith(s) && (tail === s || tail === kk(i.site) + s) : kk(R.stack) === s); };
+  const day = i => { const d = roundDate(i.round); return R.dates.length ? Math.min(...R.dates.map(x => Math.abs(Date.parse(x) - Date.parse(d)) / 864e5)) : null; };
+  if (hint) { const bad = (tail || R.stack) && !stOk(hint) && ms.some(i => i !== hint && stOk(i)), far = day(hint) !== null && day(hint) > 6, other = (tail || R.site) && !siteOk(hint) && ms.some(siteOk); return { m: hint, sure: !bad && !far && !other }; }
+  const c = ms.filter(i => siteOk(i) && stOk(i)), same = c.filter(i => day(i) === 0); if (same.length === 1) return { m: same[0], sure: true };
+  const near = c.filter(i => day(i) === null || day(i) <= 6).sort((a, b) => (day(a) || 0) - (day(b) || 0) || (a.round < b.round ? 1 : -1)); if (near.length) return { m: near[0], sure: near.length === 1 && day(near[0]) !== null };
+  const w = ms.filter(i => (siteOk(i) || stOk(i)) && day(i) === 0); return { m: w.length === 1 ? w[0] : null, sure: false };
+}
+const fwMsName = m => `${m.dir} (${mday(roundDate(m.round))})`;
+async function fwAuto(files, path, rest = []) {   // rest: 폴더를 짚어 함께 놓은 다른 파일
+  toast(files.length > 1 ? `파일 ${files.length}개 확인 중` : `${files[0].name} 확인 중`);
+  const w = await winOf('labform', x => typeof x.lvSniff === 'function', 90000); if (!w) { toast('파일을 확인하지 못했습니다'); return; }
+  const hint = fwMs(path), xs = [];
+  for (const f of files) { let R = null; try { const src = new Uint8Array(await f.arrayBuffer()), u8 = new w.Uint8Array(src.length); u8.set(src); R = await w.lvSniff(f.name, u8); } catch (e) {} R = R || { kind: 'none' }; xs.push(Object.assign({ f, R }, R.kind === 'form' || R.kind === 'sp' ? fwGuess(R, hint) : { m: null, sure: false })); }
+  const known = xs.filter(x => x.R.kind === 'form' || x.R.kind === 'sp'), odd = xs.filter(x => !known.includes(x));
+  if (path.length > 1) { rest = [...rest, ...odd.map(x => x.f)]; odd.length = 0; } if (rest.length) await fwDrop(rest, path);   // 폴더를 짚어 놓은 다른 엑셀은 그 폴더에 그대로
+  if (known.every(x => x.sure) && !odd.length) { if (known.length) await fwPlace(known); return; }
+  fwAsk(known, odd);
+}
+function fwAsk(known, odd) {
+  const old = $('#fwAsk'); if (old) old.remove(); const d = document.createElement('dialog'); d.id = 'fwAsk'; const ms = (FW.ms || []).slice().sort((a, b) => a.y === b.y ? b.no - a.no : a.y < b.y ? 1 : -1);
+  const what = R => R.kind === 'form' ? `${R.label} 시험기록부` : '시료채취기록부', who = R => [R.kind === 'form' ? R.target : [R.site, R.stack].filter(Boolean).join(' '), R.dates.map(x => mday(x)).join(', ')].filter(Boolean).join(', ') || '사업장과 날짜가 비어 있음';
+  d.innerHTML = `<h2>${known.length ? '넣을 측정을 고르세요' : '알 수 없는 파일'}</h2><div class="fa-l">${known.map((x, i) => `<div class="fa-r"><div><b>${esc(x.f.name)}</b><span>${esc(what(x.R))}</span><span>${esc(who(x.R))}</span></div><select data-i="${i}" aria-label="넣을 측정"><option value="">넣지 않음</option>${ms.map((m, j) => `<option value="${j}"${m === x.m ? ' selected' : ''}>${esc(fwMsName(m))}</option>`).join('')}</select></div>`).join('')}${odd.map(x => `<div class="fa-r"><div><b>${esc(x.f.name)}</b><span class="no">${esc(x.R.kind === 'bad' ? '양식이 맞지 않는 시험기록부' : '시료채취기록부나 시험기록부가 아님')}</span>${x.R.err ? `<span>${esc(x.R.err)}</span>` : ''}</div></div>`).join('')}</div>
+    <div class="fa-b"><button type="button" class="btn" data-x>${known.length ? '취소' : '닫기'}</button>${known.length ? '<button type="button" class="btn fill" data-ok>넣기</button>' : ''}</div>`;
+  document.body.appendChild(d); d.showModal(); const ok = d.querySelector('[data-ok]'), chk = () => { if (ok) ok.disabled = ![...d.querySelectorAll('select')].some(s => s.value !== ''); }; chk(); d.addEventListener('change', chk); d.addEventListener('close', () => d.remove());
+  d.querySelector('[data-x]').onclick = () => d.close();
+  if (ok) ok.onclick = () => { const go = known.map((x, i) => { const v = d.querySelector(`select[data-i="${i}"]`).value; return v === '' ? null : Object.assign({}, x, { m: ms[+v] }); }).filter(Boolean); d.close(); fwPlace(go); };
+}
+async function fwPlace(xs) {   // 정해진 자리에 넣고 읽음. 시험기록부는 그 항목 폴더(「01. 먼지」)에: 번호는 앞 항목을 빼면 당겨지므로 이름으로 찾음
+  const hv = await LVShare.ready(true).catch(() => null); if (!hv) { toast('공유 폴더에 연결해야 넣을 수 있습니다'); return; } const h = LVShare.raw(hv), put = [], key = s => LVShare.safe(s).normalize('NFC').toLowerCase();
+  for (const x of xs) { const base = [x.m.y, x.m.dir, x.R.kind === 'form' ? '시험기록부' : '채취기록부']; let at = base, dup = false;
+    if (x.R.kind === 'form') { const d = (await LVShare.list(h, base).catch(() => [])).find(e => e.kind !== 'file' && /^\d{2}\./.test(e.name) && key(e.name.replace(/^[\d.~,]+\s+/, '')) === key(x.R.item)); if (d) at = [...base, d.name]; }
+    dup = (await LVShare.list(h, at).catch(() => [])).some(e => e.kind === 'file' && key(e.name) === key(x.f.name));
+    put.push({ x, at, dup }); }
+  const dups = put.filter(p => p.dup); if (dups.length && !confirm(`「${dups[0].x.f.name}」${dups.length > 1 ? ' 등 ' + dups.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return;
+  const ok = []; for (const p of put) { try { await LVShare.write(h, p.at, p.x.f.name, p.x.f); ok.push(p); } catch (e) {} }
+  if (!ok.length) { toast('넣지 못했습니다'); return; } const dirs = [...new Set(ok.map(p => p.x.m.y + '/' + p.x.m.dir))], n = k => ok.filter(p => p.x.R.kind === k).length;
+  for (const d of dirs) delete FW.meta[d]; const say = [n('sp') ? `시료채취기록부 ${n('sp')}개` : '', n('form') ? `시험기록부 ${n('form')}개` : ''].filter(Boolean).join(', ');
+  toast(`${dirs.length === 1 ? '「' + ok[0].x.m.dir + '」에 ' : ''}${say} 넣음${ok.length < put.length ? `, ${put.length - ok.length}개는 넣지 못함` : ''}`); FW.nos = null;
+  await fwLoad(); newsLook([...new Set(ok.map(p => p.x.m))]);
+}
 async function fwDrop(files, path) {
   const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('공유 폴더에 연결해야 넣을 수 있습니다'); return; }
   if (!path.length) { toast('폴더 안에 놓아 주세요'); return; }
@@ -881,7 +963,7 @@ async function fwDrop(files, path) {
     const dup = [...files].map(f => LVShare.safe(f.name)).filter(x => had.includes(x.normalize('NFC').toLowerCase()));
     if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
   let n = 0; for (const f of files) { try { await LVShare.write(LVShare.raw(h), path, f.name, f); n++; } catch (e) {} }
-  toast(n ? `「${path[path.length - 1]}」 폴더에 ${n}개를 넣었습니다` : '넣지 못했습니다'); FW.nos = null; await fwLoad(); if (n) { watch(); homeRedraw(); }
+  toast(n ? `「${path[path.length - 1]}」 폴더에 ${n}개를 넣었습니다` : '넣지 못했습니다'); FW.nos = null; await fwLoad(); if (n) { const m = fwMs(path); if (m) newsLook([m]); else watch(); homeRedraw(); }
 }
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-fw-go]');   // 왼쪽 칸의 폴더: 첫 화면에서는 그 폴더로, 다른 화면에서는 뜨는 창으로
@@ -892,24 +974,28 @@ document.addEventListener('click', e => {
   if (e.target.closest('#fwX')) { FW.open = false; fwPaint(); return; }
   if (e.target.closest('#fwBack')) { fwHist(-1); return; } if (e.target.closest('#fwFwd')) { fwHist(1); return; }
   { const c = FW.clk, it2 = e.target.closest('[data-fw-p]'); if (e.detail >= 2 && c && Date.now() - c.t < 700 && !e.target.closest('button, input, select, label, a') && (!it2 || it2.dataset.fwP !== c.p)) { FW.clk = null;   // 두 번 누름의 둘째가 빗나감 (첫 누름에 미리보기가 떠서 줄이 밀림): 처음 누른 것을 엶
-    const p = JSON.parse(c.p); if (c.k === 'directory') { if (FW.dsel === p[p.length - 1] && FW.path.join('/') === p.slice(0, -1).join('/')) fwDo('open'); } else if (FW.file && FW.file.name === p[p.length - 1] && FW.path.join('/') === p.slice(0, -1).join('/')) fwAct('open'); return; } }
+    const p = JSON.parse(c.p); if (c.k === 'directory') { if (FW.dsel === p[p.length - 1] && fwAt().join('/') === p.slice(0, -1).join('/')) fwDo('open'); } else if (FW.file && FW.file.name === p[p.length - 1] && fwAt().join('/') === p.slice(0, -1).join('/')) fwAct('open'); return; } }
   const sh = e.target.closest('[data-fw-sheet]'); if (sh) { if (FW.pv) { FW.pv.sheet = +sh.dataset.fwSheet; fwPvSheet(); } return; }
   const v = e.target.closest('[data-fw-view]'); if (v) { FW.view = v.dataset.fwView; FW.file = null; FW.dsel = null; fwKeep(); fwLoad(); return; }
-  const up = e.target.closest('[data-fw-up]'); if (up) { FW.path = FW.path.slice(0, +up.dataset.fwUp); FW.file = null; FW.dsel = null; FW.site = ''; FW.q = ''; $('#fwQ').value = ''; fwKeep(); fwLoad(); return; }
+  const up = e.target.closest('[data-fw-up]'); if (up) { FW.path = (FW.file ? fwAt() : FW.path).slice(0, +up.dataset.fwUp); FW.file = null; FW.dsel = null; FW.site = ''; FW.q = ''; $('#fwQ').value = ''; fwKeep(); fwLoad(); return; }
   const a = e.target.closest('[data-fw-act]'); if (a) { fwAct(a.dataset.fwAct); return; }
+  { const g = e.target.closest('[data-fw-get]'); if (g) { fwGet(JSON.parse(g.closest('[data-fw-p]').dataset.fwP), g); return; } }
+  if (e.target.closest('.fw-put')) return;
   const it = e.target.closest('[data-fw-p]');
+  if (e.target.closest('[data-fw-x]')) { fwToggle(JSON.parse(it.dataset.fwP)); return; }
   if (!it) { if (e.target.closest('#fwMain') && (FW.file || FW.dsel) && !e.target.closest('button, a, input')) { FW.file = null; FW.dsel = null; fwPaint(); } return; }   // 빈 곳을 누르면 고른 것을 풂
-  const p = JSON.parse(it.dataset.fwP), dk = p.slice(0, -1).join('/'), nm = p[p.length - 1]; FW.clk = { t: Date.now(), p: it.dataset.fwP, k: it.dataset.fwK };
+  const p = JSON.parse(it.dataset.fwP), dk = p.slice(0, -1).join('/'), nm = p[p.length - 1], tree = !FW.hits && FW.view !== 'cols' && (FW.view === 'list' || !FW.path.length); FW.clk = { t: Date.now(), p: it.dataset.fwP, k: it.dataset.fwK };
   if (it.dataset.fwK === 'directory') {
-    const pick = !FW.hits && FW.view !== 'cols' && dk === FW.path.join('/');   // 목록·아이콘 보기: 한 번 누르면 고르고(미리보기), 두 번 누르면 들어감 · 칸 보기와 찾은 것은 바로 들어감
-    if (pick && !(e.detail >= 2 && FW.dsel === nm)) { FW.dsel = nm; FW.file = null; fwPaint(); return; }
+    const pick = tree || (!FW.hits && FW.view !== 'cols' && dk === FW.path.join('/'));   // 목록·아이콘 보기: 한 번 누르면 고르고(미리보기), 두 번 누르면 들어감 · 칸 보기와 찾은 것은 바로 들어감
+    if (pick && !(e.detail >= 2 && FW.dsel === nm && fwAt().join('/') === dk)) { FW.at = p.slice(0, -1); FW.dsel = nm; FW.file = null; fwPaint(); if (!FW.path.length && FW.view === 'list' && p.length === 2 && fwMs(p)) fwToggle(p, true); return; }
     FW.path = p; FW.file = null; FW.dsel = null; FW.site = ''; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; } fwKeep(); fwLoad(); }
   else {
-    if (e.detail >= 2 && FW.file && FW.file.name === nm && FW.path.join('/') === dk) { fwAct('open'); return; }   // 두 번 누름 = 열기 (한 번 누를 때 목록을 다시 그려 dblclick 은 오지 않음)
-    FW.path = p.slice(0, -1); FW.dsel = null; FW.file = (FW.hits || []).find(x => x.kind === 'file' && x.name === nm && x.at.join('/') === dk) || (FW.cols.find(c => c.path.join('/') === dk) || { items: [] }).items.find(x => x.kind === 'file' && x.name === nm) || null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; fwLoad(); } else fwPaint(); }
+    if (e.detail >= 2 && FW.file && FW.file.name === nm && fwAt().join('/') === dk) { fwAct('open'); return; }   // 두 번 누름 = 열기 (한 번 누를 때 목록을 다시 그려 dblclick 은 오지 않음)
+    if (tree) { const k = JSON.stringify(p.slice(0, -1)), f = (FW.kids[k] || (FW.cols[FW.cols.length - 1] || { items: [] }).items).find(x => x.kind === 'file' && x.name === nm); if (f) { FW.dsel = null; FW.file = f; FW.at = p.slice(0, -1); fwPaint(); return; } }
+    FW.at = null; FW.path = p.slice(0, -1); FW.dsel = null; FW.file = (FW.hits || []).find(x => x.kind === 'file' && x.name === nm && x.at.join('/') === dk) || (FW.cols.find(c => c.path.join('/') === dk) || { items: [] }).items.find(x => x.kind === 'file' && x.name === nm) || null; if (FW.q) { FW.q = ''; $('#fwQ').value = ''; fwLoad(); } else fwPaint(); }
 });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'fwQ') { FW.q = t.value; clearTimeout(fwLoad.t); fwLoad.t = setTimeout(fwLoad, 200); } else if (t.id === 'fwSize' || t.matches('[data-fw-size]')) { FW.size = +t.value; $('#fw').style.setProperty('--fz', FW.size + 'px'); fwKeep(); } });
-document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.sort = e.target.value; fwKeep(); fwLoad(); } });
+document.addEventListener('change', e => { const t = e.target; if (t.id === 'fwAddFile' || (t.matches && t.matches('[data-fw-put]'))) { const fs = [...t.files], r = t.closest('[data-fw-p]'); t.value = ''; if (fs.length) fwTake(fs, r ? JSON.parse(r.dataset.fwP) : FW.path); return; } if (e.target.id === 'fwSort') { FW.sort = e.target.value; fwKeep(); fwLoad(); } });
 { const el = () => $('#fw'); let d = null, rs = null;
   document.addEventListener('mousedown', e => { const w = el(); if (!w || w.hidden || w.classList.contains('dock')) return; if (e.target.closest('#fwGrip')) { rs = [e.clientX, e.clientY, w.offsetWidth, w.offsetHeight]; e.preventDefault(); } else if (e.target.closest('#fwBar') && !e.target.closest('button,input,select')) { d = [e.clientX - w.offsetLeft, e.clientY - w.offsetTop]; e.preventDefault(); } });
   document.addEventListener('mousemove', e => { const w = el(); if (d) { FW.x = e.clientX - d[0]; FW.y = Math.max(0, e.clientY - d[1]); w.style.left = FW.x + 'px'; w.style.top = FW.y + 'px'; } if (rs) { FW.w = Math.max(560, rs[2] + e.clientX - rs[0]); FW.h = Math.max(360, rs[3] + e.clientY - rs[1]); w.style.width = FW.w + 'px'; w.style.height = FW.h + 'px'; } });
@@ -919,7 +1005,7 @@ document.addEventListener('change', e => { if (e.target.id === 'fwSort') { FW.so
   document.addEventListener('dragleave', e => { if (e.target.closest && e.target.closest('#fw') && !e.relatedTarget) document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over')); }, true);
   document.addEventListener('drop', e => { const w = e.target.closest && e.target.closest('#fw'); if (!w) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll('#fw .fw-over').forEach(x => x.classList.remove('fw-over'));
     const t = e.target.closest('[data-fw-k="directory"]'), fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return;
-    if (w.classList.contains('dock') && !t && (FW.err || !FW.path.length)) takeFiles(fs); else fwDrop(fs, t ? JSON.parse(t.dataset.fwP) : FW.path); }, true);   // 첫 화면 맨 위 폴더(·연결 전)에 놓으면 새 측정, 폴더 안에 놓으면 그 폴더에 넣음
+    if (w.classList.contains('dock') && !t && FW.err) takeFiles(fs); else fwTake(fs, t ? JSON.parse(t.dataset.fwP) : FW.path); }, true);   // 첫 화면 맨 위 폴더(·연결 전)에 놓으면 새 측정, 폴더 안에 놓으면 그 폴더에 넣음
   document.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('.side') && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });   // 왼쪽 칸에 놓아도 새 측정 (브라우저가 그 파일로 넘어가 버리지 않게)
   document.addEventListener('drop', e => { if (!(e.target.closest && e.target.closest('.side'))) return; const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return; e.preventDefault(); takeFiles(fs); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && FW.open && !e.target.closest('input') && !$('#fw').classList.contains('dock')) { FW.open = false; fwPaint(); } }); }
@@ -1075,11 +1161,7 @@ async function watch() {
     if (r && p && r.stacks.length) {   // 채취기록부
       const used = new Set(); for (const c of r.stacks) for (const f of (((r.jobs[c] || {}).entry || {}).job || {}).files || []) used.add(f.name);
       const fresh = (await filesIn(h, [...p, '채취기록부'], true)).filter(x => isXL(x.f) && !used.has(x.f.name) && !seen[fkey(x.path, x.f)]);
-      if (fresh.length) {
-        fresh.forEach(x => { seen[fkey(x.path, x.f)] = Date.now(); }); writeLS(SEEN, seen);
-        toast(`폴더에 넣은 시료채취기록부 ${fresh.length}개를 찾았습니다`); STEP = 2;
-        await inLabform(w => w.rdSpFiles(asFiles(w, fresh.map(x => x.f))));
-      }
+      if (fresh.length) { fresh.forEach(x => { seen[fkey(x.path, x.f)] = Date.now(); }); writeLS(SEEN, seen); const w = await winOf('labform', lfReady); if (w) { for (let i = 0; i < 20 && !(await w.rdFolderScan()); i++) await new Promise(r => setTimeout(r, 500)); if (where().v === 'home') { FW.meta = {}; fwLoad(); } } }
     }
     const per = [];   // 허가증 (최근 14일에 넣은 것 중 아직 안 쓴 것)
     for (const d of (await LVShare.list(h, []).catch(() => [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) {
@@ -1091,6 +1173,61 @@ async function watch() {
     if (was !== now && where().v !== 'work') homeRedraw();
   } catch (e) {} finally { AUTO.busy = false; }
 }
+// ── 측정 폴더에 넣은 엑셀 → 그 측정에 적용 (탐색기로 넣어도, 열어 두지 않은 측정이어도)
+//   측정.json 의 seen(프로그램이 쓰거나 읽은 파일의 지문)에 없는 엑셀 = 새 파일. 지금 하던 측정이면 시험기록부 화면이, 아니면 뒤에서 읽는 창(lvWork)이 읽어 저장
+//   이 PC가 이미 처리한 파일은 NDONE 에 「때:크기|결과」로 적어 다시 보지 않음 (결과 ? = 배출구·날짜가 안 맞거나 고를 것이 있어 사람이 볼 것)
+const NDONE = 'lv-news-v1', NEWS = { st: {}, at: 0, i: 0, q: [], busy: false, off: 0 };
+const fnv8 = u8 => { let h = 0x811c9dc5; for (let i = 0; i < u8.length; i++) { h ^= u8[i]; h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0') + ':' + u8.length; };
+const newsMine = m => { const R = RD(); return !!R && ((!!m.rid && m.rid === R.id) || (rdPath(R) || []).join('/') === [m.site, m.round].join('/')); };
+async function newsOf(h, m) {   // 이 측정 폴더의 새 엑셀 [{ k: 프로그램 길, tag: 때:크기 }] · ask = 사람이 볼 파일이 남아 있음
+  const j = await LVShare.readJSON(h, [m.y, m.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); if (!j || !j.entry) return null;
+  const done = readLS(NDONE, {}), sk = s => String(s).normalize('NFC'), tail = {}, out = []; let ask = false; for (const [k, v] of Object.entries(j.seen || {})) { const q = k.split('/'); if (ckey(q[3]) === ckey(m.stack)) tail[sk([q[2], ...q.slice(4)].join('/'))] = v; }
+  const saved = Date.parse(j.saved) || 0, look = async (dir, deep) => { for (const e of await LVShare.list(h, [m.y, m.dir, ...dir]).catch(() => [])) {
+    if (/^[_.~]/.test(e.name)) continue; if (e.kind !== 'file') { if (deep && /^\d{2}\./.test(e.name)) await look([...dir, e.name], false); continue; }
+    if (!/\.(xlsx|xlsm)$/i.test(e.name)) continue; let f; try { f = await e.handle.getFile(); } catch (x) { continue; }
+    const rel = sk([...dir, e.name].join('/')), k = m.y + '/' + m.dir + '/' + rel, tag = f.lastModified + ':' + f.size, was = String(done[k] || ''), sig = tail[rel];
+    if (was.startsWith(tag + '|') && !(was.endsWith('?') && sig)) { if (was.endsWith('?')) ask = true; continue; }
+    if (sig) { if (f.lastModified <= saved) continue; const u8 = new Uint8Array(await f.arrayBuffer()); if (String(sig).startsWith(fnv8(u8) + '|')) { done[k] = tag + '|ok'; writeLS(NDONE, done); continue; } }
+    out.push({ k, tag, rel }); } };
+  await look(['채취기록부'], true); await look(['시험기록부'], true); return { out, ask };
+}
+function newsMark(xs, st, m) { const d = readLS(NDONE, {}); for (const x of xs) { const s = st && st[[m.site, m.round, x.rel.split('/')[0], m.stack, ...x.rel.split('/').slice(1)].join('/').normalize('NFC')]; d[x.k] = x.tag + (s === 'wait' || s === 'bad' ? '|?' : '|ok'); } const ks = Object.keys(d); for (const k of ks.slice(0, Math.max(0, ks.length - 3000))) delete d[k]; writeLS(NDONE, d); }
+let workF = null, workT = 0;
+function workOff() { if (workF) { workF.remove(); workF = null; } }
+async function workWin() {   // 저장소가 따로인 시험기록부 창 (이 PC 설정·표준물질·QA/QC 는 베껴 가고, 하던 측정은 가져가지 않음)
+  clearTimeout(workT); if (!workF) { const src = document.getElementById('app-labform'); if (!src) return null; const bin = atob(src.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const shim = `<script>(() => { const mk = src => { const m = new Map(); if (src) for (let i = 0; i < src.length; i++) { const k = src.key(i); if (!/^(labform-(round|entry|info|permit|calc|sp|share|sent|raw)|suite-results|report-)/.test(k)) m.set(k, src.getItem(k)); } return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
+      const L = mk(window.localStorage), S = mk(null); Object.defineProperty(window, 'localStorage', { value: L }); Object.defineProperty(window, 'sessionStorage', { value: S }); window.__lvWorker = true; const o = indexedDB.open.bind(indexedDB); indexedDB.open = (n, v) => o(/^labform/.test(n) ? n + '-work' : n, v); })();<\/script>`;
+    const f = document.createElement('iframe'); f.dataset.work = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px;border:0;visibility:hidden'; f.srcdoc = new TextDecoder('utf-8').decode(u8).replace(/<head>/i, m => m + shim); document.body.appendChild(f); workF = f; }
+  for (let t = 0; t < 90000; t += 100) { try { const w = workF && workF.contentWindow; if (w && w.document.readyState === 'complete' && w.__lvWorker && lfReady(w) && typeof w.lvWork === 'function') return w; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  workOff(); return null;
+}
+async function newsLook(ms) { for (const m of ms) if (!NEWS.q.some(x => x.y === m.y && x.dir === m.dir)) NEWS.q.push(m); if (NEWS.busy) return; NEWS.busy = true;
+  try { while (NEWS.q.length) { const m = NEWS.q.shift(); if (VS.st !== 'ok') break; await newsRead(m); } } catch (e) { console.warn(e); } finally { NEWS.busy = false; if (workF) { clearTimeout(workT); workT = setTimeout(() => { if (!NEWS.busy) workOff(); }, 60000); } } }
+async function newsRead(m) {
+  const hv = await LVShare.ready(false).catch(() => null); if (!hv) return; const h = LVShare.raw(hv), key = m.y + '/' + m.dir, N = await newsOf(h, m); if (!N) return; const set = s => { const was = NEWS.st[key]; if (s) NEWS.st[key] = s; else delete NEWS.st[key]; if (was !== NEWS.st[key] && FW.open) fwPaint(); };
+  if (!N.out.length) { set(N.ask ? 'ask' : ''); return; }
+  set('read'); let r = null;
+  if (newsMine(m)) { const w = await winOf('labform', lfReady); if (!w) { set(''); return; } let left = N.out; for (let i = 0; i < 24 && left.length; i++) { await w.rdFolderScan(); if (w.document.querySelector('#modal.open')) break; await new Promise(x => setTimeout(x, 500)); let S = {}; try { S = w.eval('FSEEN'); } catch (e) {} const lp = x => [m.site, m.round, x.rel.split('/')[0], m.stack, ...x.rel.split('/').slice(1)].join('/'); left = N.out.filter(x => !String(S[lp(x)] || '').startsWith(x.tag + '|')); if (!left.length) { const st = {}; for (const x of N.out) st[lp(x).normalize('NFC')] = String(S[lp(x)]).split('|')[1]; newsMark(N.out, st, m); } } set(''); delete FW.meta[key]; if (FW.open) await fwLoad(); return; }
+  try { const w = await workWin(); if (w) r = await w.lvWork([m.site, m.round, '시험기록부', m.stack]); } catch (e) { console.warn(e); }
+  if (!r || !r.ok) { set(''); if (r && r.busy) return; NEWS.off = Date.now() + 60000; workOff(); return; }   // 다른 PC가 열어 둔 측정: 그 PC가 읽음 · 실패하면 1분 뒤 다시
+  const st = {}; for (const [k, v] of Object.entries(r.st || {})) st[k.normalize('NFC')] = v; newsMark(N.out, st, m); const again = await newsOf(h, m), ask = r.ask || (again && again.ask); set(ask ? 'ask' : '');
+  if (r.n || r.say.length) toast(`${m.dir}: ${r.say.filter(Boolean).slice(-1)[0] || `새 파일 ${r.n}개를 읽었습니다`}`); delete FW.meta[key]; if (FW.open) await fwLoad(); try { schedLoad(); } catch (e) {}
+}
+async function fwGet(p, b) {   // 항목 폴더의 「받기」: 그 시험기록부 엑셀을 내 PC로
+  const m = fwMs(p); if (!m || b.disabled) return; b.disabled = true; b.textContent = '받는 중'; let r = null;
+  try { if (newsMine(m)) { const w = await winOf('labform', lfReady); r = w && await w.lvForm(null, m.stack, p[3]); }
+    else { for (let i = 0; i < 240 && NEWS.busy; i++) await new Promise(x => setTimeout(x, 500)); NEWS.busy = true; try { const w = await workWin(); r = w && await w.lvForm([m.site, m.round, '시험기록부', m.stack], m.stack, p[3]); } finally { NEWS.busy = false; clearTimeout(workT); workT = setTimeout(() => { if (!NEWS.busy) workOff(); }, 60000); } }
+  } catch (e) { console.warn(e); }
+  if (r) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); } else toast('시험기록부를 받지 못했습니다');
+  b.disabled = false; b.textContent = '받기';
+}
+async function newsTick() {   // 발급하지 않은 최근 측정을 돌아가며 봄 (한 번에 여섯, 펼쳐 둔 측정은 매번). 측정 화면에서 일하는 동안은 쉼
+  if (NEWS.busy || VS.st !== 'ok' || where().v === 'work' || document.hidden || Date.now() < NEWS.off || !(FW.ms || []).length) return; const t = Date.now();
+  const all = FW.ms.filter(m => { const M = fwMeta(m); return !(M && M.issued) && t - Date.parse(roundDate(m.round)) < 120 * 864e5; }).sort((a, b) => a.round < b.round ? 1 : -1); if (!all.length) return;
+  const open = all.filter(m => FW.xp.has(JSON.stringify([m.y, m.dir])) || (FW.path[0] === m.y && FW.path[1] === m.dir)), pick = new Set(open); for (let i = 0; i < Math.min(6, all.length); i++) pick.add(all[(NEWS.i + i) % all.length]); NEWS.i = (NEWS.i + 6) % all.length; await newsLook([...pick]);
+}
+setInterval(newsTick, 8000);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-auto-permit], [data-auto-skip]'); if (!b) return;
   const x = AUTO.permits[+(b.dataset.autoPermit ?? b.dataset.autoSkip)]; if (!x) return;
@@ -1229,6 +1366,7 @@ async function takeFiles(list) {
   const pm = fs.filter(isPermit), xl = fs.filter(isXL), other = fs.filter(f => !isPermit(f) && !isXL(f));
   if (other.length) toast('넣을 수 없는 파일: ' + other.map(f => f.name).join(', '));
   if (pm.length) { STEP = 1; await inLabform(w => w.readPermit(asFiles(w, pm))); }
+  if (xl.length && where().v !== 'work' && VS.st === 'ok' && (FW.ms || []).length) { await fwAuto(xl, []); return; }
   if (xl.length) { STEP = 2; await inLabform(w => (RD() && RD().stacks.length ? w.rdSpFiles : w.spOpen)(asFiles(w, xl))); }
 }
 document.addEventListener('change', e => { if (e.target.id === 'newFile' || e.target.id === 'newFile2') { takeFiles(e.target.files); e.target.value = ''; } });
