@@ -6,6 +6,7 @@ async function one(mode) {
   const permit = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }, { name: '염화수소', unit: 'ppm', limits: ['5'], masterId: 'hcl' }] }, { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust' }] }] };
   const t = await H.start(process.argv[2], { permit }); const p = t.p; await p.evaluate(H.inpage); const out = { mode };
   await t.idle(); for (let i = 0; i < 90; i++) { const l = await p.evaluate(() => H.ls(H.path())); if (l && l.filter(x => /^\d\d\./.test(x)).length >= 2) break; await p.waitForTimeout(1000); }
+  await require('./_sp_make.cjs').blank(p, false);   // 사람이 받아서 폴더에 넣음 (프로그램은 모르는 파일)
   out.dirs = await p.evaluate(() => H.ls(H.path())); out.scan0 = await t.scan();
   const info = await p.evaluate(() => { const f = H.f(/염화수소/), d = H.f(/먼지/); const g = STD_G.find(g => g.use.some(u => u.f === f)); return { f, d, gid: g && g.id, dir: [...H.path(), outDir(f)], lotCell: g && g.use.find(u => u.f === f).sheet + '!' + g.use.find(u => u.f === f).c.lot }; });
   out.info = info;

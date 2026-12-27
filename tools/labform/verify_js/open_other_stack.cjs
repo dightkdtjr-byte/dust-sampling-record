@@ -10,7 +10,7 @@ const walk = (d, o = []) => { for (const n of fs.readdirSync(d)) { const p = pat
 (async () => { const [html, tmp, mode] = process.argv.slice(2); const root = path.join(tmp, 'LABVAULT'); const S = start(html, root); const b = await chromium.launch(); let pass = 0, fail = 0;
   const ok = (c, m, x) => { c ? pass++ : fail++; console.log((c ? '  ✓ ' : '  ✕ ') + m + (x === undefined ? '' : ' · ' + JSON.stringify(x).slice(0, 700))); };
   const A = await pc(b, S, 'A'); await newRound(A, '오설록', ['#1', '#2'], PERMIT); await A.evaluate(async () => { await rdUse('#1'); await rdMakeFolders(); }); await A.waitForTimeout(3000); await idle(A);
-  let t0 = await A.evaluate(() => SHV.at || 0); await typeIn(A, H2S, V); await A.evaluate(() => shAuto(50)); await saved(A, t0); await A.waitForTimeout(20000); await idle(A);
+  let t0 = await A.evaluate(() => SHV.at || 0); await typeIn(A, H2S, V); await A.evaluate(() => shAuto(50)); await saved(A, t0); await A.waitForTimeout(20000); await idle(A); await require('./_sp_make.cjs').blank(A); await A.evaluate(() => shAuto(50)); await A.waitForTimeout(2500); await idle(A);
   const files = () => walk(root).filter(f => /황화수소.*시험기록부\.xlsx$/.test(f)).sort(); console.log('  공유 폴더 기록부', files().map(f => path.relative(root, f)));
   const st = (p, code) => p.evaluate(([f, c]) => withJob(c, () => { const w = entry.wb[f] || {}; return { B6: w.vals && w.vals['계산과정!B6'] && w.vals['계산과정!B6'].v, K3: w.vals && w.vals['계산과정!K3'] && w.vals['계산과정!K3'].v, src: w.src && w.src.name }; }), [H2S, code]);
   console.log('  A 화면 #1', JSON.stringify(await st(A, '#1'))); await A.context().close();   // A 는 닫음

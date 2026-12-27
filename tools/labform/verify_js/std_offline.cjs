@@ -2,7 +2,7 @@
 const { chromium, fs, path, startServer, sleep, T, F1, PM, boot, home, make, typeH3, snap, setStd, force, waitFor } = require('./_pcx.cjs');
 (async () => { const ok = T('std_offline'); const S = startServer(process.argv[2]); const b = await chromium.launch();
   const stdJ = () => { try { return JSON.parse(fs.readFileSync(path.join(S.root, '_공통', '표준물질.json'), 'utf8')).v; } catch (e) { return null; } };
-  const P1 = await boot(b, S, 'PC1'); console.log('  만든 수', await make(P1, PM('가람산업(주)'))); await typeH3(P1, '21.7'); await sleep(22000);
+  const P1 = await boot(b, S, 'PC1'); console.log('  만든 수', await make(P1, PM('가람산업(주)'))); await P1.F.evaluate(() => rdUse('#2')); await typeH3(P1, '20.5'); await P1.F.evaluate(() => rdUse('#1')); await typeH3(P1, '21.7'); await sleep(22000);
   let s = await snap(P1.F, S, '처음'); const k1 = Object.keys(s).find(k => /#1/.test(k)), k2 = Object.keys(s).find(k => /#2/.test(k));
   ok(k1 && k2 && s[k1][3] === 'IC-MAN-04-1' && s[k2][3] === 'IC-MAN-04-1', '처음: 두 배출구 파일 lot 양식 값', s);
   const jp = await P1.F.evaluate(() => SHV.path);

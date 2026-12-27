@@ -3675,7 +3675,7 @@ function shStale(code, all) {   // 이 배출구의 공유 폴더 파일이 지�
 async function shAllStacks() {
   if (shAllBusy || !shAllWant || !RD || !RD.cur || !window.LVShare || SHV.st !== 'ok' || fsBusy || SHV.busy || SHV.pending || route()) return;
   if (RD.stacks.length < 2) { shAllWant = ''; return; }
-  if ($('#modal').classList.contains('open')) return; const a = document.activeElement; if (a && a.matches && a.matches('input, textarea, select, [contenteditable]')) return;   // 쓰는 중이면 미룸
+  if ($('#modal').classList.contains('open') || document.documentElement.inert) return; const a = document.activeElement; if (a && a.matches && a.matches('input, textarea, select, [contenteditable]')) return;   // 쓰는 중이면 미룸
   rdStash(); const back = RD.cur, others = RD.stacks.filter(c => c !== back && RD.jobs[c]);
   if (others.some(c => rdIssued(c) === null)) return;   // 성적서 쪽이 뜰 때까지 기다림
   const all = shAllWant === 'all', need = others.filter(c => rdIssued(c) !== true && shStale(c, all)); shAllWant = ''; if (!need.length) return;
@@ -3911,7 +3911,8 @@ document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-rd-stack], [data-rd-use], [data-rd-entry], [data-rd-attach], [data-rd-dl], [data-rd-get], [data-rd-print], [data-rd-report], [data-rd-repx], #rdNewRound, #rdSend'); if (!t) return;
   if (t.id === 'rdSend') { rdSendNow(); return; }
   if (t.dataset.rdStack !== undefined) { rdToggle(t.dataset.rdStack); return; }
-  if (t.dataset.rdUse !== undefined) { rdUse(t.dataset.rdUse).then(() => setTimeout(() => { const el = document.querySelector('.panel.info'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120)); return; }
+  if (t.dataset.rdUse !== undefined) { const root = document.documentElement; root.inert = true;   // 저장이 도는 동안은 앞 배출구 화면이 남아 있음: 다 바뀔 때까지 입력을 막음 (번호·날짜가 앞 배출구로 들어가던 것)
+    rdUse(t.dataset.rdUse).finally(() => { if (!shAllBusy) root.inert = false; }).then(() => setTimeout(() => { const el = document.querySelector('.panel.info'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120)); return; }
   if (t.dataset.rdEntry !== undefined) { const f = t.dataset.f, pv = t.dataset.pv !== undefined; rdUse(t.dataset.rdEntry).then(() => { if (pv) location.hash = '#f=' + encodeURIComponent(f) + '&t=pv'; else openEntry(f); }); return; }
   if (t.dataset.rdAttach !== undefined) { const i = t.dataset.rdAttach.indexOf('|'); rdAttach = [t.dataset.rdAttach.slice(0, i), t.dataset.rdAttach.slice(i + 1)]; const inp = $('#rdAttachFile'); if (inp) inp.click(); return; }
   if (t.dataset.rdPrint !== undefined) { rdUse(t.dataset.rdPrint).then(() => { toast('만드는 중…'); return downloadAll(t, FILE_LIST.filter(isLive), { print: true }); }).catch(() => toast('내려받지 못했습니다')); return; }
@@ -4879,9 +4880,9 @@ document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPi
 async function rdFolderScan() {
   if (fsBusy || !RD || !RD.stacks.length || !window.LVShare || SHV.st !== 'ok' || SHV.busy || SHV.pending || route() || !rdMadeOk()) return 0;
   if ($('#modal').classList.contains('open')) return 0; const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return 0;
-  fsBusy = true; let got = 0, sp = 0;
+  fsBusy = true; let got = 0, sp = 0, held = false; const root = document.documentElement;
   try {
-    const h = await LVShare.ready(false); if (!h) return 0; const back = RD.cur, spBy = [], pend = [], misfit = [], offday = [], bads = [], notes = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
+    const h = await LVShare.ready(false); if (!h) return 0; let back = RD.cur; const spBy = [], pend = [], misfit = [], offday = [], bads = [], notes = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
     const take = async (dir, code0, depth = 0) => {   // 폴더 하나: 새로 들어왔거나 고쳐 저장한 엑셀만 읽음 (code0 없음 = 파일의 배출구로 맞춤)
       for (const x of await LVShare.list(h, dir)) {
         if (x.kind === 'directory' && code0 && depth < 1 && /^\d{2}\./.test(x.name)) { await take([...dir, x.name], code0, depth + 1); continue; }   // 항목 폴더 「01. 먼지」 안
@@ -4930,6 +4931,8 @@ async function rdFolderScan() {
       for (const dir of [path, ck, ...olds].filter(Boolean)) await take(dir, code);   // olds: 채취일이 바뀌기 전 폴더에 넣은 파일도
     }
     if (rootP) for (const dir of [rootP, [...rootP, '시험기록부'], [...rootP, '채취기록부']]) await take(dir, '');   // 배출구 폴더 밖에 넣은 파일
+    { const a = document.activeElement; if (!RD || (root.inert && !shAllBusy) || (a && a.matches && a.matches('input, textarea, select, [contenteditable]'))) { pend.length = 0; spBy.length = 0; }   // 읽는 사이에 배출구를 바꾸는 중이거나 쓰기 시작함: 다음에 넣음
+      else if (pend.length || spBy.length) { root.inert = held = true; } back = RD ? RD.cur : null; }   // back: 폴더를 보는 사이 사람이 고른 배출구 (처음 배출구로 되돌리면 그 뒤에 넣는 번호·값이 다른 배출구로 들어감)
     { const by = {}; for (const q of pend) (by[q.code + '|' + q.R.f] = by[q.code + '|' + q.R.f] || []).push(q);   // 같은 배출구·같은 기록부 파일이 여럿이면 가장 나중에 저장한 것만 넣음
       for (const g of Object.values(by)) { g.sort((a, b) => a.lm - b.lm); const last = g[g.length - 1];
         for (let i = 0; i < 300 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); if (SHV.busy || !RD || !RD.jobs[last.code]) continue;
@@ -4950,7 +4953,7 @@ async function rdFolderScan() {
     if (notes.length) toast([readMsg, ...notes].filter(Boolean).join(' / '), { label: '확인', fn() {} }); else if (readMsg) toast(readMsg);
     FB.at = null; fbLoad();
     if (fsUnread) { fsUnread = false; for (const k of fsWait) fsTry[k] = (fsTry[k] || 0) + 1; fsWait.clear(); shAllSoon(true); shAuto(300); }   // 읽기를 기다리던 기록부를 이제 다시 저장
-  } catch (e) { console.warn(e); } finally { fsBusy = false; }
+  } catch (e) { console.warn(e); } finally { fsBusy = false; if (held) root.inert = false; }
   return got + sp;
 }
 if (!window.__lvWorker) { setInterval(() => { rdFolderScan(); }, 15000); setTimeout(() => { rdFolderScan(); }, 4000); }

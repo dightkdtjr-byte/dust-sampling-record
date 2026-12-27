@@ -21,7 +21,7 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
     ok(a.cur === '#2' && /#2$/.test(a.shv || '') && /#1$/.test(a.sh1 || ''), `${turn}회: 저장 자리가 배출구마다 제자리`, a);
     ok(a.json1 && a.json1.head === '#1' && a.json1.info === '#1' && a.json1.files.length === 2 && a.json1.files.every(n => /_#1_/.test(n)), `${turn}회: #1 측정.json 은 #1 값`, a.json1);
     ok(a.json2 && a.json2.head === '#2' && a.json2.info === '#2' && a.json2.files.length === 1 && /_#2_/.test(a.json2.files[0]), `${turn}회: #2 측정.json 은 #2 값`, a.json2);
-    ok(a['#1'].length === 2 && a['#1'].every(n => /_#1_/.test(n)) && a['#2'].length === 1 && /_#2_/.test(a['#2'][0]), `${turn}회: 폴더의 기록부 엑셀도 제자리`, [a['#1'], a['#2']]);
+    ok(a['#1'].length === 1 && a['#1'].every(n => /_#1_/.test(n)) && a['#2'].length === 1 && /_#2_/.test(a['#2'][0]), `${turn}회: 폴더의 기록부 엑셀도 제자리 (값 넣은 것만)`, [a['#1'], a['#2']]);
   }
   const r = await p.evaluate(() => ({ r1: H.res('#1').map(x => x.res.join()).join('|'), r2: H.res('#2').map(x => x.res.join()).join('|') }));
   ok(/2\.4/.test(r.r1) && /1\.3/.test(r.r2), '넣은 값이 배출구마다 그대로', r);

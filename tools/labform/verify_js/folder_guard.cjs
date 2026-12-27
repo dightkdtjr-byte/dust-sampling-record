@@ -8,7 +8,9 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
 (async () => {
   const t = await H.start(process.argv[2], { stacks: ['#1', '#2'] }); const p = t.p; await p.evaluate(H.inpage);
   await p.click('#rdStepNext').catch(() => {}); await p.waitForTimeout(250); await p.click('[data-rd-step="in"]').catch(() => {}); await p.waitForTimeout(400);   // 입력 단계(폴더 칸이 보이는 화면)
-  // 두 배출구 모두 프로그램 파일이 올라갈 때까지
+  // 두 배출구 모두 항목 폴더가 생기면 받은 엑셀을 넣어 둠
+  for (let i = 0; i < 60; i++) { await t.idle(); if (await p.evaluate(async () => { for (const c of ['#1', '#2']) if (!((await H.ls(H.path(c))) || []).some(x => /^\d\d\./.test(x))) return false; return true; })) break; await p.waitForTimeout(700); }
+  await require('./_sp_make.cjs').blank(p, false);
   for (const c of ['#1', '#2']) { await t.idle(); await p.evaluate(c => window.__labTest.rdUse(c), c); await p.waitForTimeout(600);
     for (let i = 0; i < 90; i++) { if (await p.evaluate(async c => { const d = (await H.ls(H.path(c)) || []).find(x => /황화수소\/$/.test(x)); return !!d && ((await H.ls([...H.path(c), d.replace('/', '')])) || []).length > 0; }, c)) break; await p.waitForTimeout(700); } await t.idle(); }
   await p.evaluate(() => window.__labTest.rdUse('#1')); await p.waitForTimeout(500); await t.scan();

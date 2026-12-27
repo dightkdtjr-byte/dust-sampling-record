@@ -1,4 +1,4 @@
-// QA/QC: QA 값·이 PC 실험자를 바꾸면 미리 만들어 둔 빈 기록부(모든 배출구)의 공유 폴더 엑셀도 다시 써짐
+// QA/QC: QA 값·이 PC 실험자를 바꾸면 「받기」로 받는 빈 기록부(모든 배출구)에도 들어감
 //   node verify_js/qa_refresh.cjs <빈 임시 폴더>   (work/LABVAULT.html 을 씀)
 const { chromium, fs, path, startServer, pc, sleep, T, F1 } = require('./_pcs.cjs');
 const IT = [{ name: '염화수소', unit: 'ppm', masterId: 'hcl', limits: ['5'] }];
@@ -14,11 +14,11 @@ const walk = (d, o = []) => { for (const n of fs.readdirSync(d)) { const p = pat
   for (const c of ['#1', '#2']) if (!(await A.evaluate(c => RD && RD.stacks.includes(c), c))) await A.click(`[data-rd-stack="${c}"]`); await sleep(500);
   for (const c of ['#2', '#1']) { await A.evaluate(async c => { await rdUse(c); }, c); await sleep(300); await A.evaluate(() => window.__labTest.setInfo(Object.assign(window.__labTest.info(), { client: '견본기관', sample: '2026-11-20', receipt: '2026-11-20', analysis: '2026-11-21' }))); await sleep(300); }
   console.log('  만든 수', await A.evaluate(() => rdMakeFolders()), JSON.stringify(await A.evaluate(() => ({ cur: RD.cur, me: qa.me }))));
-  const cellsOf = async file => A.evaluate(async ([b64, f]) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const B = await readBook(u); const g = (s, r) => { const x = B.sheets[s] && B.sheets[s].get(r); return x ? x.v : null; };
-    let who; for (const [s, c] of Object.entries((INFO[f] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) { who = g(s, c.tester.cell); break; } return [who, g('시험기록부', 'D16')]; }, [fs.readFileSync(file).toString('base64'), F1]);
-  const snap = async tag => { const o = {}; for (const f of walk(S.root).filter(f => /261120_[^\\/]*시험기록부\.xlsx$/.test(f)).sort()) { const r = path.relative(S.root, f).split(path.sep); o[r[1]] = await cellsOf(f); } console.log('  [' + tag + '] 서버 파일 [담당, 정확도]:', JSON.stringify(o)); return o; };
+  const cellsOf = async c => A.evaluate(async ([c, f]) => { const r = await lvForm(null, c, withJob(c, () => outDir(f))); if (!r) return null; const B = await readBook(r.bytes); const g = (s, r) => { const x = B.sheets[s] && B.sheets[s].get(r); return x ? x.v : null; };
+    let who; for (const [s, c] of Object.entries((INFO[f] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) { who = g(s, c.tester.cell); break; } return [who, g('시험기록부', 'D16')]; }, [c, F1]);
+  const snap = async tag => { const o = {}; for (const c of ['#1', '#2']) o[c] = await cellsOf(c); console.log('  [' + tag + '] 받은 파일 [담당, 정확도]:', JSON.stringify(o)); return o; };
   await sleep(20000); let s = await snap('처음(20초 뒤)');
-  ok(Object.keys(s).length === 2 && Object.values(s).every(x => x[0] === '오설록' && x[1] === 98.7), '처음: 배출구 둘의 빈 기록부에 오설록·98.7', s);
+  ok(!walk(S.root).some(f => /\.xlsx$/.test(f)), '빈 기록부는 폴더에 넣어 두지 않음'); ok(Object.keys(s).length === 2 && Object.values(s).every(x => x[0] === '오설록' && x[1] === 98.7), '처음: 배출구 둘의 빈 기록부에 오설록·98.7', s);
   await A.evaluate(() => { location.hash = '#qaqc'; }); await A.waitForSelector('.qapage'); await P1.pick('오설록'); await P1.set(KC('acc'), '97.3');
   await A.evaluate(() => { location.hash = ''; }); await sleep(35000); s = await snap('정확도 97.3 으로 고치고 목록에서 35초');
   for (const [k, x] of Object.entries(s)) ok(x[1] === 97.3, 'QA 고친 값이 서버 파일에: ' + k, x);

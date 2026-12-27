@@ -34,6 +34,9 @@ async function makeRound(p, f, codes = ['#1', '#2'], repno = 'MAMO-2026-41') {
   await f.click(`.ri-st [data-rd-use="${codes[0]}"]`); await p.waitForTimeout(500); await f.fill('#ip-repno', repno); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(300);
   await f.click('#rdInfoSave');
   // 배출구마다 폴더에 기록부가 생길 때까지
+  await f.waitForSelector(`input[data-rd-q^="${codes[0]}|"]`, { state: 'visible', timeout: 90000 }); await p.waitForTimeout(800);
+  for (const c of codes) for (const q of await f.locator(`input[data-rd-q^="${c}|"]`).all()) { await q.fill('1.1'); await q.press('Tab'); await p.waitForTimeout(150); }   // 값을 넣은 기록부만 폴더에 저장됨
+  await p.waitForTimeout(2500); await f.waitForFunction(() => !SHV.busy && !SHV.pending, null, { timeout: 60000 }); await f.evaluate(c => rdUse(c), codes[0]); await f.waitForFunction(c => RD.cur === c, codes[0]);
   let st = null; for (let i = 0; i < 120; i++) { st = await f.evaluate(async codes => { const o = {}; for (const c of codes) { const fs = withJob(c, () => rdFilesSafe()); let n = 0; for (const x of fs) if (await __folderBytes(c, x)) n++; o[c] = [n, fs.length]; } return o; }, codes).catch(e => ({ err: String(e) })); if (st && !st.err && codes.every(c => st[c][1] > 0 && st[c][0] >= st[c][1])) break; await p.waitForTimeout(1000); }
   return st;
 }
