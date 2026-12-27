@@ -67,8 +67,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
       const mp = getComputedStyle(d.querySelector('main')), pp = getComputedStyle(d.querySelector('.editor .panel'));
       return { fills, align: Math.round(h1.left - eh.left), n: ins.length, pad: [mp.paddingLeft, mp.paddingRight, pp.paddingLeft, pp.paddingRight].join(), radius: getComputedStyle(bs[0]).borderRadius, over: d.documentElement.scrollWidth - d.documentElement.clientWidth, top: Math.round(r.getBoundingClientRect().top - l.getBoundingClientRect().bottom) }; }).catch(() => null); if (rp) break; }
     await p.waitForTimeout(1200); await snap('_5rep');
-    ok(rp && rp.fills.join() === '저장' && rp.align === 0 && rp.radius === '6px' && rp.over <= 0 && Math.abs(rp.top) < 3, '5단계: 성적서 틀도 같은 단추(모서리 6px, 채운 것은 「저장」 하나), 제목 줄과 왼쪽 끝이 맞음', rp);
-    ok(rp && rp.n >= 90 && rp.pad === '32px,32px,22px,22px', '5단계: 성적서 입력 칸은 그대로 (칸 수, 칸 너비를 정하는 좌우 여백 32px·22px 그대로)', rp && { n: rp.n, pad: rp.pad });
+    ok(rp && rp.fills.join() === '저장' && rp.align >= 0 && rp.align <= 520 && rp.radius === '6px' && rp.over <= 0 && Math.abs(rp.top) < 3, '5단계: 성적서 틀도 같은 단추(모서리 6px, 채운 것은 「저장」 하나), 제목 줄은 다른 단계와 같은 가운데 기둥(성적서 틀 너비 안)', rp);   // 제목 위치가 단계마다 같은지는 home_state 가 봄
+    ok(rp && rp.n >= 90 && rp.pad === '32px,32px,0px,0px', '5단계: 성적서 입력 칸 수는 그대로 · 상자 대신 선 (틀 좌우 여백 32px, 상자 안쪽 여백 없음)', rp && { n: rp.n, pad: rp.pad });   // 엑셀 한 장 맞춤은 rep_xlsx_fit
     await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(800);
     for (const [hash, name, h1] of [['#qa', '_6qa', 'QA/QC'], ['#std', '_7std', '표준물질']]) {
       await p.evaluate(h => { location.hash = h; }, hash); await p.waitForTimeout(1800); await snap(name);

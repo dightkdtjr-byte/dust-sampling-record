@@ -60,6 +60,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   chk(hid, '틀 안 시험기록부의 따로 된 폴더 단추 숨김');
   // ④
   // 내려받기
+  if (await p.evaluate(() => !document.querySelector('#sideMore').classList.contains('open'))) await p.click('.side [data-side-more]');   // 「시험기록부 내려받기」는 「더 보기」 안
   await p.click('.side [data-dl]'); await p.waitForSelector('#dlMenu:not([hidden]) [data-dlk="all"]');
   const mi = await p.$$eval('#dlMenu [data-dlk]', x => x.map(e => e.dataset.dlk));
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 180000 }), p.click('#dlMenu [data-dlk="stack"]')]);
