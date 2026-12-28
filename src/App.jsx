@@ -318,23 +318,23 @@ const spToast = (message) => {
 // (브라우저의 확인/취소 창은 단추 글자를 바꿀 수 없어, 어느 쪽이 무슨 뜻인지 헷갈린다)
 const spChoice = ({ title, lines = [], primary, secondary }) => new Promise((resolve) => {
   const overlay = document.createElement('div');
-  overlay.className = 'sp-modal';
+  overlay.className = 'sp-ask';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   const box = document.createElement('div');
-  box.className = 'sp-modal-box';
-  const h = document.createElement('p'); h.className = 'sp-modal-title'; h.textContent = title; box.appendChild(h);
+  box.className = 'sp-ask-box';
+  const h = document.createElement('p'); h.className = 'sp-ask-title'; h.textContent = title; box.appendChild(h);
   if (lines.length) {
-    const ul = document.createElement('ul'); ul.className = 'sp-modal-list';
+    const ul = document.createElement('ul'); ul.className = 'sp-ask-list';
     lines.forEach((line) => { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); });
     box.appendChild(ul);
   }
-  const row = document.createElement('div'); row.className = 'sp-modal-buttons';
+  const row = document.createElement('div'); row.className = 'sp-ask-buttons';
   const done = (value) => { document.removeEventListener('keydown', onKey, true); overlay.remove(); resolve(value); };
   const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); done(null); } };
   const button = (label, value, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.addEventListener('click', () => done(value)); row.appendChild(b); return b; };
-  button(secondary, 'secondary', 'sp-modal-secondary');
-  const main = button(primary, 'primary', 'sp-modal-primary');
+  button(secondary, 'secondary', 'sp-ask-secondary');
+  const main = button(primary, 'primary', 'sp-ask-primary');
   box.appendChild(row); overlay.appendChild(box);
   overlay.addEventListener('mousedown', (event) => { if (event.target === overlay) done(null); });
   document.addEventListener('keydown', onKey, true);
