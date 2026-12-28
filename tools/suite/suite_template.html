@@ -251,6 +251,7 @@
   .fp-steps { display:flex; gap:4px; margin:20px 0 0; } .fp-steps i { flex:1; height:4px; border-radius:2px; background:#e6e5df; } .fp-steps i.g { background:#9dc0f3; } .fp-steps i.b { background:var(--acc); }
   .kv { margin:24px 0 0; border-top:1px solid var(--line); } .fp-steps + .kv { margin-top:14px; } .kv > div { display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:40px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
   .kv dt { flex:none; color:var(--soft); } .kv dd { margin:0; font-weight:600; text-align:right; min-width:0; overflow-wrap:anywhere; }
+  .kv dd .fp-lnk[data-no-ed] { margin-left:10px; } .kv .fp-no dd { display:flex; gap:6px; flex:1; justify-content:flex-end; } .kv .fp-no dt { white-space:nowrap; } .kv .fp-no input { width:100%; max-width:180px; min-width:0; height:32px; padding:0 10px; border:1px solid var(--line); border-radius:6px; font:inherit; font-weight:600; }
   .fp-lnk { border:0; background:none; padding:0; font:inherit; font-weight:600; color:var(--acc); cursor:pointer; } .fp-lnk:hover { text-decoration:underline; }
   .fp-go { display:block; width:100%; height:44px; margin-top:24px; border:1.5px solid var(--acc); border-radius:8px; background:#fff; color:var(--acc); font-size:15px; font-weight:600; } .fp-go:hover { background:#f3f8ff; }
   .fp-sub { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .fp-sub:empty { display:none; }
@@ -785,11 +786,40 @@ function fwPaint() {
 // ── 미리보기 칸: 폴더 = 그 측정의 요약과 「이어서 하기」 · 파일 = 내용(엑셀은 시트 모양 그대로, 그림·PDF·글) · 맨 위 = 이 PC에서 하던 측정
 const fwKv = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
 const fwStepBar = n => n ? `<div class="fp-steps" role="img" aria-label="${esc(n > 5 ? '발급완료' : fwStepText(n))}">${STEPS.map((s, i) => `<i class="${i + 1 < n ? 'g' : i + 1 === n ? 'b' : ''}"></i>`).join('')}</div>` : '';
+// 성적서 번호는 채취보다 늦게 나오기도 함: 측정을 열지 않고 여기서 넣고 고침 (폴더 번호·기본정보·성적서가 함께 바뀜)
+function fwNoRow(m, M, no, iss) {
+  if (FW.noEd === m.y + '/' + m.dir && !iss) return `<div class="fp-no"><dt>성적서 번호</dt><dd><input type="text" data-no-in value="${esc(no || `MAMO-${m.y}-`)}" aria-label="성적서 번호" maxlength="60" autocomplete="off"><button type="button" class="fp-q" data-no-save>저장</button></dd></div>`;
+  return fwKv('성적서 번호', M ? (no ? esc(no) : '') + (iss ? '' : `<button type="button" class="fp-lnk" data-no-ed>${no ? '바꾸기' : '넣기'}</button>`) : esc(no)); }
+function fwNoOpen(m) { if (fwIssued(m, fwMeta(m))) { toast('발급완료한 측정입니다. 성적서에서 발급완료를 취소한 뒤 바꾸세요'); return; } FW.noEd = m.y + '/' + m.dir; const pv = $('#fwPv'); if (pv) pv.__h = ''; fwPvPaint(); const el = $('#fwPv [data-no-in]'); if (!el) FW.noEd = ''; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+async function fwNoSave() {
+  const el = $('#fwPv [data-no-in]'), m = el && (FW.ms || []).find(i => i.y + '/' + i.dir === FW.noEd); if (!m || fwNoSave.busy) return; const no = el.value.trim();
+  if (!/\d$/.test(no) || no === `MAMO-${m.y}-`) { toast('번호의 끝은 숫자여야 합니다'); el.focus(); return; }
+  const ISSUED = '발급완료한 측정입니다. 성적서에서 발급완료를 취소한 뒤 바꾸세요'; if (fwIssued(m, fwMeta(m))) { toast(ISSUED); return; }
+  fwNoSave.busy = true; el.disabled = true; const b = $('#fwPv [data-no-save]'); if (b) { b.disabled = true; b.textContent = '바꾸는 중'; }
+  try { const h = await LVShare.ready(true); if (!h) { toast('공유 폴더에 연결해야 합니다'); return; }
+    const R = RD(), c = R && m.rid && m.rid === R.id && R.stacks.find(x => ckey(x) === ckey(m.stack)); let r = null;
+    const rw = await winOf('report', repReady, 60000); if (!rw) { toast('성적서를 읽지 못해 번호를 바꾸지 못했습니다'); return; }
+    const mine = Object.values(rw.__inboxState().reports || {}).filter(x => x && m.rid && x.labRound === m.rid && ckey(x.stackCode) === ckey(m.stack)); if (mine.some(x => x.issued)) { toast(ISSUED); return; }
+    if (c) { const w = await winOf('labform', x => typeof x.rdSetNo === 'function', 90000); r = w && await w.rdSetNo(c, no); }
+    else { r = await h.putNo(m.site, m.round, m.stack, no, { reps: true, mine });
+      if (r && r.reports) for (const q of r.reports) if (mine.some(x => x.id === q.report.id)) await rw.__lvPutReport({ report: q.report, permit: q.permit }).catch(() => {}); }
+    if (!r) { toast('번호를 바꾸지 못했습니다. 측정을 열어 기본정보에서 바꾸세요'); return; }
+    if (r.issued) { toast(ISSUED); return; }
+    if (r.fail || r.stale) { toast('공유 폴더의 번호는 바꾸지 못했습니다. 연결을 확인하세요'); return; }
+    if (r.lock || r.newer) { toast('다른 PC에서 이 측정을 편집하고 있어 바꾸지 못했습니다'); return; }
+    if (h.rescan) await h.rescan(); const ms = h.measures ? await h.measures() : [], it = ms.find(i => i.site === m.site && i.round === m.round && i.stack === m.stack), dir = it ? it.dir : m.dir;
+    delete FW.meta[m.y + '/' + m.dir]; if (FW.dsel === m.dir) FW.dsel = dir; if (FW.path[1] === m.dir) FW.path = [FW.path[0], dir, ...FW.path.slice(2)]; FW.noEd = ''; FW.nos = null; el.blur(); await fwLoad(); try { homeRedraw(); } catch (e) {}
+    toast(r.busy ? `${no} 번호를 넣었습니다. 폴더 안의 파일이 열려 있어 폴더 번호는 그대로입니다` : r.same && r.same.length ? `${no} 번호를 넣었습니다. 같은 번호의 폴더가 또 있습니다: ${r.same.join(', ')}` : `${no} 번호를 넣었습니다`);
+  } catch (e) { console.warn(e); toast('번호를 바꾸지 못했습니다'); }
+  finally { fwNoSave.busy = false; if (el.isConnected) { el.disabled = false; if (b) { b.disabled = false; b.textContent = '저장'; } } }
+}
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-no-ed], [data-no-save]'); if (!t) return; if (t.dataset.noSave !== undefined) { fwNoSave(); return; } const m = fwMs(fwTarget()); if (m) fwNoOpen(m); });
+document.addEventListener('keydown', e => { if (!e.target.dataset || e.target.dataset.noIn === undefined || e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fwNoSave(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); FW.noEd = ''; e.target.blur(); fwPvPaint(); } else if (e.key === 'Delete' || e.key === 'F2') e.stopPropagation(); }, true);
 function fwMeasureHtml(m, p, picked) {
   const M = fwMeta(m), n = fwStep(m, M), due = fwDue(m, M), R = RD(), mine = !!(R && m.rid && m.rid === R.id), info = (M && M.info) || {}, no = fwNoOf(p.slice(0, -1), { name: p[p.length - 1] }) || info.repno || '', left = M ? M.tpl.length - M.on.length : 0, iss = fwIssued(m, M);
   return `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>${esc(m.dir)}</h3><p class="fp-kind">${mine ? '이 PC에서 하던 측정' : '측정 폴더'}</p>${fwStepBar(iss === 2 ? 6 : n)}
     <dl class="kv">${fwKv('사업장', `<button type="button" class="fp-lnk" data-go="site:${esc(m.site)}">${esc(m.site)}</button>`)}${fwKv('배출구', esc(m.stack))}${fwKv('채취일', esc(mday(info.sample || roundDate(m.round)) || kday(info.sample || roundDate(m.round))))}${fwKv('단계', iss || n ? esc(fwStateText(m, M)) : '읽는 중')}
-    ${M && M.tpl.length && iss !== 2 ? fwKv('값을 넣은 시험기록부', `${M.on.length} / ${M.tpl.length}<u>${left ? left + '개 남음' : '모두 넣음'}</u>`) : ''}${fwKv('성적서 기한', due && iss !== 2 ? esc(kdate(due.deadline)) + fwDd(due) : '')}${fwKv('성적서 번호', esc(no))}${M && M.saved ? fwKv('마지막 저장', esc([mday(M.saved, true), M.who === '담당 없음' ? '' : M.who].filter(Boolean).join(', '))) : ''}</dl>
+    ${M && M.tpl.length && iss !== 2 ? fwKv('값을 넣은 시험기록부', `${M.on.length} / ${M.tpl.length}<u>${left ? left + '개 남음' : '모두 넣음'}</u>`) : ''}${fwKv('성적서 기한', due && iss !== 2 ? esc(kdate(due.deadline)) + fwDd(due) : '')}${fwNoRow(m, M, info.repno || no, iss)}${M && M.saved ? fwKv('마지막 저장', esc([mday(M.saved, true), M.who === '담당 없음' ? '' : M.who].filter(Boolean).join(', '))) : ''}</dl>
     <button type="button" class="fp-go" data-fw-act="job">${iss === 2 ? '열어 보기' : '이어서 하기'}</button>
     <div class="fp-sub">${picked ? '<button type="button" class="fp-q" data-fw-do="open">폴더 열기</button>' : ''}${mine ? '<button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button>' : ''}</div></div>`;
 }
@@ -824,7 +854,8 @@ function fwPvHtml() {
   const p = fwTarget(), picked = !!FW.dsel; if (!p.length) { const h = fwHomeHtml(); return { cls: h.busy ? '' : 'idle', html: h.html }; }
   const m = fwMs(p); return { cls: picked ? '' : 'idle', html: m && p.length === 2 ? fwMeasureHtml(m, p, picked) : fwDirHtml(p, picked) };
 }
-function fwPvPaint() { const pv = $('#fwPv'); if (!pv) return; const o = fwPvHtml(); pv.className = o.cls; if (pv.__h === o.html) return; pv.__h = o.html; pv.innerHTML = o.html; pv.scrollTop = 0; if (FW.file) fwPvFill(); else fwPvDrop(); }   // 같은 내용이면 다시 그리지 않음 (그려 둔 시트·PDF 를 지키려고)
+function fwPvPaint() { const pv = $('#fwPv'); if (!pv) return; { const n = pv.querySelector('[data-no-in]'); if (n && (n === document.activeElement || n.disabled) && FW.noEd && (x => x && x.y + '/' + x.dir === FW.noEd)(fwMs(fwTarget()))) return; }   // 번호를 치는 중에는 다시 그리지 않음
+  const o = fwPvHtml(); pv.className = o.cls; if (pv.__h === o.html) return; pv.__h = o.html; pv.innerHTML = o.html; pv.scrollTop = 0; if (FW.file) fwPvFill(); else fwPvDrop(); }   // 같은 내용이면 다시 그리지 않음 (그려 둔 시트·PDF 를 지키려고)
 let fwPvSeq = 0;
 function fwPvDrop() { fwPvSeq++; FW.pv = null; if (FW.pvUrl) { try { URL.revokeObjectURL(FW.pvUrl); } catch (e) {} FW.pvUrl = ''; } }
 async function fwPvFill() {
@@ -887,7 +918,8 @@ async function fwDo(act, t) {
   t = t || fwSel(); if (!t) return; const isDir = t.kind === 'directory';
   if ((act === 'del' || act === 'rename') && !t.path.length) { toast('맨 위 폴더와 파일은 이름을 바꾸거나 삭제할 수 없습니다'); return; }
   if ((act === 'del' || act === 'rename') && isDir && (LVShare.RKINDS.includes(t.name) || /^_/.test(t.name) || (t.path.length === 1 && t.name === '허가증'))) { toast('프로그램이 쓰는 폴더는 이름을 바꾸거나 삭제할 수 없습니다'); return; }
-  if (act === 'rename' && isDir && t.path.length === 1 && (FW.ms || []).some(i => i.y === t.path[0] && i.dir === t.name)) { toast('측정 폴더는 이름을 바꿀 수 없습니다'); return; }
+  if (act === 'rename' && isDir && t.path.length === 1 && (FW.ms || []).some(i => i.y === t.path[0] && i.dir === t.name)) { if (!$('#fw').classList.contains('dock')) { toast('측정 폴더의 번호는 첫 화면에서 바꾸세요'); return; }
+    const re = !!FW.hits || FW.path.length > 1; FW.file = null; if (re) { FW.q = ''; $('#fwQ').value = ''; FW.site = ''; FW.path = t.path.slice(); } FW.at = t.path.slice(); FW.dsel = t.name; if (re) { await fwLoad(); FW.at = t.path.slice(); FW.dsel = t.name; } fwPaint(); const m = fwMs([t.path[0], t.name]); if (m) fwNoOpen(m); return; }   // 측정 폴더의 이름 = 성적서 번호
   if (act === 'open') { if (isDir) { FW.path = [...t.path, t.name]; FW.file = null; FW.dsel = null; FW.site = ''; fwLoad(); } else { const fh = await (await LVShare.sub(R, t.path, false)).getFileHandle(t.name); await fwSys(t.path, t.name, await fh.getFile()); } return; }
   if (act === 'del') {
     if (!confirm(`「${t.name}」${isDir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n공유 폴더에서 지워지며 되돌릴 수 없습니다.`)) return;
@@ -1032,6 +1064,23 @@ document.addEventListener('change', e => { const t = e.target; if (t.id === 'fwA
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && FW.open && !e.target.closest('input') && !$('#fw').classList.contains('dock')) { FW.open = false; fwPaint(); } }); }
 // 측정 화면에서는 지금 배출구 성적서를 누르지 않아도 오른쪽에 띄움 (닫으면 「보기」를 누를 때까지 그대로)
 // ── 성적서 서버 공유: 지금 측정의 성적서(발급번호·의뢰문서·수정한 값 포함)를 회차\성적서\_프로그램용 에 두고, 다른 PC가 저장한 것은 가져옴 (나중에 저장한 쪽이 남음)
+// 성적서 번호는 하나: 기본정보에서 고치면 성적서로, 성적서에서 고치면 기본정보와 측정 폴더로 (나중에 고친 쪽). 프로그램이 붙인 임시 번호(sugNo)는 기본정보로 보내지 않음
+function repNos(w, r, st, wait) {
+  r = RD() || r;
+  const lw = frames.labform && frames.labform.contentWindow; if (typeof w.__lvIssueNo !== 'function' || (lw && typeof lw.rdNoBusy === 'function' && lw.rdNoBusy())) return false; let hit = false;
+  const tr = v => String(v == null ? '' : v).trim(), own = x => { const n = tr(x.issueNo); if (!x.splitBase || !x.splitPart) return n; const e = '-' + x.splitPart; return n.endsWith(e) ? n.slice(0, -e.length) : ''; };
+  for (const c of Object.keys(r.jobs || {})) { const xs = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === ckey(c)); if (!xs.length || xs.some(x => wait.has(x.id))) continue;
+    xs.sort((a, b) => (own(b) === tr(b.lvIssue)) - (own(a) === tr(a.lvIssue)) || (String(a.createdAt || '') < String(b.createdAt || '') ? -1 : 1));
+    const I = (r.jobs[c] || {}).info || {}, no = tr(I.repno), nat = tr(I.repnoAt), solo = xs.filter(x => !x.splitPart).length + (xs.some(x => x.splitPart) ? 1 : 0) === 1;
+    const fromInfo = x => !!no && no !== tr(x.lvIssue) && (!x.lvAt || nat > x.lvAt), hand = x => own(x) !== tr(x.lvIssue);
+    const known = x => x.sugNo !== undefined || !!tr(x.lvIssue) || !!x.lvAt, iss = xs.find(x => x.issued);   // known: 예전 판이 붙인 번호는 사람이 넣은 것인지 알 수 없어 보내지 않음 · iss: 발급한 번호가 곧 이 측정의 번호
+    const y = solo && lw && typeof lw.rdSetNo === 'function' && (iss ? (own(iss) && own(iss) !== no ? iss : null) : xs.find(x => !fromInfo(x) && own(x) && own(x) !== no && own(x) !== tr(x.sugNo) && known(x) && (hand(x) || tr(x.lvAt) > nat)));
+    if (y) { const n = own(y), mine = !!iss || hand(y), at = mine ? new Date(Math.max(Date.now(), (Date.parse(nat) || 0) + 1)).toISOString() : y.lvAt; lw.rdSetNo(c, n, at);
+      const R2 = RD(), J2 = R2 && R2.id === r.id && (R2.jobs || {})[c]; if (!J2 || tr((J2.info || {}).repno) !== n) continue;
+      for (const x of xs) if (!x.issued) w.__lvIssueNo(x.id, n, at, true); if (mine) toast(`기본정보와 측정 폴더도 ${n} 번호로 바꿉니다`); hit = true; continue; }
+    for (const x of xs) if (!x.issued && (fromInfo(x) || (no && !tr(x.issueNo)))) hit = w.__lvIssueNo(x.id, no, nat, solo) || hit; }
+  return hit;
+}
 let repSyncBusy = false;
 const XLS = {}, XLN = {}, GONE = {}, XLGK = 'lv-xlsx-gone-v1';   // XLGK: 발급 취소로 치운 엑셀 (PC마다 한 번만 치움: 그 뒤 사람이 같은 이름으로 넣은 파일은 두게)
 async function repSync() {
@@ -1042,7 +1091,6 @@ async function repSync() {
   try {
     const h = await LVShare.ready(false); if (!h) return; const dir = [...p, '성적서', '_프로그램용'];
     const st = w.__inboxState(); if (st.busy) return;
-    try { if (typeof w.__lvIssueNo === 'function') for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issued) continue; const c = Object.keys(r.jobs || {}).find(c => ckey(c) === ckey(x.stackCode)), no = c && r.jobs[c] && r.jobs[c].info && String(r.jobs[c].info.repno || '').trim(); if (no && (x.lvIssue !== no || !x.issueNo)) w.__lvIssueNo(x.id, no); } } catch (e) {}   // 기본정보의 시험성적서 번호 → 성적서 발급번호
     try { if (h.measures && typeof w.__lvFolderNo === 'function') { let ms = null;   // 성적서 번호는 측정 폴더 번호를 따름
       for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
         const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.find(i => sk(i.site) === sk(p[0]) && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
@@ -1073,6 +1121,8 @@ async function repSync() {
     let got = 0;
     for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (L && older(L, S.report)) continue; if (!L || older(S.report, L) || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; }
       else if (ok === 'dirty' && repSync.warned !== S.report.id + S.report.updatedAt) { repSync.warned = S.report.id + S.report.updatedAt; toast('다른 PC에서 이 성적서를 고쳐 저장했습니다. 저장할 때 어느 쪽을 남길지 묻습니다'); } } }
+    { const now = w.__inboxState(), wait = new Set(Object.values(server).map(S => S.report).filter(x => { const L = (now.reports || {})[x.id]; return L && String(x.updatedAt || '') > String(L.updatedAt || ''); }).map(x => x.id));   // 다른 PC 것을 다 받은 뒤에 번호를 맞춤 (옛 사본에 새 번호만 붙여 덮지 않게). 아직 못 받은 성적서는 건드리지 않음
+      if (repNos(w, r, now, wait)) { if (got) toast(`다른 PC에서 수정한 성적서 ${got}건을 반영했습니다`); return; } }
     for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (S ? older(S.report, L) : split(L)) continue; if (!S || older(L, S.report) || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
     if (typeof w.__lvXlsx === 'function') for (const L of Object.values(local)) {   // 발급한 성적서 엑셀 → 그 측정의 「성적서」 폴더 (고치면 다시 넣음)
       if (!L.issued && L.stackCode && L.xlsxGone) { const gk = L.id + '|' + (L.xlsxGoneAt || ''), done = readLS(XLGK, []);

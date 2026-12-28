@@ -1,0 +1,45 @@
+// 첫 화면에서 측정을 열지 않고 성적서 번호를 넣고 고침. 다른 PC가 연 측정·발급완료·열린 파일은 건드리지 않음
+const H = require('./_flow.cjs');
+(async () => { const T = await H.start(), R = H.report('repno_home'), shot = process.argv[3]; try {
+  const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p), it = (name, l, masterId) => ({ name, unit: 'ppm', limits: [l], masterId });
+  const P = (id, site, st) => ({ id, site, permitNo: '1', periods: [], stacks: st.map(code => ({ code, items: [it('염화수소', '3', 'hcl'), it('황화수소', '5', 'h2s')] })) });
+  await T.make(p, f, { P: P('a', '가람산업(주)', ['#1', '#2']), stacks: ['#1', '#2'], repno: {} }); await T.idle(f);
+  const wait = async (fn, ms = 40000) => { let v; for (let t = 0; t < ms; t += 500) { v = await fn(); if (v && v.ok) return v; await p.waitForTimeout(500); } return v || {}; };
+  const reps = async () => (await T.rep(p)).evaluate(() => Object.values(window.__sgsTest.reports()).map(x => ({ id: x.id, st: x.stackCode, no: x.issueNo, sp: x.splitPart || 0, round: x.labRound }))), no = async st => ((await reps()).filter(x => x.st === st).map(x => x.no).sort().join());
+  const inf = c => f.evaluate(c => (c === RD.cur ? info : RD.jobs[c].info).repno, c), dirs = () => T.dirs(p), has = async re => (await dirs()).some(x => re.test(x));
+  const file = (parts, o) => p.evaluate(async ([parts, o]) => { let d = await navigator.storage.getDirectory(); const n = parts.pop(); try { for (const x of parts) d = await d.getDirectoryHandle(x); } catch (e) { return null; } if (o === null) return d.removeEntry(n).catch(() => {}); if (o) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(JSON.stringify(o)); await w.close(); return; } try { return JSON.parse(await (await (await d.getFileHandle(n)).getFile()).text()); } catch (e) { return null; } }, [parts, o]);
+  const toRep = async code => { await f.evaluate(() => rdSetStep('rep')); await p.waitForTimeout(1000); await f.click(`.rp-st [data-rd-use="${code}"]`).catch(() => {}); await wait(async () => ({ ok: await (await T.rep(p)).evaluate(c => (document.querySelector('#f-stack') || {}).value === c, code) })); };
+  await T.quick(f, '#1', '염화수소', '1.2'); await T.quick(f, '#2', '염화수소', '2.5'); await T.idle(f);
+  await toRep('#1'); await (await T.rep(p)).click('#btnSave'); await p.waitForTimeout(4000); await f.evaluate(() => rdSetStep('in'));
+  // ⑤ 첫 화면: 측정을 열지 않고 번호 넣기 (이 PC에서 하던 측정)
+  await T.go(p, ''); await p.waitForFunction(() => (FW.ms || []).length === 2 && document.querySelector('#fwMain .fw-row'), null, { timeout: 60000 }); const d2 = (await dirs()).find(x => /#2$/.test(x));
+  const pick = async d => { await p.locator('#fwMain .fw-row', { hasText: d }).first().click(); await p.waitForSelector('#fwPv [data-no-ed]', { timeout: 40000 }); };
+  const put = async (d, n) => { await pick(d); await p.click('#fwPv [data-no-ed]'); await p.keyboard.type(n, { delay: 60 }); };
+  await put(d2, '63'); if (shot) await p.screenshot({ path: shot + 'edit.png' }); await p.keyboard.press('Enter');
+  v = await wait(async () => { const d = await dirs(), i = await inf('#2'); return { ok: d.some(x => /^63\. .*#2$/.test(x)) && i === 'MAMO-2026-63', d, i }; }); R.chk(v.ok && v.d.length === 2, '⑤ 첫 화면에서 63을 넣으면 폴더와 기본정보가 63번', v);
+  await p.waitForFunction(() => /63/.test(document.querySelector('#fwPv').innerText) && !document.querySelector('[data-no-in]'), null, { timeout: 20000 }).catch(() => {}); if (shot) await p.screenshot({ path: shot + 'done.png' });
+  const pv = await p.evaluate(() => [document.querySelector('#fwPv').innerText, FW.dsel]); R.chk(/MAMO-2026-63/.test(pv[0]) && /^63\./.test(pv[1]), '⑤ 고른 폴더가 그대로 이어지고 새 번호가 보임', pv);
+  await T.go(p, '#work'); await toRep('#2'); v = await wait(async () => { const n = await no('#2'); return { ok: n === 'MAMO-2026-63', n }; }); R.chk(v.ok, '⑤ 성적서도 63번', v);
+  // ⑥ 다른 측정을 열어 둔 때: 닫은 측정의 번호를 첫 화면에서
+  const rid = await f.evaluate(() => RD.id), day = await f.evaluate(() => rdRoundDate()); await p.waitForTimeout(4500); await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(1500); await T.idle(f);
+  await T.make(p, f, { P: P('b', '(주)가나다', ['#5', '#6']), stacks: ['#5'], repno: { '#5': 'MAMO-2026-80' } }); await T.idle(f); await T.go(p, ''); await p.waitForFunction(() => (FW.ms || []).length === 3, null, { timeout: 60000 });
+  const y = day.slice(0, 4), D = () => dirs().then(a => a.find(x => /가람.*#1$/.test(x))), jp = d => [y, d, '시험기록부', '_프로그램용'], rp = ['_프로그램용', '회차', `가람산업(주) ${day.replace(/ 회차$/, '')} 회차`, '성적서', '_프로그램용', '성적서_#1.json'];
+  let d1 = await D(); await file([...jp(d1), '편집중.json'], { who: '오설록', dev: 'other', at: new Date().toISOString() }); await put(d1, '71'); await p.keyboard.press('Enter'); await p.waitForTimeout(3000);
+  R.chk(await D() === d1 && /편집/.test(await p.evaluate(() => (document.querySelector('.toast') || document.querySelector('#toast') || {}).innerText || '')), '⑥ 다른 PC가 열어 둔 측정은 바꾸지 않고 알림', await D());
+  await file([...jp(d1), '편집중.json'], null); await p.evaluate(() => { document.activeElement.blur(); FW.noEd = ''; fwPaint(); }); await put(d1, '71'); await p.keyboard.press('Enter');
+  v = await wait(async () => { const d = await D(), j = await file([...jp(d), '측정.json']), q = await file(rp.slice()); return { ok: /^71\./.test(d) && j && j.info.repno === 'MAMO-2026-71' && q && q.report.issueNo === 'MAMO-2026-71', d, i: j && j.info.repno, q: q && q.report.issueNo }; }); R.chk(v.ok, '⑥ 닫은 측정: 폴더·기본정보·성적서가 71번', v);
+  // ⑦ 그 측정을 다시 엶: 값과 번호가 그대로, 「다른 PC가 저장」으로 멈추지 않음
+  await p.locator('#fwMain .fw-row', { hasText: await D() }).first().click(); await p.click('#fwPv [data-fw-act="job"]'); await f.waitForFunction(r => RD && RD.id === r, rid, { timeout: 60000 }); await T.idle(f); await p.waitForTimeout(6000);
+  const s7 = await f.evaluate(() => [RD.cur, info.repno, SHV.msg, Object.values(entry.quick || {}).map(q => q.v).join()]); await toRep('#1'); await p.waitForTimeout(4000); R.chk(s7[0] === '#1' && s7[1] === 'MAMO-2026-71' && !s7[2] && s7[3] === '1.2' && await no('#1') === 'MAMO-2026-71', '⑦ 다시 열어도 71번, 넣은 값 그대로', [s7, await no('#1')]);
+  // ⑧ 발급완료하면 번호를 바꾸지 않음
+  await (await T.rep(p)).evaluate(async () => { const x = Object.values(window.__sgsTest.reports()).find(x => x.stackCode === '#1'); await window.__sgsTest.toggleIssued(x.id); }); await p.waitForTimeout(1000);
+  await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(700); await f.fill('#ip-repno', 'MAMO-2026-99'); await f.press('#ip-repno', 'Tab'); await p.waitForTimeout(6000); R.chk(await inf('#1') === 'MAMO-2026-71' && await has(/^71\. .*#1$/) && await no('#1') === 'MAMO-2026-71', '⑧ 발급완료한 번호는 그대로', [await inf('#1'), await dirs(), await no('#1')]);
+  // ⑨ 폴더 안 파일이 열려 있어 지울 수 없을 때: 폴더가 둘이 되지 않고 파일도 그대로
+  const b0 = (await T.tree(p, 6)).filter(x => /#2\//.test(x)).length, z = await p.evaluate(async () => { const h = await LVShare.ready(false), m = (await h.measures()).find(i => i.stack === '#2'), o = FileSystemDirectoryHandle.prototype.removeEntry; let n = ''; FileSystemDirectoryHandle.prototype.removeEntry = async function (a, b) { if (a === m.dir) { const x = await this.getDirectoryHandle(a); await o.call(x, '성적서', { recursive: true }); throw new DOMException('열림', 'NoModificationAllowedError'); } return o.call(this, a, b); }; try { await h.setNo(m.site, m.round, m.stack, 90); } catch (e) { n = e.name; } FileSystemDirectoryHandle.prototype.removeEntry = o; return n; });
+  const b1 = (await T.tree(p, 6)).filter(x => /#2\//.test(x)).length, d9 = (await dirs()).filter(x => /#2$/.test(x)); R.chk(z === 'Busy' && d9.length === 1 && /^63\./.test(d9[0]) && b0 === b1, '⑨ 열린 파일 때문에 못 옮기면 원래대로', [z, d9, b0, b1]);
+  // ⑩ 옮기다 끊긴 폴더(표식 없음)는 측정으로 치지 않고, 다시 바꿀 때 이어서 씀
+  const z2 = await p.evaluate(async () => { const h = await LVShare.ready(false), m = (await h.measures()).find(i => i.stack === '#2'), o = FileSystemFileHandle.prototype.createWritable; let k = 0, e1 = ''; const rm = FileSystemDirectoryHandle.prototype.removeEntry; FileSystemFileHandle.prototype.createWritable = function (...a) { if (++k > 4) return Promise.reject(new Error('끊김')); return o.apply(this, a); }; FileSystemDirectoryHandle.prototype.removeEntry = () => Promise.reject(new Error('끊김'));
+    try { await h.setNo(m.site, m.round, m.stack, 91); } catch (e) { e1 = e.name; } FileSystemFileHandle.prototype.createWritable = o; FileSystemDirectoryHandle.prototype.removeEntry = rm; const one = (await h.rescan()).filter(i => i.stack === '#2').map(i => i.dir); const r = await h.setNo(m.site, m.round, m.stack, 91); return [e1, one, r && r.dir]; });
+  const d10 = (await dirs()).filter(x => /#2/.test(x)), b2 = (await T.tree(p, 6)).filter(x => /#2\//.test(x)).length; R.chk(z2[0] === 'Busy' && z2[1].length === 1 && /^63\./.test(z2[1][0]) && d10.length === 1 && /^91\. .*#2$/.test(d10[0]) && b2 === b0, '⑩ 옮기다 끊겨도 측정은 하나, 다시 바꾸면 이어서', [z2, d10, b0, b2]);
+  console.log('dialogs', T.dialogs, 'errs', T.errs);
+} catch (e) { if (shot) await T.pages?.[0]?.screenshot({ path: shot + 'err.png' }).catch(() => {}); console.log('ERR', String(e.stack || e).slice(0, 900)); } R.done(); await T.close(); })();

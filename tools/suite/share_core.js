@@ -204,13 +204,38 @@
     root.measures = async () => (await items()).slice();   // [{y, dir, site, round, stack, no}]
     root.rescan = scan;
     // 측정 폴더 번호 바꿈 (기본정보의 성적서 번호): 새 이름 폴더로 옮김 = 복사 → 원래 것 지움
-    const cpTree = async (src, dst) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpTree(x, await dst.getDirectoryHandle(name, { create: true })); else { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
+    const cpTree = async (src, dst, no) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpTree(x, await dst.getDirectoryHandle(name, { create: true }), no === 1 && name === P ? 2 : 0); else { if (no === 2 && (name === MF || name === MV)) continue; const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
+    const MV = '옮기는중.json', rmf = async (parts, name) => { try { await (await rsub(parts, false)).removeEntry(name); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } };
     root.setNo = (site, round, stack, n) => one(async () => { n = Math.floor(+n); if (!(n > 0 && n < 100000)) return null;
       const it = (await scan()).find(same(site, round, stack)); if (!it) return null; const n2 = String(n).padStart(2, '0'), cur = (String(it.dir).match(/^(\d+)\. /) || [])[1];
       if (+it.no === n && (cur === undefined || +cur === n)) return it;
-      let dir = cur !== undefined ? String(it.dir).replace(/^\d+\. /, n2 + '. ') : safe(`${n2}. ${site} ${stack}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]); k++) dir = `${d0} (${k})`;
-      if (dir !== it.dir) { await cpTree(await rsub([it.y, it.dir], false), await rsub([it.y, dir], true)); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
-      const m0 = (await rjson([it.y, dir, P], MF)) || {}; await wjson([it.y, dir, P], MF, Object.assign({}, m0, { site, round, stack, no: n, made: m0.made || new Date().toISOString() })); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
+      const old = [it.y, it.dir], m0 = (await rjson([...old, P], MF)) || {}, m1 = Object.assign({}, m0, { site, round, stack, no: n, made: m0.made || new Date().toISOString() }), id = wkey(site, round, stack);
+      const part = async d => { const v = await rjson([it.y, d, P], MV); return !!v && v.id === id && !(await rjson([it.y, d, P], MF)); };   // 앞서 옮기다 끊긴 이 측정의 폴더면 이어서 씀
+      let dir = cur !== undefined ? String(it.dir).replace(/^\d+\. /, n2 + '. ') : safe(`${n2}. ${site} ${stack}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]) && !(await part(dir)); k++) dir = `${d0} (${k})`;
+      if (dir === it.dir) { await wjson([...old, P], MF, m1); await scan(); return (X.items || []).find(same(site, round, stack)) || null; }
+      // 파일을 모두 복사 → 새 폴더에 표식(폴더.json) → 옛 표식을 지움 → 옛 폴더를 지움. 어디서 끊겨도 표식이 있는 폴더는 온전함
+      const to = [it.y, dir]; let full = false;
+      try { await wjson([...to, P], MV, { id }); await cpTree(await rsub(old, false), await rsub(to, true), 1); full = true; await wjson([...to, P], MF, m1); await rmf([...old, P], MF); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
+      catch (e) {   // 엑셀로 열어 둔 파일이 있어 옛 폴더를 못 지움: 이미 지워진 파일은 되돌려 놓고 새 폴더를 거둠 (폴더가 둘이 되지 않게)
+        try { if (full) { await cpNew(await rsub(to, false), await rsub(old, true)); await wjson([...old, P], MF, m0); await rmf([...old, P], MV).catch(() => {}); } await rmf([...to, P], MF); await (await rsub([it.y], false)).removeEntry(dir, { recursive: true }); } catch (e2) {}
+        await scan(); throw nerr('Busy'); }
+      await rmf([...to, P], MV).catch(() => {}); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
+    root.sameNo = async it => it ? (await items()).filter(i => i.y === it.y && i.dir !== it.dir && +i.no === +it.no).map(i => i.dir) : [];   // 번호가 같은 다른 측정 폴더
+    // 성적서 번호를 나중에 정하거나 바꿈: 열지 않은 측정의 기본정보·성적서(발급 전)·폴더 번호를 함께. 다른 PC가 열어 둔 측정·발급완료한 성적서는 그대로 둠
+    root.putNo = async (site, round, stack, no, o) => { o = o || {}; no = String(no || '').trim().slice(0, 60); const it = await find(site, round, stack, false); if (!it || !no) return null;
+      const mp = [it.y, it.dir, '시험기록부', P], j = await rjson(mp, '측정.json'); if (!j || !j.info || (o.id && j.id !== o.id)) return null;
+      const lk = lockedBy(await rjson(mp, '편집중.json')); if (lk) return { lock: lk };
+      const ck = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(site, round), '성적서', P], reps = [];
+      const later = t => new Date(Math.max(Date.now(), (Date.parse(t || '') || 0) + 1)).toISOString(), prev = j.saved || '', has0 = String(j.info.repno || '').trim();
+      if (o.at && has0 && has0 !== no && String(j.info.repnoAt || '') > o.at) return { stale: true, no: has0, at: j.info.repnoAt };   // 공유 폴더에 더 나중에 고친 번호가 있음
+      if (o.reps) { try { for await (const [n, x] of (await rsub(rp, false)).entries()) { if (x.kind === 'directory' || !/^성적서_.*\.json$/.test(n)) continue; const q = await rjson(rp, n); let r = q && q.report; { const L = r && (o.mine || []).find(x => x.id === r.id); if (L && String(L.updatedAt || '') > String(r.updatedAt || '')) r = q.report = L; }   // 이 PC에서 고치고 아직 올리지 않은 성적서가 더 새것이면 그것으로
+        if (r && ck(r.stackCode) === ck(stack) && (!j.round || r.labRound === j.round)) reps.push([n, q]); } } catch (e) {}
+        if (reps.some(([, q]) => q.report.issued)) return { issued: true }; }
+      const at = o.at || later([j.info.repnoAt, ...reps.map(([, q]) => q.report.lvAt)].filter(Boolean).sort().pop());
+      if (has0 !== no) { j.info = Object.assign({}, j.info, { repno: no, repnoAt: at }); j.saved = later(prev); await wjson(mp, '측정.json', j); }   // 이미 그 번호면 다시 쓰지 않음 (다른 PC에 「나중에 저장한 값」으로 보이지 않게)
+      for (const [n, q] of reps) { const r = q.report; if (r.splitBase && r.splitPart) { r.splitBase = no; r.issueNo = no + '-' + r.splitPart; } else r.issueNo = no; r.lvIssue = no; r.lvAt = at; delete r.sugNo; r.updatedAt = later(r.updatedAt); q.saved = r.updatedAt; await wjson(rp, n, q); }
+      const n = +((no.match(/(\d+)$/) || [])[1] || 0); let now = it, busy = false; if (n) { try { now = (await root.setNo(site, round, stack, n)) || it; } catch (e) { busy = true; } }
+      return { it: now, prev, saved: j.saved, busy, reports: reps.map(([, q]) => q), same: await root.sameNo(now) }; };
     root.dropRound = (site, round) => one(async () => {   // 측정 하나(사업장·회차)를 서버에서 지움: 배출구별 측정 폴더 + 프로그램 자료. 지운 폴더 수
       let n = 0; for (const it of (await scan()).filter(i => nk(i.site) === nk(site) && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
       try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
