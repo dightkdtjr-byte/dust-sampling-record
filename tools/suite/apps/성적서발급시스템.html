@@ -5618,7 +5618,7 @@ function inboxPermitIn(o){
   return { site:S(o.site,120), permitNo:S(o.permitNo,80), fileName:S(o.fileName,200),
     periods:(Array.isArray(o.periods)?o.periods:[]).slice(0,12).map(x=>({ label:S(x&&x.label,80), start: x && typeof x.start==='string' && /^\d{4}-\d{2}/.test(x.start) ? x.start.slice(0,7) : null })),
     stacks:o.stacks.slice(0,50).map(st=>({ code:S(st&&st.code,40), control:'', items:(st&&Array.isArray(st.items)?st.items:[]).slice(0,120).map(i=>({ name:S(i&&i.name,80), rawName:S(i&&i.rawName,120), unit:S(i&&i.unit,24), masterId: i && typeof i.masterId==='string' ? i.masterId.slice(0,40) : null,
-      limits:(i&&Array.isArray(i.limits)?i.limits:[]).slice(0,12).map(x=>S(x,60)), tms:!!(i&&i.tms), needsCheck:!!(i&&i.needsCheck) })).filter(i=>i.name) })).filter(st=>st.code) };
+      limits:(i&&Array.isArray(i.limits)?i.limits:[]).slice(0,12).map(x=>S(x,60)), tms:false, needsCheck:!!(i&&i.needsCheck) })).filter(i=>i.name) })).filter(st=>st.code) };   // 시험기록부에서 온 물질은 「제외」하지 않은 것뿐: TMS 표시가 있어도 성적서에 넣음
 }
 function inboxParse2(raw){
   if(typeof raw!=='string' || !raw || raw.length>INBOX_MAX_RAW*2) return [];
@@ -5660,7 +5660,7 @@ async function inboxAutoOne(p, only){
     const got=inboxPermitFor(p); pm=got.pm; const st=pm && (pm.stacks||[]).find(s=>inboxKey(s.code)===sk);
     if(!st){ inboxHold(p.id); return { msg:`${p.stack} 맞는 성적서·허가증 없음`, held:true }; }
     if(got.fresh){ await Store.set('permits', pm.id, pm); state.permits[pm.id]=JSON.parse(JSON.stringify(pm)); }
-    r=createReportFromPermit(pm, st); if(p.client) r.client=p.client; made=true;
+    r=createReportFromPermit(pm, Object.assign({}, st, { items:(st.items||[]).filter(i=>!(p.skips||[]).some(k=>(k.masterId && k.masterId===i.masterId) || (k.name && SGS.normName(k.name)===SGS.normName(i.name)))).map(i=>Object.assign({}, i, { tms:false })) })); if(p.client) r.client=p.client; made=true;
   }
   const isLive=!!(live && live.id===r.id); if(isLive && srvNewerHit()) return { wait:true };   // 다른 PC 수정과 겹침: 사람이 저장할 때 고름 (그때까지 미룸)
   if(!isLive) r=JSON.parse(JSON.stringify(r));
