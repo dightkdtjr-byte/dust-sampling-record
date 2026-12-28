@@ -303,6 +303,22 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
   return parts.join('');
 };
 // 화면 아래에 잠깐 떴다 사라지는 알림 띠 (엑셀을 만들었을 때 등)
+// 방금 누른 단추에 체크 표시를 잠깐 띄운다 (저장·추출이 끝났음을 그 자리에서 보여 준다)
+let spLastButton = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (event) => {
+    const button = event.target && event.target.closest ? event.target.closest('button') : null;
+    if (button && !button.closest('.sp-ask')) spLastButton = button;
+  }, true);
+}
+const spButtonDone = () => {
+  const button = spLastButton;
+  if (!button || !button.isConnected) return;
+  button.classList.remove('sp-btn-done');
+  void button.offsetWidth;
+  button.classList.add('sp-btn-done');
+  window.setTimeout(() => button.classList.remove('sp-btn-done'), 1700);
+};
 const spToast = (message) => {
   try {
     document.querySelectorAll('.sp-toast').forEach((el) => el.remove());
@@ -2841,6 +2857,8 @@ const IS_POPUP_WINDOW = typeof window !== 'undefined'
   && new URLSearchParams(window.location.hash.replace(/^#/, '')).get('popup') === '1';
 
 // 메뉴에서 새로 연 종합 기록부 창 (불러오기 아님): 다른 기록부처럼 빈 기록지로 시작한다
+// 기록부 창: 열릴 때 화면이 떠오르듯 나타나게 표시를 붙인다 (움직임은 index.css)
+if (IS_POPUP_WINDOW) document.documentElement.classList.add('sp-popup');
 const OPENED_SAMPLING_LOG_FRESH = IS_POPUP_WINDOW && (() => {
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   return params.get('sheet') === 'samplinglog' && !params.get('load');
@@ -7725,6 +7743,7 @@ export default function App() {
         const syncNote = synced === 'window' ? '\n통합시료채취기록부에도 반영했습니다.'
           : synced === 'saved' ? '\n통합시료채취기록부 창이 닫혀 있어, 저장된 통합시료채취기록부에 반영해 두었습니다.\n(저장 목록의 \'종합\' 줄에서 불러오기를 누르면 보입니다)' : '';
         alert(`[${displayUserNameWithFallback}] 기록부를 저장했습니다.${syncNote}${volumeNote}`);
+        spButtonDone();
       }
       return true;
     } catch (error) {
@@ -10304,6 +10323,7 @@ export default function App() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       spToast('엑셀 파일을 만들었습니다');
+      spButtonDone();
     } catch (error) {
       console.error(error);
       alert(`템플릿 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.\n\n(오류 내용: ${String(error?.message || error).slice(0, 300)})`);
@@ -10730,7 +10750,7 @@ export default function App() {
       await persistReportsEncrypted(activeUser, nextReports);
       setActiveUserReports(nextReports);
       unsavedRef.current = false;
-      if (!silent) alert(`[${displayUserNameWithFallback}] 통합시료채취기록부가 저장되었습니다.`);
+      if (!silent) { alert(`[${displayUserNameWithFallback}] 통합시료채취기록부가 저장되었습니다.`); spButtonDone(); }
       return true;
     } catch (error) {
       console.error(error);
@@ -11207,6 +11227,7 @@ export default function App() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       spToast('엑셀 파일을 만들었습니다');
+      spButtonDone();
     } catch (error) {
       console.error(error);
       alert(`통합시료채취기록부 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.\n\n(오류 내용: ${String(error?.message || error).slice(0, 300)})`);
@@ -11611,7 +11632,9 @@ export default function App() {
         return;
       }
       if (unsavedRef.current && !window.confirm('저장하지 않은 내용이 있습니다.\n저장하지 않고 창을 닫을까요?')) return;
-      window.close();
+      // 닫히는 움직임을 잠깐 보여 준 뒤 닫는다
+      document.documentElement.classList.add('sp-popup-leave');
+      window.setTimeout(() => { window.close(); window.setTimeout(() => document.documentElement.classList.remove('sp-popup-leave'), 400); }, 200);
       return;
     }
     setSelectedSheet('');
@@ -11723,7 +11746,13 @@ export default function App() {
   // 기록부 창을 막 띄웠을 때: 본 창의 로그인을 이어받는 동안 로그인 화면이 잠깐 비치지 않게 빈 화면을 둔다
   if (!selectedSheet && IS_POPUP_WINDOW && (!isStorageHydrated || (activeUser && isUserUnlocked))
     && SHEET_MENU.some((sheet) => sheet.id === new URLSearchParams(window.location.hash.replace(/^#/, '')).get('sheet'))) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-400" data-opening>여는 중…</div>;
+    return (
+      <div className="sp-opening" data-opening>
+        <p className="sp-opening-mark">STACKPILOT</p>
+        <div className="sp-opening-bar"><span /></div>
+        <p className="sp-opening-text">기록부 여는 중…</p>
+      </div>
+    );
   }
 
   if (!selectedSheet) {
