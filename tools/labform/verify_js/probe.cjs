@@ -24,7 +24,7 @@ const show = (where, r) => console.log(`${where}: 저장 ${r.idb.ok ? '됨' : '�
   if (vault) { // 2. LABVAULT 안 (srcdoc 틀)
     const ctx = await b.newContext(); await ctx.addInitScript(() => { if (location.href.startsWith('about:srcdoc')) window.__LABFORM_TEST = true; });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
-    await p.goto(pathToFileURL(path.resolve(vault)).href + '#app=labform');
+    await p.goto(pathToFileURL(path.resolve(vault)).href); await p.evaluate(() => { location.hash = '#app=labform'; });
     let fr = null;
     for (let i = 0; i < 120 && !fr; i++) { fr = p.frames().find(f => f !== p.mainFrame() && f.url().startsWith('about:srcdoc')); if (!fr) await p.waitForTimeout(500); }
     await fr.waitForFunction(() => window.__labTest, null, { timeout: 120000 });

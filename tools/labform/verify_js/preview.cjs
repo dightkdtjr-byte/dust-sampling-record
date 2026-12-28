@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const z0 = await p.evaluate(() => PV.z); await p.click('[data-pvz="in"]'); const z1 = await p.evaluate(() => PV.z); await p.click('[data-pvz="fit"]'); const z2 = await p.evaluate(() => PV.z);
   ok(z1 > z0 && Math.abs(z2 - z0) < 1e-9, '크게 · 맞춤', [z0, z1, z2]);
   // LABVAULT 안
-  const q = await ctx.newPage(); q.on('pageerror', e => errs.push(String(e))); await q.goto(pathToFileURL(path.resolve(lv)).href + '#work');
+  const q = await ctx.newPage(); q.on('pageerror', e => errs.push(String(e))); await q.goto(pathToFileURL(path.resolve(lv)).href); await q.evaluate(() => { location.hash = '#work'; });
   const fr = q.frameLocator('iframe[data-app="labform"]'); await fr.locator('#app').waitFor({ timeout: 90000 });
   await q.evaluate(f => { document.querySelector('iframe[data-app="labform"]').contentWindow.location.hash = '#f=' + encodeURIComponent(f) + '&t=pv'; }, F);
   await fr.locator('.pv-page table').waitFor({ timeout: 60000 });

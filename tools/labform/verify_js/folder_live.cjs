@@ -27,7 +27,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await row('새로 만든 폴더').first().click(); await p.locator('#fwFoot [data-fw-do="del"]').click(); ok(await see('새로 만든 폴더', false), '⑦ 프로그램에서 삭제하면 바로 사라짐');
     await p.setInputFiles('#fwAddFile', { name: '넣은것.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }); ok(await see('넣은것.txt'), '⑧ 「파일 넣기」로 넣으면 바로 보임');
     // 바뀐 것이 없으면 다시 그리지 않음 (고른 줄·스크롤이 그대로)
-    await p.evaluate(() => { document.querySelector('#fwMain').firstElementChild.__same = 1; }); await p.waitForTimeout(7000); ok(await p.evaluate(() => !!document.querySelector('#fwMain').firstElementChild.__same), '⑨ 바뀐 것이 없으면 화면을 건드리지 않음');
+    await p.waitForTimeout(4000); await p.evaluate(() => { document.querySelector('#fwMain').firstElementChild.__same = 1; }); await p.waitForTimeout(7000); ok(await p.evaluate(() => !!document.querySelector('#fwMain').firstElementChild.__same), '⑨ 바뀐 것이 없으면 화면을 건드리지 않음');
     await out('rm', ['공용 자료']); ok(await p.waitForFunction(() => document.querySelector('#fwTitle').textContent === '전체 폴더', null, { timeout: 9000 }).then(() => true, () => false), '⑩ 보던 폴더가 지워지면 위 폴더로');
     ok(!errs.length, '화면 오류 없음', errs);
   } catch (e) { fail++; console.log('  ✕ 예외 ' + String(e).slice(0, 500)); if (shot) await p.screenshot({ path: shot + 'err.png' }); }
