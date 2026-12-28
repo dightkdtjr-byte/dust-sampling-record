@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, protocol, net, shell, ipcMain, session, dialog } = require('electron');
+const { app, BrowserWindow, Menu, protocol, net, shell, ipcMain, session, dialog, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -100,6 +100,50 @@ function createWindow() {
   }
 }
 
+// 기록부 창이 열릴 때: 방금 누른 자리(마우스 위치)에서 작게 떠서 제 크기로 커진다
+const SHEET_WINDOW_SIZE = { width: 1280, height: 900, minWidth: 800, minHeight: 500 };
+const SHEET_WINDOW_START = { width: 360, height: 250 };
+let pendingSheetGrow = null;
+function sheetWindowStartBounds() {
+  pendingSheetGrow = null;
+  try {
+    const cursor = screen.getCursorScreenPoint();
+    const area = screen.getDisplayNearestPoint(cursor).workArea;
+    const width = Math.min(SHEET_WINDOW_SIZE.width, area.width);
+    const height = Math.min(SHEET_WINDOW_SIZE.height, area.height);
+    const target = { x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2), width, height };
+    const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+    const start = {
+      x: Math.round(clamp(cursor.x - SHEET_WINDOW_START.width / 2, area.x, area.x + area.width - SHEET_WINDOW_START.width)),
+      y: Math.round(clamp(cursor.y - SHEET_WINDOW_START.height / 2, area.y, area.y + area.height - SHEET_WINDOW_START.height)),
+      width: SHEET_WINDOW_START.width,
+      height: SHEET_WINDOW_START.height,
+    };
+    pendingSheetGrow = { start, target };
+    return { ...start, minWidth: 200, minHeight: 150 };
+  } catch (error) {
+    return { ...SHEET_WINDOW_SIZE };
+  }
+}
+function growSheetWindow(win) {
+  const plan = pendingSheetGrow;
+  pendingSheetGrow = null;
+  const settle = () => { try { if (!win.isDestroyed()) win.setMinimumSize(SHEET_WINDOW_SIZE.minWidth, SHEET_WINDOW_SIZE.minHeight); } catch (error) { /* 창이 이미 닫힘 */ } };
+  if (!plan) { settle(); return; }
+  const { start, target } = plan;
+  const DURATION = 320;
+  const startedAt = Date.now();
+  const step = () => {
+    if (win.isDestroyed()) return;
+    const t = Math.min(1, (Date.now() - startedAt) / DURATION);
+    const k = 1 - Math.pow(1 - t, 3);
+    const at = (key) => Math.round(start[key] + (target[key] - start[key]) * k);
+    try { win.setBounds({ x: at('x'), y: at('y'), width: at('width'), height: at('height') }); } catch (error) { settle(); return; }
+    if (t < 1) setTimeout(step, 15); else settle();
+  };
+  step();
+}
+
 // 모든 창(메인 창, 통합 시료채취기록부 별도 창)에 공통으로 적용되는 동작
 function attachWindowBehaviors(win) {
   // 닫기 전에 저장하지 않은 입력이 있으면 저장 여부를 묻는다 (X 버튼, 창 닫기 버튼, 앱 종료 모두)
@@ -147,10 +191,8 @@ function attachWindowBehaviors(win) {
         // 기록부 창 안에서 연 다른 기록부 창이, 연 창을 닫을 때 같이 (저장 확인도 없이) 닫히지 않게 한다
         outlivesOpener: true,
         overrideBrowserWindowOptions: {
-          width: 1280,
-          height: 900,
-          minWidth: 800,
-          minHeight: 500,
+          // 누른 자리에서 작게 떠서 제 크기로 커진다 (growSheetWindow). 자리를 못 구하면 처음부터 제 크기
+          ...sheetWindowStartBounds(),
           title: 'StackPilot',
           icon: path.join(__dirname, '..', 'build', 'icon.png'),
           autoHideMenuBar: true,
@@ -163,6 +205,7 @@ function attachWindowBehaviors(win) {
   });
   win.webContents.on('did-create-window', (childWindow, details) => {
     attachWindowBehaviors(childWindow);
+    growSheetWindow(childWindow);
     const name = details && details.frameName;
     if (name) rememberSheetWindow(name, childWindow);
   });

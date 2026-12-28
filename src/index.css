@@ -1175,21 +1175,24 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 .sp-opening { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; }
 .sp-opening::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #f1f4f2 55%, #e6ece9 100%); }
 .sp-opening-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.sp-opening-mark { height: 6rem; width: auto; max-width: 86vw; user-select: none; animation: spSplashMark 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sp-opening-mark { will-change: transform; height: 6rem; width: auto; max-width: 86vw; user-select: none; animation: spSplashMark 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .sp-opening-bar { width: 200px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(42, 57, 68, 0.12); animation: spSplashFade 0.4s ease-out 0.25s both; }
 .sp-opening-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: #c4523a; animation: spOpeningBar 0.9s ease-in-out infinite; }
 .sp-opening-text { margin: 0; font-size: 13px; color: #66747c; animation: spSplashFade 0.4s ease-out 0.35s both; }
 .sp-opening.is-leaving { pointer-events: none; }
 .sp-opening.is-leaving::before { animation: spSplashBg 0.55s ease-in-out forwards; }
-.sp-opening.is-leaving .sp-opening-mark { animation: spSplashLift 0.6s cubic-bezier(0.5, 0, 0.2, 1) forwards; }
+.sp-opening.is-leaving .sp-opening-mark { animation: none; }
+.sp-opening.is-fading .sp-opening-mark { animation: spSplashLift 0.6s cubic-bezier(0.5, 0, 0.2, 1) forwards; }
 .sp-opening.is-leaving .sp-opening-bar, .sp-opening.is-leaving .sp-opening-text { animation: spSplashDrop 0.2s ease-in forwards; }
 .sp-popup-enter .ds-page > * { animation: spRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-.sp-popup-enter .ds-page > *:nth-child(1) { animation-name: spSplashFade; animation-duration: 0.35s; animation-delay: 0.38s; }
+.sp-popup-enter .ds-page > *:nth-child(1) { animation-name: spSplashFade; animation-duration: 0.3s; animation-delay: 0.2s; }
+/* 제목이 지나가는 자리의 작은 글씨는 제목이 자리를 잡은 뒤에 나타난다 */
+.sp-popup-enter .ds-sheet-title { animation: spSplashFade 0.3s ease-out 0.6s backwards; }
 .sp-popup-enter .ds-page > *:nth-child(2) { animation-delay: 0.42s; }
 .sp-popup-enter .ds-page > *:nth-child(3) { animation-delay: 0.5s; }
 .sp-popup-enter .ds-page > *:nth-child(4) { animation-delay: 0.58s; }
 .sp-popup-enter .ds-page > *:nth-child(n+5) { animation-delay: 0.66s; }
-@media (prefers-reduced-motion: reduce) { .sp-popup-leave #root > *, .sp-opening *, .sp-opening::before, .sp-popup-enter .ds-page > * { animation: none !important; } .sp-opening.is-leaving { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-popup-leave #root > *, .sp-opening *, .sp-opening::before, .sp-popup-enter .ds-page > *, .sp-popup-enter .ds-sheet-title { animation: none !important; } .sp-opening.is-leaving { display: none; } }
 @media print { .sp-opening { display: none; } .sp-popup-enter .ds-page > * { animation: none; } }
 
 /* 저장·추출이 끝난 단추에 잠깐 뜨는 체크 표시 */

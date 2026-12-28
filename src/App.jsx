@@ -2880,15 +2880,50 @@ const spSplash = (() => {
   );
   const shownAt = Date.now();
   let state = 'show';
-  const remove = () => { if (state === 'gone') return; state = 'gone'; root.unmount(); host.remove(); document.documentElement.classList.remove('sp-popup-enter'); };
+  const remove = () => { if (state === 'gone') return; state = 'gone'; root.unmount(); host.remove(); };
   const leave = () => {
     if (state !== 'show') return;
     state = 'leave';
-    window.setTimeout(() => {
+    // 기록부를 처음 그리는 동안은 화면이 바빠 움직임이 뚝뚝 끊긴다. 화면이 한가해질 때까지(끊김 없이 0.3초쯤) 기다렸다가 걷는다
+    const whenCalm = (run) => {
+      const startedAt = performance.now();
+      let last = startedAt, calm = 0;
+      const tick = (now) => {
+        calm = now - last < 60 ? calm + 1 : 0;
+        last = now;
+        // 느린 컴퓨터에서도 첫 화면이 오래 남지 않게 1.2초까지만 기다린다
+        if (calm >= 20 || now - startedAt > 1200) run(); else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    window.setTimeout(() => whenCalm(() => {
       document.documentElement.classList.add('sp-popup-enter');
       host.classList.add('is-leaving');
-      window.setTimeout(remove, 1500);
-    }, Math.max(0, 650 - (Date.now() - shownAt)));
+      // 제목을 기록부 머리글의 제목 자리로 정확히 옮긴 뒤 그 자리의 제목과 바꿔 놓는다 (두 겹으로 겹쳐 보이지 않게)
+      const mark = host.querySelector('.sp-opening-mark');
+      const target = document.querySelector('.ds-page h1 svg');
+      const from = mark && mark.getBoundingClientRect();
+      const to = target && target.getBoundingClientRect();
+      if (from && to && from.width > 0 && to.width > 0 && mark.animate) {
+        target.style.visibility = 'hidden';
+        const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+        const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+        const move = mark.animate(
+          [{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${to.width / from.width})` }],
+          { duration: 600, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+        );
+        const swap = () => { target.style.visibility = ''; remove(); };
+        move.onfinish = swap;
+        move.oncancel = swap;
+        // 화면이 바빠 움직임이 늦어져도 끝까지 간 뒤에 바꾼다. 아래는 끝 신호가 아예 안 올 때만을 위한 것
+        window.setTimeout(swap, 3000);
+      } else {
+        host.classList.add('is-fading');
+        window.setTimeout(remove, 700);
+      }
+      // 기록부가 차례로 나타나는 움직임이 끝나면 표시를 뗀다
+      window.setTimeout(() => document.documentElement.classList.remove('sp-popup-enter'), 1500);
+    }), Math.max(0, 250 - (Date.now() - shownAt)));
   };
   // 무슨 일이 있어도 화면을 가린 채로 남지 않게 한다
   window.setTimeout(() => { if (state === 'show') remove(); }, 8000);
