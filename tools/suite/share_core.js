@@ -208,6 +208,12 @@
     root.rescan = scan;
     // 측정 폴더 번호 바꿈 (기본정보의 성적서 번호): 새 이름 폴더로 옮김 = 복사 → 원래 것 지움
     const cpTree = async (src, dst, no) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpTree(x, await dst.getDirectoryHandle(name, { create: true }), no === 1 && name === P ? 2 : 0); else { if (no === 2 && (name === MF || name === MV)) continue; const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
+    // 옛 폴더를 비움: 새 폴더에 같은 크기로 있는 파일만 지움. 옮기는 사이에 사람이 넣거나 고친 파일은 먼저 새 폴더로 복사
+    const sweep = async (src, dst, top) => { for (let k = 0; k < 5; k++) { const es = []; for await (const e of src.entries()) es.push(e); if (!es.length) return;
+      for (const [name, x] of es) { if (x.kind === 'directory') { await sweep(x, await dst.getDirectoryHandle(name, { create: true }), top && name === P ? 'P' : false); await src.removeEntry(name); continue; }
+        if (!(top === 'P' && (name === MF || name === MV))) { const a = await x.getFile(); let b = null; try { b = await (await dst.getFileHandle(name)).getFile(); } catch (e) {}
+          if (!b || b.size !== a.size || a.lastModified > b.lastModified) { const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(a); await w.close(); } }
+        await src.removeEntry(name); } } };
     const MV = '옮기는중.json', rmf = async (parts, name) => { try { await (await rsub(parts, false)).removeEntry(name); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } };
     root.setNo = (site, round, stack, n) => one(async () => { n = Math.floor(+n); if (!(n > 0 && n < 100000)) return null;
       const it = (await scan()).find(same(site, round, stack)); if (!it) return null; const n2 = String(n).padStart(2, '0'), cur = (String(it.dir).match(/^(\d+)\. /) || [])[1];
@@ -221,7 +227,7 @@
       if (dir === it.dir) { await wjson([...old, P], MF, m1); await scan(); return (X.items || []).find(same(site, round, stack)) || null; }
       // 파일을 모두 복사 → 새 폴더에 표식(폴더.json) → 옛 표식을 지움 → 옛 폴더를 지움. 어디서 끊겨도 표식이 있는 폴더는 온전함
       const to = [it.y, dir]; let full = false;
-      try { await wjson([...to, P], MV, { id }); await cpTree(await rsub(old, false), await rsub(to, true), 1); full = true; await wjson([...to, P], MF, m1); await rmf([...old, P], MF); await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); }
+      try { await wjson([...to, P], MV, { id }); await cpTree(await rsub(old, false), await rsub(to, true), 1); full = true; await wjson([...to, P], MF, m1); await rmf([...old, P], MF); await sweep(await rsub(old, false), await rsub(to, true), true); await (await rsub([it.y], false)).removeEntry(it.dir); }
       catch (e) {   // 엑셀로 열어 둔 파일이 있어 옛 폴더를 못 지움: 이미 지워진 파일은 되돌려 놓고 새 폴더를 거둠 (폴더가 둘이 되지 않게)
         try { if (full) { await cpNew(await rsub(to, false), await rsub(old, true)); await wjson([...old, P], MF, m0); await rmf([...old, P], MV).catch(() => {}); } await rmf([...to, P], MF); await (await rsub([it.y], false)).removeEntry(dir, { recursive: true }); } catch (e2) {}
         await scan(); throw nerr('Busy'); }

@@ -30,5 +30,14 @@ const H = require('./_flow.cjs');
   const old = await p.evaluate(async () => { const h = await LVShare.ready(false), y = String(new Date().getFullYear()), rnd = LVShare.ROUND(y + '-03-02'); h.wantNo('견본산업(주)', rnd, '#5', 9); await LVShare.sub(h, LVShare.jobPath(y + '-03-02', '견본산업(주)', '#5', '시험기록부', y + '-03-02'), true); const a = await h.nameDay('견본산업(주)', rnd, '#5', y + '-03-02', false); return { dir: a.dir, no: a.no, same: await h.sameNo((await h.measures()).find(i => !i.no)) }; });
   R.chk(old.dir === '09. 견본산업(주) #5' && !old.same.length, '11. 전에 만든 번호 폴더는 그대로 · 번호 없는 폴더끼리 「같은 번호」 알림 없음', old);
   const ex = await f.evaluate(async () => { REPNO_EX.key = ''; REPNO_EX.at = 0; repnoEx(); await new Promise(r => setTimeout(r, 1500)); return repnoEx(); }); R.chk(/-10$/.test(ex) || /-11$/.test(ex), '12. 번호 예시는 이미 쓴 가장 큰 번호(9) 다음', ex);
+  // 이름을 바꾸는 바로 그 사이에 사람이 옛 폴더에 파일을 넣음(새 파일 · 고친 파일): 잃지 않아야 함
+  const race = await p.evaluate(async () => { const h = await LVShare.ready(false), y = String(new Date().getFullYear()), rnd = LVShare.ROUND(y + '-04-02'), root = await navigator.storage.getDirectory();
+    const put = async (dir, n, t) => { let d = root; for (const x of dir) d = await d.getDirectoryHandle(x); const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }, get = async (dir, n) => { try { let d = root; for (const x of dir) d = await d.getDirectoryHandle(x); return await (await (await d.getFileHandle(n)).getFile()).text(); } catch (e) { return null; } };
+    h.wantDay('견본산업(주)', rnd, '#7', ''); await LVShare.sub(h, LVShare.jobPath(y + '-04-02', '견본산업(주)', '#7', '시험기록부', y + '-04-02'), true); const A = [y, '채취 전 견본산업(주) #7'], B = [y, `채취 ${y.slice(2)}. 04. 02. 견본산업(주) #7`]; await put([...A, '채취기록부'], '고침.txt', '처음');
+    const orig = FileSystemDirectoryHandle.prototype.removeEntry; let hit = 0; FileSystemDirectoryHandle.prototype.removeEntry = async function (n, o) { if (n === '폴더.json' && !hit) { hit = 1; await put([...A, '채취기록부'], '방금.txt', '새것'); await put([...A, '성적서'], '참고.txt', '새것2'); await put([...A, '채취기록부'], '고침.txt', '나중'); } return orig.call(this, n, o); };
+    let r; try { r = await h.nameDay('견본산업(주)', rnd, '#7', y + '-04-02'); } finally { FileSystemDirectoryHandle.prototype.removeEntry = orig; }
+    let left = true; try { await (await root.getDirectoryHandle(y)).getDirectoryHandle(A[1]); } catch (e) { left = false; }
+    return { hit, dir: r && r.dir, a: await get([...B, '채취기록부'], '방금.txt'), b: await get([...B, '성적서'], '참고.txt'), c: await get([...B, '채취기록부'], '고침.txt'), left }; });
+  R.chk(race.hit && race.a === '새것' && race.b === '새것2' && race.c === '나중' && !race.left, '13. 이름을 바꾸는 사이에 넣거나 고친 파일도 새 폴더로 옮겨짐 (옛 폴더는 없어짐)', race);
   R.chk(!T.errs.length, '오류 없음', T.errs);
 } catch (e) { console.log('ERR', String(e.stack || e).slice(0, 900)); process.exitCode = 1; } R.done(); await T.close(); })();
