@@ -3077,6 +3077,7 @@ function checkUnit(f, u, val) {
   if (u.fld.g === 'name') return { lv: '' };
   const blank = val === '' || val === null || val === undefined, k = u.fld.k;
   const p = blank ? { blank: true } : typeof val === 'number' ? { n: val } : parseNum(val);
+  if (p.bad && u.fld.g === 'qc' && /^[-－–]$/.test(String(val).trim())) return { lv: '' };   // 정도관리 칸의 「-」: 원문에 검출한계가 없음 (먼지·총탄화수소·SOx·NOx·CO)
   if (p.bad) return { lv: 'red', msg: '숫자만' };
   if (u.fld.pol === 'constant' || u.fld.pol === 'batch') return !blank && ['dil', 'volmL'].includes(k) && p.n <= 0 ? { lv: 'red', msg: '0보다 커야 함' } : { lv: '' };
   if (blank) {

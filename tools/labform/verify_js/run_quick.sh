@@ -11,7 +11,7 @@ case "${1:-a}" in
  d) for n in qa_owner qa_blank qa_merge; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 여럿 (d·e) · 표준물질: 배출구 여럿·PC 여럿 (f)
  e) for n in qa_delete qa_typing qa_refresh; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;
  f) runx std_all "$LV"; runx std_merge "$LV";;
- g) run folder_guard "$H"; runx switch_race "$H"; runx save_guard "$H" "$(mktemp -d "$T/sg.XXXXXX")"; runx save_retry "$H" "$(mktemp -d "$T/sr.XXXXXX")";;   # 폴더의 시험기록부 읽기 · 저장 중 배출구 전환 · 낡은 화면·막힌 파일·지워진 폴더
+ g) run qc_dash "$H"; run folder_guard "$H"; runx switch_race "$H"; runx save_guard "$H" "$(mktemp -d "$T/sg.XXXXXX")"; runx save_retry "$H" "$(mktemp -d "$T/sr.XXXXXX")";;   # 폴더의 시험기록부 읽기 · 저장 중 배출구 전환 · 낡은 화면·막힌 파일·지워진 폴더
  h) for n in flow_no flow_repno flow_make flow_same_no flow_date flow_core flow_dup; do run $n "$LV"; done;;   # 측정 흐름: 폴더 번호·채취일 고침·「만들기」 전 폴더·같은 측정 이어서 열기·공유 폴더 공통 코드
  i) for n in flow_del_other flow_del_moved flow_del_report flow_skip flow_skip_dir flow_limit flow_permit2 flow_edge; do run $n "$LV"; done;;   # 측정 흐름: 삭제(내 폴더만·성적서 초안)·제외·기준 고침·다시 측정·검증
  j) run flow_raw "$R"; run tms_report "$R"; run tms_none "$R"; run calc_rule "$H" "$R"; run no_dl "$H" "$R"; run flow_round "$R" "$(mktemp -d "$T/fr.XXXXXX")";;   # 계산·표기 규칙: 기록부와 성적서의 판정(표기값 기준)·음수·실측산소·없어진 결과 비우기 · 검출한계 없는 항목(가스분석기·총탄화수소)
