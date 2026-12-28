@@ -107,7 +107,7 @@
   .tbl tr.rowlink { cursor:pointer; } .tbl tr.rowlink:hover td { background:#fafaf9; }
   .tbl td.act { text-align:right; white-space:nowrap; }
   .tbl tr.cur td { background:#f2f8fd; }
-  .tbl .name { display:flex; align-items:center; gap:8px; font-weight:500; border:0; background:none; padding:0; text-align:left; }
+  .tbl .name { display:inline-flex; vertical-align:middle; align-items:center; gap:8px; font-weight:500; border:0; background:none; padding:0; text-align:left; }
   .tbl .name svg { color:var(--faint); }
   .tbl .sub { color:var(--soft); font-size:13px; }
   .tag { display:inline-block; border-radius:3px; padding:0 6px; font-size:12.5px; line-height:20px; background:rgba(55,53,47,.08); color:var(--ink-2); margin:1px 3px 1px 0; white-space:nowrap; }
@@ -1584,13 +1584,12 @@ function siteHtml(site) {
   if (!s) return head + `<p class="empty">${SITES ? '공유 폴더에 없는 사업장입니다' : '공유 폴더에 연결해야 보입니다'}</p>`;
   const rs = Object.keys(s.rounds).sort().reverse();
   const rows = rs.map((rn, i) => { const js = s.rounds[rn], last = js.map(j => j.meta).sort((a, b) => String(b.saved).localeCompare(String(a.saved)))[0] || {}, mine = r && js.some(j => j.meta.round === r.id), fm = (FW.ms || []).filter(m => pmKey(m.site) === pmKey(site) && roundDate(m.round) === roundDate(rn)), done = fm.length > 0 && fm.every(m => fwIssued(m, fwMeta(m)) === 2), part = !done && fm.some(m => fwIssued(m, fwMeta(m)));
-    return `<tr class="${mine ? 'cur' : ''}"><td style="white-space:nowrap"><span class="name">${I.cal}${esc(kdate(roundDate(rn)))}</span>${done ? ' <span class="tag">발급완료</span>' : part ? ' <span class="tag">일부 발급</span>' : mine ? ' <span class="tag blue">진행 중</span>' : ''}</td><td>${js.map(j => j.path[3]).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(c => `<span class="tag">${esc(c)}</span>`).join('')}</td><td class="sub">${esc(last.who === '담당 없음' ? '' : last.who || '')} ${esc(when(last.saved))}</td>
+    return `<tr class="${mine ? 'cur' : ''}"><td style="white-space:nowrap"><span class="name">${I.cal}${esc(kdate(roundDate(rn)))}</span>${done ? ' <span class="tag" style="vertical-align:middle">발급완료</span>' : part ? ' <span class="tag" style="vertical-align:middle">일부 발급</span>' : mine ? ' <span class="tag blue" style="vertical-align:middle">진행 중</span>' : ''}</td><td>${js.map(j => j.path[3]).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(c => `<span class="tag">${esc(c)}</span>`).join('')}</td><td class="sub">${esc(last.who === '담당 없음' ? '' : last.who || '')} ${esc(when(last.saved))}</td>
       <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}">${done ? '열어 보기' : '이어서 하기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
   const old = s.old.map((j, i) => `<tr><td><span class="name">${I.page}${esc(j.name)}</span> <span class="tag">예전 판</span></td><td><span class="tag">${esc((j.meta.head || {}).stack || '')}</span></td><td class="sub">${esc(j.meta.who || '')} ${esc(when(j.meta.saved))}</td><td class="act"><button class="btn sm" type="button" data-open-old="${i}">열기</button></td></tr>`).join('');
   return head + `<div class="props">${prop(I.page, '허가증', '<span id="sitePermit" class="sub">—</span>')}${prop(I.cal, '측정', rs.length + '개')}</div>
-    <div class="h2"><h2>측정</h2></div>
-    ${rows || old ? `<table class="tbl rounds"><thead><tr><th>측정일</th><th>배출구</th><th>마지막 저장</th><th></th></tr></thead><tbody>${rows}${old}</tbody></table>` : '<p class="empty">측정 없음</p>'}
-    <div class="h2"><h2>폴더</h2><span class="grow"></span><button class="tbtn" type="button" data-files-site>폴더 열기</button></div>`;
+    <div class="h2"><h2>측정</h2><span class="grow"></span><button class="tbtn" type="button" data-files-site>폴더 열기</button></div>
+    ${rows || old ? `<table class="tbl rounds"><thead><tr><th>측정일</th><th>배출구</th><th>마지막 저장</th><th></th></tr></thead><tbody>${rows}${old}</tbody></table>` : '<p class="empty">측정 없음</p>'}`;
 }
 async function sitePermit(site) {
   const el = $('#sitePermit'); if (!el) return; const h = await LVShare.ready(false); if (!h) return;
@@ -1685,6 +1684,7 @@ try { if (window.SPWordmark) SPWordmark.mount($('#brandSide'), TITLE, {}); else 
 window.__lvHome = m => { history.replaceState(null, '', location.pathname + location.search); show(); if (m) toast(m); };   // 못 읽은 허가증: 빈 측정 화면을 뒤로 가기에 남기지 않음
 if (where().v === 'work' && !RD()) history.replaceState(null, '', location.pathname + location.search);   // 측정 없이 측정 화면으로 열리면 홈
 show();
+if (window.LVShare && where().v !== 'home') vaultState().then(() => { if (VS.st === 'ok') return fwLoad().then(schedLoad); }).catch(() => {});   // 첫 화면이 아닌 곳에서 새로 열어도 왼쪽 폴더와 발급 상태를 읽음
 if (window.LVShare && LVShare.auto) LVShare.auto().then(async ok => { if (!ok) return; await vaultState(); paintVault(); if (VS.st === 'ok') { toast('공유 폴더에 연결했습니다'); watch(); homeRedraw(); if (where().v !== 'home') fwLoad().then(schedLoad).catch(() => {}); try { const w = frames.labform && frames.labform.contentWindow; if (w && w.shRefresh) w.shRefresh(); } catch (e) {} } });   // 켜지면 바로 연결 시도
 setInterval(async () => { const before = VS.st; await vaultState(); paintVault(); if (before !== VS.st && !document.body.classList.contains('app')) homeRedraw(); }, 20000);
 setInterval(watch, 8000); setTimeout(watch, 1500);

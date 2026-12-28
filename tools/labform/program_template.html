@@ -1732,6 +1732,9 @@ function rdIssued(code) {   // 이 배출구의 성적서가 발급완료인가:
   try { if (!RD || !RD.id || !code || window.parent === window || typeof window.parent.lvIssued !== 'function') return false;
     const k = RD.id + '|' + code, c = rdIssued.c || (rdIssued.c = {}), now = Date.now(); if (c[k] && now - c[k][0] < 3000) return c[k][1];
     const v = window.parent.lvIssued(RD.id, code); c[k] = [now, v === true ? true : v === false ? false : null]; return c[k][1]; } catch (e) { return false; } }
+setInterval(() => {   // 성적서 단계에서 발급하거나 취소하면 위 제목도 바로 바뀜
+  if (!RD || RD_STEP !== 'rep' || document.documentElement.inert || typeof window.parent.lvIssued !== 'function') return; const v = RD.stacks.map(c => window.parent.lvIssued(RD.id, c)); if (v.includes(null)) return;
+  const s = RD.id + '|' + RD.cur + v.join(), was = rdIssued.seen; rdIssued.seen = s; if (!was || was === s || was.split('|')[0] !== RD.id) return; rdIssued.c = {}; const el = document.getElementById('round'); if (el && el.dataset.step === 'rep') el.outerHTML = roundHtml(); }, 700);
 const stdUse = () => { const j = entry.job; return j && j.std && rdIssued(String(info.stack || j.stack || '')) === true ? j.std : std.v; };   // 발급완료한 측정은 그때 쓴 표준물질 그대로
 const stdSig = (V, f) => JSON.stringify(stdWritesOf(V, f));
 function stdWrites(f) { return stdWritesOf(stdUse(), f); }

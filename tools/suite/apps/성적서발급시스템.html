@@ -721,7 +721,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
     <div class="row"><button class="small" id="btnAddMaster">+ 물질 추가</button><button class="small" id="btnResetMaster">기본값으로 되돌리기</button><button class="small primary" id="btnSaveMaster">물질목록 저장</button></div>
   </div>
   <div class="panel tablewrap"><table class="list" id="masterTable"><thead><tr>
-    <th>순서</th><th>사용</th><th>측정항목</th><th>별칭(허가증 표기, 쉼표 구분)</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
+    <th>순서</th><th>사용</th><th>측정항목</th><th title="허가증에 적힌 이름, 쉼표로 구분">별칭</th><th>단위</th><th>검출한계</th><th>측정분석방법</th><th>기기명</th><th>자릿수</th><th>시험검사기간(일)</th><th>근거</th><th></th></tr></thead><tbody></tbody></table></div>
   <p class="help skyhead">자릿수는 성적서에 적는 소수 자릿수입니다(3이면 소수 넷째 자리 아래는 버리고 셋째 자리로 반올림). 시험검사기간은 환경분야 시험·검사 업무처리규정 별표 2의 대기 분야 일수이며(행정처리기간 2일 별도), 별표에 없는 물질은 비고 5에 따라 시험방법이 유사한 항목을 준용해 넣었습니다. 비우면 설정의 기본값을 씁니다. 별칭은 허가증 물질명을 물질목록에 자동 연결할 때 쓰입니다. 변경 후 「물질목록 저장」을 눌러야 반영됩니다.</p>
   
 </section>
@@ -4388,17 +4388,17 @@ function renderMaster(){
   if(!masterDraft) masterDraft = JSON.parse(JSON.stringify(master()));
   const rows = masterDraft.slice().sort((a,b)=>a.order-b.order);
   $('#masterTable tbody').innerHTML = rows.map(m=>`<tr data-id="${esc(m.id)}">
-    <td><input type="number" data-mk="order" value="${esc(m.order)}" style="width:60px"></td>
+    <td><input type="number" data-mk="order" value="${esc(m.order)}" style="width:48px"></td>
     <td><input type="checkbox" data-mk="active" ${m.active!==false?'checked':''}></td>
-    <td><input data-mk="name" value="${esc(m.name)}" style="width:170px">${m.auto?' <span class="badge warn" title="허가증에서 자동 등록된 물질입니다. 검출한계와 측정분석방법을 채워 주세요">자동</span>':''}</td>
-    <td><input data-mk="aliases" value="${esc((m.aliases||[]).join(', '))}" style="width:150px"></td>
-    <td><input data-mk="unit" value="${esc(m.unit)}" style="width:80px"></td>
-    <td><input data-mk="dl" value="${esc(m.dl)}" style="width:80px;text-align:center"></td>
-    <td><input data-mk="method" value="${esc(String(m.method||'').replace(/\n/g,' / '))}" style="width:190px"></td>
-    <td><input data-mk="instrument" value="${esc(m.instrument)}" style="width:110px"></td>
+    <td><input data-mk="name" value="${esc(m.name)}" style="width:150px">${m.auto?' <span class="badge warn" title="허가증에서 자동 등록된 물질입니다. 검출한계와 측정분석방법을 채워 주세요">자동</span>':''}</td>
+    <td><input data-mk="aliases" value="${esc((m.aliases||[]).join(', '))}" style="width:115px"></td>
+    <td><input data-mk="unit" value="${esc(m.unit)}" style="width:62px"></td>
+    <td><input data-mk="dl" value="${esc(m.dl)}" style="width:60px;text-align:center"></td>
+    <td><input data-mk="method" value="${esc(String(m.method||'').replace(/\n/g,' / '))}" style="width:160px"></td>
+    <td><input data-mk="instrument" value="${esc(m.instrument)}" style="width:86px"></td>
     <td><input type="number" min="0" max="8" data-mk="digits" value="${esc(m.digits)}" style="width:56px" title="${esc(digitsLabel(m.digits))}"><div class="dgr">${esc(digitsRule(m.digits))}</div></td>
     <td><input type="number" min="0" data-mk="testDays" value="${esc(m.testDays??'')}" style="width:60px" placeholder="기본" title="0이면 현장측정"> <span class="badge" data-fieldbadge ${+m.testDays===0&&m.testDays!==''?'':'hidden'}>현장측정</span></td>
-    <td><input data-mk="testDaysBasis" value="${esc(String(m.testDaysBasis||'').replace(/별표\s*2(?!\d)/g,'별표 2'))}" style="width:150px" placeholder="별표 2 / 준용(…)"></td>
+    <td><input data-mk="testDaysBasis" value="${esc(String(m.testDaysBasis||'').replace(/별표\s*2(?!\d)/g,'별표 2'))}" style="width:108px" placeholder="별표 2 / 준용(…)"></td>
     <td><button class="small danger" data-act="del">✕</button></td></tr>`).join('');
   $$('#masterTable tbody tr').forEach(tr=>{ const m=masterDraft.find(x=>x.id===tr.dataset.id);
     $$('[data-mk]',tr).forEach(el=>el.addEventListener('input',()=>{ const k=el.dataset.mk;
