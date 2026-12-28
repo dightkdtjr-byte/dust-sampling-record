@@ -4621,7 +4621,7 @@ function renderPagesBox(){
     const p = r.pages.find(x=>x.id===card.dataset.pid);
     $$('[data-pk]',card).forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.pk; p[k]= k==='afternoon' ? !!el.value : el.value;
       if(k==='sampleDate'||k==='methodEdition'){ const me=$('[data-pk=methodEdition]',card); if(me) me.innerHTML=editionOptions(p); if(k==='methodEdition') renderItems(); }
-      if(k==='sampleDate'){ if(!p.analysisStart && el.value){ p.analysisStart=el.value; const a=$('[data-pk=analysisStart]',card); if(a) a.value=el.value; } refreshLimits(); renderItems(); renderCompare(); }
+      if(k==='sampleDate'){ if(!p.analysisStart && el.value && !r.labRound){ p.analysisStart=el.value; const a=$('[data-pk=analysisStart]',card); if(a) a.value=el.value; } refreshLimits(); renderItems(); renderCompare(); }
       if(k==='analysisStart'||k==='analysisEnd'||k==='sampleDate'){ if(p.analysisStart&&p.analysisEnd&&p.analysisEnd<p.analysisStart) toast('분석 종료일이 시작일보다 빠릅니다'); composeAnalysis(p); }
       renderDeadline(); markDirty(); renderPreview(); }));
     $$('[data-pitem]',card).forEach(b=>b.addEventListener('click',()=>{ const it=(r.items||[]).find(x=>x.id===b.dataset.pitem); if(!it) return;
