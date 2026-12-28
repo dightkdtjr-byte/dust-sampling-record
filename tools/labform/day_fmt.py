@@ -1,6 +1,6 @@
-# 기록부의 날짜 표시: 26. 10. 21. (띄어 쓰고 끝에 점, 한 자리 월·일에 0 없음). 표시 형식만 바꾸고 날짜 값은 그대로. 글자로 적힌 날짜(표준가스 파기일)도 같은 꼴로
+# 기록부의 날짜 표시: 26. 10. 21. (띄어 쓰고 끝에 점, 채취기록부와 같게 월·일 두 자리). 표시 형식만 바꾸고 날짜 값은 그대로. 글자로 적힌 날짜(표준가스 파기일)도 같은 꼴로
 import io, re, zipfile
-CODE = 'yy&quot;. &quot;m&quot;. &quot;d&quot;.&quot;'
+CODE = 'yy&quot;. &quot;mm&quot;. &quot;dd&quot;.&quot;;;'   # ;; = 빈칸을 따라가는 칸(0)은 비워 보임
 
 
 def shrink(st):   # 날짜 칸은 모두 「셀에 맞춤」: 칸이 좁아도 #### 로 나오지 않게
@@ -22,7 +22,7 @@ def fix(data):
     st = parts['xl/styles.xml'].decode('utf8')
     st = re.sub(r'formatCode="(?:yyyy\\?\.mm\\?\.dd|m&quot;/&quot;d)(?:;@)?"', f'formatCode="{CODE}"', st)
     parts['xl/styles.xml'] = shrink(st).encode('utf8')
-    day = lambda m: f'{m.group(1)}{m.group(2)}. {int(m.group(3))}. {int(m.group(4))}.{m.group(5)}'
+    day = lambda m: f'{m.group(1)}{m.group(2)}. {m.group(3)}. {m.group(4)}.{m.group(5)}'
     for n in parts:
         if n == 'xl/sharedStrings.xml' or re.match(r'xl/worksheets/sheet\d+\.xml$', n):
             parts[n] = re.sub(r'(<t(?: [^>]*)?>)(?:20)?(\d\d)\.(\d\d)\.(\d\d)(</t>)', day, parts[n].decode('utf8')).encode('utf8')

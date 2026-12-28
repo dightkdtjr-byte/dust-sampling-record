@@ -570,7 +570,7 @@ function progress(r) {
 }
 const SEP = '<span class="sep">/</span>';
 const REPT = { reports: '성적서 목록', permits: '허가증', master: '물질목록', editions: '공정시험기준 개정 이력', config: '성적서 설정' };
-const kdate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${+m[2]}. ${+m[3]}.` : (d || ''); };
+const kdate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : (d || ''); };
 function paintBar() {
   const w = where(), r = RD(), p = progress(r);
   let path = `<button type="button" data-go="">홈</button>`;
@@ -755,12 +755,12 @@ function fwIssuedDay(m, M) { const R = RD(); if (R && m && m.rid === R.id && ISS
 const fwStateText = (m, M) => { const i = fwIssued(m, M); return i ? [i === 2 ? '발급완료' : '일부 발급', fwIssuedDay(m, M)].filter(Boolean).join(' ') : fwStepText(fwStep(m, M)); };
 // 첫 화면 날짜 꼴 하나: 올해는 「12월 26일」, 다른 해는 「2025년 12월 26일」 · 시각이 필요하면 뒤에 21:44
 const mday = (t, hm) => { if (!t) return ''; const d = typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) ? new Date(t + 'T00:00:00') : new Date(t); if (!Number.isFinite(d.getTime())) return ''; const p = n => String(n).padStart(2, '0');
-  return `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}.` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
+  return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}.` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
 function fwDue(m, M) { if (!SCHED || !m) return null; const k = ckey(m.site + m.stack), xs = SCHED.filter(x => x.deadline && ckey(x.name) === k), d = M && M.info && M.info.sample; return xs.find(x => d && x.sample === d) || (xs.length === 1 ? xs[0] : null); }   // 이 측정의 성적서 발급 기한
 const fwDd = x => x ? `<u class="dd${x.left < 0 ? ' bad' : x.left <= 2 ? ' warn' : ''}">${dday(x.left)}</u>` : '';
-const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${+m[2]}. ${+m[3]}.` : ''; };
+const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : ''; };
 const fwDay = t => mday(t);
-const fwWhen = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}. ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fwWhen = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}. ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fwSize = n => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const fwItem = (path, it, cls, sub = '') => `<div class="fw-it ${it.kind === 'file' ? 'f ' + fwKind(it.name) : 'd'}${cls || ''}" data-fw-p="${esc(JSON.stringify([...path, it.name]))}" data-fw-k="${it.kind}" title="${esc(it.name)}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span>${esc(it.name)}</span>${sub}</div>`;
 const fwShown = c => FW.site && c.path.length === 1 ? c.items.filter(it => it.kind !== 'file' && (FW.ms || []).some(i => i.y === c.path[0] && i.dir === it.name && i.site === FW.site)) : c.items;   // 왼쪽 칸에서 사업장을 골랐으면 그 사업장 측정만
@@ -1433,7 +1433,7 @@ async function scan() {   // 서버 → { 사업장: { rounds: {회차: [측정]
 }
 const siteNames = () => Object.keys(SITES || {}).sort((a, b) => { const la = Object.keys(SITES[a].rounds).sort().pop() || '', lb = Object.keys(SITES[b].rounds).sort().pop() || ''; return lb.localeCompare(la) || a.localeCompare(b, 'ko'); });
 const roundDate = name => String(name || '').replace(/\s*회차$/, '');
-const when = s => { const t = Date.parse(s); if (!Number.isFinite(t)) return ''; const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${String(x.getFullYear()).slice(2)}. ${x.getMonth() + 1}. ${x.getDate()}. ${p(x.getHours())}:${p(x.getMinutes())}`; };
+const when = s => { const t = Date.parse(s); if (!Number.isFinite(t)) return ''; const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${String(x.getFullYear()).slice(2)}. ${p(x.getMonth() + 1)}. ${p(x.getDate())}. ${p(x.getHours())}:${p(x.getMinutes())}`; };
 const prop = (icon, k, v) => `<div class="k">${icon}${esc(k)}</div><div>${v}</div>`;
 function homeRedraw() { const r = where(); if (r.v === 'set' && document.activeElement && document.activeElement.id === 'setWho') return; if (r.v === 'home' || r.v === 'site' || r.v === 'set') return drawHome(r, true); }
 async function drawHome(r, quiet) {

@@ -2067,9 +2067,9 @@ const renderScene = (themeId, time, scope, opts) => {
     if (!m) return '';
     return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   }
-  function fmtDateDots(s) {           // 2026-10-27 → 26. 10. 27. (공문서 날짜 표기: 띄어 쓰고 한 자리 월·일에 0 없음)
+  function fmtDateDots(s) {           // 2026-10-27 → 26. 10. 27. (시험기록부·채취기록부와 같게)
     const d = toISODate(s);
-    return d ? d.slice(2).split('-').map(Number).join('. ') + '.' : (s || '');
+    return d ? d.slice(2).split('-').join('. ') + '.' : (s || '');
   }
   const dayText = (s) => String(s || '').replace(/(?<!\d)\d{4}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}(?!\d)\.?/g, (m) => fmtDateDots(m));   // 글 속의 날짜도 같은 꼴로 (전에 저장한 분석기간)
 
@@ -3656,7 +3656,7 @@ const renderScene = (themeId, time, scope, opts) => {
 
   // 의뢰문서: "대기총량과-1234 (2026.01.02)" → "대기총량과-1234\n(2026.01.02.)"
   function fmtRequestDoc(s) {
-    return String(s || '').replace(/\s*\(\s*(\d{4}|\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*\.?\s*\)/g, (m, y, mo, d) => `\n(${y.slice(-2)}. ${+mo}. ${+d}.)`).replace(/^\n/, '').trim();
+    return String(s || '').replace(/\s*\(\s*(\d{4}|\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*\.?\s*\)/g, (m, y, mo, d) => `\n(${y.slice(-2)}. ${mo.padStart(2, '0')}. ${d.padStart(2, '0')}.)`).replace(/^\n/, '').trim();
   }
 
   /* ---------- 9. 엑셀 시트 → HTML (실제 양식 그대로 미리보기) ---------- */
@@ -3699,7 +3699,7 @@ const renderScene = (themeId, time, scope, opts) => {
       else if (v.text) v = v.text;
       else v = '';
     }
-    if (v instanceof Date) v = `${String(v.getFullYear()).slice(2)}. ${v.getMonth() + 1}. ${v.getDate()}.`;
+    if (v instanceof Date) v = `${String(v.getFullYear()).slice(2)}. ${String(v.getMonth() + 1).padStart(2, '0')}. ${String(v.getDate()).padStart(2, '0')}.`;
     if (v === null || v === undefined) return '';
     return escH(xlNumText(v, cell.numFmt)).replace(/\n/g, '<br>');
   }
@@ -3757,7 +3757,7 @@ const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const todayIso = () => SGS.dateToIso(new Date());
 // 화면에 보이는 날짜는 26. 11. 20. (시험기록부·성적서와 같게)
-const ymd = (s) => { const d = SGS.toISODate(s); return d ? d.slice(2).split('-').map(Number).join('. ') + '.' : String(s == null ? '' : s); };
+const ymd = (s) => { const d = SGS.toISODate(s); return d ? d.slice(2).split('-').join('. ') + '.' : String(s == null ? '' : s); };
 function dayInputs() { for (const e of document.querySelectorAll('input[type="date"]')) { const v = e.value ? ymd(e.value) : ''; if ((e.dataset.day || '') !== v) { if (v) e.dataset.day = v; else delete e.dataset.day; } } }   // 날짜 칸에 보이는 글자 (값은 그대로)
 setInterval(dayInputs, 200); document.addEventListener('change', dayInputs, true); document.addEventListener('focusout', dayInputs, true);
 // 저장 시각(ISO 세계시) → 이 컴퓨터 시각의 날짜·시각
@@ -3890,7 +3890,7 @@ function activeMaster(){ return master().filter(m=>m.active!==false).slice().sor
 const VIEWS = ['home','reports','edit','permits','master','editions','settings'];
 const VIEW_TITLE = { home:'성적서 발급 시스템', reports:'성적서 목록', edit:'성적서 작성', permits:'허가증', master:'물질목록', editions:'공정시험기준 개정 이력', settings:'설정' };
 function setStatus(t, cls){ const c=$('#storeChip'); if(!c) return; c.className='chip '+(cls||'ok'); c.textContent=t; c.hidden = (Store.mode==='file' && cls!=='bad' && cls!=='warn'); }
-function tickClock(){ const d=new Date(), wd='일월화수목금토'[d.getDay()], p=(n)=>String(n).padStart(2,'0'); const el=$('#clock'); if(el) el.textContent=`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} (${wd}) ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+function tickClock(){ const d=new Date(), wd='일월화수목금토'[d.getDay()], p=(n)=>String(n).padStart(2,'0'); const el=$('#clock'); if(el) el.textContent=`${String(d.getFullYear()).slice(2)}. ${p(d.getMonth()+1)}. ${p(d.getDate())}. (${wd}) ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
 setInterval(tickClock,1000); setTimeout(tickClock,0);
 function openSearch(){ $('#searchBox').hidden=false; const i=$('#searchInput'); i.value=''; renderSearch(''); setTimeout(()=>i.focus(),0); }
 function closeSearch(){ $('#searchBox').hidden=true; }
@@ -3950,7 +3950,7 @@ async function toggleIssued(r, force){
 }
 function renderHome(){
   const now=new Date(); const wd='일월화수목금토'[now.getDay()];
-  $('#homeDate').textContent = `${String(now.getFullYear()).slice(2)}. ${now.getMonth()+1}. ${now.getDate()}. (${wd})`;
+  $('#homeDate').textContent = `${String(now.getFullYear()).slice(2)}. ${String(now.getMonth()+1).padStart(2,'0')}. ${String(now.getDate()).padStart(2,'0')}. (${wd})`;
   const h=now.getHours(); $('#homeGreet').textContent = h<5?'늦은 시간까지 수고 많으십니다':h<11?'좋은 아침입니다':h<14?'점심 맛있게 드세요':h<18?'오늘도 수고 많으십니다':'오늘 하루도 수고하셨습니다';
   const all=reportList(); const open=all.filter(r=>!r.issued);
   const dl=(r)=>SGS.computeDeadlines(r,master(),settings()).deadline;
@@ -5235,7 +5235,7 @@ $('#btnPermitSave').addEventListener('click',async()=>{ const p=state.permitDraf
 function editionName(d){ const e=SGS.methodEditions().find(x=>x.date===d); return edText(e ? e.name : d); }
 const edText=n=>String(n).replace(/\d{4}-\d{2}-\d{2}/g, m=>ymd(m));
 function editionOptions(p){ settings(); const eds=SGS.methodEditions().slice().reverse(); const cur=p.methodEdition||'';
-  return `<option value="" ${!cur?'selected':''}>자동: 채취일 기준 (지금 ${esc(editionName(SGS.methodEditionFor(p.sampleDate,'')))})</option>`+eds.map(e=>`<option value="${esc(e.date)}" ${cur===e.date?'selected':''}>${esc(edText(e.name))}${e.name.includes(e.date)?'':` (${esc(ymd(e.date))} 시행)`}</option>`).join(''); }
+  return `<option value="" ${!cur?'selected':''}>자동 (${esc(editionName(SGS.methodEditionFor(p.sampleDate,'')).replace(/ 개정$/,''))})</option>`+eds.map(e=>`<option value="${esc(e.date)}" ${cur===e.date?'selected':''}>${esc(edText(e.name))}${e.name.includes(e.date)?'':` (${esc(ymd(e.date))} 시행)`}</option>`).join(''); }
 // 개정 이력 표 + 개정 추가(설정에 저장)
 function renderEditions(){
   settings(); const eds = SGS.methodEditions(); const first = (eds[0]||{}).date||'';

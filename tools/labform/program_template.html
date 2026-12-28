@@ -819,7 +819,7 @@ const DEFAULT_CLIENT = '수도권대기환경청 대기총량과';   // 의뢰�
 const emptyInfo = () => ({ client: DEFAULT_CLIENT, site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', edition: '', tester: '', manager: '', repno: '', reqno: '', reqdate: '', ana1: '', ana2: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
 const FILE_NAMES = () => Object.keys(FILES);
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
-const dots = v => ISO_RE.test(String(v ?? '').slice(0, 10)) ? String(v).slice(2, 10).split('-').map(Number).join('. ') + '.' : String(v ?? '');   // 화면에 보이는 날짜: 26. 10. 21.
+const dots = v => ISO_RE.test(String(v ?? '').slice(0, 10)) ? String(v).slice(2, 10).split('-').join('. ') + '.' : String(v ?? '');   // 화면에 보이는 날짜: 26. 10. 21.
 const cut = (v, n) => Array.from(String(v)).slice(0, n).join('');   // 글자 단위로 자름 (이모지 등 반쪽 글자가 남지 않게)
 function dateOk(v) { if (!ISO_RE.test(v)) return false; const [y, m, d] = v.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d)); return y >= 2000 && y <= 2099 && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; }
 const hourOk = v => String(v ?? '').trim() === '' || (/^\d{1,2}$/.test(String(v).trim()) && Number(v) <= 23);
@@ -4309,7 +4309,7 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
       if (sm && sm.formula && sm.follows && rc && sm.follows === rc.cell && S !== R) put(sh, sm.cell, S);   // 채취일 = 인수일 수식인데 날이 다르면 채취일을 직접
       if (rc && rc.formula && rc.follows && sm && rc.follows === sm.cell && S !== R) put(sh, rc.cell, R);   // 인수일 = 채취일 수식인데 날이 다르면 인수일을 직접
     }
-    if (A !== null && dateCell(c.analysis) && !c.analysis.formula) put(sh, c.analysis.cell, A);
+    if (dateCell(c.analysis) && !c.analysis.formula) { if (A !== null) put(sh, c.analysis.cell, A); else if (S !== null) put(sh, c.analysis.cell, '', true); }   // 분석일자를 아직 안 넣었으면 빈칸 (양식의 예시 날짜를 남기지 않음)
     if (hour !== null && c.hour) put(sh, c.hour.cell, hour);
     if (c.tester && !c.tester.formula) put(sh, c.tester.cell, SIGN(qaWho(name) || ''), true);   // 담당 = 이 PC 실험자(QA/QC에서 고른 이름, 그 사람의 QA/QC 값과 함께 따라감) · 없으면 비움
     if (c.manager && !c.manager.formula) put(sh, c.manager.cell, String(info.manager).trim() ? SIGN(info.manager) : '오설록', true);   // 안 적었으면 예시 이름만
@@ -4601,7 +4601,7 @@ async function shRefresh() {
   if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); qaPull(); stdPull(); stdLogSync(); }
 }
 const shAgo = t => { const s = Math.round((Date.now() - Date.parse(t)) / 1000); return !Number.isFinite(s) ? '' : s < 60 ? '방금' : s < 3600 ? Math.floor(s / 60) + '분 전' : s < 86400 ? Math.floor(s / 3600) + '시간 전' : Math.floor(s / 86400) + '일 전'; };
-const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}. ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const shWhen = t => { const d = new Date(t); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}. ${p(d.getHours())}:${p(d.getMinutes())}`; };
 async function shDir(ask) {   // 쓸 수 있는 폴더. 허락이 필요하면 (단추 누른 뒤라) 허락 창
   if (!window.LVShare) { toast('이 버전에는 공유 폴더 기능이 없습니다'); return null; }
   let h = await LVShare.ready(ask);
