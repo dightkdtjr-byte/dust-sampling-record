@@ -70,6 +70,8 @@
   #fw .fw-new:not(.on) { animation:fwNew 1.5s ease-out both; animation-delay:var(--ad, 0s); } #fw .fw-in { animation:fwIn .18s ease-out both; }
   #fw svg.fo { overflow:visible; } #fw svg.fo .f { transform-origin:50% 100%; transform-box:fill-box; transition:transform .14s ease-out; } #fw [data-fw-k="directory"].fw-over svg.fo .f { transform:scaleY(.72) skewX(-10deg); }
   #fw .fw-got > svg.fo { animation:fwGot .5s ease-out; } #fw .fw-got > svg.fo .f { animation:fwLid .5s ease-out; }
+  .fx-go { position:fixed; z-index:200; pointer-events:none; display:grid; justify-items:center; } .fx-go svg { width:100%; height:100%; } .fx-go b { font-size:13px; white-space:nowrap; } .fx-go .b { fill:#4a96e6; } .fx-go .f { fill:#73b5f6; } .fx-go .p { fill:#fff; stroke:#b9b8b2; } .fx-go .c { fill:#e4e3de; } .fx-go .t { fill:#2f8f5b; }
+  .fx-seal { position:fixed; z-index:201; pointer-events:none; padding:12px 24px 11px; border:4px double #c0322b; border-radius:4px; color:#c0322b; text-align:center; background:rgba(255,255,255,.86); } .fx-seal b { display:block; font-size:32px; font-weight:800; letter-spacing:.12em; margin-right:-.12em; line-height:1.25; } .fx-seal span { font-size:14px; font-weight:600; }
   .fw-fly { position:fixed; z-index:200; width:26px; height:32px; margin:-16px 0 0 -13px; pointer-events:none; } .fw-fly svg { width:100%; height:100%; } .fw-fly .p { fill:#fff; stroke:#b9b8b2; } .fw-fly .c { fill:#e4e3de; } .fw-fly .t { fill:#2f8f5b; }
   .brand { margin:8px auto 22px; display:flex; justify-content:center; font-size:30px; font-weight:800; }
   .brand .sp-wordmark { height:4.4rem; width:auto; max-width:100%; display:block; }
@@ -127,7 +129,7 @@
   .menu button:hover { background:var(--hover); }
   .menu .mh { padding:6px 14px 2px; font-size:12px; color:var(--faint); }
   .menu hr { border:0; border-top:1px solid var(--line); margin:6px 0; }
-  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#1d1d1b; color:#fff; padding:8px 14px; border-radius:6px; font-size:13.5px; z-index:60; max-width:calc(100% - 32px); box-shadow:0 6px 18px rgba(0,0,0,.2); }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#1d1d1b; color:#fff; padding:8px 14px; border-radius:6px; font-size:13.5px; z-index:60; max-width:calc(100% - 32px); }
   @media (max-width:760px) {
     .side { transform:translateX(-100%); transition:transform .15s; box-shadow:none; }
     body.sideon .side { transform:none; }
@@ -821,7 +823,7 @@ function fwPaint() {
     html = !n ? `<div class="fw-empty">${FW.site ? '이 사업장의 측정 폴더가 아직 없습니다' : FW.path.length ? '빈 폴더' : '폴더가 없습니다'}</div>`
       : FW.view === 'icons' ? `<div class="fw-grid">${fwIcons(c, items)}</div>` : `<div class="fw-list">${fwRows(c, items)}</div>`; }
   const old = main.__k === key ? main.__rows : null, t1 = Date.now(); if (main.__k !== key) { main.__t = t1; main.__hot = {}; }
-  main.innerHTML = html; main.__k = key; fwMove(main, old, t1); main.classList.toggle('tight', !!FW.file); if (top && main.firstElementChild) main.firstElementChild.scrollTop = top;
+  const was = fwWhere(main); main.innerHTML = html; main.__k = key; fwMove(main, old, t1); fwGlide(main, was); main.classList.toggle('tight', !!FW.file); if (top && main.firstElementChild) main.firstElementChild.scrollTop = top;
   fwPvPaint();
   const sel = fwSel(), tools = sel ? '<button type="button" class="btn sm" data-fw-do="rename">이름 바꾸기</button><button type="button" class="btn sm fw-del" data-fw-do="del">삭제</button>' : '';
   $('#fwFoot').innerHTML = FW.err ? '' : dock ? `<nav class="fw-crumb" aria-label="위치">${fwCrumbs(true)}</nav><span class="grow"></span><span class="fw-cnt">${n}개 항목${FW.file || FW.dsel ? ' 중 1개 선택' : ''}</span><span class="fw-tools">${tools}</span><input type="range" data-fw-size min="12" max="30" step="1" value="${FW.size}" title="글자 크기" aria-label="글자 크기">`
@@ -837,6 +839,29 @@ function fwMove(main, old, t) {
     for (const r of add) { const up = JSON.stringify(JSON.parse(r.dataset.fwP).slice(0, -1)); if (xp.has(up) && !was.has(up)) r.classList.add('fw-in'); else if (late && add.length <= 30) hot[r.dataset.fwP] = t; } }
   for (const r of rows) { const h = hot[r.dataset.fwP]; if (!h) continue; if (t - h > 1500) { delete hot[r.dataset.fwP]; continue; } r.style.setProperty('--ad', (h - t) / 1000 + 's'); r.classList.add('fw-new'); }   // 그 사이 다시 그려도 이어서
 }
+// 자리를 옮긴 폴더는 전 자리에서 새 자리로 미끄러짐 (번호를 바꾸거나 순서를 바꾸거나 위 줄이 없어졌을 때). 폴더에 들어가면 오른쪽에서, 나오면 왼쪽에서 들어옴
+const fwId = k => { const p = JSON.parse(k), m = p.length > 1 ? fwMs(p) : null; return m && m.rid ? JSON.stringify([m.rid, ckey(m.stack), ...p.slice(2)]) : k; };   // 이름이 바뀌어도 같은 측정
+function fwWhere(main) { const box = main.firstElementChild; if (!box || !main.__pos) return null; const y0 = box.scrollTop, at = {}; for (const r of main.querySelectorAll('[data-fw-p]')) { const id = main.__pos[r.dataset.fwP]; if (id) at[id] = [r.offsetLeft, r.offsetTop - y0, r.dataset.fwP]; } return { at, path: main.__path, v: main.__v }; }
+function fwGlide(main, was) {
+  const box = main.firstElementChild, rows = [...main.querySelectorAll('[data-fw-p]')], v = JSON.stringify([FW.view, FW.q, FW.site]), now = JSON.stringify(FW.path), last = main.__pos || {}, pos = main.__pos = {}; for (const r of rows) { const k = r.dataset.fwP, id = fwId(k); pos[k] = id === k ? last[k] || k : id; } main.__path = now; main.__v = v;
+  if (!was || !box || was.v !== v || fwCalm() || document.hidden) return;
+  if (was.path !== now) { if (FW.view === 'cols') return; const a = JSON.parse(was.path || '[]'), b = FW.path, d = b.length > a.length ? 1 : b.length < a.length ? -1 : 0; if (d) box.animate([{ transform:`translateX(${d * 22}px)`, opacity:.25 }, { transform:'none', opacity:1 }], { duration:190, easing:'cubic-bezier(.2,.7,.3,1)' }); return; }
+  const y0 = box.scrollTop; let n = 0; for (const r of rows) { const o = was.at[pos[r.dataset.fwP]]; if (!o || n > 80) continue; const dx = o[0] - r.offsetLeft, dy = o[1] - (r.offsetTop - y0), named = o[2] !== r.dataset.fwP;
+    if (named) { r.classList.remove('fw-new'); if (main.__hot) delete main.__hot[r.dataset.fwP]; const nm = r.querySelector('.n'); if (nm) nm.animate([{ color:'#1668e3' }, { color:'#1668e3', offset:.6 }, {}], { duration:1600 }); }
+    if (Math.abs(dx) + Math.abs(dy) < 3) continue; n++; r.animate([{ transform:`translate(${dx}px, ${dy}px)` }, { transform:'none' }], { duration:320, easing:'cubic-bezier(.2,.7,.3,1)' }); }
+}
+// 만든 폴더·끝난 성적서가 왼쪽 칸(접혀 있으면 왼쪽 위 단추)으로 들어감
+function fxTree() { try { const fr = document.querySelector('.frame[data-app="labform"]'), f = fr.getBoundingClientRect(), t = fr.contentDocument.querySelector('#rdTree'), b = t && t.getBoundingClientRect(); return b && b.width > 60 && b.height > 60 && f.width > 60 ? { getBoundingClientRect: () => ({ left:f.left + b.left, top:f.top + b.top + 18, width:Math.min(b.width, 120), height:30 }), animate: () => {} } : null; } catch (e) { return null; } }
+function fxSide(code) { const vis = e => { const b = e && e.getBoundingClientRect(); return b && b.width > 0 && b.right > 4 && b.bottom > 0 ? e : null; }; return [...document.querySelectorAll('#sideCur [data-stack]')].map(e => ckey(e.dataset.stack) === ckey(code || '') ? vis(e) : null).find(Boolean) || vis(document.querySelector('#sideCur .job')) || vis($('.menuBtn')) || vis($('#sideTree')); }
+async function fxTo(html, x, y, w, to, wait) { const d = document.createElement('div'); d.className = 'fx-go'; d.innerHTML = html; d.style.cssText = `left:${x - w / 2}px;top:${y - w / 2}px;width:${w}px;height:${w}px`; document.body.appendChild(d); const b = to.getBoundingClientRect(), dx = b.left + Math.min(b.width / 2, 40) - x, dy = b.top + b.height / 2 - y;
+  try { await d.animate([{ transform:'translateY(10px)', opacity:0 }, { transform:'none', opacity:1, offset:.28 }, { transform:'none', opacity:1, offset:.42 }, { transform:`translate(${dx}px, ${dy}px) scale(.32)`, opacity:.15 }], { duration:820, delay:wait || 0, easing:'ease-in-out', fill:'both' }).finished; } catch (e) {} d.remove(); try { to.animate([{ backgroundColor:'#dfeafc' }, {}], { duration:700 }); } catch (e) {} }
+window.__lvMade = codes => { if (fwCalm() || document.hidden || where().v !== 'work') return; const r = $('.main') || document.body, b = r.getBoundingClientRect(), n = Math.min(codes.length, 5), cx = b.left + b.width * .68, cy = b.top + 122; codes.slice(0, n).forEach((c, i) => { const t = fxTree() || fxSide(c); if (t) fxTo(`${FWI.fo}<b>${esc(c)}</b>`, cx + (i - (n - 1) / 2) * 96, cy, 72, t, i * 90); }); };
+window.__lvIssuedFx = async no => {   // 발급완료: 성적서에 도장이 찍히고, 그 성적서가 측정으로 들어감
+  if (fwCalm() || document.hidden) return; const fr = document.querySelector('.frame[data-app="report"]'); if (!fr) return; const f = fr.getBoundingClientRect(); if (f.width < 50) return;
+  let cx = f.left + f.width / 2, cy = f.top + f.height / 2; try { const pg = [...fr.contentDocument.querySelectorAll('.xlpaper')].find(e => { const b = e.getBoundingClientRect(); return b.width > 60 && b.bottom > 80 && b.top < f.height - 80; }); if (pg) { const b = pg.getBoundingClientRect(), t = Math.max(b.top, 0), u = Math.min(b.bottom, f.height); cx = f.left + b.left + b.width / 2; cy = f.top + (t + u) / 2; } } catch (e) {}
+  const s = document.createElement('div'); s.className = 'fx-seal'; s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<b>발급완료</b><span>${esc(no || '')}</span>`; s.style.left = cx + 'px'; s.style.top = cy + 'px'; document.body.appendChild(s);
+  try { await s.animate([{ transform:'translate(-50%,-50%) rotate(-9deg) scale(1.7)', opacity:0 }, { transform:'translate(-50%,-50%) rotate(-9deg) scale(.94)', opacity:1, offset:.7 }, { transform:'translate(-50%,-50%) rotate(-9deg) scale(1)', opacity:1 }], { duration:300, easing:'cubic-bezier(.3,0,.6,1)', fill:'both' }).finished; await new Promise(r => setTimeout(r, 850)); } catch (e) {}
+  const R = RD(), t = where().v === 'work' ? fxSide(R && R.cur) : null; if (t) fxTo(FWI.doc, cx, cy, 64, t); try { await s.animate([{ opacity:1 }, { opacity:0 }], { duration:260, fill:'both' }).finished; } catch (e) {} s.remove(); };
 const fwRowOf = path => { const k = JSON.stringify(path); return [...document.querySelectorAll('#fwMain [data-fw-p]')].find(r => r.dataset.fwP === k); };
 const fwIcoOf = path => { for (let i = path.length; i > 0; i--) { const r = fwRowOf(path.slice(0, i)); if (r) return r; } return null; };   // 접혀 있으면 보이는 위 폴더
 function fwGot(path) { const r = fwIcoOf(path); if (!r || fwCalm()) return; r.classList.remove('fw-got'); void r.offsetWidth; r.classList.add('fw-got'); setTimeout(() => r.classList.remove('fw-got'), 520); }

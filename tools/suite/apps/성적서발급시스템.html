@@ -386,7 +386,7 @@ table.list tr.click:hover td{background:#f2f8f8}
 /* 확인 창 */
 .ask{border-radius:8px;padding:18px 20px}
 /* 토스트 */
-.toast{border-radius:8px;padding:12px 18px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.2);background:#2a3944;color:#fff}
+.toast{border-radius:8px;padding:12px 18px;font-weight:600;box-shadow:none;background:#2a3944;color:#fff}
 .toast button{height:28px;background:#fff;color:#2a3944;border:0}
 /* 상단바 */
 .topbar{min-height:60px}
@@ -499,7 +499,7 @@ table.list td{padding:10px;border-bottom-color:#e6e5df}
 nav a{border-radius:6px} nav a.on{background:#1f1f1d;color:#fff}
 .drop{border-radius:8px} .drop .droptitle,.homedrop .droptitle{font-size:20px;font-weight:700;letter-spacing:-.02em}
 .items td input.result{border-color:#b9b7b0}
-.toast{background:#1f1f1d;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.2)} .toast button{background:#fff;color:#1f1f1d}
+.toast{background:#1f1f1d;border-radius:6px;box-shadow:none} .toast button{background:#fff;color:#1f1f1d}
 .ask,.sb-inner,.sheet,.pagecard,.inboxbar{border-radius:8px}
 /* 상자 대신 선 · 꼬리표는 바탕 없이 글자만 · 목록의 삭제는 글 단추 (다른 화면과 같은 모양) */
 h3{text-transform:none}
@@ -3028,9 +3028,10 @@ async function toggleIssued(r, force){
   if(r.issued){ delete r.xlsxGone; delete r.xlsxGoneAt; } else { r.xlsxGone = xlsxNameOf(r); r.xlsxGoneAt = r.updatedAt; }   // LABVAULT: 발급을 취소하면 측정 폴더에 넣어 둔 이 이름의 엑셀을 치움
   try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r));
     if(state.cur && state.cur.id===r.id){ state.cur.issued=r.issued; state.cur.issuedAt=r.issuedAt; state.cur.issueNo=r.issueNo; state.cur.updatedAt=r.updatedAt; if(r.issued) delete state.cur.sugNo; if(r.xlsxGone){ state.cur.xlsxGone=r.xlsxGone; state.cur.xlsxGoneAt=r.xlsxGoneAt; } else { delete state.cur.xlsxGone; delete state.cur.xlsxGoneAt; } }
+    if(r.issued) try{ if(window.parent!==window && window.parent.__lvIssuedFx) window.parent.__lvIssuedFx(r.issueNo); }catch(e){}
     toast(r.issued ? `${r.issueNo} 발급완료로 표시했습니다` : `${r.issueNo||'성적서'} 발급완료를 취소했습니다`);
   }catch(e){ r.issued=wasIssued; if(sug0!==undefined) r.sugNo=sug0; if(gone0){ r.xlsxGone=gone0; r.xlsxGoneAt=goneAt0; } else { delete r.xlsxGone; delete r.xlsxGoneAt; } toast('저장하지 못했습니다: '+(e&&e.code||e)); }
-  if(state.view==='reports') renderReports(); if(state.view==='edit') renderIssueBtn();
+  if(state.view==='reports') renderReports(); if(state.view==='edit'){ renderIssueBtn(); if(state.cur && state.cur.id===r.id && r.issueNo){ const el=$('#f-issueNo'); if(el && el.value!==r.issueNo) el.value=r.issueNo; setEditTitle(r.issueNo); renderPreview(); } }   // 번호를 비우고 발급하면 정해진 번호를 칸·제목·용지에도
 }
 function renderHome(){
   const now=new Date(); const wd='일월화수목금토'[now.getDay()];
