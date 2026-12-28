@@ -57,8 +57,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await row('29. 가람산업(주) #1').click(); await p.waitForTimeout(500);
     const s2 = await p.evaluate(() => ({ path: FW.path.join('/'), dsel: FW.dsel, on: [...document.querySelectorAll('#fwMain .fw-row.on .n')].map(e => e.textContent), st: [...document.querySelectorAll('#fwMain .fw-row.d')].map(e => e.innerText.replace(/\s+/g, ' ')), pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: document.querySelector('#fwPv .fp-go').textContent, steps: document.querySelectorAll('#fwPv .fp-steps i').length, foot: document.querySelector('#fwFoot').innerText.replace(/\s+/g, ' '), hd: document.querySelector('#fwMain .fw-row.hd').innerText.replace(/\s+/g, ' ') }));
     ok(s2.path === '2026' && s2.dsel === '29. 가람산업(주) #1' && s2.on.join() === s2.dsel, '③ 폴더를 한 번 누르면 고르기만 함 (들어가지 않음)', [s2.path, s2.on]);
-    ok(/이름 상태/.test(s2.hd) && /수정한 날/.test(s2.hd) && s2.st.filter(t => /\d단계 /.test(t) && /\d+월 \d+일/.test(t) && /가람산업\(주\) #[12]/.test(t)).length >= 2, '③ 목록: 이름(배출구까지) · 상태(단계) · 수정한 날', [s2.hd, s2.st]);
-    ok(/사업장 가람산업\(주\)/.test(s2.pv) && /배출구 #1/.test(s2.pv) && /채취일 (\d{4}년 )?\d+월 \d+일/.test(s2.pv) && /마지막 저장 \d+월 \d+일 \d\d:\d\d/.test(s2.pv) && /단계 \d단계/.test(s2.pv) && /MAMO-2026-29/.test(s2.pv) && s2.steps === 5 && s2.go === '이어서 하기', '③ 미리보기: 그 측정의 사업장 · 배출구 · 채취일 · 단계 · 성적서 번호와 「이어서 하기」', s2.pv);
+    ok(/이름 상태/.test(s2.hd) && /수정한 날/.test(s2.hd) && s2.st.filter(t => /\d단계 /.test(t) && /\d\d\. \d+\. \d+\./.test(t) && /가람산업\(주\) #[12]/.test(t)).length >= 2, '③ 목록: 이름(배출구까지) · 상태(단계) · 수정한 날', [s2.hd, s2.st]);
+    ok(/사업장 가람산업\(주\)/.test(s2.pv) && /배출구 #1/.test(s2.pv) && /채취일 \d\d\. \d+\. \d+\./.test(s2.pv) && /마지막 저장 \d\d\. \d+\. \d+\. \d\d:\d\d/.test(s2.pv) && /단계 \d단계/.test(s2.pv) && /MAMO-2026-29/.test(s2.pv) && s2.steps === 5 && s2.go === '이어서 하기', '③ 미리보기: 그 측정의 사업장 · 배출구 · 채취일 · 단계 · 성적서 번호와 「이어서 하기」', s2.pv);
     ok(/중 1개 선택/.test(s2.foot) && /이름 바꾸기/.test(s2.foot) && /삭제/.test(s2.foot), '③ 아래 줄: 고른 개수 · 이름 바꾸기 · 삭제', s2.foot);
     await snap('folder');
     await row('29. 가람산업(주) #1').dblclick(); await p.waitForFunction(() => FW.path.length === 2); await row('시험기록부').dblclick(); await p.waitForFunction(() => FW.path.length === 3 && document.querySelector('#fwMain .fw-row.d'));
@@ -95,7 +95,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await row('그림.png').click(); await p.waitForSelector('#fwPv img.fp-img'); await row('허가증.pdf').click(); await p.waitForSelector('#fwPv iframe.fp-pdf');
     const pdf = await p.evaluate(() => ({ src: document.querySelector('#fwPv iframe.fp-pdf').src.slice(0, 5), btn: [...document.querySelectorAll('#fwPv .fp-b button')].map(e => e.textContent) })); await snap('pdf');
     await row('알수없음.bin').click(); await p.waitForSelector('#fwPv .fp-none'); const t2 = await p.evaluate(() => ({ none: document.querySelector('#fwPv .fp-none').innerText, sub: document.querySelector('#fwPv .fp-t span').textContent }));
-    ok(/오설록이 남긴 글/.test(t1) && pdf.src === 'blob:' && pdf.btn.join() === '열기,경로 복사,내려받기' && /볼 수 없습니다/.test(t2.none) && /BIN, 1 B, \d+월 \d+일 \d\d:\d\d/.test(t2.sub), '⑦ 글은 내용 · 그림과 PDF는 보여 줌 · 못 보여 주는 파일은 이름·크기·날짜', [t1, pdf, t2]);
+    ok(/오설록이 남긴 글/.test(t1) && pdf.src === 'blob:' && pdf.btn.join() === '열기,경로 복사,내려받기' && /볼 수 없습니다/.test(t2.none) && /BIN, 1 B, \d\d\. \d+\. \d+\. \d\d:\d\d/.test(t2.sub), '⑦ 글은 내용 · 그림과 PDF는 보여 줌 · 못 보여 주는 파일은 이름·크기·날짜', [t1, pdf, t2]);
     await p.locator('#fwMain .fw-list').click({ position: { x: 300, y: 500 } }); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !FW.file && !document.querySelector('#fwMain .fw-row.on')), '⑦ 빈 곳을 누르면 고른 것이 풀림');
     // ⑧ 왼쪽 칸에서 사업장을 고르면 그 사업장 측정만 · 찾기

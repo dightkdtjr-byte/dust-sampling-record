@@ -49,13 +49,13 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   // ③
   await p.click('.site:has-text("견본산업(주)")'); await p.waitForSelector('.rounds [data-open-round="0"]');
   const rows = await p.$$eval('.rounds tbody tr', x => x.map(e => e.innerText.replace(/\s+/g, ' ')));
-  chk(/2026-11-20/.test(rows[0]) && /S9/.test(rows[0]) && /S10/.test(rows[0]) && rows.some(r => /예전 판/.test(r)) && /#site=/.test(p.url()), '사업장 → 회차 목록 (예전 판 측정도)', rows);
+  chk(/26\. 11\. 20\./.test(rows[0]) && /S9/.test(rows[0]) && /S10/.test(rows[0]) && rows.some(r => /예전 판/.test(r)) && /#site=/.test(p.url()), '사업장 → 회차 목록 (예전 판 측정도)', rows);
   await p.click('.rounds [data-open-round="0"]');
   const r1 = await waitIn('시험기록부', "typeof RD !== 'undefined' && RD && RD.id === 'Rtest1' && { st: RD.stacks, cur: RD.cur }");
   chk(r1 && r1.st.join() === 'S9,S10' && /#work$/.test(p.url()), '회차 「열기」 → 시험기록부에 회차(배출구 2개)', r1);
   await p.waitForTimeout(400);
   const bar = await p.evaluate(() => ({ crumb: document.querySelector('#crumb').innerText.replace(/\s+/g, ' '), steps: document.querySelectorAll('.step, .whead').length, fw: !!document.querySelector('#fwOpen'), reps: [...document.querySelectorAll('.side [data-rep]')].map(b => b.dataset.rep).join() }));
-  chk(/견본산업\(주\)/.test(bar.crumb) && /2026-11-20 측정/.test(bar.crumb) && bar.steps === 0 && bar.fw && bar.reps === 'reports,permits,master,editions', '주소 칸: 홈 › 사업장 › 측정 · 단계 탭 없음 · 왼쪽에 폴더·성적서 메뉴', bar);
+  chk(/견본산업\(주\)/.test(bar.crumb) && /26\. 11\. 20\. 측정/.test(bar.crumb) && bar.steps === 0 && bar.fw && bar.reps === 'reports,permits,master,editions', '주소 칸: 홈 › 사업장 › 측정 · 단계 탭 없음 · 왼쪽에 폴더·성적서 메뉴', bar);
   const hid = await (await frameBy('시험기록부')).evaluate(() => { const b = document.querySelector('#btnShare'); return !b || !b.offsetParent; });
   chk(hid, '틀 안 시험기록부의 따로 된 폴더 단추 숨김');
   // ④

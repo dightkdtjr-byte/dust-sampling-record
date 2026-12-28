@@ -495,7 +495,7 @@
     if (S.path.length === 2 && a.kind === 'directory') return b.name.localeCompare(a.name, 'ko', { numeric: true });   // 최근 측정 먼저
     return a.name.localeCompare(b.name, 'ko', { numeric: true });
   };
-  const when = t => { if (!t) return ''; const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const when = t => { if (!t) return ''; const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}. ${d.getMonth() + 1}. ${d.getDate()}. ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const size = n => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   async function draw(S) {
     const my = S.seq = (S.seq || 0) + 1;

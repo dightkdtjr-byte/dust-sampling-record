@@ -30,5 +30,5 @@ case "${1:-a}" in
  w) run step_keys "$LV"; run rep_use "$R";;   # 단계 화면: 다음 칸·배출구끼리 같은 기본정보·항목 순서·실측산소·검증에서 그 칸으로 · 성적서: 초과·산소 어긋남·발급 전 묻기·알림 거두기·저장 시각
  x) run repno_late "$LV"; run repno_home "$LV";;   # 성적서 번호가 나중에 정해짐: 기본정보·성적서·첫 화면 어디서 넣어도 세 곳이 같은 번호 · 다른 PC·발급완료·열린 파일·끊김
  z) run skip_entry "$LV"; run flow_skip "$LV"; run limit_text "$LV";;   # 제외한 항목은 채취기록부를 넣어도 안 살아남 · 프로그램에서 입력과 최종값 입력을 오감
- y) run when_step "$LV"; run meta_back "$LV"; run folder_live "$LV"; run del_permit "$LV"; run site_info "$LV";;   # 첫 화면 자동 새로고침: 밖에서 만들고 넣고 고치고 지운 것 · 「폴더 연결」이 경로를 복사
+ y) run nd_raw "$H"; run when_step "$LV"; run meta_back "$LV"; run folder_live "$LV"; run del_permit "$LV"; run site_info "$LV";;   # 첫 화면 자동 새로고침: 밖에서 만들고 넣고 고치고 지운 것 · 「폴더 연결」이 경로를 복사
 esac

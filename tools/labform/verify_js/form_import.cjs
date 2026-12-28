@@ -56,7 +56,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   await p.setInputFiles('#rdSpFile', [firstFile]);
   try { await p.waitForSelector('#modal.open #formGo', { timeout: 20000 }); } catch (e) { console.log(bad.join('\n')); console.log('DBG', firstFile, await p.evaluate(() => ({ q: formQ.length, m: document.querySelector('#modal').className, t: document.querySelector('#modalBody').textContent.slice(0, 300), toast: (document.querySelector('#toast') || {}).textContent })), errs); throw e; }
   const body = await p.$eval('#modalBody', e => e.textContent);
-  chk(/먼지/.test(body) && /#1/.test(body) && /2026-12-10/.test(body), '확인 창: 기록부·배출구(파일의 대상 #1)·채취일', body.slice(0, 200));
+  chk(/먼지/.test(body) && /#1/.test(body) && /26\. 12\. 10\./.test(body), '확인 창: 기록부·배출구(파일의 대상 #1)·채취일', body.slice(0, 200));
   await p.click('#formGo'); await p.waitForFunction(() => !document.querySelector('#modal.open'), null, { timeout: 30000 });
   const a = await p.evaluate(() => { const f = FILE_LIST.find(x => /먼지/.test(x)), w = entry.wb[f]; return { cur: RD.cur, n: w ? Object.keys(w.vals).length : 0, on: w && w.on, date: w && w.date }; });
   chk(a.cur === '#1' && a.n > 0 && a.on && a.date === '2026-12-10', '넣기: 파일의 배출구 #1 로 바꿔 값·채취일 넣음', a);
