@@ -3622,7 +3622,7 @@ const formatSavedDateTime = (value) => {
   const hh = String(dt.getHours()).padStart(2, '0');
   const min = String(dt.getMinutes()).padStart(2, '0');
   const ss = String(dt.getSeconds()).padStart(2, '0');
-  return `${yyyy}.${mm}.${dd}. ${hh}:${min}:${ss}`;
+  return `${yyyy}. ${mm}. ${dd}. ${hh}:${min}:${ss}`;
 };
 
 const formatKFactorDisplay = (value) => {
@@ -10234,7 +10234,7 @@ export default function App() {
         const nozzlePath = sheetPathMap.get('노즐산정');
         if (nozzlePath) await boxSheetRanges(zip, [{ path: nozzlePath, range: `G17:K${21 + Math.max(0, nozzleExtraPointRows)}` }], { top: 'thin' });
       } catch (error) { console.error('노즐산정 지점 표 테두리 긋기 실패:', error); }
-      await dotDateFormats(zip); // 모든 날짜 칸을 "26.10.21." 꼴로
+      await dotDateFormats(zip); // 모든 날짜 칸을 "26. 10. 21." 꼴로
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' });
       const url = URL.createObjectURL(blob);
@@ -11137,7 +11137,7 @@ export default function App() {
         const inputBox = staffBoxes.find((box) => box.range === 'B59:N62');
         if (inputBox) await boxSheetRanges(zip, SAMPLING_LOG_UNMERGE_ON_EXPORT.map((range) => ({ path: inputBox.path, range })), { outer: 'thin' });
       } catch (error) { console.error('시료채취자 테두리 정리 실패:', error); }
-      await dotDateFormats(zip); // 모든 날짜 칸을 "26.10.21." 꼴로
+      await dotDateFormats(zip); // 모든 날짜 칸을 "26. 10. 21." 꼴로
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = URL.createObjectURL(blob);
