@@ -47,6 +47,11 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     R.chk(/단계 발급완료 \d\d\. \d+\. \d+\./.test(s.dir.pv) && s.dir.go === '열어 보기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === 'g,g,g,g,g', '미리보기: 단계 「발급완료 날짜」 · 단추 「열어 보기」 · 「N개 남음」 줄 없음 · 단계 막대 모두 지남', [s.dir.pv, s.dir.go, s.dir.bar]);
     R.chk(/#1.*발급완료/.test(s.root.side[0]) && /#2.*\d단계/.test(s.root.side[1]), '왼쪽 칸: 발급한 배출구 줄은 「발급완료 날짜」', s.root.side);
     R.chk(/#1 발급완료 \d\d\. \d+\. \d+\./.test(s.root.pv), '맨 위 미리보기(이 PC에서 하던 측정): #1 발급완료', s.root.pv);
+    { const at = async (q, site) => { await p.evaluate(async ([q, site]) => { FW.path = q; FW.site = site || ''; FW.dsel = null; FW.file = null; await fwLoad(); }, [q, site]); await p.waitForTimeout(1500); return p.evaluate(() => document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')); };
+      const d1 = await p.evaluate(() => FW.ms.find(m => /^51\./.test(m.dir)).dir), q1 = [await at(['2026', d1, '시험기록부']), await at(['2026'], '견본산업(주)')];
+      R.chk(/열어 보기/.test(q1[0]) && !/이어서 하기/.test(q1[0]), '발급완료한 측정의 아래 폴더도 「열어 보기」', q1[0]);
+      R.chk(/#1[^#]*발급완료[^#]*열어 보기/.test(q1[1]) && /#2[^#]*이어서 하기/.test(q1[1]), '사업장 정보: 측정마다 단추, 발급완료는 「열어 보기」', q1[1]);
+      await p.locator('#fwPv [data-fp-job]').filter({ hasText: '이어서 하기' }).first().click(); await p.waitForTimeout(3000); const g = [await p.evaluate(() => location.hash), await f.evaluate(() => RD.cur)]; R.chk(g[0] === '#work' && g[1] === '#2', '사업장 정보의 「이어서 하기」로 그 측정이 열림', g); }
     // (4) 단계마다 제목 위치가 같은가 (1280 폭: 허가증 대조·기본정보·검증·성적서 모두 같은 왼쪽 선)
     const xs = {}; await T.go(p, '#work'); await p.waitForTimeout(600);
     for (const st of ['pm', 'info', 'ck']) { await f.click(`.rv-stp[data-rd-step="${st}"], [data-rd-step="${st}"]`).catch(() => {}); await p.waitForTimeout(900); xs[st] = await f.evaluate(() => { const h = document.querySelector('#round .rv-h1'); return h ? { x: Math.round(h.getBoundingClientRect().left), fs: getComputedStyle(h).fontSize, step: document.getElementById('round').dataset.step } : null; }); }

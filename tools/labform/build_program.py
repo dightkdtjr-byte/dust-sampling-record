@@ -85,7 +85,6 @@ js = lambda t: t.replace('</', '<\\/')      # <script> 안 JSON에 "</script>"�
 html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'program_template.html'), encoding='utf8').read()
 SCENE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'suite', 'vendor', 'stackpilot_scene.js')
 html = (html.replace('/*__JSZIP__*/', open(jszip, encoding='utf8').read())
-            .replace('/*__SCENE__*/', open(SCENE, encoding='utf8').read().replace('</script', '<\\/script') if os.path.exists(SCENE) else '')
             .replace('/*__WORDMARK__*/', open(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js'), encoding='utf8').read().replace('</script', '<\\/script') if os.path.exists(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js')) else '')
             .replace('/*__SHARE__*/', open(os.path.join(os.path.dirname(SCENE), '..', 'share_core.js'), encoding='utf8').read().replace('</script', '<\\/script'))
             .replace('"__DATA__"', js(json.dumps(data, ensure_ascii=False, default=str)))

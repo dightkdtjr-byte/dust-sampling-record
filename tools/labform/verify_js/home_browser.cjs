@@ -85,7 +85,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const s5 = await p.evaluate(() => ({ off: document.body.classList.contains('sideoff'), left: document.querySelector('#fw').getBoundingClientRect().left, side: document.querySelector('.side').getBoundingClientRect().right, ls: localStorage.getItem('lv-side-home'), pv: !!document.querySelector('#fwPv .fp-page .pv-t') }));
     ok(s5.off && s5.left === 0 && s5.side <= 0 && s5.ls === 'hide' && s5.pv, '⑥ 왼쪽 위 단추로 왼쪽 칸을 접음 · 목록이 넓어짐 · 그려 둔 미리보기는 그대로', s5);
     await snap('nosb');
-    await p.reload(); await p.waitForSelector('#fw.dock:not([hidden]) .fw-row[data-fw-p]', { timeout: 60000 });
+    await p.evaluate(() => { FW.path = []; }); await p.reload(); await p.waitForSelector('#fw.dock:not([hidden]) .fw-row[data-fw-p]', { timeout: 60000 });
     ok(await p.evaluate(() => document.body.classList.contains('sideoff') && document.querySelector('#fw').getBoundingClientRect().left === 0), '⑥ 다시 열어도 접힌 채');
     await p.click('[data-side-home]'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => !document.body.classList.contains('sideoff') && localStorage.getItem('lv-side-home') === 'show' && document.querySelector('.side').getBoundingClientRect().left === 0), '⑥ 다시 누르면 펴짐');

@@ -41,11 +41,6 @@
   .btn:disabled { opacity:.55; cursor:wait; }
   .btn:focus-visible, .card:focus-visible, .linkbtn:focus-visible, .stat:focus-visible, .seg button:focus-visible { outline:3px solid #c4523a; outline-offset:2px; }
   main { max-width:1500px; margin:0 auto; padding:22px 20px 80px; position:relative; z-index:1; }
-  #spSky { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
-  #spSky { display:none !important; }   /* 배경 그림 뺌 */
-  #spSky .skyline-sun, #spSky .skyline-moon { left:auto; right:9%; }   /* 해·달은 오른쪽 하늘에 (왼쪽 위 쪽 제목·설명 뒤에 오지 않게, 성적서와 같게) */
-  @media (prefers-reduced-motion:reduce) { #spSky * { animation:none !important; } }
-  @media print { #spSky { display:none !important; } }
   .panel, .card { background:rgba(255,255,255,.95); }
   .bar { background:rgba(255,255,255,.82); border:1px solid var(--line); border-radius:6px; padding:8px 12px; box-shadow:none; }
   .crumb { display:inline-flex !important; background:rgba(255,255,255,.85); border-radius:6px; padding:5px 12px; }
@@ -338,9 +333,6 @@
   .etab-w { overflow-x:auto; margin:4px 0 10px; }
   .panel.round { padding:18px 22px 20px; } @media (max-width:640px) { .panel.round { padding:14px 14px 16px; } }
   .round .rd-h { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .round .rd-meta { color:var(--ink-2); font-weight:600; }
-  .rd-steps { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:12px; } .rd-steps > li { display:flex; gap:12px; align-items:flex-start; } .rd-steps > li > div { flex:1; min-width:0; }
-  .rd-n { flex:none; width:28px; height:28px; border-radius:6px; display:grid; place-items:center; font-weight:700; font-size:13px; background:var(--paper-2); border:1px solid var(--line); }
-  .rd-steps > li.done .rd-n { background:var(--ok); color:#fff; border-color:transparent; } .rd-steps > li.now .rd-n { background:var(--ink); color:#fff; border-color:transparent; }
   .rd-sent { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0; } .rd-st { display:inline-flex; gap:6px; align-items:center; }
   .rd-stack .btab { table-layout:fixed; } .rd-stack .btab th:nth-child(1) { width:22%; } .rd-stack .btab th:nth-child(2), .rd-stack .btab th:nth-child(3), .rd-stack .btab th:nth-child(4) { width:9%; } .rd-stack .btab th:nth-child(6) { width:11%; } .rd-stack .btab th:nth-child(7) { width:112px; }
   .rd-tmsw { margin-top:10px; display:grid; gap:6px; } .rd-tms { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:13px; } .rd-tm { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:6px; padding:2px 4px 2px 10px; background:var(--paper); } .rd-tm small { font-size:11px; font-weight:700; color:#8a5a00; } .rd-tm.off { opacity:.6; text-decoration:line-through; } .rd-tm .linkbtn { text-decoration:none; }
@@ -433,15 +425,11 @@
   .btab th, .sptab th, .cmp th { font-weight:500; color:var(--faint); } .btab tbody tr:hover td { background:#fbfbfa; }
   .btab th, .btab td { padding:7px 8px; }
   /* 측정 단계 */
-  .rd-steps { gap:18px; margin-top:16px; } .rd-steps > li { gap:10px; } .rd-steps > li > div > b:first-child { font-weight:650; }
-  .rd-n { width:22px; height:22px; border-radius:4px; border:0; font-size:12px; font-weight:600; background:rgba(55,53,47,.07); color:var(--soft); margin-top:1px; }
-  .rd-steps > li.done .rd-n { background:var(--ok-bg); color:var(--ok); } .rd-steps > li.now .rd-n { background:var(--acc); color:#fff; }
   .rd-chip { min-height:36px; padding:4px 12px; border-radius:6px; border-color:var(--line-2); font-weight:500; transition:background .12s; } .rd-chip:hover { background:rgba(55,53,47,.05); }
   .rd-chip.on { background:var(--acc-bg); color:var(--acc-ink); border-color:rgba(35,131,226,.4); } .rd-chip.on small { color:var(--acc-ink); opacity:.75; }
   .rd-drop { border:1px dashed var(--line-2); border-radius:6px; padding:12px 14px; transition:background .12s; } .rd-drop:hover, .rd-drop.over { background:var(--paper-2); border-color:var(--acc); }
   .rd-stack { padding:12px 14px 6px; margin:8px 0; } .rd-stack.cur { border-color:rgba(35,131,226,.5); box-shadow:none; background:#fbfdff; }
   .rd-stack .btab tr:last-child td { border-bottom:0; } .rd-sh b { font-size:15px; font-weight:650; }
-  .rd-tm { border-color:var(--line-2); }
   /* 값 넣기: 빈 칸을 전부 노랗게 두르지 않고, 넣을 칸만 옅은 바탕 */
   .eblk { padding:18px 20px; } .eblk h2, .eblk summary { font-size:15px; }
   .e-need .ein { border-color:var(--line-2); background:#fffdf3; } .e-need .emsg { color:var(--faint); font-size:11.5px; }
@@ -537,7 +525,6 @@
   .rv-hero { border:1.5px dashed #b9d0f2; background:#f7faff; border-radius:8px; min-height:320px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; cursor:pointer; transition:.12s; }
   .rv-hero > .rv-i { width:44px; height:44px; color:var(--rv-blue); stroke-width:1.4; margin-bottom:10px; } .rv-hero > b { font-size:22px; letter-spacing:-.02em; } .rv-hero > span { color:var(--rv-sub); } .rv-hero .rv-b { margin-top:18px; color:#fff; } .rv-hero.over, .rv-hero:hover { border-color:var(--rv-blue); background:var(--rv-blue-bg); }
   .rv-next { list-style:none; margin:34px 0 0; padding:0; counter-reset:n 1; } .rv-next li { counter-increment:n; display:grid; grid-template-columns:64px 1fr; padding:16px 0; border-top:1px solid var(--rv-line); color:var(--rv-faint); } .rv-next li:before { content:counter(n); font-size:26px; font-weight:750; color:#d9d8d2; grid-row:span 2; line-height:1.1; } .rv-next b { color:#6b6a65; font-size:16px; } .rv-next span { font-size:13px; }
-  .rv .rd-tmsw { margin:10px 0 0; padding:0 4px; }
   @media (max-width:900px) { .rv-stg { padding:8px 10px; gap:8px; } .rv-stg:first-child { flex:.8; } .rv-stg:last-child { flex:1.3; } .rv-sa { gap:4px; } .rv-sa .rv-b { padding:0 8px; min-height:30px; font-size:13px; } .rv-sv { font-size:13px; } .rv-r { grid-template-columns:1.3fr 1.1fr .8fr 1fr auto; padding:4px 12px; } .rv-c4 { display:none; } .rv-c5 { min-width:0; } .rv-r.todo .rv-c5 .rv-b { padding:0 8px; } }
   .rv .rd-stack.rv-o { container-type:inline-size; } .rv-qi { flex:none; } .rv-qo em { font-style:normal; font-size:11.5px; color:var(--rv-faint); }
   .rv-toq { font-size:12.5px; } .rv-ql { font-size:13px; color:var(--rv-sub); white-space:nowrap; } body .rv .rv-multi { display:grid; grid-template-columns:minmax(0, 1fr); gap:0; } body .rv .rv-multi > span { display:grid; grid-template-columns:minmax(90px, 160px) minmax(80px, 150px) 1fr; gap:12px; align-items:baseline; padding:5px 0; } .ent-back { font-weight:600; } @container (max-width:820px) { .rv-in span { display:none; } }
@@ -606,9 +593,6 @@
     .rv-r { grid-template-columns:1fr auto; } .rv-r.hd, .rv-c3 { display:none; } .rv-c2, .rv-c6 { grid-column:1; } .rv-c5 { grid-column:2; grid-row:1 / span 3; flex-direction:column; }
     .rv-dz.big { flex-wrap:wrap; } }
   @media (max-width:760px), (pointer:coarse) { .rv-b { min-height:44px; } .rv-ib { width:44px; height:44px; } .rv .rv-pick .rd-chip { min-height:44px; min-width:44px; justify-content:center; } }
-  .rv .rv-pm { display:flex; align-items:flex-start; gap:12px; margin:0; padding:10px 16px; border-bottom:1px solid var(--rv-line); }
-  .rv-pml { flex:none; font-size:12.5px; color:var(--rv-sub); padding-top:4px; } .rv-pm .rd-tms { flex:1; } .rv-pm .rd-tm { padding:2px 10px; background:#fff; } .rv-pm .rd-tm:has(button) { padding-right:4px; }
-  .rv-pm .rd-tm i { font-style:normal; color:var(--rv-sub); font-variant-numeric:tabular-nums; } .rv-pm .rd-tm small.ck { color:#b4530a; } .rv-pm .rd-tm.off .rv-pn, .rv-pm .rd-tm.off i { text-decoration:line-through; } .rv-pm .rd-tm.off { text-decoration:none; }
   .pmask p { margin:0 0 10px; } .pmask-l { display:flex; align-items:center; gap:10px; font-weight:600; margin:14px 0 8px; } .pmask-l input { flex:1; max-width:260px; height:38px; border:1px solid var(--line); border-radius:8px; padding:0 12px; font:inherit; }
   /* ── 새 틀 (v3.1 · 맥 틀 + 토스 글자): 한 화면에 한 가지 일을 크게. 가운데 기둥 · 넉넉한 여백 · 상자 대신 선 · 채운 단추는 하나 ──
      글자 #1f1f1d / 흐린 글자 #6b6a65 / 선 #e6e5df / 강조 #1668e3 · 모서리 6·8px */
@@ -653,7 +637,7 @@
   body .rv .rv-get { height:34px; padding:0 12px 0 10px; margin-left:6px; border:0; border-radius:6px; background:#f1f1ee; font-size:13.5px; font-weight:600; color:var(--rv-ink); } body .rv .rv-get:hover { background:#e8e7e2; color:var(--rv-ink); }
   body .rv .rv-src { font-size:12.5px; color:var(--rv-sub); } body .rv .rv-src.raw { background:none; padding:0; }
   @container (max-width:640px) { body .rv .rv-r { grid-template-columns:minmax(0, 1fr) auto; grid-template-rows:auto; grid-template-areas:"n a" "l a" "v v" "s s" "w w"; } body .rv .rv-c2 { padding-top:10px; } body .rv .rv-r.hd .rv-c5 { padding-left:0; } body .rv .rv-c5 .rv-ib + .rv-ib { display:inline-grid; } body .rv .rv-qi { width:7.4em; } }
-  body .rv .rv-pm { padding:10px 0; } body .rv .rd-tmsw { padding:0; } body .rv .rv-permit { background:none; border:1px solid var(--rv-line); border-radius:8px; }
+  body .rv .rv-permit { background:none; border:1px solid var(--rv-line); border-radius:8px; }
   body .rv .rv-r.todo .rv-c1 { color:var(--rv-ink); } body .rv .rv-src.plain { color:var(--rv-faint); }
   body .rv .ck-sum { gap:0; } body .rv .ck-sum i { font-style:normal; margin-right:14px; } body .rv .ck-sum i.b { color:#c0392b; } body .rv .ck-sum i.w { color:#b26a00; }
   body .rv .field input.changed, body .rv .panel.info.slim select.changed { background:#fff !important; border-color:#d9d8d2 !important; } body .rv .field input.changed:focus, body .rv .panel.info.slim select.changed:focus { border-color:var(--rv-blue) !important; }
@@ -767,7 +751,6 @@
     <button class="btn sm" id="btnReset">처음 값으로</button>
   </div>
 </div></div>
-<div id="spSky" aria-hidden="true"></div>
 <main id="app"></main>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="sheet">
   <div class="sheet-h"><h2 id="modalTitle">원문</h2><span class="grow"></span><button class="btn sm tall" id="modalClose">닫기</button></div>
@@ -776,7 +759,6 @@
 <div id="toast" role="status"></div>
 <script id="jszipSrc">/*__JSZIP__*/</script>
 <script id="recalcSrc">/*__RECALC__*/</script>
-<script>/*__SCENE__*/</script>
 <script id="shareSrc">/*__SHARE__*/</script>
 /*__PERMIT_LIBS__*/
 <script>
@@ -1183,7 +1165,7 @@ function methodName(f) {   // 카드에 보이는 분석법: 시험방법 글의
 function renderFile(f) {
   const g = group(f), rs = BY_FILE[f] || [], lv = fileLevel(f);
   $('#app').innerHTML = `
-  <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>${chem(title(f))}</span></nav>
+  <nav class="crumb"><button class="linkbtn" data-home>${RD ? '측정값 화면으로 돌아가기' : '기록부 목록'}</button><span>/</span><span>${chem(title(f))}</span></nav>
   <section class="panel fhead" style="--c:${g.color}">
     <div><div class="kicker">${esc(g.name)}${CODE_SEP}${esc(codesOf(f).join(CODE_SEP) || '원문 대조 없음')}</div><h1>${chem(title(f))}</h1><span class="stroke"></span>
       <div class="tags">${rs.length ? `<span class="pill ${lv}">${LEVEL[lv]}</span>` : ''}${fileChanged(f) ? '<span class="pill edit">수정</span>' : ''}<span class="kicker">파일: ${esc(f)}</span></div>${fileTabs(f, 'std')}</div>
@@ -1397,6 +1379,9 @@ function pmAskPages(info, name) {   // 돌려줌: 쪽 배열 · null(전체) · 
     $('#pmAskIn').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('#pmAskIn').focus(); $('#pmAskIn').select();
   });
 }
+function pmFail(m) {   // 못 읽음·취소: 하던 측정이 없으면 폴더 화면으로 돌아가 거기서 알림
+  if (!RD && !pm.permit && rdInShell() && window.parent.__lvHome) { render(); window.parent.__lvHome(m); return true; }
+  if (m) toast(m); return false; }
 async function readPermit(files) {
   const list = Array.from(files || []).filter(Boolean); if (!list.length) return; if (typeof RD_STEP !== 'undefined' && RD_STEP === 'rep') rdSetStep('in');
   if (!HAS_PARSER()) { toast('이 버전에는 허가증 인식 기능이 없습니다. 직접 입력하세요.'); return; }
@@ -1412,7 +1397,7 @@ async function readPermit(files) {
       const buf = new Uint8Array(await pdf.arrayBuffer());
       let pages = null;   // 여러 쪽 PDF: 먼저 읽을 쪽을 물음 (허가배출기준 표·자가측정(TMS) 표 쪽을 찾아 미리 적어 둠)
       const scan = await pmScanPages(buf.slice(0)).catch(() => null);
-      if (scan && scan.total > 1) { say('읽을 쪽 고르기'); pages = await pmAskPages(scan, pdf.name); if (pages === false) { pm.state = pm.permit ? 'ready' : 'idle'; if (!route()) render(); return; } say('허가증 읽는 중'); }
+      if (scan && scan.total > 1) { say('읽을 쪽 고르기'); pages = await pmAskPages(scan, pdf.name); if (pages === false) { pm.state = pm.permit ? 'ready' : 'idle'; if (!pmFail('') && !route()) render(); return; } say('허가증 읽는 중'); }
       permit = await SGS.parsePermitPdf(pdfjsLib, buf, master, (p, n, mode) => say(mode === 'ocr' ? `스캔 PDF 글자 인식 중 ${p}쪽 (쪽마다 수십 초)` : `허가증 읽는 중 ${p}/${n}쪽`),
         { pages: pages || undefined, ocrPage: async (page, p, o) => PermitOCR.ocrCanvas(await PermitOCR.renderPdfPage(page, (o && o.scale) || 5.5)) });
       permit.fileName = pdf.name;
@@ -1422,13 +1407,13 @@ async function readPermit(files) {
       permit = SGS.parsePermitFromOcr(res, master); permit.fileName = list.map(f => f.name).join(', '); permit.ocr = true;
     }
     const c = cleanPermit(permit);
-    if (!c || !c.stacks.length) { pm.state = pm.permit ? 'ready' : 'idle'; toast('허가배출기준 표를 찾지 못했습니다. 직접 입력하세요.'); if (!route()) render(); return; }
+    if (!c || !c.stacks.length) { pm.state = pm.permit ? 'ready' : 'idle'; if (!pmFail('허가배출기준 표를 찾지 못했습니다. 다른 쪽이나 파일로 다시 넣으세요') && !route()) render(); return; }
     pm.permit = c; pm.period = -1; pm.state = 'ready'; savePermit();
     shPermitSave(list, c);
     await pmSrcSet(list); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {}
     rdFromPermit(c);
     toast(`배출구 ${c.stacks.length}개를 읽었습니다. 옆의 허가증과 대조하세요.`); if (!route()) render(); return;
-  } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; toast('허가증을 읽지 못했습니다: ' + (err && err.message || err)); }
+  } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; if (pmFail('허가증을 읽지 못했습니다: ' + (err && err.message || err))) return; }
   if (!route()) render();
 }
 const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -1618,7 +1603,6 @@ const SP_ROWS = (SPR && SPR.rows) || [];
 const SP_OPEN = Object.assign({ volume: 'yd', gas_o2: 'suggest' }, (SPR && SPR.open) || {});   // volume 'yd': Yd 적용 채취량 · gas_o2 'suggest': 가스 기록부 산소는 같은 날 기록지 값을 제안만
 const ENSTORE = 'labform-entry-v1', SPSTORE = 'labform-sp-v1';
 const SP_KEYS = ['date', 'no', 'volL', 'temp', 'baro', 'dH', 'gauge', 'o2', 'stdL', 'stdO2'];
-const SP_NUM = ['volL', 'temp', 'baro', 'dH', 'gauge', 'o2', 'stdL', 'stdO2'];
 const SP_FMT = ['tpl-log', 'open-log', 'tpl-report', 'open-report'];
 const SP_KIND = { dust: '먼지', metal: '금속', mercury: '수은', flow: '유량', pahs: '벤조(a)피렌' };
 const K2SAMP = { volM3: 'volL', volL: 'volL', temp: 'temp', baro: 'baro', dH: 'dH', gauge: 'gauge', o2: 'o2' };   // ENTRY k → 채취 값 이름
@@ -2125,7 +2109,6 @@ function lv(S, labels, labAddr, valAddr, rows, adjacent) {   // 돌려줌: { cel
   if (!ref && adjacent) { const g = S.merge(f.r, f.c); ref = colName((g ? g[3] : f.c) + 1) + f.r; }
   return { cell: x, ref };
 }
-const spRowName = x => x.name;
 function spMatchName(x, text, exact) {   // 돌려줌: 이 줄 이름이면 값을 줄 기록부 목록, 아니면 null (알데하이드: 포름/아세트/알데히드)
   const t = lab(text), suf = (x.name.match(/-\d+$/) || [''])[0];
   if (x.forms) { for (const [form, fs] of Object.entries(x.forms)) { const n = lab(form + suf); if (exact ? t === n : t.includes(n)) return fs; } return null; }
@@ -2582,7 +2565,6 @@ function renderSP() {
   $('#modalTitle').textContent = '시료채취기록부 자료 확인'; $('#modalBody').innerHTML = spPreview(spState.m); $('#modal').classList.add('open');
   $('#modal').scrollTop = y;
 }
-const spOpenNow = () => $('#modal').classList.contains('open') && !!$('#modalBody .spv');
 const fmtN = v => typeof v === 'number' ? String(clean12(v)) : esc(v);
 const fmtC = v => typeof v === 'number' ? String(Number(v.toPrecision(5))) : esc(v);   // 바꾼 값(※)은 다섯 자리까지 보임 (넣는 값은 그대로, 마우스를 올리면 전체)
 const SP_BADGE = { '새로': 'info', '같음': 'ok', '바뀜': 'edit', '다름': 'warn', '크게 다름': 'bad', '지금 값 유지': 'warn', '기록부 없음': 'grey', '입력 화면 준비 중': 'info', '채취값만 들어감': 'info', '없음': 'bad', '날짜 다름': 'warn', '단위 확인': 'warn', '대기압 확인': 'bad' };
@@ -3762,17 +3744,6 @@ function rdToggle(code) {
 }
 // 배출구 하나의 기록부 표 (허가 물질 기록부 + 값을 넣은 기록부)
 function rdFiles() { return [...new Set([...(info.files || []).filter(f => FILES[f]), ...FILE_LIST.filter(isStarted)])].sort((a, b) => FILE_LIST.indexOf(a) - FILE_LIST.indexOf(b)); }
-function rdRows(code) {
-  return withJob(code, () => rdFiles().map(f => {
-    const E = ENTRY[f]; if (!E) return `<tr><td data-l="기록부"><b>${chem(title(f))}</b></td><td colspan="5"><span class="hint">입력 화면 없음</span></td><td></td></tr>`;
-    const iss = issuesOf(f), [a, b] = progOf(f, iss, 'samp'), [c2, d2] = progOf(f, iss, 'ana'), c = calcOf(f), w = entry.wb[f] || {};
-    const rs = E.raw || [], rm = w.raw || {}, rn = rs.filter(R => rm[R.slot]).length;
-    const res = isLive(f) ? E.results.map(x => { const R = rowOf(f, x.row), r = c && c.rows.find(y => y.row === x.row); return `<span class="bres st-${r ? r.st : 'busy'}">${E.results.length > 1 && R ? `<i>${chem(itemLabel(R, cur(R)))}</i> ` : ''}${esc(r ? resText(r) : '—')}</span>`; }).join('') : '<span class="hint">값 넣기 전</span>';
-    const h = c ? c.h : null, sent = w.sent ? (h && w.sent.hash !== h ? '<span class="pill warn">보낸 뒤 바뀜</span>' : inboxDone().includes(w.sent.id) ? '<span class="pill ok">반영됨</span>' : '<span class="pill info">보냄</span>') : '';
-    return `<tr><td data-l="기록부"><b>${chem(title(f))}</b></td><td data-l="채취">${b ? `${a}/${b}` : '—'}</td><td data-l="분석">${d2 ? `${c2}/${d2}` : '—'}</td><td data-l="로우데이터">${rs.length ? (rn ? `<span class="pill ok">${rn}/${rs.length}</span>` : `<span class="pill grey">0/${rs.length}</span>`) : '—'}</td><td data-l="결과">${res}</td><td data-l="성적서">${sent}</td><td><button class="btn tall${code === RD.cur ? ' fill' : ''}" data-rd-entry="${esc(code)}" data-f="${esc(f)}">값 넣기</button></td></tr>`;
-  }).join(''));
-}
-function rdSentAll() { if (!RD || !RD.stacks.length) return false; const d = inboxDone(); return RD.stacks.every(c => RD.sent && RD.sent[c] && d.includes(RD.sent[c].id)); }
 function rdRoundDate() { const ds = rdDates(); return ds[0] || isoDate(info.sample || '') || String(RD.at || new Date().toISOString()).slice(0, 10); }
 function rdDates() { const ds = new Set(); for (const c of RD.stacks) withJob(c, () => jobDates().forEach(d => ds.add(d))); return [...ds].sort(); }
 // ── 측정 화면 (v3.0): 허가증 → 배출구마다 시료채취기록부 → 시험기록부 → 성적서 한 줄 (tools/suite/design 구상)
@@ -3912,7 +3883,7 @@ async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마�
 }
 function roundHtml() {
   const P = pm.permit, reading = pm.state === 'reading';
-  if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2></div></div>
+  if (!RD && !P) { document.body.classList.remove('rd-pm', 'rd-in', 'rd-rep'); RD_STEP = 'in'; rdRepTabOff(); if (reading && rdInShell()) return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1" id="rdMsg" role="status">${esc(pm.msg)}</h2></div></div></section>`; return `<section class="panel round rv" id="round" data-step="new"><div class="rv-hd"><div><h2 class="rv-h1">새 측정</h2></div></div>
     <label class="rv-hero" id="rdPermitDrop">${DZDOC('pm')}<b>허가증 넣기</b><span>PDF 또는 사진</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
     <ol class="rv-next"><li><b>측정할 배출구 고르기</b></li><li><b>시료채취기록부와 시험기록부 넣기</b></li><li><b>성적서 자동 작성</b></li></ol></section>`; }
@@ -4012,20 +3983,6 @@ function rdReimport(code) {   // 허가증 값이 바뀜 → 그 배출구 기�
   if (code === RD.cur) { const f = importFrom(pm.permit, S, pm.period); info = cleanInfo(Object.assign({}, info, pick(f))); _saveInfo(); }
   else { const J = RD.jobs[code]; let f = null; withJob(code, () => { f = importFrom(pm.permit, S, pm.period); }); J.info = cleanInfo(Object.assign({}, J.info, pick(f))); delete J._info; }
   rdSave();
-}
-function rdPermitHtml(code) {   // 배출구 칸 안 허가증 대조: 허가 물질 · 허가배출기준 · TMS (TMS·뺀 물질은 빼기/다시 넣기)
-  const S = pm.permit && rdStackOf(code); if (!S || !S.items.length) return '';
-  const pidx = withJob(code, () => pmPidx());
-  const xs = S.items.map((i, k) => { const lim = (i.limits || [])[pidx] ?? (i.limits || [])[0] ?? '';
-    return `<span class="rd-tm${i.skip ? ' off' : ''}${i.needsCheck ? ' chk' : ''}"><span class="rv-pn">${esc(i.name || i.rawName || '?')}</span>${lim !== '' ? `<i>${esc(String(lim))}${i.unit ? ' ' + chem(unitTxt(i.unit)) : ''}</i>` : ''}${i.tms ? '<small>TMS</small>' : ''}${i.needsCheck ? '<small class="ck">확인 필요</small>' : ''}${i.tms || i.skip ? `<button type="button" class="linkbtn tall" data-rd-skip="${esc(code)}|${k}">${i.skip ? '다시 포함' : '제외'}</button>` : ''}</span>`; }).join('');
-  return `<div class="rd-tmsw rv-pm"><span class="rv-pml">허가증 대조</span><div class="rd-tms">${xs}</div><button type="button" class="linkbtn tall" data-rd-use="${esc(code)}">자세히</button></div>`;
-}
-function rdTmsHtml() {
-  if (!RD || !pm.permit) return '';
-  const rows = RD.stacks.map(code => { const S = rdStackOf(code); if (!S) return '';
-    const xs = S.items.map((i, k) => [i, k]).filter(([i]) => i.tms || i.skip); if (!xs.length) return '';
-    return `<div class="rd-tms"><b>${esc(code)}</b> ${xs.map(([i, k]) => `<span class="rd-tm${i.skip ? ' off' : ''}">${esc(i.name || i.rawName || '?')}${i.tms ? '<small>TMS</small>' : ''}<button type="button" class="linkbtn tall" data-rd-skip="${esc(code)}|${k}">${i.skip ? '다시 포함' : '제외'}</button></span>`).join('')}</div>`; }).join('');
-  return rows ? `<div class="rd-tmsw">${rows}</div>` : '';
 }
 function rdResend(code) {   // 허가증 대조가 바뀜(제외·기준): 그 배출구 묶음을 성적서로 다시 보내고 공유 폴더도 다시 씀
   setTimeout(async () => { try { if (RD && code !== RD.cur && RD.jobs[code]) await rdUse(code); if (RD && code === RD.cur) { for (const c in CALC) delete CALC[c]; autoSend(); if (typeof shAuto === 'function') shAuto(); } } catch (e) { console.warn(e); } }, 0);
@@ -4495,18 +4452,6 @@ function noteText(r, c) {   // 기준표 비고: 기준 시트 안의 줄 번호
   if (src) t = t.replace(`「${src.sheet}」와 같음`, `${wa(itemLabel(src, cur(src)))} 같음`);
   return t.replace('원문에 방법검출한계 제시값 없음, 불검출 판정 안 함', '원문에 방법검출한계 제시값이 없어 불검출 판정 안 함');
 }
-function changeLog() {
-  const d = new Date(), p = n => String(n).padStart(2, '0'), when = `${dots(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`)} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  const out = [`시험기록부 v__VERSION__ 기준 수정 내역 (${when})`, ''];
-  for (const r of DATA) { const e = edits[key(r)]; if (!e) continue; const nm = itemLabel(r, cur(r)), who = nm === title(r.file) ? nm : `${title(r.file)} · ${nm}`;   // 항목 이름이 기록부 이름과 같으면 한 번만
-    for (const f of FIELDS) if (f in e && differs(f, e[f], r[f])) out.push(`${who} · ${FIELD_NAME[f]}: ${r[f]} → ${e[f]}`); }
-  if (out.length === 2) out.push('수정 없음');
-  if (infoFilled()) { out.push('', '기본정보 (채운 칸만 기록부에 넣음)');
-    for (const f of IFIELDS) if (String(info[f]).trim() !== '') out.push(`${IFIELD_NAME[f]}: ${f === 'edition' ? (edText(editionName(info[f])).includes(dots(info[f])) ? edText(editionName(info[f])) : `${edText(editionName(info[f]))} (${dots(info[f])} 시행)`) : dots(info[f])}`);
-    for (const [k, v] of Object.entries(info.permit)) { const r = DATA.find(x => key(x) === k); if (r) out.push(`허가배출기준 · ${title(r.file)} · ${itemLabel(r, cur(r))}: ${v}`); }
-    for (const [f, a] of Object.entries(info.sel)) out.push(`분석 항목 · ${title(f)}: ${a.map(row => { const r = DATA.find(x => x.file === f && String(x.row) === row); return r ? r.item : row; }).join(', ') || '없음'}`); }
-  return out.join('\r\n');
-}
 $('#btnCsv').onclick = () => download(`기준표_${stamp()}.csv`, new Blob([csvText()], { type: 'text/csv' }));
 $('#btnExport').onclick = () => download(`기준표백업_${stamp()}.json`, new Blob([JSON.stringify({ version: '__VERSION__', saved: new Date().toISOString(), edits, info, editions: userEditions, entry }, null, 1)], { type: 'application/json' }));
 $('#btnEditions').onclick = () => { location.hash = '#editions'; };
@@ -4616,7 +4561,7 @@ async function pvSheetHtml(B, S) {   // 돌려줌 { html, w, h }
 const PV = { f: null, hash: null, book: null, sheet: 0, zoom: 0, gen: 0 };   // zoom 0 = 너비 맞춤
 function renderPreview(f) {
   const g = group(f);
-  $('#app').innerHTML = `<nav class="crumb"><button class="linkbtn tall" data-home>기록부 목록</button><span>/</span><span>${chem(title(f))}</span></nav>
+  $('#app').innerHTML = `<nav class="crumb"><button class="linkbtn tall" data-home>${RD ? '측정값 화면으로 돌아가기' : '기록부 목록'}</button><span>/</span><span>${chem(title(f))}</span></nav>
   <section class="panel fhead" style="--c:${g.color}"><div><div class="kicker">${esc(g.name)}${CODE_SEP}미리보기</div><h1>${chem(title(f))}</h1><span class="stroke"></span>${fileTabs(f, 'pv')}</div>
     <div class="acts"><button class="btn tall" data-rd-print-one="${esc(f)}">인쇄용</button><button class="btn fill tall" data-dl="${esc(f)}">이 기록부 내려받기</button></div></section>
   <section class="pv" data-pv-f="${esc(f)}"><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중</div></div></section>`;
@@ -5336,6 +5281,7 @@ async function shOpenJobAt(j) {
 }
 // 폴더 화면 (LVShare.browse, LABVAULT 모양): 채취기록부를 끌어 놓거나 「읽기」 → 바로 읽음, 측정은 이어서 하기
 function shFolder(start) {
+  if (rdInShell() && window.parent.__lvFolder) { window.parent.__lvFolder(start); return; }
   $('#modalTitle').textContent = '공유 폴더'; $('#modalBody').innerHTML = '<div class="shfs"></div>'; $('#modal').classList.add('open');
   LVShare.browse($('#modalBody .shfs'), { start: start || [], toast, flat: true,
     onRead: files => { closeModal(); spOpen(files); }, onJob: p => { closeModal(); shOpenPath(p); } });
@@ -5409,54 +5355,6 @@ document.addEventListener('dragleave', e => { const d = e.target.closest && e.ta
 document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#pmDrop, #spDrop'); if (!d) return; e.preventDefault(); d.classList.remove('over');
   if (d.id === 'spDrop') { if (!(spState && spState.busy)) spOpen(e.dataTransfer.files); return; }
   if (pm.state !== 'reading') readPermit(e.dataTransfer.files); });
-// 풍경(시간대·테마·계절)은 LABVAULT 전체 설정(브라우저 저장 suite-sky)을 따른다. 처음 화면 › 설정에서 바꾸면 바로 바뀜
-const suiteSky = () => { let s = null; try { s = JSON.parse(localStorage.getItem('suite-sky') || 'null'); } catch (e) {} return Object.assign({ sky: 'auto', skyTheme: 'basic', skySeason: 'auto' }, s && typeof s === 'object' ? s : {}); };
-// 하늘 위에 바로 놓인 제목·설명 글자색 (성적서와 같은 규칙, 같은 코드)
-//  바탕 후보: 제목이 놓이는 하늘 위쪽(그라데이션 5·15·30% 높이, 종이 결로 조금 어두워진 색 포함)과 구름 두 색
-//  짙은 글자는 가장 어두운 후보에, 밝은 글자는 가장 밝은 후보에 대어 대비가 더 큰 쪽을 고른다
-//  글자 로고 색에서 출발해 대비(설명 5, 제목 4.5 이상이면서 설명보다 낮지 않게)가 모자라면 검정·흰색 쪽으로 조금씩 옮긴다
-//  해·달·구름이 글자 뒤에 와도 읽히게 반대 톤의 옅은 번짐(text-shadow)을 깐다
-//  판(.skyhead 뒤): 하늘과 같은 그라데이션을 화면에 고정해 거의 불투명하게 깔아 글자 뒤의 구름·새·굴뚝·연기를 가린다.
-//   뒤에 무엇이 오든(흰색·검정 끝까지) 설명 4.5·제목 3 이상이 남도록, 모자라면 판 색을 반대 톤 쪽으로 조금씩 옮긴다
-function skyInk(info) {
-  const hex = h => { const m = String(h || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [m[1], m[2], m[3]].map(x => parseInt(x, 16)) : null; };
-  const lin = c => (c /= 255) <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-  const css = c => '#' + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
-  const s0 = hex(info.sky && info.sky[0]) || [236, 238, 236], s1 = hex(info.sky && info.sky[1]) || s0, grain = 1 - 0.1 * (info.grain || 0);
-  const bgs = [];
-  [0.05, 0.15, 0.3].forEach(t => { const g = mix(s0, s1, t); bgs.push(g, g.map(v => Math.round(v * grain))); });
-  (info.cloud || []).forEach(c => { c = hex(c); if (c) bgs.push(c); });
-  const ls = bgs.map(lum), lo = Math.min(...ls), hi = Math.max(...ls);
-  const dark = ratio(0, lo) >= ratio(1, hi), to = dark ? [0, 0, 0] : [255, 255, 255], worst = dark ? lo : hi;
-  const fit = (base, fallback, need) => { let c = hex(base); if (!c || (lum(c) < 0.18) !== dark) c = hex(fallback);
-    for (let k = 0; k <= 20; k++) { const m = mix(c, to, k / 20); if (ratio(lum(m), worst) >= need) return css(m); } return css(to); };
-  const wm = info.wm || {}, h = mix(mix(s0, s1, 0.15), dark ? [255, 255, 255] : [0, 0, 0], 0.6).join(',');
-  const mid = fit(wm.mid, dark ? '#4b5a63' : '#dfe5ef', 5), ink = fit(wm.ink, dark ? '#2a3944' : '#f4f6fb', Math.max(4.5, ratio(lum(hex(mid)), worst)));   // 제목은 설명보다 흐리지 않게
-  const opp = dark ? [255, 255, 255] : [0, 0, 0], A = 0.95, g0 = s0.map(v => v * grain), g1 = s1.map(v => v * grain), lm = lum(hex(mid)), li = lum(hex(ink));
-  const plateOk = k => [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].every(t => { const sky = mix(g0, g1, t), p = mix(sky, opp, k);
-    return [to, sky].every(b => { const l = lum(mix(b, p, A)); return ratio(lm, l) >= 4.6 && ratio(li, l) >= 3.2; }); });
-  let k = 0; while (k < 0.6 && !plateOk(k)) k += 0.05;
-  return { dark, ink, mid,
-    halo: `0 0 1px rgba(${h},.9), 0 0 3px rgba(${h},.75), 0 0 10px rgba(${h},.55)`,
-    plate: `linear-gradient(rgba(${mix(g0, opp, k)},${A}), rgba(${mix(g1, opp, k)},${A}))` };
-}
-function applyInk() {
-  try { const k = skyInk(window.__scene.info()), r = document.documentElement.style;
-    r.setProperty('--ink-out', k.ink); r.setProperty('--muted-out', k.mid); r.setProperty('--halo-out', k.halo); r.setProperty('--plate-out', k.plate); } catch (e) {}
-}
-function applySky() {
-  const k = suiteSky();
-  try { if (!window.StackpilotScene) return;
-    if (!window.__scene) window.__scene = StackpilotScene.mount(document.getElementById('spSky'), { theme: k.skyTheme, mode: k.sky, season: k.skySeason, scope: 'menu' });
-    else { window.__scene.setTheme(k.skyTheme); window.__scene.setMode(k.sky); window.__scene.setSeason(k.skySeason); }
-  } catch (e) {}
-  applyInk();
-}
-applySky(); setInterval(applyInk, 60 * 1000);
-window.addEventListener('storage', e => { if (e.key === 'suite-sky') applySky(); });
 
 // ── 기기 자료 저장 (v2.7 에서 씀): IndexedDB 'labform'/'raw', 안 되면 localStorage 'labform-raw-v1'(150 KB까지), 그 밖은 메모리 ──
 const RECALC_SRC = (document.getElementById('recalcSrc') || {}).textContent || '';   // 엔진 글 그대로 (v2.8 Worker)

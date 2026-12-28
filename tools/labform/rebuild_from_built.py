@@ -59,7 +59,6 @@ jz = re.search(r'<script id="jszipSrc">(.*?)</script>', old, re.S).group(1); ass
 V = os.path.join(HERE, '..', 'suite', 'vendor'); rd = lambda p: open(p, encoding='utf8').read()
 esc = lambda t: t.replace('</script', '<\\/script')
 html = (html.replace('/*__JSZIP__*/', jz)
-            .replace('/*__SCENE__*/', esc(rd(os.path.join(V, 'stackpilot_scene.js'))))
             .replace('/*__WORDMARK__*/', esc(rd(os.path.join(V, 'sp_wordmark.js'))))
             .replace('/*__SHARE__*/', esc(rd(os.path.join(V, '..', 'share_core.js'))))
             .replace('__VERSION__', VERSION).replace('__BUILT__', datetime.date.today().isoformat()))
