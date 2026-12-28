@@ -4119,7 +4119,7 @@ document.addEventListener('click', e => {
   if (t.dataset.rdGet !== undefined) { const [c, f] = t.dataset.rdGet.split('|'); rdUse(c).then(() => downloadOne(f, document.querySelector(`[data-rd-get="${CSS.escape(t.dataset.rdGet)}"]`) || t)).catch(() => toast('내려받지 못했습니다')); return; }
   if (t.dataset.rdDl !== undefined) { rdUse(t.dataset.rdDl).then(() => { toast('만드는 중…'); const mine = rdFilesSafe(), live = FILE_LIST.filter(isLive); return downloadAll(t, mine.length ? FILE_LIST.filter(f => mine.includes(f)) : live); }).catch(() => toast('내려받지 못했습니다')); return; }
   if (t.dataset.rdReport !== undefined || t.dataset.rdRepx !== undefined) { try { window.parent.lvReport(t.dataset.rdReport ?? t.dataset.rdRepx, t.dataset.rdRepx !== undefined ? 'xlsx' : 'view'); } catch (err) { toast('성적서는 LABVAULT에서 열 수 있습니다'); } return; }
-  if (t.id === 'rdNewRound') { if (!confirm('새 측정을 시작할까요? 지금 측정은 닫힙니다 (공유 폴더에 저장된 것은 남음).')) return; if (SHV.pending) shAutoRun(); RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); render(); }
+  if (t.id === 'rdNewRound') { if (!confirm('새 측정을 시작할까요? 지금 측정은 닫힙니다 (공유 폴더에 저장된 것은 남음).')) return; if (SHV.pending) shAutoRun(); RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); render(); try { if (window.parent !== window && window.parent.__lvHome) window.parent.__lvHome(); } catch (e) {} }
 });
 // ── 홈: 이번 측정 판 (spec C1) ──
 function progOf(f, iss, g) { const L = iss.filter(x => !x.u.rec && x.u.fld.g === g && x.u.fld.pol === 'sample' && (x.u.fld.req === 1 || x.u.fld.zero || (x.u.fld.req === 'o2' && o2Need(f, x.u)))); return [L.filter(x => !isMiss(x) && x.r.v !== '').length, L.length]; }
