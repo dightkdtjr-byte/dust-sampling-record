@@ -666,7 +666,7 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 20, code: 'HCl', name: '염화수소', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '3' },
   { row: 21, code: 'H2S', name: '황화수소', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '4' },
   { row: 22, code: 'HCN', name: '시안화수소', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
-  { row: 23, code: 'HDZ', name: '하이드라진', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
+  { row: 23, code: 'HDZ', name: '하이드라진', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '3' },
   // 이황화탄소: VOCs 동시측정법(흡착관·테들러백) 또는 자외선/가시선분광법(흡수액 → 가스 샘플러, Yd 적용)
   // 이황화탄소: 시료채취 주머니(동시측정법 ES 01510.1d)와 흡수액(ES 01309.2c)만 기준에 흡입속도·채취량이 있다 → 흡착관은 빈칸
   // 기본 채취 기구는 음압상자(시료채취 주머니)
@@ -1114,6 +1114,11 @@ const sanitizeSamplingLog = (value) => {
       if (item.row === 33 && row.suctionRate === '1') row.suctionRate = '';
       // 벤젠의 소요에는 예전에 기본값 15가 들어 있었다 (공정시험기준에 근거가 없어 뺐다) → 예전 저장본의 15도 비운다
       if (item.row === 43 && row.duration === '15') row.duration = '';
+      // 하이드라진의 목표 채취량이 10 L에서 20 L로 바뀌었다 (ES 01319.1e: 20 L 이상) → 아직 채취하지 않은 줄에 남아 있는 예전 기본값(10 L·10분)은 새 기본값으로
+      if (item.row === 23 && row.targetVolume === '10' && row.duration === '10' && !['start', 'end', 'meterStart', 'meterEnd'].some((field) => row[field].trim())) {
+        row.targetVolume = item.targetVolume;
+        row.duration = item.duration;
+      }
       if (Array.isArray(item.collectors) && item.collectors.includes(src.collector)) row.collector = src.collector;
       // 이황화탄소의 기본 채취 기구가 흡착관에서 음압상자로 바뀌었다 → 의뢰하지 않은 줄에 남아 있는 예전 기본값은 새 기본값으로 (흡입속도·목표도 그 값으로)
       if (item.row === 24 && !row.requested && src.collector === '흡착관') {
