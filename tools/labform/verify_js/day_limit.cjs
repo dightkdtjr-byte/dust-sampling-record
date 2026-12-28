@@ -42,7 +42,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const r1 = await till(/4\.2/); ok(/4\.2/.test(r1) && !/초과/.test(r1), '황화수소 4.2, 기준 5: 초과 아님', r1);
     await f.click('.rv-stp[data-rd-step="info"]'); await p.waitForTimeout(400); await day('2027-01-05'); await p.waitForTimeout(300); await f.click('.rv-stp[data-rd-step="in"]'); await p.waitForTimeout(500);
     const r2 = await till(/초과/); ok(/초과/.test(r2) && /3/.test(r2), '채취일을 2027-01-05 로: 기준 3, 「초과」로 바뀜', r2);
-    { const cr = await p.evaluate(() => document.querySelector('#crumb').innerText), first = await f.evaluate(() => rdDates()[0]); ok(cr.includes(first.slice(2).split('-').join('. ') + '. 측정'), '위 경로 줄의 날짜 = 지금 채취일(배출구 중 첫날)', [cr, first]); }
+    { const cr = await p.evaluate(() => document.querySelector('#crumb').innerText), first = await f.evaluate(() => rdDates()[0]); ok(cr.includes(first.slice(2).split('-').join('. ') + '.') && /측정/.test(cr), '위 경로 줄의 날짜 = 지금 채취일(첫날부터, 여러 날이면 끝날까지)', [cr, first]); }
     // 값 넣기 화면의 탭
     await f.evaluate(k => openEntry(k), await f.evaluate(k => k.split('|')[1], h2s)); await p.waitForTimeout(1200);
     const inn = async () => ({ frames: p.frames().length, vault: await f.evaluate(() => !!document.querySelector('#vault')).catch(() => 'x'), hash: await f.evaluate(() => decodeURIComponent(location.hash).normalize('NFC')).catch(() => 'x'), lab: await f.evaluate(() => !!window.__labTest).catch(() => false) });

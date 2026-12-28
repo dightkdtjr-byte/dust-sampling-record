@@ -49,11 +49,12 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
     ok(fs.existsSync(path.join(kd, '처음.txt')) && dl.length === d0, '④ 새 이름은 묻지 않고 넣음', dl.slice(d0));
     // ⑤ 프로그램이 쓰는 폴더는 이름 바꾸기·삭제를 막음
     const menu = async (loc, m) => { await loc.click({ button: 'right' }); await p.click(`#fwMenu [data-m="${m}"]`); await p.waitForTimeout(1500); };
-    d0 = dl.length; say = '시험기록부 옛것'; await menu(col(2, '시험기록부'), 'rename');
+    d0 = dl.length; say = '시험기록부 옛것'; const lock = async loc => { await loc.click({ button: 'right' }); await p.waitForTimeout(300); const n = await p.locator('#fwMenu [data-m="rename"], #fwMenu [data-m="del"]').count(); await p.keyboard.press('Escape'); await p.waitForTimeout(300); return n === 0; };
+    ok(await lock(col(2, '시험기록부')), '⑤ 「시험기록부」 폴더 메뉴에 이름 바꾸기·삭제가 없음'); await p.evaluate(t => fwDo('rename', t), { path: ['2026', M1], name: '시험기록부', kind: 'directory' }); await p.waitForTimeout(800);
     ok(fs.existsSync(kd) && !fs.existsSync(path.join(dir1, say)) && dl.length === d0, '⑤ 「시험기록부」 폴더 이름 바꾸기 막음 (묻는 창 없음)', [fs.readdirSync(dir1), dl.slice(d0)]);
     await p.evaluate(t => fwDo('del', t), { path: ['2026', M1], name: '_프로그램용', kind: 'directory' }); await p.waitForTimeout(800);   // 목록에는 안 보이는 폴더
     ok(fs.existsSync(path.join(dir1, '_프로그램용', '폴더.json')) && dl.length === d0, '⑤ 「_프로그램용」 폴더 삭제 막음', dl.slice(d0));
-    await menu(col(1, '허가증'), 'del');
+    ok(await lock(col(1, '허가증')), '⑤ 연도 안 「허가증」 폴더 메뉴에도 없음'); await p.evaluate(t => fwDo('del', t), { path: ['2026'], name: '허가증', kind: 'directory' }); await p.waitForTimeout(800);
     ok(fs.existsSync(path.join(root, '2026', '허가증', '가람산업(주)', '허가증.pdf')) && dl.length === d0, '⑤ 연도 안 「허가증」 폴더 삭제 막음', dl.slice(d0));
     say = '01. 가람산업(주) 바꿈'; await menu(col(1, M1), 'rename');
     ok(fs.existsSync(dir1) && dl.length === d0 && await p.locator('#fwPv [data-no-in]').isVisible(), '⑤ 측정 폴더 이름 바꾸기 = 성적서 번호 칸이 열림 (폴더는 그대로)', [fs.readdirSync(path.join(root, '2026')), dl.slice(d0), (await toasts()).slice(-1)]);

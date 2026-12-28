@@ -11,12 +11,12 @@ case "${1:-a}" in
  d) for n in qa_owner qa_blank qa_merge; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 여럿 (d·e) · 표준물질: 배출구 여럿·PC 여럿 (f)
  e) for n in qa_delete qa_typing qa_refresh; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;
  f) runx std_all "$LV"; runx std_merge "$LV";;
- g) run folder_guard "$H"; runx switch_race "$H"; runx save_guard "$H" "$(mktemp -d "$T/sg.XXXXXX")"; runx save_retry "$H" "$(mktemp -d "$T/sr.XXXXXX")";;   # 폴더의 시험기록부 읽기 · 저장 중 배출구 전환 · 낡은 화면·막힌 파일·지워진 폴더
+ g) run qc_dash "$H"; run folder_guard "$H"; runx switch_race "$H"; runx save_guard "$H" "$(mktemp -d "$T/sg.XXXXXX")"; runx save_retry "$H" "$(mktemp -d "$T/sr.XXXXXX")";;   # 폴더의 시험기록부 읽기 · 저장 중 배출구 전환 · 낡은 화면·막힌 파일·지워진 폴더
  h) for n in flow_no flow_repno flow_make flow_same_no flow_date flow_core flow_dup; do run $n "$LV"; done;;   # 측정 흐름: 폴더 번호·채취일 고침·「만들기」 전 폴더·같은 측정 이어서 열기·공유 폴더 공통 코드
  i) for n in flow_del_other flow_del_moved flow_del_report flow_skip flow_skip_dir flow_limit flow_permit2 flow_edge; do run $n "$LV"; done;;   # 측정 흐름: 삭제(내 폴더만·성적서 초안)·제외·기준 고침·다시 측정·검증
  j) run flow_raw "$R"; run tms_report "$R"; run tms_none "$R"; run calc_rule "$H" "$R"; run no_dl "$H" "$R"; run flow_round "$R" "$(mktemp -d "$T/fr.XXXXXX")";;   # 계산·표기 규칙: 기록부와 성적서의 판정(표기값 기준)·음수·실측산소·없어진 결과 비우기 · 검출한계 없는 항목(가스분석기·총탄화수소)
  k) run rep_first "$LV"; run rep_first_split "$LV"; run rep_dirty "$LV"; run rep_delete "$LV"; run rep_hold "$R"; run rep_xlsx_fit "$R" "$(mktemp -d "$T/rx.XXXXXX")";;   # 성적서 공유: 먼저 만든 쪽 남김·겹친 수정 물음·삭제 표식·발급 취소 엑셀 / 발급된 쪽 알림·없는 항목 알림 / 엑셀 한 장 맞춤
- l) run fw_pick "$LV" "$(mktemp -d "$T/fp.XXXXXX")"; runx fb_ops "$H" "$(mktemp -d "$T/fo.XXXXXX")";;   # 홈 파일 브라우저·왼쪽 폴더 칸: 같은 이름 파일 고르기·두 번 누름·프로그램 폴더 지킴·덮기 전 물음·대소문자만 다른 이름
+ l) run flow_permit_src "$LV"; run flow_permit_rep "$LV"; run fw_pick "$LV" "$(mktemp -d "$T/fp.XXXXXX")"; runx fb_ops "$H" "$(mktemp -d "$T/fo.XXXXXX")";;   # 홈 파일 브라우저·왼쪽 폴더 칸: 같은 이름 파일 고르기·두 번 누름·프로그램 폴더 지킴·덮기 전 물음·대소문자만 다른 이름
  m) runx std_unread "$H"; runx open_other_stack "$H" "$(mktemp -d "$T/os.XXXXXX")"; runx std_offline "$(mktemp -d "$T/so.XXXXXX")";;   # 읽지 않은 엑셀을 덮지 않음(표준물질·QA 변경) · 편집 중 표시가 남은 다른 배출구 읽기 · 끊긴 채 고친 표준물질
  n) for n in qa_noexp qa_reopen; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: 실험자 없는 PC가 넣은 기록부 · 넣은 사람을 지운 뒤
  o) for n in qa_clock qa_offline; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 시계가 다를 때 지움 · 끊긴 채 고치고 닫은 값
@@ -31,5 +31,5 @@ case "${1:-a}" in
  x) run repno_late "$LV"; run repno_home "$LV";;   # 성적서 번호가 나중에 정해짐: 기본정보·성적서·첫 화면 어디서 넣어도 세 곳이 같은 번호 · 다른 PC·발급완료·열린 파일·끊김
  z) run skip_entry "$LV"; run flow_skip "$LV"; run limit_text "$LV";;   # 제외한 항목은 채취기록부를 넣어도 안 살아남 · 프로그램에서 입력과 최종값 입력을 오감
  y) run nd_raw "$H"; run day_forms "$H"; run due_day "$H" "$R"; run when_step "$LV"; run flow_compare "$LV"; run flow_day_dir "$LV"; run meta_back "$LV"; run folder_live "$LV"; run del_permit "$LV"; run site_info "$LV";;   # 첫 화면 자동 새로고침: 밖에서 만들고 넣고 고치고 지운 것 · 「폴더 연결」이 경로를 복사
- A) run flow_truth "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV";; B) run flow_reload "$LV"; run flow_back "$LV";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
+ A) run flow_truth "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
 esac

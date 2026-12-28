@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await p.waitForSelector('.hm-schs', { timeout: 15000 });
   const s = await p.evaluate(() => ({ rows: [...document.querySelectorAll('.hm-sch')].map(x => x.innerText.replace(/\s+/g, ' ')), side: [...document.querySelectorAll('.side .si')].map(x => x.innerText.trim()).slice(-2) }));
   ok(s.rows.length === 2 && /가람산업\(주\) #A1/.test(s.rows[0]) && /LV-26-001/.test(s.rows[0]) && /기한 \d\d\. \d+\. \d+\./.test(s.rows[0]) && /D-\d+|오늘|지남/.test(s.rows[0]), '발급 전 성적서 2건: 이름 · 번호 · 채취일 · 발급 기한 D-일 (발급완료는 빠짐)', s.rows);
-  ok(/채취 \d\d\. \d+\. \d+\./.test(s.rows[1]) && /번호 미정/.test(s.rows[1]) && s.rows.every(t => (t.match(/D-\d+|오늘|지남/g) || []).length === 1), '채취일이 앞으로 남았으면 둘째 줄은 채취일 · 남은 날 숫자는 줄마다 하나(발급 기한)', s.rows);
+  ok(/채취 \d\d\. \d+\. \d+\./.test(s.rows[1]) && /번호 없음/.test(s.rows[1]) && s.rows.every(t => (t.match(/D-\d+|오늘|지남/g) || []).length === 1), '채취일이 앞으로 남았으면 둘째 줄은 채취일 · 남은 날 숫자는 줄마다 하나(발급 기한)', s.rows);
   ok(s.side[1] === '설정' && /내려받기/.test(s.side[0]) && true, '왼쪽 막대 맨 아래는 「설정」', s.side);
   if (shot) await p.screenshot({ path: shot });
   await p.click('.hm-sch'); await p.waitForTimeout(2500);
