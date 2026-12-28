@@ -949,7 +949,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     M(37, '베릴륨', 'mg/Sm³', 0.008, '대기오염공정시험기준 ES 01409.2', 'ICP-OES', 3, ['베릴륨화합물', 'Be'], 'be'),
     M(38, '에틸렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01515.1e', 'GC/FID', 2, ['산화에틸렌'], 'eo'),
     M(39, '프로필렌옥사이드', 'ppm', 0.02, '대기오염공정시험기준 ES 01522.1c', 'GC/FID', 2, ['산화프로필렌'], 'po'),
-    M(40, '하이드라진', 'ppm', '', '대기오염공정시험기준 ES (확인 필요)', 'LC', 3, ['히드라진', '하이드라진화합물'], 'hydrazine'),
+    M(40, '하이드라진', 'ppm', 0.01, '대기오염공정시험기준 ES 01319.1e', 'HPLC', 2, ['히드라진', '하이드라진화합물'], 'hydrazine'),
     M(41, '벤지딘', 'ppm', 0.01, '대기오염공정시험기준 ES 01518.1b', 'GC/ECD', 2, ['벤지딘화합물'], 'benzidine'),
     M(42, '아닐린', 'ppm', 0.03, '대기오염공정시험기준 ES 01520.b', 'ATD-GC/MSD', 2, ['아닐린화합물'], 'aniline'),
     M(43, '이황화메틸', 'ppb', 0.03, '대기오염공정시험기준 ES 01521.a', 'GC', 2, ['디메틸디설파이드', 'DMDS', '이황화 메틸'], 'dmds'),
@@ -1016,8 +1016,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   const NO_DL = { so2: '5', co: '5', nox: '5', thc: '3' };
   function clearOldDl(x, id) { return x && NO_DL[id] && !x.dlUser && String(x.dl).trim() === NO_DL[id] ? { ...x, dl: '-' } : x; }
   const FIELD_IDS = ['co', 'thc'];   // 황산화물(2일)·질소산화물(4일)은 별표2
-  // 시험방법을 정하기 전(「확인 필요」)에 저장된 벤지딘·아닐린은 정한 시험방법으로
-  function fillMethod(x, id) { const k = x && (id || x.id), d = x && /^(benzidine|aniline)$/.test(k) && /확인 필요/.test(x.method || '') && DEFAULT_MASTER.find((m) => m.id === k); return d ? { ...x, dl: String(x.dl || '').trim() || d.dl, method: d.method, instrument: d.instrument, digits: d.digits, testDaysBasis: x.testDaysUser ? x.testDaysBasis : d.testDaysBasis } : x; }
+  // 시험방법을 정하기 전(「확인 필요」)에 저장된 하이드라진·벤지딘·아닐린은 정한 시험방법으로
+  function fillMethod(x, id) { const k = x && (id || x.id), d = x && /^(hydrazine|benzidine|aniline)$/.test(k) && /확인 필요/.test(x.method || '') && DEFAULT_MASTER.find((m) => m.id === k); return d ? { ...x, dl: String(x.dl || '').trim() || d.dl, method: d.method, instrument: d.instrument, digits: d.digits, testDaysBasis: x.testDaysUser ? x.testDaysBasis : d.testDaysBasis } : x; }
   function applyFieldMeasure(list) {
     return (list || []).map((m0) => {
       const m = fillMethod(clearOldDl(m0, m0.id));
