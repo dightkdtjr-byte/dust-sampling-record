@@ -226,7 +226,9 @@ const removeWorkbookSheet = async (zip, wbXml, sheetName) => {
 //  - kind 'rect': 깊이 방향 n구분 × 측정공 m개(옆면 한쪽)의 격자와 각 칸 중심의 측정점. reduce 2·4면 잴 점만 진하게, 나머지는 빈 동그라미
 //  - kind 'horizontal': 반경 n구분의 원에서 두 지름(측정공 2개) 위 모든 측정점
 const TRAVERSE_COEFFS = [[0.707], [0.5, 0.866], [0.408, 0.707, 0.913], [0.354, 0.612, 0.791, 0.935], [0.316, 0.548, 0.707, 0.837, 0.949]];
-const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption = '', reduce = 1 }) => {
+const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption = '', reduce = 1, animate = false }) => {
+  let ptCount = 0;
+  const pt = () => (animate ? ` class="pt" style="animation-delay:${(Math.min(ptCount++, 40) * 0.05).toFixed(2)}s"` : '');
   const ink = '#1d1d1f'; const blue = '#0a84ff'; const grey = '#8e8e93';
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="266" height="266" viewBox="0 0 266 266" font-family="'Malgun Gothic','맑은 고딕',sans-serif">`, '<rect width="266" height="266" fill="#ffffff"/>'];
   // 글꼴에 따라 글자 폭이 달라도(윈도우의 맑은 고딕은 더 넓다) 그림 밖으로 나가지 않게, 어림한 폭이 넘치면 그 폭에 맞춰 줄인다
@@ -257,7 +259,7 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
       if (portUsed) parts.push(`<line x1="${x0}" y1="${y}" x2="${x0 + (w * (keepN - 0.5)) / nn}" y2="${y}" stroke="${ink}" stroke-width="0.5"/>`);
       for (let i = 0; i < nn; i++) {
         const measured = portUsed && i < keepN;
-        parts.push(`<circle cx="${x0 + (w * (i + 0.5)) / nn}" cy="${y}" r="${dot}" fill="${measured ? blue : '#ffffff'}" stroke="${measured ? blue : grey}" stroke-width="0.9"/>`);
+        parts.push(`<circle cx="${x0 + (w * (i + 0.5)) / nn}" cy="${y}" r="${dot}" fill="${measured ? blue : '#ffffff'}" stroke="${measured ? blue : grey}" stroke-width="0.9"${pt()}/>`);
       }
     }
     text(x0 - 18, y0 - 6, '측정공', { size: 9, anchor: 'end' });
@@ -283,21 +285,46 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
     parts.push(`<rect x="${cx - R - 20}" y="${cy - 4}" width="14" height="8" fill="#ffffff" stroke="${ink}" stroke-width="0.9"/>`);
     if (horizontal) parts.push(`<rect x="${cx - 4}" y="${cy - R - 20}" width="8" height="14" fill="#ffffff" stroke="${ink}" stroke-width="0.9"/>`);
     text(cx - R - 24, cy - 8, '측정공', { size: 9, anchor: 'end' });
-    if (center) parts.push(`<circle cx="${cx}" cy="${cy}" r="3.4" fill="${blue}"/>`);
+    if (center) parts.push(`<circle cx="${cx}" cy="${cy}" r="3.4" fill="${blue}"${pt()}/>`);
     // 벽(측정공 쪽)에 가까운 점부터 1번. 측정공 쪽 반경은 파란 점, 건너편 반경은 빨간 빈 점(n′)
     const fromWall = [...coeffs].sort((x, y) => y - x);
     fromWall.forEach((c, i) => {
       const axes = horizontal ? [[-1, 0, 1, 0], [0, -1, 0, 1]] : [[-1, 0, 1, 0]];
       axes.forEach(([nx, ny, fx, fy], axis) => {
-        parts.push(`<circle cx="${cx + fx * c * R}" cy="${cy + fy * c * R}" r="3.2" fill="#ffffff" stroke="${red}" stroke-width="1.1"/>`);
-        parts.push(`<circle cx="${cx + nx * c * R}" cy="${cy + ny * c * R}" r="3.4" fill="${blue}"/>`);
+        parts.push(`<circle cx="${cx + fx * c * R}" cy="${cy + fy * c * R}" r="3.2" fill="#ffffff" stroke="${red}" stroke-width="1.1"${pt()}/>`);
+        parts.push(`<circle cx="${cx + nx * c * R}" cy="${cy + ny * c * R}" r="3.4" fill="${blue}"${pt()}/>`);
         if (axis === 0) { text(cx + nx * c * R, cy - 8, String(i + 1), { size: 8, color: blue }); text(cx + fx * c * R, cy + 15, `${i + 1}′`, { size: 8, color: red }); }
       });
     });
     text(133, 238, caption || (center ? '단면적 0.25 m² 이하: 단면 중심에서 측정' : (horizontal ? `측정공 2개 · 두 지름 위의 모든 점 (반경당 ${nn}점 × 4)` : `측정공 1개 · ● 측정공 쪽 1~${nn}  ○ 건너편 1′~${nn}′`)), { size: 9 });
   }
+  if (animate) parts.push('<style>.pt{animation:p .4s ease-out both}@keyframes p{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){.pt{animation:none}}</style>');
   parts.push('</svg>');
   return parts.join('');
+};
+// 화면 아래에 잠깐 떴다 사라지는 알림 띠 (엑셀을 만들었을 때 등)
+const spToast = (message) => {
+  try {
+    document.querySelectorAll('.sp-toast').forEach((el) => el.remove());
+    const el = document.createElement('div');
+    el.className = 'sp-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = `✓ ${message}`;
+    document.body.appendChild(el);
+    window.setTimeout(() => el.remove(), 2600);
+  } catch (error) { /* 알림 띠는 없어도 된다 */ }
+};
+// 비어 있는 칸으로 화면을 옮기고 테두리를 깜빡여 알려 준다
+const spJumpToField = (name) => {
+  try {
+    const el = name && document.querySelector(`form [name="${name}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('sp-blink-ring');
+    void el.offsetWidth;
+    el.classList.add('sp-blink-ring');
+    window.setTimeout(() => { el.classList.remove('sp-blink-ring'); try { el.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }, 1700);
+  } catch (error) { /* 무시 */ }
 };
 const traverseSvgDataUrl = (options) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildTraverseSvg(options))}`;
 // SVG 글을 PNG(바이트)로: 엑셀에 넣을 그림
@@ -612,8 +639,8 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 33, code: 'As-G', name: '비소(가스상)', species: '비소', part: '가스상', kind: 'particle', duration: '입자상 동일', testPeriod: '9', sameAs: 32 },
   { row: 34, code: 'Hg', name: '수은', kind: 'particle', targetVolume: '1000', testPeriod: '9' },
   { row: 35, code: 'ALD-1', name: '알데히드-1', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '1회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '7' },
-  { row: 36, code: 'ALD-2', name: '알데히드-2', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '2회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10' },
-  { row: 37, code: 'ALD-3', name: '알데히드-3', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '3회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10' },
+  { row: 36, code: 'ALD-2', name: '알데히드-2', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '2회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '7' },
+  { row: 37, code: 'ALD-3', name: '알데히드-3', species: '포름알데하이드 · 아세트알데하이드', options: ['포름알데하이드', '아세트알데하이드'], part: '3회차', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '7' },
   { row: 38, code: 'PN', name: '페놀', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '4' },
   { row: 39, code: 'Br', name: '브롬', kind: 'gas', suctionRate: '1', targetVolume: '40', duration: '40', testPeriod: '4' },
   { row: 40, code: 'THC', name: '총탄화수소', kind: 'thc', duration: '30', testPeriod: '현장측정' },
@@ -965,7 +992,7 @@ const SAMPLING_LOG_KIND_LABEL = {
 // 기본값을 새로 넣은 칸: 예전 임시본·저장본에 빈칸으로 남아 있으면 기본값으로 채운다 (직접 적은 값은 그대로)
 //  - 목표 채취량: 카드뮴 ~ 베릴륨 (구리와 같은 1000)
 //  - 소요(분): 알데히드·페놀·브롬·벤지딘(목표 ÷ 흡입속도), 벤조(a)피렌(4시간)
-const SAMPLING_LOG_FILL_BLANK_DEFAULTS = { targetVolume: [26, 27, 28, 29, 30, 31], duration: [35, 36, 37, 38, 39, 41, 54], testPeriod: [56] };
+const SAMPLING_LOG_FILL_BLANK_DEFAULTS = { targetVolume: [26, 27, 28, 29, 30, 31], duration: [35, 36, 37, 38, 39, 41, 54], testPeriod: [36, 37, 56] };
 // 엑셀 양식에서 흡입속도·목표 칸이 윗줄(구리)과 병합된 줄: 병합된 칸에는 적지 않는다
 const SAMPLING_LOG_MERGED_PLAN_ROWS = new Set([26, 27, 28, 29, 30]);
 
@@ -3540,7 +3567,7 @@ const findMissingForExport = (data, sheetId) => {
   const blank = (v) => String(v ?? '').trim() === '';
   const groups = [];
   const add = (title, names) => { if (names.length) groups.push(`${title}: ${names.join(', ')}`); };
-  const pick = (pairs) => pairs.filter(([key]) => blank(data?.[key])).map(([, label]) => label);
+  const pick = (pairs) => pairs.filter(([key]) => { const empty = blank(data?.[key]); if (empty && !groups.firstKey) groups.firstKey = key; return empty; }).map(([, label]) => label);
   const isFlow = sheetId === 'flow';
   add('일반 사항', pick([['date', '측정 일자'], ['company', '사업장명'], ['location', '배출구명'], ['sampler', '작성자'], ['weather', '날씨'], ['atmTemp', '대기 온도'], ['atmPressure', '대기압']]));
   const rect = data?.stackShape === 'rect';
@@ -10249,6 +10276,7 @@ export default function App() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      spToast('엑셀 파일을 만들었습니다');
     } catch (error) {
       console.error(error);
       alert(`템플릿 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.\n\n(오류 내용: ${String(error?.message || error).slice(0, 300)})`);
@@ -11151,6 +11179,7 @@ export default function App() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      spToast('엑셀 파일을 만들었습니다');
     } catch (error) {
       console.error(error);
       alert(`통합시료채취기록부 엑셀 저장 중 오류가 발생했습니다. 템플릿 파일 또는 입력값을 확인해주세요.\n\n(오류 내용: ${String(error?.message || error).slice(0, 300)})`);
@@ -11253,7 +11282,7 @@ export default function App() {
   // 화면의 '현재 내용 엑셀로 추출': 빠진 칸이 있으면 먼저 알려 주고, 그래도 뽑을지 묻는다
   const exportCurrentWithCheck = () => {
     const missing = findMissingForExport(formData, selectedSheet || 'dust');
-    if (missing.length && !window.confirm(`비어 있는 칸이 있습니다.\n\n${missing.map((line) => `· ${line}`).join('\n')}\n\n[확인] 그대로 엑셀로 추출   [취소] 돌아가서 채우기`)) return;
+    if (missing.length && !window.confirm(`비어 있는 칸이 있습니다.\n\n${missing.map((line) => `· ${line}`).join('\n')}\n\n[확인] 그대로 엑셀로 추출   [취소] 돌아가서 채우기`)) { spJumpToField(missing.firstKey); return; }
     exportToTemplateExcel(null);
   };
 
@@ -11629,6 +11658,42 @@ export default function App() {
       window.removeEventListener('orientationchange', updateViewportState);
     };
   }, []);
+
+  // 계산값이 바뀌면 그 칸이 잠깐 반짝인다 (숫자만 적힌 칸의 글자가 바뀔 때. 칸에 값을 적어서 바뀐 경우만: 기록부를 불러올 때는 반짝이지 않는다)
+  useEffect(() => {
+    if (!selectedSheet || typeof MutationObserver === 'undefined') return undefined;
+    const numeric = (t) => /^-?[\d,]+(\.\d+)?\s*%?$/.test(String(t || '').trim());
+    let typedAt = 0;
+    const onTyped = () => { typedAt = Date.now(); };
+    document.addEventListener('input', onTyped, true);
+    const observer = new MutationObserver((records) => {
+      if (Date.now() - typedAt > 800) return;
+      const targets = new Set();
+      records.forEach((record) => {
+        if (record.type !== 'characterData') return;
+        const el = record.target.parentElement;
+        if (!el || el.closest('.sp-toast, button, select, textarea, [contenteditable]')) return;
+        const now = record.target.nodeValue; const before = record.oldValue;
+        if (!numeric(now) || now === before || !(numeric(before) || String(before || '').trim() === '-')) return;
+        targets.add(el);
+      });
+      if (!targets.size || targets.size > 400) return;
+      targets.forEach((el) => {
+        el.classList.remove('sp-value-flash');
+        void el.offsetWidth;
+        el.classList.add('sp-value-flash');
+        window.setTimeout(() => el.classList.remove('sp-value-flash'), 1000);
+      });
+    });
+    observer.observe(document.body, { subtree: true, characterData: true, characterDataOldValue: true });
+    return () => { observer.disconnect(); document.removeEventListener('input', onTyped, true); };
+  }, [selectedSheet]);
+
+  // 기록부 창을 막 띄웠을 때: 본 창의 로그인을 이어받는 동안 로그인 화면이 잠깐 비치지 않게 빈 화면을 둔다
+  if (!selectedSheet && IS_POPUP_WINDOW && (!isStorageHydrated || (activeUser && isUserUnlocked))
+    && SHEET_MENU.some((sheet) => sheet.id === new URLSearchParams(window.location.hash.replace(/^#/, '')).get('sheet'))) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-400" data-opening>여는 중…</div>;
+  }
 
   if (!selectedSheet) {
     return (
@@ -13028,8 +13093,8 @@ export default function App() {
                     {/* 측정점 그림: 엑셀의 측정점 그림(ShowPic)과 같은 그림 */}
                     <img
                       src={traverseSvgDataUrl(samplingPointsData.rect
-                        ? { kind: 'rect', n: samplingPointsData.perRadius, lines: samplingPointsData.lines, depth: parseFloat(formData.stackDiameter), side: samplingPointsData.side, reduce: samplingPointsData.reduceFactor }
-                        : { kind: samplingPointsData.isCenterOnly ? 'center' : (formData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: samplingPointsData.perRadius })}
+                        ? { kind: 'rect', n: samplingPointsData.perRadius, lines: samplingPointsData.lines, depth: parseFloat(formData.stackDiameter), side: samplingPointsData.side, reduce: samplingPointsData.reduceFactor, animate: true }
+                        : { kind: samplingPointsData.isCenterOnly ? 'center' : (formData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: samplingPointsData.perRadius, animate: true })}
                       width="240" height="240" alt="측정점 위치 그림"
                     />
                     <figcaption className="mt-1 text-[11px] text-slate-700 text-center leading-snug">
@@ -14325,7 +14390,7 @@ export default function App() {
                             {rowRate === '-' ? (
                               <span className="ds-iso-empty">-</span>
                             ) : (
-                              <span className={`ds-iso-value ${isRateValid ? 'is-ok' : 'is-out'}`} title={isRateValid ? '등속 범위(90~110%) 안' : '등속 범위(90~110%) 밖'}>{showIsokinetic(parseFloat(rowRate))}%</span>
+                              <span className={`ds-iso-value ${isRateValid ? 'is-ok' : 'is-out sp-shake'}`} title={isRateValid ? '등속 범위(90~110%) 안' : '등속 범위(90~110%) 밖'}>{showIsokinetic(parseFloat(rowRate))}%</span>
                             )}
                           </td>
                           )}
@@ -14430,7 +14495,7 @@ export default function App() {
                   <div>
                     {isIsokineticInRange(calcIsokineticRateRaw(true)) ? 
                       <span className="flex items-center text-white text-sm font-bold bg-green-700 px-4 py-2 rounded-full shadow-sm">적합</span> : 
-                      <span className="flex items-center text-white text-sm font-bold bg-red-600 px-4 py-2 rounded-full shadow-sm">부적합 (재측정 필요)</span>
+                      <span className="sp-shake flex items-center text-white text-sm font-bold bg-red-600 px-4 py-2 rounded-full shadow-sm">부적합 (재측정 필요)</span>
                     }
                   </div>
                 )}
@@ -14487,7 +14552,7 @@ export default function App() {
                   <div className="ds-ledger-head">
                     <span className="ds-ledger-title">최종 산출 결과</span>
                     {!isFlowSheet && (
-                      <span className={`ds-ledger-status is-${rateState}`}>
+                      <span className={`ds-ledger-status is-${rateState}${rateState === 'out' ? ' sp-shake' : ''}`}>
                         등속흡인율 <strong>{Number.isFinite(finalRateNum) ? `${finalRate}%` : '-'}</strong>
                         <span className="ds-ledger-status-note">{rateState === 'ok' ? '90~110% 적합' : rateState === 'out' ? '90~110% 밖' : '기록표 입력 전'}</span>
                       </span>
