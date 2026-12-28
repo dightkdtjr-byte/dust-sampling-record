@@ -220,7 +220,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   ok(!(await A.evaluate(() => Object.keys(window.__labTest.entry().wb).length)), '새 측정: 비움');
   await A.setInputFiles('#fileImport', bkPath); await A.waitForSelector('#board', { timeout: 20000 });
   ok((await A.evaluate(() => JSON.stringify(window.__labTest.entry().wb))) === before, '백업 불러오기: 값 그대로 (기준 수정 없어도)');
-  ok(/이번 측정 \d종/.test(await A.$eval('#toast', e => e.textContent)), '불러오기 알림', await A.$eval('#toast', e => e.textContent));
+  ok(/측정값 \d종/.test(await A.$eval('#toast', e => e.textContent)), '불러오기 알림', await A.$eval('#toast', e => e.textContent));
   // 내려받기: 빈칸 확인 → 내려받은 뒤 바뀜 표시
   let asked = ''; const onDlg = d => { asked = d.message(); }; A.on('dialog', onDlg);
   await A.evaluate(f => { location.hash = '#f=' + encodeURIComponent(f) + '&t=in'; }, DUST); await A.waitForSelector('.entry [data-ec]');

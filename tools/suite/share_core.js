@@ -61,9 +61,13 @@
     } catch (e) { return { st: 'bad', dir: h }; }
     return { st: 'ok', dir: h };
   }
+  function copyHome() {   // 폴더 고르는 창에 바로 붙여 넣도록 경로를 복사해 둠 (브라우저가 창에 경로를 미리 넣는 것은 막음)
+    let ok = false; const D = document, was = D.activeElement, t = D.createElement('textarea'); t.value = HOME_PATH; t.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px'; D.body.appendChild(t);
+    try { t.select(); ok = D.execCommand('copy'); } catch (e) {} t.remove(); try { if (was && was.focus) was.focus({ preventScroll: true }); } catch (e) {}
+    if (!ok) try { navigator.clipboard.writeText(HOME_PATH).catch(() => {}); } catch (e) {} }
   async function pick0() {   // 단추 누를 때만 (브라우저 규칙)
     try { localStorage.removeItem(SEEN); } catch (e) {}   // 사람이 직접 「연결」을 누르면 지금 보이는 폴더를 그대로 씀
-    let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
+    copyHome(); let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
     let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir0()) || 'documents' });
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }

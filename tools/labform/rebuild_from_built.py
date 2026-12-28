@@ -21,6 +21,12 @@ def line_sub(m):
     return val
 html2 = re.sub(r'^const ([A-Z]+) = "__[A-Z]+__";.*$', line_sub, html, flags=re.M)
 assert n == 10, f'자료 자리 {n}개 (10개여야 함)'
+sys.path.insert(0, HERE)
+import json, base64, hg_cond
+def hg_line(m):   # 수은 양식의 조작조건: 기기 출력지 그림 → 글자 (hg_cond.py)
+    o = json.loads(m.group(1)); k, = [x for x in o if '수은' in x]; o[k] = base64.b64encode(hg_cond.fix(base64.b64decode(o[k]))).decode()
+    return 'const FILES = ' + json.dumps(o) + ';'
+html2, k = re.subn(r'^const FILES = (\{.*?\});', hg_line, html2, count=1, flags=re.M); assert k == 1
 html = html2
 # 공정시험기준 개정 이력은 전 프로그램 것이 아니라 저장소 revisions.py 것 (시행일을 고치면 바로 반영)
 sys.path.insert(0, HERE)
