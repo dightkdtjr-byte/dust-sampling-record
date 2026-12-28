@@ -1017,7 +1017,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function clearOldDl(x, id) { return x && NO_DL[id] && !x.dlUser && String(x.dl).trim() === NO_DL[id] ? { ...x, dl: '-' } : x; }
   const FIELD_IDS = ['co', 'thc'];   // 황산화물(2일)·질소산화물(4일)은 별표2
   // 시험방법을 정하기 전(「확인 필요」)에 저장된 벤지딘·아닐린은 정한 시험방법으로
-  function fillMethod(x) { const d = x && /^(benzidine|aniline)$/.test(x.id) && /확인 필요/.test(x.method || '') && DEFAULT_MASTER.find((m) => m.id === x.id); return d ? { ...x, dl: String(x.dl || '').trim() || d.dl, method: d.method, instrument: d.instrument, digits: d.digits, testDaysBasis: x.testDaysUser ? x.testDaysBasis : d.testDaysBasis } : x; }
+  function fillMethod(x, id) { const k = x && (id || x.id), d = x && /^(benzidine|aniline)$/.test(k) && /확인 필요/.test(x.method || '') && DEFAULT_MASTER.find((m) => m.id === k); return d ? { ...x, dl: String(x.dl || '').trim() || d.dl, method: d.method, instrument: d.instrument, digits: d.digits, testDaysBasis: x.testDaysUser ? x.testDaysBasis : d.testDaysBasis } : x; }
   function applyFieldMeasure(list) {
     return (list || []).map((m0) => {
       const m = fillMethod(clearOldDl(m0, m0.id));
@@ -2828,7 +2828,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function uid(prefix) { return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   return {
-    dayText, pageDays, daysText, DEFAULT_MASTER, round1, clearOldDl, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
+    dayText, pageDays, daysText, DEFAULT_MASTER, round1, clearOldDl, fillMethod, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
     parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, unitKey, UNIT_POW, UNIT_NAME, unitShift, shiftDecimal, limitUnitOf, LIMIT_UNIT_RE, analysisEndDate, inferTestDays, inferDigits, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
@@ -4976,7 +4976,7 @@ async function boot(){
   await Store.init();
   const chip=$('#storeChip'); setStatus(Store.mode==='db' ? '공유 저장소 정상' : (Store.mode==='file' ? '데이터 저장 정상' : '저장 위치: 이 브라우저'), Store.mode==='local'?'warn':'ok');
   if(!Store.canWrite){ setStatus('읽기 전용','bad'); }
-  Store.subscribe('reports',(map,err)=>{ if(map){ Object.values(map).forEach(r=>{ if(r && !r.issued && Array.isArray(r.items)) r.items=r.items.map(it=>SGS.clearOldDl(it, it&&it.masterId)); }); state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); inbox.ready=true; if(inbox.refresh) inbox.refresh(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
+  Store.subscribe('reports',(map,err)=>{ if(map){ Object.values(map).forEach(r=>{ if(r && !r.issued && Array.isArray(r.items)) r.items=r.items.map(it=>SGS.fillMethod(SGS.clearOldDl(it, it&&it.masterId), it&&it.masterId)); }); state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); inbox.ready=true; if(inbox.refresh) inbox.refresh(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
   // 예전 판이 읽어 둔 허가증의 TMS 표시는 잘못 붙은 것이 많아 쓰지 않음 (다시 읽으면 새 규칙으로 표시)
   const oldTms=(map)=>{ Object.values(map).forEach(pm=>{ if(pm && pm.tmsv!==2) (pm.stacks||[]).forEach(s=>{ s.tms=false; (s.items||[]).forEach(i=>{ i.tms=false; i.tmsGuess=false; }); }); }); };
   Store.subscribe('permits',(map)=>{ if(map){ oldTms(map); const quiet = state.permitQuietUntil && Date.now()<state.permitQuietUntil; if(quiet){ Object.keys(map).forEach(k=>{ if(!state.permits[k]) state.permits[k]=map[k]; }); return; } state.permits=map; if(state.view==='permits') renderPermits(); if(state.view==='edit') renderEditor(); } });

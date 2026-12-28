@@ -1267,7 +1267,7 @@ const HAS_PARSER = () => typeof SGS !== 'undefined' && typeof pdfjsLib !== 'unde
 function cleanPermit(p) {   // 저장·불러오기: 화면·넣기에 쓰는 칸만, 글자·숫자만
   if (!p || typeof p !== 'object' || !Array.isArray(p.stacks)) return null;
   const S = v => typeof v === 'string' || typeof v === 'number' ? cut(v, 200) : '', PG = v => Number.isInteger(v) && v > 0 && v < 5000 ? v : 0;
-  return { site: S(p.site).split(/\s*(?:대표자|소재지|사업자\s*등록\s*번호|업\s*종)/)[0].trim(), permitNo: S(p.permitNo), fileName: S(p.fileName), ocr: !!p.ocr, tmsv: p.tmsv === 2 ? 2 : 0,   // tmsv 2: 물질 줄에 TMS라고 적힌 것만 표시하는 규칙으로 읽음 (예전 표시는 버림)
+  return { site: S(p.site).split(/\s*(?:대표자|소재지|사업자\s*등록\s*번호|업\s*종)/)[0].trim(), permitNo: S(p.permitNo), fileName: typeof p.fileName === 'string' ? p.fileName.slice(0, 6000) : '', ocr: !!p.ocr, tmsv: p.tmsv === 2 ? 2 : 0,   // tmsv 2: 물질 줄에 TMS라고 적힌 것만 표시하는 규칙으로 읽음 (예전 표시는 버림)
     periods: (Array.isArray(p.periods) ? p.periods : []).slice(0, 12).map(x => ({ label: S(x && x.label), start: x && typeof x.start === 'string' ? x.start.slice(0, 7) : null })),
     stacks: p.stacks.slice(0, 200).map(st => ({ code: S(st && st.code), items: (st && Array.isArray(st.items) ? st.items : []).slice(0, 120).map(i => ({ name: S(i && i.name), rawName: S(i && i.rawName), unit: S(i && i.unit), masterId: i && typeof i.masterId === 'string' ? i.masterId.slice(0, 40) : null,
       limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: p.tmsv === 2 && !!(i && i.tms), skip: !!(i && i.skip), needsCheck: !!(i && i.needsCheck), checkReason: S(i && i.checkReason), page: PG(i && i.page), selfPage: PG(i && i.selfPage) })), pages: (st && Array.isArray(st.pages) ? st.pages : []).map(PG).filter(Boolean).slice(0, 40) })) };
@@ -1283,7 +1283,7 @@ const pmView = { page: 1, zoom: 1, sel: '', cache: null, busy: 0, lens: false, l
 const pmIdb = () => new Promise((res, rej) => { const r = indexedDB.open('labform-permit-src', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function pmSrcSave() { try { const db = await pmIdb(); const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put({ kind: pmSrc.kind, name: pmSrc.name, id: pmSrc.id, buf: pmSrc.buf, imgs: pmSrc.imgs }, 'cur'); } catch (e) {} }
 const pmIdOf = P => P ? [P.fileName || '', rdCodeKey(P.site || ''), String(P.permitNo || '').replace(/\D/g, '')].join('|') : '';   // 어느 허가증의 원본인지: 파일 이름만으로는 다른 사업장의 「허가증.pdf」와 섞임
-function pmSrcOff() { Object.assign(pmSrc, { kind: '', name: '', id: '', buf: null, imgs: [], doc: null, n: 0 }); pmView.cache = null; pmView.hi = null; pmView.sel = ''; pmView.page = 1; }
+function pmSrcOff() { Object.assign(pmSrc, { kind: '', name: '', id: '', buf: null, imgs: [], doc: null, n: 0 }); pmView.cache = null; pmView.hi = null; const S = pm.permit && pm.permit.stacks.find(s => s.code === pmView.sel); pmView.page = S ? pmStackPage(S) : 1; }   // 고른 배출구는 그대로
 async function pmSrcSet(files, id = pmIdOf(pm.permit)) {   // PDF 하나 또는 사진 여러 장
   const list = Array.from(files || []), pdf = list.find(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'), buf = pdf ? new Uint8Array(await pdf.arrayBuffer()) : null;
   pmSrcOff(); pmSrc.id = id;
@@ -1298,16 +1298,16 @@ function pmSrcLoad() {   // 지금 허가증의 원본: 이 PC에 간직한 파�
   const p = pmSrcFind(id).catch(e => console.warn(e)).then(() => { if (pmLoading && pmLoading.id === id) pmLoading = null; }); pmLoading = { id, p }; return p;
 }
 async function pmSrcFind(id) {
-  if (pmSrc.kind) pmSrcOff();
+  const dir = pmSrc.dir; pmSrc.dir = false; if (pmSrc.kind) pmSrcOff();   // dir: 허가증 값을 공유 폴더에서 막 가져옴 → 원본도 폴더 것 먼저 (다른 PC가 같은 이름으로 새 허가증을 넣었을 수 있음)
   const P = pm.permit, now = () => pmIdOf(pm.permit) === id, name = P.fileName || ''; let v = null;
   const put = () => { pmSrcOff(); Object.assign(pmSrc, { kind: v.kind, name: v.name, id, buf: v.buf || null, imgs: v.imgs || [] }); pmSrcShow(); };
   try { const db = await pmIdb(); v = await new Promise(res => { const q = db.transaction('f').objectStore('f').get('cur'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch (e) {}
-  if (!now() || pmSrc.id === id) return; if (v && v.kind && v.id === id) return put();
+  if (!now() || pmSrc.id === id) return; const mine = v && v.kind && v.id === id; if (mine && !dir) return put();
   if (name && window.LVShare) try { const h = await LVShare.ready(false); if (h) {
     const base = [LVShare.safe(P.site || '사업장명 못 읽음'), '허가증'], d = await LVShare.sub(h, base, false), get = async n => { const f = await (await d.getFileHandle(LVShare.safe(n))).getFile(); return new File([f], n, { type: /\.pdf$/i.test(n) ? 'application/pdf' : f.type || 'image/jpeg' }); };
     let fs = null; try { fs = [await get(name)]; } catch (e) { if (/,/.test(name)) { fs = []; for (const n of name.split(/,\s*/)) fs.push(await get(n)); } }   // 사진 여러 장으로 읽은 허가증
     if (!now() || pmSrc.id === id) return; if (fs && fs.length) { await pmSrcSet(fs, id); return pmSrcShow(); } } } catch (e) {}
-  if (now() && pmSrc.id !== id && v && v.kind && !v.id && v.name === name) put();   // 전에 간직한 것(어느 허가증인지 적히지 않음)
+  if (mine && now() && pmSrc.id !== id) put();
 }
 function pmSrcShow() {   // 원본을 뒤늦게 읽으면: 고른 배출구의 쪽으로, 쪽 넘기기·돋보기까지
   const P = pm.permit, S = P && (P.stacks.find(s => s.code === pmView.sel) || P.stacks.find(s => RD && RD.cur === s.code) || P.stacks[0]); if (S) { pmView.sel = S.code; pmView.page = pmStackPage(S); }
@@ -1451,10 +1451,11 @@ async function readPermit(files) {
     const c = cleanPermit(permit);
     if (!c || !c.stacks.length) { pm.state = pm.permit ? 'ready' : 'idle'; if (!pmFail('허가배출기준 표를 찾지 못했습니다. 다른 쪽이나 파일로 다시 넣으세요') && !route()) render(); return; }
     await quickSettle();   // 앞 측정의 마지막 값을 먼저 저장
-    pm.permit = c; pm.period = -1; pm.state = 'ready'; savePermit();
     shPermitSave(list, c);
+    if (!rdPermitAsk(c)) { pm.state = pm.permit ? 'ready' : 'idle'; if (!route()) render(); return; }
+    pm.permit = c; pm.period = -1; pm.state = 'ready'; savePermit(); pmView.sel = '';
     await pmSrcSet(list); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {}
-    rdFromPermit(c);
+    rdFromPermit(c, true);
     toast(`배출구 ${c.stacks.length}개를 읽었습니다. 옆의 허가증과 대조하세요.`); if (!route()) render(); return;
   } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; if (pmFail('허가증을 읽지 못했습니다. 파일이 깨지지 않았는지 확인하세요')) return; }
   if (!route()) render();
@@ -3613,6 +3614,7 @@ async function formRead(name, buf) {   // → { ok, f, vals, raws, date, target,
     const i = u.c.lastIndexOf('!'), y = B.sheets[u.c.slice(0, i)].get(u.c.slice(i + 1)), t = tplVal(f, u.c);
     const v = !y || y.t === 'e' || y.t === 'b' ? '' : typeof y.v === 'number' ? String(clean12(y.v)) : String(y.v).trim();
     const isT = v !== '' && t !== null && t !== undefined && formTxt(typeof t === 'number' ? clean12(t) : t) === formTxt(v);
+    if (u.fld.g === 'qc' && t === '-' && /^검출한계/.test(u.lab) && v === (/SOx/.test(f) ? '5' : /총탄화수소/.test(f) ? '3' : '')) continue;   // 예전 양식에 적혀 있던 검출한계(5·3 ppm): 사람이 넣은 값이 아님
     if (u.fld.pol === 'constant' || u.fld.pol === 'batch' || u.fld.g === 'name') { if (v !== '' && !isT) out.vals.push([u.c, v]); else if (v === '' && u.fld.g === 'name') out.vals.push([u.c, '']); continue; }
     if (isT) out.same++;
     if (v !== '' && parseNum(v).bad) out.badNum.push(`${u.lab} (${u.c.slice(i + 1)}): 「${v.slice(0, 20)}」`);
@@ -3783,16 +3785,21 @@ function withJob(code, fn) {   // 다른 배출구 값으로 잠깐 계산 (화�
   for (const k in CALC) delete CALC[k]; Object.assign(CALC, J.calc || {});
   try { return fn(); } finally { info = kI; entry = kE; for (const k in CALC) delete CALC[k]; Object.assign(CALC, kC); }
 }
-function rdFromPermit(P) {   // 허가증을 읽으면: 같은 사업장 회차면 허가증만 바꾸고, 아니면 새 회차
-  const same = RD && rdCodeKey(RD.site) && rdCodeKey(RD.site) === rdCodeKey(P.site);
-  const old = !RD && FILE_LIST.some(isStarted) ? P.stacks.find(s => rdCodeKey(s.code) && rdCodeKey(s.code) === rdCodeKey(info.stack)) : null;
+const rdOldFrom = P => !RD && FILE_LIST.some(isStarted) ? P.stacks.find(s => rdCodeKey(s.code) && rdCodeKey(s.code) === rdCodeKey(info.stack)) : null;
+const rdSameSite = P => !!(RD && rdCodeKey(RD.site) && rdCodeKey(RD.site) === rdCodeKey(P.site));
+function rdPermitAsk(P) {   // 지금 측정을 닫아도 되는지: 허가증 값을 바꾸기 전에 물음 (취소하면 하던 측정에 다른 사업장 허가증이 들어가지 않게)
+  if (rdSameSite(P) || rdOldFrom(P)) return true;
+  if (!RD && FILE_LIST.some(isStarted)) return confirm('지금 넣던 측정 값을 지우고 이 허가증으로 새 측정을 시작할까요? 공유 폴더에 저장된 것은 남습니다.');
+  return !(RD && RD.stacks.length) || confirm(`지금 측정(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}곳)을 닫고 새 측정을 시작할까요? 공유 폴더에 저장된 값은 남습니다.`);
+}
+function rdFromPermit(P, asked) {   // 허가증을 읽으면: 같은 사업장 회차면 허가증만 바꾸고, 아니면 새 회차
+  if (!asked && !rdPermitAsk(P)) return false;
+  const same = rdSameSite(P), old = rdOldFrom(P);
   if (old) {   // 회차 전(v2.6)에 넣던 측정: 그 배출구로 이어서
     RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || info.site || '', permit: P.fileName || '', stacks: [old.code], cur: old.code, jobs: {}, at: new Date().toISOString() };
     info = cleanInfo(importFrom(P, old, pm.period)); _saveInfo(); pm.stack = old.code; savePick(); rdStash(); rdSave(); return true;
   }
-  if (!same && !RD && FILE_LIST.some(isStarted) && !confirm('지금 넣던 측정 값을 지우고 이 허가증으로 새 측정을 시작할까요? 공유 폴더에 저장된 것은 남습니다.')) return false;
   if (!same) {
-    if (RD && RD.stacks.length && !confirm(`지금 측정(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}곳)을 닫고 새 측정을 시작할까요? 공유 폴더에 저장된 값은 남습니다.`)) return false;
     if (SHV.pending) shAutoRun();
     SHV.dup = null;
     const keep = cleanInfo(info), hadRD = !!RD;   // 의뢰기관·담당은 이어서, 채취일은 오늘 (스택파일럿 엑셀을 넣으면 그 날로 바뀜), 인수·분석일은 비움
@@ -3806,7 +3813,8 @@ function rdFromPermit(P) {   // 허가증을 읽으면: 같은 사업장 회차�
 async function lvUsePermit(raw) {   // LABVAULT 처음 화면 「이 허가증으로 새 측정」 (사업장\허가증\_프로그램용\허가증.json)
   const c = cleanPermit(raw); if (!c) { toast('허가증 값을 읽지 못했습니다'); return false; }
   await quickSettle();   // 앞 측정의 마지막 값을 먼저 저장 (저장이 도는 중에 비우면 그 값이 없어짐)
-  pm.permit = c; pm.state = 'ready'; pm.stack = ''; savePermit(); savePick(); const r = rdFromPermit(c); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {} location.hash = ''; render(); return r;
+  if (!rdPermitAsk(c)) { render(); return false; }
+  pm.permit = c; pm.state = 'ready'; pm.stack = ''; savePermit(); savePick(); pmSrcOff(); pmView.sel = ''; pmSrc.dir = true; const r = rdFromPermit(c, true); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {} location.hash = ''; render(); return r;
 }
 function rdToggle(code) {
   if (!RD) return; setTimeout(() => { if (typeof rdFolderScan === 'function') rdFolderScan(); }, 1500);

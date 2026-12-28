@@ -27,5 +27,12 @@ const page = (site, code, items) => `<!doctype html><meta charset="utf-8"><style
   await p.evaluate(async P => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.getContext('2d').fillRect(0, 0, 600, 800); const u = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg'))).arrayBuffer()), h = await LVShare.ready(false), b = ['(주)가나다', '허가증'];
     for (const n of ['사진1.jpg', '사진2.jpg']) await LVShare.write(h, b, n, u); await LVShare.write(h, [...b, LVShare.P], '허가증.json', JSON.stringify({ saved: new Date().toISOString(), who: 'x', permit: Object.assign(P, { fileName: '사진1.jpg, 사진2.jpg', ocr: true }) })); }, H.PERMIT('(주)가나다'));
   const u4 = await use('(주)가나다'); R.chk(u4.src === 'img' && u4.cv > 200 && /사진 1 \/ 2/.test(u4.page), '⑥ 사진 여러 장으로 읽은 허가증도 보임', u4);
+  // 다른 PC가 같은 이름의 새 허가증을 넣음 → 값과 원본이 함께 새것
+  await p.evaluate(async x => { const h = await LVShare.ready(false), b = ['(주)가나다', '허가증'], j = await LVShare.readJSON(h, [...b, LVShare.P], '허가증.json'); j.permit.fileName = '허가증.pdf'; await LVShare.write(h, b, '허가증.pdf', Uint8Array.from(atob(x), c => c.charCodeAt(0))); await LVShare.write(h, [...b, LVShare.P], '허가증.json', JSON.stringify(j)); }, fs.readFileSync(A).toString('base64'));
+  const v1 = await use('(주)가나다'); await p.evaluate(async x => { const h = await LVShare.ready(false); await LVShare.write(h, ['(주)가나다', '허가증'], '허가증.pdf', Uint8Array.from(atob(x), c => c.charCodeAt(0))); }, fs.readFileSync(B).toString('base64'));
+  const v2 = await use('(주)가나다'); R.chk(v1.src === '가람' && v2.src === '견본', '⑦ 이름이 같은 새 허가증으로 바뀌면 원본도 새것', [v1.src, v2.src]);
+  // 취소하면 하던 측정의 허가증 그대로
+  if (!(await f.evaluate(() => RD.stacks.length))) { await f.click('.pmc-pick[data-rd-stack="#1"]'); await p.waitForTimeout(600); }
+  T.onDialog = d => d.dismiss(); const c = await use('견본산업(주)'); T.onDialog = null; const rd = await f.evaluate(() => RD.site); R.chk(c.site === '(주)가나다' && rd === '(주)가나다' && /새 측정을 시작할까요/.test(T.dialogs.at(-1)), '⑧ 「새 측정을 시작할까요?」에서 취소하면 다른 사업장 허가증이 들어가지 않음', [c.site, rd]);
   R.chk(!T.errs.length, '화면 오류 없음', T.errs);
 } catch (e) { console.log('ERR', String(e.stack || e).slice(0, 900)); } R.done(); await T.close(); fs.rmSync(dir, { recursive: true, force: true }); })();
