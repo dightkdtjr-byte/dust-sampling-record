@@ -3123,7 +3123,7 @@ const renderScene = (themeId, time, scope, opts) => {
     return list; }
   function isoToDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
   function dateToIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
-  function isWorkday(dt, holidaySet) { const d = dt.getDay(); return d !== 0 && d !== 6 && !holidaySet.has(dateToIso(dt)); }
+  function isWorkday(dt, holidaySet) { const d = dt.getDay(); const iso = dateToIso(dt); return d !== 0 && d !== 6 && !holidaySet.has(iso) && !(iso > '2031' && iso.slice(5) === '01-01'); }   // 2030년 말에 받은 것: 기한이 다음 해로 넘어가도 신정은 뺌
   function addWorkdays(startIso, n, holidays) {
     const set = new Set(holidays || DEFAULT_HOLIDAYS);
     const dt = isoToDate(startIso);
@@ -5389,15 +5389,15 @@ function renderHolidays(){
   const def=new Set(SGS.DEFAULT_HOLIDAYS.filter(d=>d.startsWith(holDraft.year+'-')));
   const missing=[...def].filter(d=>!holDraft.list.includes(d));
   box.innerHTML = `<div class="hol-years">${years.map(y=>`<button type="button" class="chipbtn ${y===holDraft.year?'on':''}" data-hy="${y}">${y}년 <span class="hol-n">· ${holDraft.list.filter(d=>d.startsWith(y+'-')).length}일</span></button>`).join('')}<button type="button" class="chipbtn" data-hy-add title="다른 연도 추가">＋ 연도</button></div>
-    <div class="hol-table"><table class="list"><thead><tr><th>날짜</th><th>요일</th><th>이름</th><th></th></tr></thead><tbody>${yl.map(d=>{ const dt=SGS.isoToDate?SGS.isoToDate(d):new Date(d); const w=dt.getDay(); return `<tr class="${w===0||w===6?'hol-we':''}"><td class="mono">${d}</td><td>${WD[w]}${w===0||w===6?' <span class="muted" style="font-size:11px">(주말)</span>':''}</td><td><input class="hol-name" data-hn="${d}" value="${esc(holDraft.names[d]||'')}" placeholder="이름"></td><td><button type="button" class="small danger" data-hdel="${d}" title="삭제">✕</button></td></tr>`; }).join('') || `<tr><td colspan="4" class="muted" style="padding:12px">${holDraft.year}년 공휴일이 없습니다.${def.size?' 아래 「이 연도 기본값」을 누르세요.':''}</td></tr>`}</tbody></table></div>
-    <div class="row hol-add"><input type="date" data-hadd-d min="${holDraft.year}-01-01" max="${holDraft.year}-12-31"><input data-hadd-n placeholder="이름 (예: 임시공휴일)" style="flex:1;min-width:120px"><button type="button" class="small primary" data-hadd>추가</button>
+    <div class="hol-table"><table class="list"><thead><tr><th>날짜</th><th>요일</th><th>이름</th><th></th></tr></thead><tbody>${yl.map(d=>{ const dt=SGS.isoToDate?SGS.isoToDate(d):new Date(d); const w=dt.getDay(); return `<tr class="${w===0||w===6?'hol-we':''}"><td>${ymd(d)}</td><td>${WD[w]}${w===0||w===6?' <span class="muted" style="font-size:11px">(주말)</span>':''}</td><td><input class="hol-name" data-hn="${d}" value="${esc(holDraft.names[d]||'')}" placeholder="이름"></td><td><button type="button" class="small danger" data-hdel="${d}" title="삭제">✕</button></td></tr>`; }).join('') || `<tr><td colspan="4" class="muted" style="padding:12px">${holDraft.year}년 공휴일이 없습니다.${def.size?' 아래 「이 연도 기본값」을 누르세요.':''}</td></tr>`}</tbody></table></div>
+    <div class="row hol-add"><input type="date" data-hadd-d min="${holDraft.year}-01-01" max="${holDraft.year}-12-31"><input data-hadd-n placeholder="이름 (예: 대체공휴일)" style="flex:1;min-width:120px"><button type="button" class="small primary" data-hadd>추가</button>
       ${def.size?`<button type="button" class="small" data-hdef title="${holDraft.year}년 기본 공휴일로 되돌림">이 연도 기본값${missing.length?` (빠진 ${missing.length}일)`:''}</button>`:''}<button type="button" class="small" data-hdefall title="2025~2030년 전체를 기본 공휴일로 되돌림">전체 기본값</button></div>
-    <div class="muted" style="font-size:12px">기본값은 「관공서의 공휴일에 관한 규정」에 따른 2025~2030년 공휴일입니다. 2026년부터 노동절과 제헌절이 들어갑니다. 임시공휴일이 새로 지정되면 추가하세요. 바꾼 뒤 「설정 저장」을 눌러야 적용됩니다.</div>`;
+    <div class="muted" style="font-size:12px">기본값은 「관공서의 공휴일에 관한 규정」에 따른 2025~2030년 공휴일입니다. 2026년부터 노동절과 제헌절이 들어갑니다. 대체공휴일이나 임시공휴일이 새로 지정되면 추가하세요. 바꾼 뒤 「설정 저장」을 눌러야 적용됩니다.</div>`;
   $$('[data-hy]',box).forEach(b=>b.onclick=()=>{ holDraft.year=+b.dataset.hy; renderHolidays(); });
-  $('[data-hy-add]',box).onclick=()=>{ const y=prompt('추가할 연도 (예: 2029)', String(Math.max(...years)+1)); if(!y||!/^\d{4}$/.test(y.trim())) return; holDraft.year=+y; renderHolidays(); };
+  $('[data-hy-add]',box).onclick=()=>{ const y=prompt('추가할 연도 (예: 2031)', String(Math.max(...years)+1)); if(!y||!/^\d{4}$/.test(y.trim())) return; holDraft.year=+y; renderHolidays(); };
   $$('[data-hdel]',box).forEach(b=>b.onclick=()=>{ holDraft.list=holDraft.list.filter(d=>d!==b.dataset.hdel); renderHolidays(); });
   $$('[data-hn]',box).forEach(el=>el.oninput=()=>{ holDraft.names[el.dataset.hn]=el.value; });
-  $('[data-hadd]',box).onclick=()=>{ const d=$('[data-hadd-d]',box).value; const n=$('[data-hadd-n]',box).value.trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('날짜를 고르세요'); return; } if(!holDraft.list.includes(d)) holDraft.list.push(d); if(n) holDraft.names[d]=n; holDraft.year=+d.slice(0,4); renderHolidays(); toast(`${d} 공휴일을 추가했습니다. 「설정 저장」을 눌러야 적용됩니다`); };
+  $('[data-hadd]',box).onclick=()=>{ const d=$('[data-hadd-d]',box).value; const n=$('[data-hadd-n]',box).value.trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('날짜를 고르세요'); return; } if(!holDraft.list.includes(d)) holDraft.list.push(d); if(n) holDraft.names[d]=n; holDraft.year=+d.slice(0,4); renderHolidays(); toast(`${ymd(d)} 공휴일을 추가했습니다. 「설정 저장」을 눌러야 적용됩니다`); };
   const hd=$('[data-hdef]',box); if(hd) hd.onclick=()=>{ const y=holDraft.year+'-'; holDraft.list=holDraft.list.filter(d=>!d.startsWith(y)).concat(SGS.DEFAULT_HOLIDAYS.filter(d=>d.startsWith(y))); SGS.DEFAULT_HOLIDAY_LIST.forEach(([d,n])=>{ if(d.startsWith(y)) holDraft.names[d]=n; }); renderHolidays(); };
   $('[data-hdefall]',box).onclick=()=>{ holDraft.list=SGS.DEFAULT_HOLIDAYS.slice(); holDraft.names=Object.assign({}, SGS.DEFAULT_HOLIDAY_NAMES); renderHolidays(); };
 }
