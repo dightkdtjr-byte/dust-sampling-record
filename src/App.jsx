@@ -660,9 +660,9 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 52, code: 'VOCs', name: '에틸벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 53, code: 'VOCs', name: '사염화탄소', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   // 벤지딘: 황산함침여지채취-기체크로마토그래피 ES 01518.1a 요약표 — 채취유량 1 L/min, 표준채취량 20 L
-  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '20', duration: '20' },
+  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '7' },
   // 아닐린: 열탈착-기체크로마토그래피 ES 01520.b 요약표의 흡착관법 — (100 ~ 250) mL/min, (1 ~ 5) L
-  { row: 55, code: 'AN', name: '아닐린', kind: 'plain', suctionRate: '0.1~0.25', targetVolume: '1~5' },
+  { row: 55, code: 'AN', name: '아닐린', kind: 'plain', suctionRate: '0.1~0.25', targetVolume: '1~5', testPeriod: '9' },
   // 이황화메틸: 저온농축 기체크로마토그래피 — 시료채취 주머니로만 채취한다
   // 시료채취 주머니법: 흡입속도 (1 ~ 2) L/min, 표준채취량 (1 ~ 10) L (ES 01521.a, 01515.1c, 01522.1a 요약표)
   { row: 56, code: 'DMS', name: '이황화메틸', kind: 'box', suctionRate: '1~2', targetVolume: '1~10', testPeriod: '4' },
@@ -992,7 +992,7 @@ const SAMPLING_LOG_KIND_LABEL = {
 // 기본값을 새로 넣은 칸: 예전 임시본·저장본에 빈칸으로 남아 있으면 기본값으로 채운다 (직접 적은 값은 그대로)
 //  - 목표 채취량: 카드뮴 ~ 베릴륨 (구리와 같은 1000)
 //  - 소요(분): 알데히드·페놀·브롬·벤지딘(목표 ÷ 흡입속도), 벤조(a)피렌(4시간)
-const SAMPLING_LOG_FILL_BLANK_DEFAULTS = { targetVolume: [26, 27, 28, 29, 30, 31], duration: [35, 36, 37, 38, 39, 41, 54], testPeriod: [36, 37, 56] };
+const SAMPLING_LOG_FILL_BLANK_DEFAULTS = { targetVolume: [26, 27, 28, 29, 30, 31], duration: [35, 36, 37, 38, 39, 41, 54], testPeriod: [36, 37, 54, 55, 56] };
 // 엑셀 양식에서 흡입속도·목표 칸이 윗줄(구리)과 병합된 줄: 병합된 칸에는 적지 않는다
 const SAMPLING_LOG_MERGED_PLAN_ROWS = new Set([26, 27, 28, 29, 30]);
 
