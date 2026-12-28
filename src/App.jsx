@@ -667,7 +667,7 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 20, code: 'HCl', name: '염화수소', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '3' },
   { row: 21, code: 'H2S', name: '황화수소', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '4' },
   { row: 22, code: 'HCN', name: '시안화수소', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
-  { row: 23, code: 'HDZ', name: '하이드라진', kind: 'gas', suctionRate: '1', targetVolume: '10', duration: '10', testPeriod: '3' },
+  { row: 23, code: 'HDZ', name: '하이드라진', kind: 'gas', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '7' },
   // 이황화탄소: VOCs 동시측정법(흡착관·테들러백) 또는 자외선/가시선분광법(흡수액 → 가스 샘플러, Yd 적용)
   // 이황화탄소: 시료채취 주머니(동시측정법 ES 01510.1d)와 흡수액(ES 01309.2c)만 기준에 흡입속도·채취량이 있다 → 흡착관은 빈칸
   // 기본 채취 기구는 음압상자(시료채취 주머니)
@@ -703,8 +703,8 @@ const SAMPLING_LOG_SUBSTANCES = [
   { row: 51, code: 'VOCs', name: '스틸렌', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 52, code: 'VOCs', name: '에틸벤젠', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
   { row: 53, code: 'VOCs', name: '사염화탄소', kind: 'box', collectors: SAMPLING_LOG_BAG_OR_TUBE, collectorDefault: '테들러백', testPeriod: '9' },
-  // 벤지딘: 황산함침여지채취-기체크로마토그래피 ES 01518.1a 요약표 — 채취유량 1 L/min, 표준채취량 20 L
-  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '20', duration: '20', testPeriod: '7' },
+  // 벤지딘: 황산함침여지채취-기체크로마토그래피 ES 01518.1b(2025) 요약표 — 채취유량 1 L/min, 표준채취량 60 L
+  { row: 54, code: 'BEN', name: '벤지딘', kind: 'plain', suctionRate: '1', targetVolume: '60', duration: '60', testPeriod: '7' },
   // 아닐린: 열탈착-기체크로마토그래피 ES 01520.b 요약표의 흡착관법 — (100 ~ 250) mL/min, (1 ~ 5) L
   { row: 55, code: 'AN', name: '아닐린', kind: 'plain', suctionRate: '0.1~0.25', targetVolume: '1~5', testPeriod: '9' },
   // 이황화메틸: 저온농축 기체크로마토그래피 — 시료채취 주머니로만 채취한다
@@ -1037,6 +1037,8 @@ const SAMPLING_LOG_KIND_LABEL = {
 //  - 목표 채취량: 카드뮴 ~ 베릴륨 (구리와 같은 1000)
 //  - 소요(분): 알데히드·페놀·브롬·벤지딘(목표 ÷ 흡입속도), 벤조(a)피렌(4시간)
 const SAMPLING_LOG_FILL_BLANK_DEFAULTS = { targetVolume: [26, 27, 28, 29, 30, 31], duration: [35, 36, 37, 38, 39, 41, 54], testPeriod: [36, 37, 54, 55, 56] };
+// 바뀌기 전의 기본값 (목표 L = 소요 분): 하이드라진 10 → 20 (ES 01319.1e)·검사기간 3 → 7, 벤지딘 20 → 60 (ES 01518.1b)
+const SAMPLING_LOG_OLD_DEFAULTS = { 23: { volume: ['10'], testPeriod: '3' }, 54: { volume: ['20'] } };
 // 엑셀 양식에서 흡입속도·목표 칸이 윗줄(구리)과 병합된 줄: 병합된 칸에는 적지 않는다
 const SAMPLING_LOG_MERGED_PLAN_ROWS = new Set([26, 27, 28, 29, 30]);
 
@@ -1115,6 +1117,12 @@ const sanitizeSamplingLog = (value) => {
       if (item.row === 33 && row.suctionRate === '1') row.suctionRate = '';
       // 벤젠의 소요에는 예전에 기본값 15가 들어 있었다 (공정시험기준에 근거가 없어 뺐다) → 예전 저장본의 15도 비운다
       if (item.row === 43 && row.duration === '15') row.duration = '';
+      // 기본값이 바뀐 줄(하이드라진·벤지딘): 아직 채취하지 않았으면 남아 있는 예전 기본값을 새 기본값으로. 직접 고친 값과 채취한 기록은 그대로 둔다
+      const was = SAMPLING_LOG_OLD_DEFAULTS[item.row];
+      if (was && !['start', 'end', 'meterStart', 'meterEnd'].some((field) => row[field].trim())) {
+        if (was.volume.some((v) => row.targetVolume === v && row.duration === v)) { row.targetVolume = item.targetVolume; row.duration = item.duration; }
+        if (row.testPeriod === was.testPeriod) row.testPeriod = item.testPeriod;
+      }
       if (Array.isArray(item.collectors) && item.collectors.includes(src.collector)) row.collector = src.collector;
       // 이황화탄소의 기본 채취 기구가 흡착관에서 음압상자로 바뀌었다 → 의뢰하지 않은 줄에 남아 있는 예전 기본값은 새 기본값으로 (흡입속도·목표도 그 값으로)
       if (item.row === 24 && !row.requested && src.collector === '흡착관') {
