@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, insertSheetRows, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
+import { dotDate, dotMonthDay, dotDatesIn, dotDateFormats, DOT_DATE_FORMAT } from './dateText.js';
 import { replacePicturesWithEquations, replaceLegendPictures, swapEquationPictures, CALC_SHEET_EQUATIONS_1E } from './xlsxEquations.js';
 import { EQUATION_FALLBACK_PNG_BASE64 } from './xlsxEquationFallbacks.js';
 import { RECORD_HEADER_MOVES, moveSheetCells, remapSheetFormulas, remapDefinedNames, moveSheetComments } from './xlsxRecordHeader.js';
@@ -366,7 +367,7 @@ const EXPORT_SHEET_RENAMES = [['기록지(수분량자동측정기)', '기록지
 // 누출시험과 시료측정위치를 한 장에 담은 시트의 이름 (유량 기록부는 누출시험이 없다)
 const positionSheetNameOf = (layout) => (layout.leakAsPosition ? '시료측정위치 선정' : '누출시험, 시료측정위치');
 // 엑셀의 날짜 표시: 2026년 10월 29일
-const EXPORT_DATE_FORMAT = 'yyyy"년" m"월" d"일"';
+const EXPORT_DATE_FORMAT = DOT_DATE_FORMAT;
 // 엑셀 색: 프로그램의 기록부별 색 테마와 같은 계열 (dark: 머리줄, header: 머리칸, soft: 요약 줄·묶음 띠, input: 입력칸)
 const EXPORT_PALETTES = {
   // 형광 느낌이 나지 않게 채도를 낮춘 색
@@ -724,8 +725,8 @@ const CAMPAIGN_MAX_GAP_DAYS = 3;
 const formatDateRange = (dates) => {
   const list = (dates || []).filter(Boolean);
   if (list.length === 0) return '-';
-  if (list.length === 1) return list[0];
-  return `${list[0]} ~ ${list[list.length - 1]} (${list.length}일)`;
+  if (list.length === 1) return dotDate(list[0]);
+  return `${dotDate(list[0])} ~ ${dotDate(list[list.length - 1])} (${list.length}일)`;
 };
 const daysBetween = (a, b) => {
   const t1 = Date.parse(a);
@@ -2937,11 +2938,11 @@ const withPresetHistoryPrev = (history) => {
     const now = parts(row.detail); const before = prev ? parts(prev.detail) : [];
     const changed = prev ? now.filter((part) => !before.includes(part)) : now;
     const prevChanged = prev ? before.filter((part) => !now.includes(part)) : [];
-    if (prev && prev.calDate !== row.calDate) { changed.push(`교정일 ${row.calDate || '-'}`); prevChanged.push(`교정일 ${prev.calDate || '-'}`); }
+    if (prev && prev.calDate !== row.calDate) { changed.push(`교정일 ${dotDate(row.calDate) || '-'}`); prevChanged.push(`교정일 ${dotDate(prev.calDate) || '-'}`); }
     if (prev && prev.name !== row.name) { changed.push(`이름 ${row.name}`); prevChanged.push(`이름 ${prev.name}`); }
     return {
       ...row,
-      prevDetail: prev ? `${prev.detail}${prev.calDate && prev.calDate !== row.calDate ? ` (교정일 ${prev.calDate})` : ''}` : '',
+      prevDetail: prev ? `${prev.detail}${prev.calDate && prev.calDate !== row.calDate ? ` (교정일 ${dotDate(prev.calDate)})` : ''}` : '',
       changedText: changed.join(' / '), prevChangedText: prevChanged.join(' / '),
     };
   });
@@ -3615,13 +3616,13 @@ const calcExpectedOrificeDH = (kVal, dpVal) => {
 const formatSavedDateTime = (value) => {
   const dt = new Date(value);
   if (!Number.isFinite(dt.getTime())) return '-';
-  const yyyy = dt.getFullYear();
+  const yyyy = String(dt.getFullYear()).slice(2);
   const mm = String(dt.getMonth() + 1).padStart(2, '0');
   const dd = String(dt.getDate()).padStart(2, '0');
   const hh = String(dt.getHours()).padStart(2, '0');
   const min = String(dt.getMinutes()).padStart(2, '0');
   const ss = String(dt.getSeconds()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
+  return `${yyyy}. ${mm}. ${dd}. ${hh}:${min}:${ss}`;
 };
 
 const formatKFactorDisplay = (value) => {
@@ -4890,7 +4891,7 @@ export default function App() {
                             <span className={isLatest ? 'text-slate-700' : 'text-slate-500'}>저장 {formatSavedDateTime(data.savedAt)}</span>
                           </span>
                         </td>
-                        <td className="p-2 whitespace-nowrap">{data.date || '-'}</td>
+                        <td className="p-2 whitespace-nowrap">{dotDate(data.date) || '-'}</td>
                         <td className="p-2 text-slate-600 whitespace-nowrap">{summaryOf(data)}</td>
                         <td className="p-2 text-center"></td>
                         <td className="p-2 text-center">{actionButtons(data)}</td>
@@ -10233,6 +10234,7 @@ export default function App() {
         const nozzlePath = sheetPathMap.get('노즐산정');
         if (nozzlePath) await boxSheetRanges(zip, [{ path: nozzlePath, range: `G17:K${21 + Math.max(0, nozzleExtraPointRows)}` }], { top: 'thin' });
       } catch (error) { console.error('노즐산정 지점 표 테두리 긋기 실패:', error); }
+      await dotDateFormats(zip); // 모든 날짜 칸을 "26. 10. 21." 꼴로
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' });
       const url = URL.createObjectURL(blob);
@@ -11135,6 +11137,7 @@ export default function App() {
         const inputBox = staffBoxes.find((box) => box.range === 'B59:N62');
         if (inputBox) await boxSheetRanges(zip, SAMPLING_LOG_UNMERGE_ON_EXPORT.map((range) => ({ path: inputBox.path, range })), { outer: 'thin' });
       } catch (error) { console.error('시료채취자 테두리 정리 실패:', error); }
+      await dotDateFormats(zip); // 모든 날짜 칸을 "26. 10. 21." 꼴로
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = URL.createObjectURL(blob);
@@ -11961,13 +11964,13 @@ export default function App() {
                                   <tbody>
                                     {withPresetHistoryPrev(presetHistory).reverse().map((row, i) => (
                                       <tr key={i} className="border-t border-slate-100">
-                                        <td className="p-1 whitespace-nowrap">{String(row.at || '').slice(0, 10)}</td>
+                                        <td className="p-1 whitespace-nowrap">{dotDate(String(row.at || '').slice(0, 10))}</td>
                                         <td className="p-1 whitespace-nowrap">{PRESET_HISTORY_KINDS[row.kind]?.label || row.kind}</td>
                                         <td className="p-1 whitespace-nowrap">{row.name}</td>
-                                        <td className="p-1 whitespace-nowrap">{row.calDate || '-'}</td>
-                                        <td className="p-1 text-left" title={row.prevDetail ? `바꾼 뒤: ${row.detail}\n바꾸기 전: ${row.prevDetail}` : row.detail}>
-                                          <div className="font-bold text-slate-800">{row.changedText || row.detail}{row.note ? ` (${row.note})` : ''}</div>
-                                          {row.prevChangedText && <div className="text-slate-500">이전: {row.prevChangedText}</div>}
+                                        <td className="p-1 whitespace-nowrap">{dotDate(row.calDate) || '-'}</td>
+                                        <td className="p-1 text-left" title={dotDatesIn(row.prevDetail ? `바꾼 뒤: ${row.detail}\n바꾸기 전: ${row.prevDetail}` : row.detail)}>
+                                          <div className="font-bold text-slate-800">{dotDatesIn(row.changedText || row.detail)}{row.note ? ` (${dotDatesIn(row.note)})` : ''}</div>
+                                          {row.prevChangedText && <div className="text-slate-500">이전: {dotDatesIn(row.prevChangedText)}</div>}
                                         </td>
                                       </tr>
                                     ))}
@@ -12334,7 +12337,7 @@ export default function App() {
                               {previewDays(group).map((item) => (
                                 <span key={`${item.day}|${item.date}`} className="whitespace-nowrap">
                                   <span className={`font-bold ${item.day < 0 ? 'text-red-600' : 'text-slate-800'}`}>{item.day < 0 ? '일차 칸 부족' : `${item.day + 1}일차`}</span>
-                                  {item.date ? ` (${item.date.slice(5)})` : ''} {item.names.join('·')}
+                                  {item.date ? ` (${dotMonthDay(item.date)})` : ''} {item.names.join('·')}
                                 </span>
                               ))}
                             </div>
@@ -12421,7 +12424,7 @@ export default function App() {
                     const members = [...staffList, ...picked.filter((item) => !staffList.some((m) => m.name === item.name))];
                     return (
                       <div key={`staff-day-${dayIdx}`} className="flex flex-wrap items-center gap-1.5">
-                        <span className="w-28 text-[11px] font-bold text-slate-700">{dayIdx + 1}일차{day.date ? ` (${day.date.slice(5)})` : ''}</span>
+                        <span className="w-28 text-[11px] font-bold text-slate-700">{dayIdx + 1}일차{day.date ? ` (${dotMonthDay(day.date)})` : ''}</span>
                         {members.length === 0 && <span className="text-[11px] text-slate-400">위에서 명단을 먼저 추가하세요.</span>}
                         {members.map((member) => {
                           const on = picked.some((item) => item.name === member.name);
@@ -12602,7 +12605,7 @@ export default function App() {
                               <td className="p-1 border border-slate-200">
                                 <div className="flex items-center gap-1">
                                   <select value={row.dayIndex} disabled={!on} onChange={(e) => updateSamplingLogRow(String(sub.row), 'dayIndex', parseInt(e.target.value, 10))} className={`${cellInput} min-w-0 sp-day`}
-                                    title={log.days[row.dayIndex]?.date ? `${Number(row.dayIndex) + 1}일차 (${log.days[row.dayIndex].date})` : `${Number(row.dayIndex) + 1}일차`}>
+                                    title={log.days[row.dayIndex]?.date ? `${Number(row.dayIndex) + 1}일차 (${dotDate(log.days[row.dayIndex].date)})` : `${Number(row.dayIndex) + 1}일차`}>
                                     {log.days.map((day, idx) => <option key={idx} value={idx} title={day.date || undefined}>{idx + 1}일차</option>)}
                                   </select>
                                   {/* 중금속·VOCs 묶음의 줄: 이 줄만 다른 일차로 둘 수 있다 (암모니아·알데하이드는 언제나 같은 일차라 단추가 없다) */}
@@ -12877,7 +12880,7 @@ export default function App() {
                     {logDayPicker.days.map((day) => (
                       <button key={`pick-log-day-${day.index}`} type="button" onClick={() => { setLogDayPicker(null); importSamplingLogToSheet(day.index); }}
                         className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-left text-sm hover:bg-orange-100">
-                        <span className="font-bold text-orange-900">{day.index + 1}일차 · {day.date}</span>
+                        <span className="font-bold text-orange-900">{day.index + 1}일차 · {dotDate(day.date)}</span>
                         <span className="ml-2 text-xs text-slate-600">{[day.weather, String(day.temp ?? '').trim() ? `${day.temp} ℃` : '기온 없음', String(day.pressure ?? '').trim() ? `${day.pressure} mmHg` : '기압 없음'].filter(Boolean).join(' · ')}</span>
                       </button>
                     ))}

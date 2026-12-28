@@ -833,7 +833,7 @@ export const normalizeCellStyles = (xml, styles, { sharedStrings = [], cols = nu
         });
         let target = null;
         if (explicit.size) target = { id: [...explicit].sort((a, b) => b[1] - a[1])[0][0] };
-        else if (keys.some((key) => DATE_FUNCS.test(formulas.get(key) || ''))) target = { code: 'yyyy-mm-dd' };
+        else if (keys.some((key) => DATE_FUNCS.test(formulas.get(key) || ''))) target = { code: 'yy". "mm". "dd"."' };
         else {
           const decimals = Math.max(...keys.map((key) => decimalsOf(raws.get(key), formulas.has(key))));
           target = { code: decimals === 0 ? '0' : `0.${'0'.repeat(decimals)}` };
