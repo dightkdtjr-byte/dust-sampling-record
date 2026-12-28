@@ -135,11 +135,11 @@ def check(tag, d, names, info, expect_files):
             for row in ws.iter_rows(min_row=6, max_row=8, max_col=12):
                 for cc in row:
                     if isinstance(cc.value, str) and 'WORKDAY(' in cc.value and S and 'hour' in c and rc and 'text' not in rc:
-                        m = re.match(r'=(?:IF\(D6="","",)?WORKDAY\(\$?([A-Z]+)\$?(\d+),IF\(\$?([A-Z]+\d+)<13,\(?\$?([A-Z]+\d+)-1\)?,\$?([A-Z]+\d+)\)', cc.value)
+                        m = re.match(r'=(?:IF\(D6="","",)?WORKDAY\(([A-Z]+)(\d+)-IF\(([A-Z]+\d+)<13,1,0\),([A-Z]+\d+),', cc.value)
                         if not m:
                             continue
                         hr = wl[m.group(3)].value; days = wl[m.group(4)].value
-                        exp = workday(D(R), days - 1 if hr is not None and hr < 13 else days)
+                        exp = workday(D(R) - datetime.timedelta(days=1 if hr is not None and hr < 13 else 0), days)
                         chk(f'{tag} {f} {sh} 시험기한', wl[cc.coordinate].value == exp, f'{wl[cc.coordinate].value} != {exp}')
         for r in [x for x in rows if x['file'] == f]:
             pi = mp['permit'].get(str(r['row'])); v = info['permit'].get(f"{f}|{r['row']}")

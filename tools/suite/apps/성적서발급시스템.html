@@ -1890,7 +1890,7 @@ const renderScene = (themeId, time, scope, opts) => {
   // 마스터 id → [시험검사기간, 근거]
   const TEST_DAYS_BY_ID = {
     so2: [2, '별표 2'], dust: [2, '별표 2'], nh3: [3, '별표 2'], hcl: [3, '별표 2'], hcn: [3, '별표 2'],
-    nox: [4, '별표 2'], f: [4, '별표 2'], f_uv: [4, '별표 2'], cs2: [4, '별표 2'], dmds: [4, '시험기록부와 같게'], h2s: [4, '별표 2'], br: [4, '별표 2'], br_uv: [4, '별표 2'], phenol: [4, '별표 2'],
+    nox: [4, '별표 2'], f: [4, '별표 2'], f_uv: [4, '별표 2'], cs2: [4, '별표 2'], dmds: [4, '준용(이황화탄소)'], h2s: [4, '별표 2'], br: [4, '별표 2'], br_uv: [4, '별표 2'], phenol: [4, '별표 2'],
     cd: [6, '별표 2'], pb: [6, '별표 2'], cu: [6, '별표 2'], zn: [6, '별표 2'], cr: [6, '별표 2'], ni: [6, '별표 2'],
     hcho: [7, '별표 2'], hg: [9, '별표 2'], as: [9, '별표 2'], benzene: [9, '별표 2'], vcm: [9, '별표 2'],
     co: [0, '준용(현장측정·자동측정)'], thc: [0, '현장측정(탄화수소)'],
@@ -1898,7 +1898,7 @@ const renderScene = (themeId, time, scope, opts) => {
     dcm: [9, '준용(휘발성유기화합물)'], tce: [9, '준용(휘발성유기화합물)'], pce: [9, '준용(휘발성유기화합물)'], butadiene: [9, '준용(휘발성유기화합물)'],
     acrylonitrile: [9, '준용(휘발성유기화합물)'], dce: [9, '준용(휘발성유기화합물)'], chloroform: [9, '준용(휘발성유기화합물)'], styrene: [9, '준용(휘발성유기화합물)'],
     ethylbenzene: [9, '준용(휘발성유기화합물)'], ccl4: [9, '준용(휘발성유기화합물)'], eo: [9, '준용(휘발성유기화합물)'], po: [9, '준용(휘발성유기화합물)'],
-    bap: [9, '준용(GC/MS 유기물질)'], hydrazine: [7, '준용(고성능액체크로마토그래피·포름알데히드)'], benzidine: [7, '준용(고성능액체크로마토그래피·포름알데히드)'], aniline: [9, '준용(휘발성유기화합물)'], dmds: [9, '준용(휘발성유기화합물)'],
+    bap: [9, '준용(GC/MS 유기물질)'], hydrazine: [7, '준용(고성능액체크로마토그래피·포름알데히드)'], benzidine: [7, '준용(고성능액체크로마토그래피·포름알데히드)'], aniline: [9, '준용(휘발성유기화합물)'],
   };
   DEFAULT_MASTER.forEach((m) => { const t = TEST_DAYS_BY_ID[m.id]; if (t) { m.testDays = t[0]; m.testDaysBasis = t[1]; } });
   // 선택 가능한 대체 시험방법 (성적서 행에서 고를 수 있음)
@@ -1953,6 +1953,7 @@ const renderScene = (themeId, time, scope, opts) => {
       if (FIELD_IDS.includes(m.id) && !m.testDaysUser) return { ...m, testDays: 0, testDaysBasis: TEST_DAYS_BY_ID[m.id][1] };
       // 예전에 현장측정(0일)으로 저장된 질소산화물 등은 별표2 값으로 되돌림 (직접 바꾼 값은 그대로)
       const d = TEST_DAYS_BY_ID[m.id]; if (d && d[0] > 0 && !m.testDaysUser && String(m.testDays) === '0' && /현장측정/.test(m.testDaysBasis || '')) return { ...m, testDays: d[0], testDaysBasis: d[1] };
+      if (m.id === 'dmds' && !m.testDaysUser && String(m.testDays) === '9' && /휘발성유기화합물/.test(m.testDaysBasis || '')) return { ...m, testDays: d[0], testDaysBasis: d[1] };   // 예전 기본값 9일 → 시험기록부와 같은 4일
       return m;
     });
   }
@@ -3141,8 +3142,7 @@ const renderScene = (themeId, time, scope, opts) => {
       const analysisEnd = analysisEndDate(pg.analysisPeriod);
       if (!start) { out.push({ pageId: pg.id, sampleDate: '', deadline: '', testDays, extra, total, driver, basis, analysisEnd }); return; }
       const aft = pg.afternoon !== false;   // 기본값: 13시 이후 접수
-      const n = aft ? total : Math.max(0, total - 1);
-      const deadline = addWorkdays(start, n, holidays);
+      const deadline = addWorkdays(aft || !total ? start : addCalendarDays(start, -1), total, holidays);   // 13시 전 접수: 접수일도 셈 (접수일이 주말·공휴일이면 안 셈)
       out.push({ pageId: pg.id, sampleDate: toISODate(pg.sampleDate), receipt: start, afternoon: aft, testDays, extra, total, driver, basis, deadline, analysisEnd });
     });
     const valid = out.filter((o) => o.deadline);
