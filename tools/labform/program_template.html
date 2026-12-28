@@ -2801,8 +2801,13 @@ async function baseBytes(name) {
   BASE.delete(name); BASE.set(name, { key, bytes }); while (BASE.size > 2) BASE.delete(BASE.keys().next().value);
   return bytes;
 }
+async function dueDays(zip) {   // 시험검사기간 식의 공휴일: 성적서 설정에서 고친 목록이 있으면 그것으로 (기본 목록은 due_day.py)
+  let l = null; try { l = JSON.parse(localStorage.getItem('lv-holidays') || 'null'); } catch (e) {}
+  const n = (Array.isArray(l) ? l : []).map(d => serial(d)).filter(d => d !== null); if (!n.length) return;
+  for (const p of Object.keys(zip.files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k))) { const x = await zip.file(p).async('string'); if (/WORKDAY\(/.test(x)) zip.file(p, x.replace(/(WORKDAY\([^<{]*)\{[\d,]*\}/g, (m, a) => `${a}{${n.join(',')}}`)); }
+}
 async function prepareZip(name, { entry = true } = {}) {
-  const zip = await JSZip.loadAsync(await baseBytes(name));
+  const zip = await JSZip.loadAsync(await baseBytes(name)); await dueDays(zip);
   { const q = stdWrites(name); if (q.length) await applyEntry(zip, name, q); }   // 설정에서 고친 표준물질
   { const q = qaWrites(name); if (q.length) await applyEntry(zip, name, q.map(x => [x[0], x[1], x[2], false])); }   // 실험자 QA/QC (값 넣기 화면에서 따로 고친 칸은 아래에서 다시 씀)
   if (entry && isLive(name)) await applyEntry(zip, name);   // 값 넣기 화면이 켜진 기록부

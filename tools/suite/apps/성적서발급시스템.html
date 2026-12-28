@@ -1890,7 +1890,7 @@ const renderScene = (themeId, time, scope, opts) => {
   // 마스터 id → [시험검사기간, 근거]
   const TEST_DAYS_BY_ID = {
     so2: [2, '별표 2'], dust: [2, '별표 2'], nh3: [3, '별표 2'], hcl: [3, '별표 2'], hcn: [3, '별표 2'],
-    nox: [4, '별표 2'], f: [4, '별표 2'], f_uv: [4, '별표 2'], cs2: [4, '별표 2'], h2s: [4, '별표 2'], br: [4, '별표 2'], br_uv: [4, '별표 2'], phenol: [4, '별표 2'],
+    nox: [4, '별표 2'], f: [4, '별표 2'], f_uv: [4, '별표 2'], cs2: [4, '별표 2'], dmds: [4, '시험기록부와 같게'], h2s: [4, '별표 2'], br: [4, '별표 2'], br_uv: [4, '별표 2'], phenol: [4, '별표 2'],
     cd: [6, '별표 2'], pb: [6, '별표 2'], cu: [6, '별표 2'], zn: [6, '별표 2'], cr: [6, '별표 2'], ni: [6, '별표 2'],
     hcho: [7, '별표 2'], hg: [9, '별표 2'], as: [9, '별표 2'], benzene: [9, '별표 2'], vcm: [9, '별표 2'],
     co: [0, '준용(현장측정·자동측정)'], thc: [0, '현장측정(탄화수소)'],
@@ -5885,7 +5885,7 @@ function skyInk(info) {
     halo: `0 0 1px rgba(${h},.9), 0 0 3px rgba(${h},.75), 0 0 10px rgba(${h},.55)`,
     plate: `linear-gradient(rgba(${mix(g0, opp, k)},${A}), rgba(${mix(g1, opp, k)},${A}))` };
 }
-function applySky(){ const st=settings(); let g=IN_SUITE?suiteSky():null;
+function applySky(){ try{ localStorage.setItem('lv-holidays', JSON.stringify(SGS.effectiveHolidays(settings().holidays))); }catch(e){}   /* 시험기록부의 시험검사기간 식이 같은 공휴일을 씀 */  const st=settings(); let g=IN_SUITE?suiteSky():null;
   if(IN_SUITE && !g && state.settings && ((st.sky||'auto')!=='auto' || (st.skyTheme||'basic')!=='basic' || (st.skySeason||'auto')!=='auto')){   // 예전에 성적서 설정에서 고른 풍경을 전체 설정으로 한 번 옮김
     g={ sky:st.sky||'auto', skyTheme:st.skyTheme||'basic', skySeason:st.skySeason||'auto' }; try{ localStorage.setItem('suite-sky', JSON.stringify(g)); }catch(e){} }
   const src=g||st; const mode=(src.sky||'auto'); const theme=(src.skyTheme||'basic');
