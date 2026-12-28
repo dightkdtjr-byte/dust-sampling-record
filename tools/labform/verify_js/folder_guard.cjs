@@ -14,8 +14,9 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   for (const c of ['#1', '#2']) { await t.idle(); await p.evaluate(c => window.__labTest.rdUse(c), c); await p.waitForTimeout(600);
     for (let i = 0; i < 90; i++) { if (await p.evaluate(async c => { const d = (await H.ls(H.path(c)) || []).find(x => /황화수소\/$/.test(x)); return !!d && RD.cur === c && !!SHV.path && ((await H.ls([...H.path(c), d.replace('/', '')])) || []).length > 0; }, c)) break; await p.waitForTimeout(700); } await t.idle(); }
   await p.evaluate(() => window.__labTest.rdUse('#1')); await p.waitForTimeout(500); await t.scan();
-  await p.evaluate(async () => { for (const c of ['#1', '#2']) { const d = (await H.ls(H.path(c))).find(x => /황화수소\/$/.test(x)).replace('/', ''), dir = [...H.path(c), d], n = (await H.ls(dir))[0];
-    window['__d' + c] = dir; window['__n' + c] = n; window['__b' + c] = (await H.edit(await H.get(dir, n), { '계산과정!B6': { v: 0.42 }, '계산과정!B7': { v: 0.44 }, '계산과정!B8': { v: 0.43 }, '계산과정!K3': { v: 20.5 } })).bytes; } });
+  await p.evaluate(async () => { const F0 = H.f(/황화수소/); await loadTpl(F0); const samp = Object.fromEntries(['J3', 'H3', 'G3', 'B3', 'B4', 'B5'].map(c => ['계산과정!' + c, { v: tplVal(F0, '계산과정!' + c) }]));   // 채취 값이 있어야 결과가 나옴
+ for (const c of ['#1', '#2']) { const d = (await H.ls(H.path(c))).find(x => /황화수소\/$/.test(x)).replace('/', ''), dir = [...H.path(c), d], n = (await H.ls(dir))[0];
+    window['__d' + c] = dir; window['__n' + c] = n; window['__b' + c] = (await H.edit(await H.get(dir, n), { '계산과정!B6': { v: 0.42 }, '계산과정!B7': { v: 0.44 }, '계산과정!B8': { v: 0.43 }, '계산과정!K3': { v: 20.5 }, ...samp })).bytes; } });
   const B6 = c => p.evaluate(c => H.state(H.f(/황화수소/), c).vals['계산과정!B6'], c);
   const res = c => p.evaluate(c => H.res(c).find(x => /황화/.test(x.f)).res.join(), c);
   const scan = async () => { const g = await t.scan(); await p.waitForTimeout(1500); await t.idle(); return g; };

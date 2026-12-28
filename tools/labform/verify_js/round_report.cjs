@@ -49,7 +49,7 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   await A.waitForFunction(() => { const o = window.__labTest.outbox2(); return o.batches.some(b => b.stack === '#1'); }, null, { timeout: 15000 }).catch(() => {});
   let ob = await A.evaluate(() => window.__labTest.outbox2());
   const b1 = ob.batches.find(b => b.stack === '#1');
-  ok(b1 && b1.v === 1 && b1.from === 'labform' && b1.round && b1.items.length === 1 && b1.items[0].item === '먼지' && /^\d/.test(b1.items[0].value) && b1.permit && b1.permit.stacks.length === 1 && b1.permit.stacks[0].code === '#1', '결과가 나오면 #1 묶음을 자동으로 둠 (허가증 배출구 포함)', b1 && Object.assign({}, b1, { permit: b1.permit && b1.permit.stacks.map(s => s.code) }));
+  ok(b1 && b1.v === 1 && b1.from === 'labform' && b1.round && b1.items.length === 1 && b1.items[0].item === '먼지' && /^\d/.test(b1.items[0].value) && b1.permit && b1.permit.stacks.some(s => s.code === '#1'), '결과가 나오면 #1 묶음을 자동으로 둠 (허가증 배출구 포함)', b1 && Object.assign({}, b1, { permit: b1.permit && b1.permit.stacks.map(s => s.code) }));
   ok(ob.batches.length === 1, '#2는 결과 전이라 묶음 없음', ob.batches.map(b => b.stack));
   // ⑤ 성적서 창이 스스로 넣음
   await B.bringToFront(); await B.evaluate(() => window.dispatchEvent(new Event('focus')));

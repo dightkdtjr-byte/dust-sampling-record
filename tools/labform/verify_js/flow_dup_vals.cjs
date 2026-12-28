@@ -29,7 +29,7 @@ const H = require('./_flow.cjs');
   R.chk(/같은 사업장·채취일·배출구의 측정이 공유 폴더에 있어/.test(st.text) && st.btn, '3. 멈춘 까닭과 「공유 폴더의 측정 이어서 하기」 단추가 보임', st);
   let n0 = T.dialogs.length; T.onDialog = d => d.dismiss(); await f.evaluate(() => document.querySelector('#shDupOpen').click()); await p.waitForTimeout(4000);
   const s3 = await f.evaluate(() => ({ rid: RD.id, q: entry.quick }));
-  R.chk(T.dialogs.slice(n0).some(d => /지금 하던 측정을 닫고/.test(d)) && s3.rid !== idA && JSON.stringify(s3.q || {}).includes('7.7'), '4. 단추를 누르면 묻고, [취소]면 내 측정·내 값 그대로', [T.dialogs.slice(n0), s3]);
+  R.chk(T.dialogs.slice(n0).some(d => /저장하지 못한 값이 있습니다/.test(d)) && s3.rid !== idA && JSON.stringify(s3.q || {}).includes('7.7'), '4. 단추를 누르면 묻고, [취소]면 내 측정·내 값 그대로', [T.dialogs.slice(n0), s3]);
   T.onDialog = null; await f.evaluate(() => document.querySelector('#shDupOpen').click());
   let s4 = null; for (let i = 0; i < 30; i++) { await p.waitForTimeout(500); s4 = await f.evaluate(() => ({ rid: RD && RD.id, q: entry.quick })).catch(() => null); if (s4 && s4.rid === idA) break; }
   R.chk(s4 && s4.rid === idA && JSON.stringify(s4.q || {}).includes('1.2'), '5. [확인]이면 공유 폴더의 측정(황화수소 1.2)을 이어서 엶', s4);

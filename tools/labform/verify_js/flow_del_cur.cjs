@@ -10,7 +10,7 @@ const H = require('./_flow.cjs');
   const files = async () => p.evaluate(async () => { let n = 0; const w = async d => { for await (const [k, x] of d.entries()) { if (x.kind === 'directory') await w(x); else if (/^성적서_.*\.json$/.test(k)) n++; } }; await w(await navigator.storage.getDirectory()); return n; }); for (let i = 0; i < 60 && ((await drafts()) !== '#1,#2' || (await files()) < 2); i++) await p.waitForTimeout(500); const dr0 = [await drafts(), await files()];
   await T.go(p, '#'); await p.waitForSelector('#fwMain .fw-row');
   const del = async n => { const row = p.locator('#fwMain .fw-row').filter({ hasText: n }).first(); await row.click(); await p.waitForTimeout(500); await p.locator('#fwFoot [data-fw-do="del"]').click(); for (let i = 0; i < 40 && (await T.dirs(p)).some(x => x.includes(n)); i++) await p.waitForTimeout(500); };
-  await del('가람산업(주) #1'); const ask = T.dialogs.at(-1); R.chk(/지금 하고 있는 측정이라/.test(ask) && /남깁니다/.test(ask), '① 하고 있는 측정이라고 알리고, 다른 배출구가 남으므로 허가증은 둔다고 알림', ask);
+  await del('가람산업(주) #1'); const ask = T.dialogs.at(-1); R.chk(/넣은 값과 발급 전 성적서 초안도 함께 지워집니다/.test(ask) && /남깁니다/.test(ask), '① 넣은 값과 초안도 지워진다고 알리고, 다른 배출구가 남으므로 허가증은 둔다고 알림', ask);
   await T.go(p, '#work'); await p.waitForTimeout(9000); const dr1 = [await drafts(), await files()]; R.chk(dr0.join() === '#1,#2,2' && dr1.join() === '#2,1', '①-2 지운 배출구의 성적서 초안도 되살아나지 않음', [dr0, dr1]); await T.go(p, '#'); await p.waitForTimeout(5000); let d = await T.dirs(p), r = await f.evaluate(() => [RD && RD.stacks, RD && Object.keys(RD.jobs)]);
   R.chk(d.join() === '06. 가람산업(주) #2' && JSON.stringify(r) === '[["#2"],["#2"]]' && await has(), '② 14초 뒤에도 되살아나지 않고, 남은 배출구는 그대로', [d, r]);
   // 복사해 둔 폴더만 지우면 쓰던 폴더와 진행 값은 그대로
