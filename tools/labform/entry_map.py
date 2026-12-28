@@ -23,6 +23,8 @@ ANA_LAB = {'weight': '무게', 'blank': '현장바탕', 'abs': '흡광도', 'x':
            'factor': '계수', 'cal': '표준 농도', 'qc': '정도관리'}
 VOLATILE = re.compile(r'(?<![A-Za-z0-9_.])(TODAY|NOW|RAND|RANDBETWEEN)\s*\(', re.I)
 STATUS_TEXT = '기기 자료 확인'
+# 알림 글만 담아 둔 칸(rawfind.msg_cell): 기기 자료에 숫자가 있으면 늘 이 글이라 상태가 아님
+NOTICE = re.compile(r'^=?IF\(COUNT\(.*=0," ","' + STATUS_TEXT + r'"\)$', re.S)
 UNIT_RE = re.compile(r'[A-Za-zµμ㎍%]{1,4}/[A-Za-z0-9³]{1,4}')
 XL_MAX = (1048576, 16384)                                 # 엑셀 시트 끝 (XFD1048576)
 SHEET_MAX = (3000, 52)                                    # 기기 자료 시트: 수식이 찾는 범위 A1:AZ3000
@@ -448,7 +450,7 @@ def build_file(f, path, m, R, rows, info, rules):
         m3 = 'm' in str(d['kind']).lower()
         dv.append({'c': d['c'], 'lab': '표준상태 채취량', 'u': 'Sm3' if m3 else 'L', 'vs': 'stdL', 'scale': 1000 if m3 else 1})
     # 7. 상태 칸: 수식에 '기기 자료 확인' 이 든 칸
-    status = [addr(s, r, c) for (s, r, c, fx) in B.formulas() if STATUS_TEXT in fx]
+    status = [addr(s, r, c) for (s, r, c, fx) in B.formulas() if STATUS_TEXT in fx and not NOTICE.match(fx)]
     # 8. 이름 규칙
     names = R.get('names')
     if names:

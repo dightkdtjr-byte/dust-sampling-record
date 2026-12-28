@@ -25,7 +25,7 @@ const H = require('./_flow.cjs');
   // C. 같은 허가증으로 다시 측정 (번호 없이) → 폴더 번호
   await T.go(p, '#work'); const f2 = await T.lf(p); await p.waitForTimeout(800);
   await T.make(p, f2, { stacks: ['#1'], repno: {} }); const d3 = await T.dirs(p); console.log('다시 만든 폴더', d3);
-  R.chk(d3.length === 1 && /^01\. /.test(d3[0]), 'C. 모두 삭제한 뒤 새 측정 폴더 번호는 01 (당겨짐)', d3);
+  R.chk(d3.length === 1 && /^채취 전 /.test(d3[0]), 'C. 모두 삭제한 뒤 번호 없이 다시 만들면 「채취 전 …」 하나', d3);
   await T.quick(f2, '#1', '황화수소', '1.2'); await f2.evaluate(() => rdSetStep('rep')); for (let i = 0; i < 30; i++) { await p.waitForTimeout(500); if (await p.evaluate(() => document.body.classList.contains('rept'))) break; } await p.waitForTimeout(8000);
   const r3 = await reps(); const dom = await (await T.rep(p)).evaluate(() => ({ no: (document.querySelector('#f-issueNo') || {}).value, ph: (document.querySelector('#f-issueNo') || {}).placeholder }));
   console.log('새 측정 성적서', JSON.stringify(r3), JSON.stringify(dom));

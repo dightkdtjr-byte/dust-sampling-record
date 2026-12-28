@@ -41,11 +41,12 @@ def unpack(z):   # 내려받은 이름(채취일_물질_사업장_#배출구_시
     return d, sorted(names)
 
 
-def workday(d, n):   # 엑셀 WORKDAY (공휴일 없음)
+sys.path.insert(0, HERE); import due_day
+def workday(d, n):   # 엑셀 WORKDAY (공휴일 = due_day.DAYS)
     step = 1 if n >= 0 else -1
     while n:
         d += datetime.timedelta(days=step)
-        if d.weekday() < 5:
+        if d.weekday() < 5 and d.isoformat()[:10] not in due_day.DAYS:
             n -= step
     return d
 
@@ -133,12 +134,12 @@ def check(tag, d, names, info, expect_files):
             # 시험기한: WORKDAY(인수일, 13시 전이면 기간-1) — 다시 계산한 값
             for row in ws.iter_rows(min_row=6, max_row=8, max_col=12):
                 for cc in row:
-                    if isinstance(cc.value, str) and cc.value.startswith('=WORKDAY(') and S and 'hour' in c and rc and 'text' not in rc:
-                        m = re.match(r'=WORKDAY\(\$?([A-Z]+)\$?(\d+),IF\(\$?([A-Z]+\d+)<13,\(?\$?([A-Z]+\d+)-1\)?,\$?([A-Z]+\d+)\)', cc.value)
+                    if isinstance(cc.value, str) and 'WORKDAY(' in cc.value and S and 'hour' in c and rc and 'text' not in rc:
+                        m = re.match(r'=(?:IF\(D6="","",)?WORKDAY\(([A-Z]+)(\d+)-IF\(([A-Z]+\d+)<13,1,0\),([A-Z]+\d+),', cc.value)
                         if not m:
                             continue
                         hr = wl[m.group(3)].value; days = wl[m.group(4)].value
-                        exp = workday(D(R), days - 1 if hr is not None and hr < 13 else days)
+                        exp = workday(D(R) - datetime.timedelta(days=1 if hr is not None and hr < 13 else 0), days)
                         chk(f'{tag} {f} {sh} 시험기한', wl[cc.coordinate].value == exp, f'{wl[cc.coordinate].value} != {exp}')
         for r in [x for x in rows if x['file'] == f]:
             pi = mp['permit'].get(str(r['row'])); v = info['permit'].get(f"{f}|{r['row']}")

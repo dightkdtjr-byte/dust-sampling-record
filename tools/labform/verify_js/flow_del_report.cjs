@@ -18,12 +18,12 @@ const H = require('./_flow.cjs');
   const rB = await reps(); console.log('삭제 뒤 성적서', JSON.stringify(rB));
   R.chk(rB.length === 1 && !rB.some(x => x.no === 'MAMO-2026-02'), '2. 삭제한 측정의 성적서 초안(MAMO-2026-02)이 성적서 목록에 남지 않음', rB.map(x => [x.no, x.round]));
   const home = await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); const m = home.match(/발급 전 성적서 \d+건[^]*?사업장/); console.log('홈 일정:', m ? m[0].slice(0, 300) : home.slice(0, 300));
-  // 새 측정 3: 견본산업(주) #1, 번호 안 넣음 → 폴더 02, 성적서 번호 제안 MAMO-2026-02 ?
+  // 새 측정 3: 견본산업(주) #1, 번호 안 넣음 → 폴더 「채취 전 …」, 성적서 번호 제안 MAMO-2026-02 ?
   await T.go(p, '#work'); f = await T.lf(p); await p.waitForTimeout(800);
   await T.make(p, f, { P: H.PERMIT('견본산업(주)'), stacks: ['#1'], repno: {} }); const d3 = await T.dirs(p); console.log('측정3 폴더', d3);
-  R.chk(d3.some(x => /^02\. 견본/.test(x)), '3. 삭제 뒤 새 측정 폴더 번호가 당겨짐 (02)', d3);
+  R.chk(d3.some(x => /^채취 전 견본/.test(x)), '3. 번호를 안 넣은 새 측정 폴더는 「채취 전 …」', d3);
   const ex = await f.evaluate(() => { rdSetStep('info'); return new Promise(r => setTimeout(() => r({ ph: (document.querySelector('#ip-repno') || {}).placeholder, ex: [...document.querySelectorAll('[data-repno-ex]')].map(x => x.dataset.repnoEx) }), 1200)); }); console.log('기본정보 번호 예시', JSON.stringify(ex));
-  { const want = `MAMO-${new Date().getFullYear()}-02`; R.chk(ex.ph === want && ex.ex[0] === want, `3b. 기본정보 번호 예시가 올해 연도 + 이 측정 폴더 번호 (${want})`, ex); }
+  { const want = `MAMO-${new Date().getFullYear()}-02`; R.chk(ex.ph === want && ex.ex[0] === want, `3b. 기본정보 번호 예시가 올해 연도 + 다음 번호 (${want})`, ex); }
   await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(600);
   await T.quick(f, '#1', '황화수소', '3.2'); await toRep(f); const rC = await reps(); const dom = await (await T.rep(p)).evaluate(() => ({ no: (document.querySelector('#f-issueNo') || {}).value, ph: (document.querySelector('#f-issueNo') || {}).placeholder }));
   console.log('측정3 성적서', JSON.stringify(rC), JSON.stringify(dom));

@@ -570,7 +570,7 @@ function progress(r) {
 }
 const SEP = '<span class="sep">/</span>';
 const REPT = { reports: '성적서 목록', permits: '허가증', master: '물질목록', editions: '공정시험기준 개정 이력', config: '성적서 설정' };
-const kdate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${+m[2]}월 ${+m[3]}일` : (d || ''); };
+const kdate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : (d || ''); };
 function paintBar() {
   const w = where(), r = RD(), p = progress(r);
   let path = `<button type="button" data-go="">홈</button>`;
@@ -578,7 +578,7 @@ function paintBar() {
   if (w.v === 'rep') path += SEP + (w.page === 'config' ? '<button type="button" data-set>설정</button>' + SEP : '') + `<span class="here">${REPT[w.page]}</span>`;
   if (w.v === 'set') path += SEP + '<span class="here">설정</span>';
   if (w.v === 'qa') path += SEP + `<span class="here">${w.std ? '표준물질' : 'QA/QC'}</span>`;
-  if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(rdDay(r))} 측정</span>` : SEP + '<span class="here">새 측정</span>';
+  if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(kdate(rdDay(r)))} 측정</span>` : SEP + '<span class="here">새 측정</span>';
   $('#crumb').innerHTML = path;
   paintVault(); paintSide();
 }
@@ -619,6 +619,7 @@ window.lvReport = async (code, mode) => {
   if (mode === 'tab' && !repStepOn()) return false;   // 여는 사이에 다른 단계로 감
   if (mode === 'xlsx') { const b = w.document.getElementById('btnXlsx'); if (b) b.click(); return true; }
   if (mode === 'tab') {   // 성적서 단계: 고치는 곳과 미리보기를 함께, 전체 너비로
+    repPermit(w, rep.id, code);
     document.body.classList.remove('rep'); REP.code = null; REP.tab = code; REP.tabFail = null; REP.off = false;
     try { const de = w.document.documentElement; de.classList.remove('lv-pane', 'lv-edit'); de.classList.add('lv-tab'); } catch (e) {}
     document.body.classList.add('rept'); frames.report.classList.add('on'); repTabFit(); setTimeout(repTabFit, 300); repFit(w); return true;
@@ -628,6 +629,8 @@ window.lvReport = async (code, mode) => {
   try { const ed = mode === 'edit'; w.document.documentElement.classList.add('lv-pane'); w.document.documentElement.classList.toggle('lv-edit', ed); $('#repEd').textContent = ed ? '미리보기' : '수정'; } catch (e) {}   // 성적서 탭으로 들어오면 바로 고치는 화면
   frames.report.classList.add('on'); repFit(w); return true;
 };
+// 대조 화면에 보일 허가증 쪽을 시험기록부에서 받아 넣음 (없는 쪽만)
+async function repPermit(w, id, code) { try { const lf = frames.labform && frames.labform.contentWindow, need = w.__lvPermitNeed && w.__lvPermitNeed(id); if (!need || !lf || !lf.__lvPermitPages) return; const o = await lf.__lvPermitPages(code, need); if (o && o.images.length) await w.__lvPermitImages(Object.assign(o, { id: need.id })); } catch (e) {} }
 function repFit(w) { [120, 900].forEach(ms => setTimeout(() => { try { if (typeof w.renderPreview === 'function') w.renderPreview(); else w.dispatchEvent(new Event('resize')); } catch (e) {} }, ms)); }
 document.addEventListener('click', e => {
   if (e.target.closest('#repX')) { repClose(); return; }
@@ -707,7 +710,10 @@ async function fwLoad() {
   const seq = ++fwSeq, hv = VS.st === 'ok' && window.LVShare ? await LVShare.ready(false).catch(() => null) : null, h = hv ? LVShare.raw(hv) : null;   // 공유 폴더의 실제 폴더 그대로 (연도 › 「번호 사업장 배출구」)
   FW.vs = VS.st;
   if (!h) { if (seq !== fwSeq) return; FW.cols = []; FW.top = []; FW.hits = null; FW.file = null; FW.dsel = null; FW.err = VS.st === 'nosupport' ? 'Edge나 Chrome에서 열어야 폴더를 볼 수 있습니다' : '공유 폴더에 연결되지 않았습니다'; fwPaint(); paintSide(); return; }
+  const wasM = fwMs(FW.path), wasD = FW.dsel && !FW.path[1] ? fwMs(fwTarget()) : null;
   FW.err = ''; await fwNos(); try { FW.ms = hv.measures ? await hv.measures() : []; } catch (e) { FW.ms = []; }
+  const nowDir = m => { if (!m || !m.rid || FW.ms.some(i => i.y === m.y && i.dir === m.dir)) return ''; const n = FW.ms.find(i => i.y === m.y && i.rid === m.rid && ckey(i.stack) === ckey(m.stack)); return n ? n.dir : ''; };   // 보고 있던 측정 폴더의 이름이 바뀌었으면 따라감
+  { const a = nowDir(wasM), b = nowDir(wasD); if (a) FW.path = [FW.path[0], a, ...FW.path.slice(2)]; if (b) FW.dsel = b; }
   for (;;) { try { if (FW.path.length) await LVShare.sub(h, FW.path, false); break; } catch (e) { FW.path = FW.path.slice(0, -1); } }   // 지워진 폴더면 위로
   const top = fwSort([], await fwList(h, [])), q = FW.q.trim().toLowerCase();
   if (q) { const hits = await fwFind(h, FW.path, q, 4, []);
@@ -727,7 +733,7 @@ function fwHist(d) { const i = FW.hi + d; if (i < 0 || i >= FW.hist.length) retu
 // 측정 폴더의 지금 상태 (그 측정이 공유 폴더에 저장해 둔 값): 단계 · 값을 넣은 시험기록부 · 마지막 저장. 30초 동안은 다시 읽지 않음
 async function fwMetaLoad(R, seq) {
   const ys = FW.path[0] ? [FW.path[0]] : fwYears(); if (!ys.length) return; let ch = false, seen = 0;
-  for (const m of (FW.ms || []).filter(i => ys.includes(i.y)).sort((a, b) => a.y === b.y ? b.no - a.no : a.y < b.y ? 1 : -1)) { if (ch && ++seen % 8 === 0 && seq === fwSeq) { fwPaint(); ch = false; } if (seq !== fwSeq) return; const k = m.y + '/' + m.dir, o = FW.meta[k]; if (o && Date.now() - o.t < (o.issued ? 300000 : 30000)) continue;
+  for (const m of (FW.ms || []).filter(i => ys.includes(i.y)).sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1)) { if (ch && ++seen % 8 === 0 && seq === fwSeq) { fwPaint(); ch = false; } if (seq !== fwSeq) return; const k = m.y + '/' + m.dir, o = FW.meta[k]; if (o && Date.now() - o.t < (o.issued ? 300000 : 30000)) continue;
     const j = await LVShare.readJSON(R, [m.y, m.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); let issued = false, issuedAt = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
     try { const hit = x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; if (x.mod > issuedAt) issuedAt = x.mod; } };
       for (const e of await LVShare.list(R, [m.y, m.dir, '성적서'])) { if (/^_/.test(e.name)) continue; if (e.kind === 'file') hit(e); else (await LVShare.list(R, [m.y, m.dir, '성적서', e.name])).forEach(hit); } } catch (e) {}
@@ -737,6 +743,7 @@ async function fwMetaLoad(R, seq) {
     if (!o || sig(o) !== sig(n)) ch = true; FW.meta[k] = n; }
   if (ch && seq === fwSeq) fwPaint();
 }
+const fwLate = (a, b) => (+b.no || 1e9) - (+a.no || 1e9) || (a.round < b.round ? 1 : a.round > b.round ? -1 : 0);   // 나중 측정부터: 번호가 아직 없는 측정 먼저, 그다음 큰 번호부터
 const fwMs = p => p && p.length >= 2 ? (FW.ms || []).find(i => i.y === p[0] && i.dir === p[1]) || null : null;   // 이 폴더가 속한 측정
 const fwMeta = m => (m && FW.meta[m.y + '/' + m.dir]) || null;
 const fwJob = p => { const m = fwMs(p); return m ? [m.site, m.round, '시험기록부', m.stack] : null; };
@@ -755,12 +762,12 @@ function fwIssuedDay(m, M) { const R = RD(); if (R && m && m.rid === R.id && ISS
 const fwStateText = (m, M) => { const i = fwIssued(m, M); return i ? [i === 2 ? '발급완료' : '일부 발급', fwIssuedDay(m, M)].filter(Boolean).join(' ') : fwStepText(fwStep(m, M)); };
 // 첫 화면 날짜 꼴 하나: 올해는 「12월 26일」, 다른 해는 「2025년 12월 26일」 · 시각이 필요하면 뒤에 21:44
 const mday = (t, hm) => { if (!t) return ''; const d = typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) ? new Date(t + 'T00:00:00') : new Date(t); if (!Number.isFinite(d.getTime())) return ''; const p = n => String(n).padStart(2, '0');
-  return (d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '년 ') + `${d.getMonth() + 1}월 ${d.getDate()}일` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
+  return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}.` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
 function fwDue(m, M) { if (!SCHED || !m) return null; const k = ckey(m.site + m.stack), xs = SCHED.filter(x => x.deadline && ckey(x.name) === k), d = M && M.info && M.info.sample; return xs.find(x => d && x.sample === d) || (xs.length === 1 ? xs[0] : null); }   // 이 측정의 성적서 발급 기한
 const fwDd = x => x ? `<u class="dd${x.left < 0 ? ' bad' : x.left <= 2 ? ' warn' : ''}">${dday(x.left)}</u>` : '';
-const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : ''; };
+const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : ''; };
 const fwDay = t => mday(t);
-const fwWhen = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fwWhen = t => { if (!t) return ''; const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}. ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fwSize = n => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const fwItem = (path, it, cls, sub = '') => `<div class="fw-it ${it.kind === 'file' ? 'f ' + fwKind(it.name) : 'd'}${cls || ''}" data-fw-p="${esc(JSON.stringify([...path, it.name]))}" data-fw-k="${it.kind}" title="${esc(it.name)}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span>${esc(it.name)}</span>${sub}</div>`;
 const fwShown = c => FW.site && c.path.length === 1 ? c.items.filter(it => it.kind !== 'file' && (FW.ms || []).some(i => i.y === c.path[0] && i.dir === it.name && i.site === FW.site)) : c.items;   // 왼쪽 칸에서 사업장을 골랐으면 그 사업장 측정만
@@ -870,7 +877,7 @@ function fwPidx(c, day) { let k = -1; (c.periods || []).forEach((q, i) => { if (
 const fwUnit = u => esc(String(u || '').replace(/m\^?3/g, 'm³').replace(/\bSm3\b/g, 'Sm³'));
 function fwLimits(c, st, day) { const k = fwPidx(c, day), xs = (st.items || []).filter(i => !i.skip && (i.name || i.rawName)); return xs.length ? `<table class="fp-lim"><thead><tr><th>물질</th><th>허가배출기준</th></tr></thead><tbody>${xs.map(i => { const v = String((i.limits || [])[k] ?? (i.limits || [])[0] ?? '').trim(); return `<tr><td>${esc(i.name || i.rawName)}${i.tms && c.tmsv === 2 ? '<u>TMS</u>' : ''}</td><td>${v ? `${esc(v)}${i.unit && /\d/.test(v) ? ` <i>${fwUnit(i.unit)}</i>` : ''}` : '<i>없음</i>'}</td></tr>`; }).join('')}</tbody></table>` : ''; }
 function fwSiteHtml(site, y) {
-  const c = fwPermit(site), ms = (FW.ms || []).filter(i => pmKey(i.site) === pmKey(site) && (!y || i.y === y)).sort((a, b) => a.y === b.y ? b.no - a.no : a.y < b.y ? 1 : -1), today = new Date().toLocaleDateString('sv-SE'), no = c && String(c.permitNo || '').replace(/^\s*제\s*|\s*호\s*$/g, '');
+  const c = fwPermit(site), ms = (FW.ms || []).filter(i => pmKey(i.site) === pmKey(site) && (!y || i.y === y)).sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1), today = new Date().toLocaleDateString('sv-SE'), no = c && String(c.permitNo || '').replace(/^\s*제\s*|\s*호\s*$/g, '');
   return `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>${esc(site)}</h3><p class="fp-kind">사업장</p>
     <dl class="kv">${fwKv('허가번호', no ? `제${esc(no)}호` : '')}${fwKv('허가증', c ? esc(c.fileName || '있음') : fwPm[pmKey(site)] && fwPm[pmKey(site)].busy ? '읽는 중' : '없음')}${fwKv('배출구', c ? c.stacks.length + '곳' : '')}${fwKv(y ? esc(y) + '년 측정' : '측정', ms.length ? ms.length + '개' : '아직 없음')}</dl>
     <button type="button" class="fp-go" data-go="site:${esc(site)}">사업장 보기</button>
@@ -1042,7 +1049,7 @@ async function fwAuto(files, path, rest = []) {   // rest: 폴더를 짚어 함�
   fwAsk(known, odd);
 }
 function fwAsk(known, odd) {
-  const old = $('#fwAsk'); if (old) old.remove(); const d = document.createElement('dialog'); d.id = 'fwAsk'; const ms = (FW.ms || []).slice().sort((a, b) => a.y === b.y ? b.no - a.no : a.y < b.y ? 1 : -1);
+  const old = $('#fwAsk'); if (old) old.remove(); const d = document.createElement('dialog'); d.id = 'fwAsk'; const ms = (FW.ms || []).slice().sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1);
   const what = R => R.kind === 'form' ? `${R.label} 시험기록부` : '시료채취기록부', who = R => [R.kind === 'form' ? R.target : [R.site, R.stack].filter(Boolean).join(' '), R.dates.map(x => mday(x)).join(', ')].filter(Boolean).join(', ') || '사업장과 날짜가 비어 있음';
   d.innerHTML = `<h2>${known.length ? '넣을 측정을 고르세요' : '알 수 없는 파일'}</h2><div class="fa-l">${known.map((x, i) => `<div class="fa-r"><div><b>${esc(x.f.name)}</b><span>${esc(what(x.R))}</span><span>${esc(who(x.R))}</span></div><select data-i="${i}" aria-label="넣을 측정"><option value="">넣지 않음</option>${ms.map((m, j) => `<option value="${j}"${m === x.m ? ' selected' : ''}>${esc(fwMsName(m))}</option>`).join('')}</select></div>`).join('')}${odd.map(x => `<div class="fa-r"><div><b>${esc(x.f.name)}</b><span class="no">${esc(x.R.kind === 'bad' ? '양식이 맞지 않는 시험기록부' : '시료채취기록부나 시험기록부가 아님')}</span>${x.R.err ? `<span>${esc(x.R.err)}</span>` : ''}</div></div>`).join('')}</div>
     <div class="fa-b"><button type="button" class="btn" data-x>${known.length ? '취소' : '닫기'}</button>${known.length ? '<button type="button" class="btn fill" data-ok>넣기</button>' : ''}</div>`;
@@ -1144,10 +1151,10 @@ function repMeta(r, st, wait) {
     const x = xs[0], M = x.labMeta || {}, ps = x.pages || [], pg = ps.find(q => M['sd:' + q.id]) || ps[0], I = (r.jobs[c] || {}).info || {}, set = {}, txt = [];
     const one = (k, v, mk, name) => { const i = tr(I[k]), m = tr(M[mk]); if (!v || v === m) return; if (i === v) { if (c === r.cur) set[k] = v; return; } if (i === m || !i) { set[k] = v; txt.push(name); } };
     one('client', tr(x.client), 'client', '의뢰기관'); one('reqno', tr(x.requestNo), 'reqNo', '의뢰문서 번호'); one('reqdate', day(x.requestDate), 'reqDate', '의뢰문서 날짜');
-    if (pg) { one('receipt', day(pg.receiptDate), 'rc:' + pg.id, '접수일'); one('ana1', day(pg.analysisStart), 'a1:' + pg.id, '분석 시작일'); one('ana2', day(pg.analysisEnd), 'a2:' + pg.id, '분석 종료일'); if (ps.length === 1) one('sample', day(pg.sampleDate), 'sd:' + pg.id, '시료채취일'); if (set.sample && set.sample !== tr(I.sample)) set.dayHand = '1'; }
+    if (pg) { one('receipt', day(pg.receiptDate), 'rc:' + pg.id, '인수일'); one('hour', /^([01]?\d|2[0-3])$/.test(tr(pg.receiptHour)) ? String(+pg.receiptHour) : '', 'rh:' + pg.id, '인수 시간'); one('ana1', day(pg.analysisStart), 'a1:' + pg.id, '분석 시작일'); one('ana2', day(pg.analysisEnd), 'a2:' + pg.id, '분석 종료일'); if (ps.length === 1) one('sample', day(pg.sampleDate), 'sd:' + pg.id, '시료채취일'); if (set.sample && set.sample !== tr(I.sample)) set.dayHand = '1'; }
     if (!Object.keys(set).length) { delete RMETA[c]; continue; } const sig = r.id + JSON.stringify(set); if (RDONE[c] === sig) continue;
     if (!RMETA[c] || RMETA[c].sig !== sig) { RMETA[c] = { sig, at: Date.now() }; continue; } if (Date.now() - RMETA[c].at < 2500) continue;
-    if (lw.rdSetMeta(c, set)) { if (c === r.cur) RDONE[c] = sig; delete RMETA[c]; if (txt.length) toast(`${c} 기본정보도 바꿨습니다: ${txt.join(', ')}`); } }
+    if (lw.rdSetMeta(c, set)) { if (c === r.cur) RDONE[c] = sig; delete RMETA[c]; if (txt.length) toast(`${c} 시험기록부도 바꿨습니다: ${txt.join(', ')}`); } }
 }
 let repSyncBusy = false;
 const XLS = {}, XLN = {}, GONE = {}, XLGK = 'lv-xlsx-gone-v1';   // XLGK: 발급 취소로 치운 엑셀 (PC마다 한 번만 치움: 그 뒤 사람이 같은 이름으로 넣은 파일은 두게)
@@ -1159,7 +1166,7 @@ async function repSync() {
   try {
     const h = await LVShare.ready(false); if (!h) return; const dir = [...p, '성적서', '_프로그램용'];
     const st = w.__inboxState(); if (st.busy) return;
-    try { if (h.measures && typeof w.__lvFolderNo === 'function') { let ms = null;   // 성적서 번호는 측정 폴더 번호를 따름
+    try { if (h.measures && typeof w.__lvFolderNo === 'function') { let ms = null; if (typeof w.__lvNoTop === 'function') { ms = await h.measures(); const t = {}; for (const i of ms) t[i.y] = Math.max(t[i.y] || 0, +i.no || 0); w.__lvNoTop(t); }   // 성적서 번호는 측정 폴더 번호를 따름
       for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
         const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.find(i => sk(i.site) === sk(p[0]) && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
     const local = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) { const k = ckey(x.stackCode) + '|' + (x.splitPart || ''); if (!local[k] || String(x.updatedAt || '') > String(local[k].updatedAt || '')) local[k] = x; }
@@ -1433,7 +1440,7 @@ async function scan() {   // 서버 → { 사업장: { rounds: {회차: [측정]
 }
 const siteNames = () => Object.keys(SITES || {}).sort((a, b) => { const la = Object.keys(SITES[a].rounds).sort().pop() || '', lb = Object.keys(SITES[b].rounds).sort().pop() || ''; return lb.localeCompare(la) || a.localeCompare(b, 'ko'); });
 const roundDate = name => String(name || '').replace(/\s*회차$/, '');
-const when = s => { const t = Date.parse(s); if (!Number.isFinite(t)) return ''; const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${x.getMonth() + 1}/${x.getDate()} ${p(x.getHours())}:${p(x.getMinutes())}`; };
+const when = s => { const t = Date.parse(s); if (!Number.isFinite(t)) return ''; const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${String(x.getFullYear()).slice(2)}. ${p(x.getMonth() + 1)}. ${p(x.getDate())}. ${p(x.getHours())}:${p(x.getMinutes())}`; };
 const prop = (icon, k, v) => `<div class="k">${icon}${esc(k)}</div><div>${v}</div>`;
 function homeRedraw() { const r = where(); if (r.v === 'set' && document.activeElement && document.activeElement.id === 'setWho') return; if (r.v === 'home' || r.v === 'site' || r.v === 'set') return drawHome(r, true); }
 async function drawHome(r, quiet) {
@@ -1483,7 +1490,7 @@ function siteHtml(site) {
   if (!s) return head + `<p class="empty">${SITES ? '공유 폴더에 없는 사업장입니다' : '공유 폴더에 연결해야 보입니다'}</p>`;
   const rs = Object.keys(s.rounds).sort().reverse();
   const rows = rs.map((rn, i) => { const js = s.rounds[rn], last = js.map(j => j.meta).sort((a, b) => String(b.saved).localeCompare(String(a.saved)))[0] || {}, mine = r && js.some(j => j.meta.round === r.id);
-    return `<tr class="${mine ? 'cur' : ''}"><td><span class="name">${I.cal}${esc(roundDate(rn))}</span>${mine ? ' <span class="tag blue">진행 중</span>' : ''}</td><td>${js.map(j => `<span class="tag">${esc(j.path[3])}</span>`).join('')}</td><td class="sub">${esc(last.who || '')} ${esc(when(last.saved))}</td>
+    return `<tr class="${mine ? 'cur' : ''}"><td><span class="name">${I.cal}${esc(kdate(roundDate(rn)))}</span>${mine ? ' <span class="tag blue">진행 중</span>' : ''}</td><td>${js.map(j => `<span class="tag">${esc(j.path[3])}</span>`).join('')}</td><td class="sub">${esc(last.who || '')} ${esc(when(last.saved))}</td>
       <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}">${mine ? '이어서 하기' : '열기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
   const old = s.old.map((j, i) => `<tr><td><span class="name">${I.page}${esc(j.name)}</span> <span class="tag">예전 판</span></td><td><span class="tag">${esc((j.meta.head || {}).stack || '')}</span></td><td class="sub">${esc(j.meta.who || '')} ${esc(when(j.meta.saved))}</td><td class="act"><button class="btn sm" type="button" data-open-old="${i}">열기</button></td></tr>`).join('');
   return head + `<div class="props">${prop(I.page, '허가증', '<span id="sitePermit" class="sub">—</span>')}${prop(I.cal, '측정', rs.length + '회')}</div>
@@ -1514,7 +1521,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.openOld != null) { const j = s.old[+t.dataset.openOld]; if (j) { STEP = 2; await inLabform(w => w.shOpenPath(j.path)); } return; }
   if (t.dataset.files != null || t.dataset.filesSite != null) {   // 서버 폴더 안 파일 (탐색기와 같은 폴더)
     const hv = await LVShare.ready(false).catch(() => null), ms = hv && hv.measures ? await hv.measures() : [], rd = t.dataset.files != null ? rn[+t.dataset.files] : null;
-    const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.filter(i => sk(i.site) === sk(site) && (!rd || i.round === rd)).sort((a, b) => String(b.y).localeCompare(String(a.y)) || (+b.no || 0) - (+a.no || 0))[0];
+    const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.filter(i => sk(i.site) === sk(site) && (!rd || i.round === rd)).sort((a, b) => String(b.y).localeCompare(String(a.y)) || fwLate(a, b))[0];
     FW.q = ''; fwOpen(m ? (rd ? [m.y, m.dir] : [m.y]) : []); const el = $('#fw'); if (el) el.scrollIntoView({ block: 'nearest' });
   }
 });
@@ -1573,7 +1580,7 @@ async function bkRun(ask) {
     let rec = {}; try { rec = JSON.parse(await (await (await dst.getFileHandle('_백업기록.json')).getFile()).text()) || {}; } catch (e) {}
     BK.skip = dst; const out = { n: 0, bad: 0 }; await bkCopy(src, dst, [], rec, out); BK.skip = null;
     const w = await (await dst.getFileHandle('_백업기록.json', { create: true })).createWritable(); await w.write(JSON.stringify(rec)); await w.close();
-    const t = new Date(); BK.at = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; BK.n = out.n; if (out.bad) BK.err = `복사하지 못한 파일 ${out.bad}개`;
+    const t = new Date(); BK.at = `${mday(t)} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; BK.n = out.n; if (out.bad) BK.err = `복사하지 못한 파일 ${out.bad}개`;
   } catch (e) { BK.err = '복사하지 못했습니다'; } finally { BK.busy = false; bkPaint(); homeRedraw(); }
 }
 document.addEventListener('click', e => {

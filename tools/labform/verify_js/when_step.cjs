@@ -1,4 +1,4 @@
-// 기본정보에는 「방문일」, 채취일은 시료채취 단계의 항목마다: 채취기록부를 넣으면 저절로, 손으로도 고침
+// 채취일은 시료채취 단계의 항목마다: 채취기록부를 넣으면 저절로, 손으로도 고침
 const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs');
 (async () => { const T = await H.start(), R = H.report('when_step'), shot = process.argv[3]; try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p), it = (name, l, masterId) => ({ name, unit: 'ppm', limits: [l], masterId });
@@ -7,8 +7,8 @@ const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs');
   const W = (c, re) => f.evaluate(([c, re]) => { const f = FILE_LIST.find(x => x.includes(re)), o = [...document.querySelectorAll(`[data-rd-when^="${c}|${f}|"]`)].map(x => x.value); return o.join(' / '); }, [c, re]);
   const put = async (c, re, k, v, i = 0) => { const n = await f.evaluate(re => FILE_LIST.find(x => x.includes(re)), re); await f.fill(`[data-rd-when="${c}|${n}|${i}"]`, v); await p.waitForTimeout(1500); await T.idle(f); };
   const xl = (re) => f.evaluate(async re => { const F = FILE_LIST.find(x => x.includes(re)), r = await lvForm(null, '#1', withJob('#1', () => outDir(F))), B = await readBook(r.bytes), o = new Set(); for (const s of Object.values(B.sheets)) for (const [, m] of s.rows()) for (const x of m.values()) if (x && typeof x.v === 'number' && x.v > 46300 && x.v < 46400) o.add(new Date(Date.UTC(1899, 11, 30) + x.v * 864e5).toISOString().slice(0, 10)); return [...o]; }, re);
-  await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(500); const lab = await f.evaluate(() => document.querySelector('label[for="ip-sample"]').textContent); R.chk(lab === '방문일', '기본정보에는 방문일', lab);
-  await f.evaluate(() => rdSetStep('in')); await f.waitForSelector('.rv-when'); const today = await f.evaluate(() => info.sample); let v = [await W('#1', '황화수소'), await W('#1', '암모니아')]; R.chk(v.every(x => x.trim() === today), '처음에는 항목마다 방문일', v);
+  await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(500); const lab = await f.evaluate(() => ['ip-sample', 'ip-receipt'].filter(i => document.getElementById(i))); R.chk(!lab.length, '기본정보에 방문일·시료인수일 칸 없음', lab);
+  await f.evaluate(() => rdSetStep('in')); await f.waitForSelector('.rv-when'); const today = await f.evaluate(() => info.sample); let v = [await W('#1', '황화수소'), await W('#1', '암모니아')]; R.chk(v.every(x => x.trim() === today), '처음에는 항목마다 오늘', v);
   const D1 = '2026-12-10', D2 = '2026-12-11', mk = SP.make(D1), B = mk('e.xlsx');
   const drop = b => f.evaluate(async b64 => { if (RD.cur !== '#1') await rdUse('#1'); const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], 'e.xlsx')); const el = document.querySelector('[data-rd-o="#1"] .rv-spd'); el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }, b); await drop(B);
   await f.waitForSelector('#spApply', { timeout: 20000 }).then(() => f.click('#spApply')).catch(() => {}); await T.idle(f);

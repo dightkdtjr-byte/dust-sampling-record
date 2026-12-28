@@ -11,22 +11,22 @@ const H = require('./_flow.cjs');
   const out = await p.evaluate(async () => {
     const h = await LVShare.ready(false), y = String(new Date().getFullYear()), day = y + '-03-02', rnd = LVShare.ROUND(day), root = await navigator.storage.getDirectory();
     const rival = async (dir, meta) => { const d = await (await root.getDirectoryHandle(y, { create: true })).getDirectoryHandle(dir, { create: true }); for (const k of ['채취기록부', '시험기록부', '성적서']) await d.getDirectoryHandle(k, { create: true }); const w = await (await (await d.getDirectoryHandle('_프로그램용', { create: true })).getFileHandle('폴더.json', { create: true })).createWritable(); await w.write(JSON.stringify(Object.assign({ made: '2020-01-01T00:00:00.000Z' }, meta))); await w.close(); };
-    const names = async () => { const o = []; for await (const [n] of (await root.getDirectoryHandle(y)).entries()) if (/^\d+\. /.test(n)) o.push(n); return o.sort(); };
+    const names = async () => { const o = []; for await (const [n] of (await root.getDirectoryHandle(y)).entries()) if (/^(\d+\. |채취 )/.test(n)) o.push(n); return o.sort(); };
     const orig = FileSystemDirectoryHandle.prototype.getDirectoryHandle; let hook = null;
     FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (n, o) { if (hook && o && o.create && hook.re.test(n)) { const fn = hook.fn; hook = null; await fn(); } return orig.call(this, n, o); };
     const res = {};
     try {
-      hook = { re: /^01\. 가람산업/, fn: () => rival('01. (주)가나다 #1', { site: '(주)가나다', round: rnd, stack: '#1', no: 1 }) };
+      hook = { re: /^채취 .*가람산업/, fn: () => rival('01. (주)가나다 #1', { site: '(주)가나다', round: rnd, stack: '#1', no: 1 }) };
       await LVShare.sub(h, LVShare.jobPath(day, '가람산업(주)', '#1', '시험기록부', day), true); res.a = await names();
-      hook = { re: /^03\. 견본산업/, fn: () => rival('03. 견본산업(주) #3 먼저', { site: '견본산업(주)', round: rnd, stack: '#3', no: 3 }) };
+      hook = { re: /^채취 .*견본산업/, fn: () => rival('03. 견본산업(주) #3 먼저', { site: '견본산업(주)', round: rnd, stack: '#3', no: 3 }) };
       await LVShare.write(h, LVShare.jobPath(day, '견본산업(주)', '#3', '시험기록부', day), '견본.txt', 'x'); res.b = await names();
       res.file = await LVShare.readText(h, LVShare.jobPath(day, '견본산업(주)', '#3', '시험기록부', day), '견본.txt');
       res.ms = (await h.measures()).map(i => [i.dir, i.no]);
     } finally { FileSystemDirectoryHandle.prototype.getDirectoryHandle = orig; }
     return res; });
   console.log(JSON.stringify(out));
-  R.chk(out.a.includes('01. (주)가나다 #1') && out.a.includes('02. 가람산업(주) #1') && !out.a.some(x => /^01\. 가람/.test(x)), '3. 번호가 겹치면 나중에 만든 쪽이 다음 번호로 옮김 (01 → 02)', out.a);
+  R.chk(out.a.includes('01. (주)가나다 #1') && out.a.includes(`채취 ${String(new Date().getFullYear()).slice(2)}. 03. 02. 가람산업(주) #1`) && out.a.length === 2, '3. 번호 없는 측정은 다른 PC가 만든 진짜 1번과 겹치지 않음', out.a);
   R.chk(out.b.filter(x => /견본산업/.test(x)).length === 1 && out.b.includes('03. 견본산업(주) #3 먼저') && out.file === 'x', '4. 같은 측정 폴더가 둘 생기면 먼저 만든 폴더 하나만 씀', out.b);
-  R.chk(new Set(out.ms.map(x => x[1])).size === out.ms.length, '5. 측정 번호가 겹치지 않음', out.ms);
+  R.chk(new Set(out.ms.map(x => x[0])).size === out.ms.length && out.ms.filter(x => !x[1]).length === 1, '5. 폴더 이름이 겹치지 않음 · 번호 없는 측정은 번호 0', out.ms);
   console.log('errs', T.errs);
 } catch (e) { console.log('ERR', String(e.stack || e).slice(0, 900)); } R.done(); await T.close(); })();
