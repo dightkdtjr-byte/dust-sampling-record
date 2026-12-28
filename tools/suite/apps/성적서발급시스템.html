@@ -2664,7 +2664,17 @@ const renderScene = (themeId, time, scope, opts) => {
   }
   // 배출구 칸의 「(TMS : NOx)」「TMS(SOx, NOx)」: TMS로 재는 물질을 적어 둔 경우 그 물질만
   const TMS_NAMED = [['nox', /NO\s*[xX2]|질소\s*산화물/], ['so2', /SO\s*[xX2]|황\s*산화물/], ['dust', /먼지|TSP|PM(?!\s*2)|분진|dust/i], ['hcl', /HCl|염화\s*수소/], ['hf', /HF|불화\s*수소|불소/], ['nh3', /NH\s*3|암모니아/], ['co', /(?<![A-Za-z])CO(?![A-Za-z2])|일산화\s*탄소/]];
+  // TMS로 재고 있다는 글인가: 「TMS 미부착·해당없음·-」처럼 없다는 말, 「TMS 부착 시 면제」처럼 조건을 적은 말은 아님
+  function isTmsText(text) {
+    const z = String(text || '').replace(/\s+/g, ''); const K = '(?:TMS|굴뚝(?:원격)?자동측정기기|원격감시(?:체계|장치|시스템)?)';
+    if (!new RegExp(K, 'i').test(z)) return false;
+    const T = '(?:\\(?TMS\\)?|번호|NO\\.?(?![xX2])|유무|여부|대상|시설|항목|부착|설치|연결|운영|측정|을|를|이|가|은|는|[:：()\\[\\]])*';
+    if (new RegExp(K + T + '(?:미부착|미설치|미대상|비대상|미적용|미해당|미운영|미연결|안함|않|없|무(?![가-힣])|해당(?:사항)?없|제외|예정|시(?!설|스템|간)|경우|하면|할때|될때|[-－–—―×xX](?![0-9A-Za-z])|$(?<=[:：(]))', 'i').test(z)) return false;
+    if (new RegExp('(?:미부착|미설치|비대상|없음)[^,，/]{0,2}' + K, 'i').test(z)) return false;
+    return true;
+  }
   function tmsNamed(text) {
+    if (!isTmsText(text)) return null;
     const m = String(text || '').match(/TMS\s*[:：(（]?\s*([^)）#\n]{1,40})/i); if (!m) return null;
     const ids = TMS_NAMED.filter(([, re]) => re.test(m[1])).map(([id]) => id);
     return ids.length ? ids : null;
@@ -2738,10 +2748,8 @@ const renderScene = (themeId, time, scope, opts) => {
           st = stacks.find((s) => s.code === code2);
         }
         if (!st) { st = { code, stackText: sText.replace(/\s+/g, ' ').trim(), control: (r.control || '').replace(/\s+/g, ' ').trim(), items: [], pages: [] }; stacks.push(st); }
-        if (/TMS/i.test(sText) && !/TMS\s*[:：]?\s*(?:미|없|해당\s*없)/i.test(sText)) st.tmsMark = true;   // 배출구 칸 「TMS 번호 : 3」
-        { const nmd = tmsNamed(sText); if (nmd) st.tmsOnly = nmd; }   // 「(TMS : NOx)」
-        if (/\d/.test(String(r.tmsNo || ''))) st.tmsMark = true;   // 「TMS NO.」 열에 번호
-        if (t.stackTms && /\(\s*#?\s*[A-Za-z]{0,2}\s*-?\s*0*[1-9]\d*\s*\)/.test(sText)) st.tmsMark = true;   // 「(A00)」은 TMS 없음   // 머리글 「배출구(TMS)」 + 칸에 TMS 번호 「(#5)」「(A04)」
+        // 배출구 칸의 「TMS 번호 : 3」만으로는 어느 물질을 TMS로 재는지 알 수 없어 표시하지 않음. 물질을 적은 「(TMS : NOx)」만 봄
+        { const nmd = tmsNamed(sText); if (nmd) st.tmsOnly = nmd; }
         if (!st.pages.includes(t.page)) st.pages.push(t.page);
         if (!st.control && r.control) st.control = r.control.replace(/\s+/g, ' ').trim();
         const vals = t.valueCols.map((vc, i) => ({ vc, v: r.values[i] })).filter((x) => x.vc.role === 'value').map((x) => x.v);
@@ -2763,14 +2771,14 @@ const renderScene = (themeId, time, scope, opts) => {
           // 각주 번호 「주3)」「1)아세트알데히드」「아세트알데히드1)」「THC3)」는 뺌
           name: (t.ocr ? restoreOcrName(r.name, hit) : cleanDisplayName(r.name)).replace(/^\s*주\s*\d+\)\s*/, '').replace(/^\s*\d{1,2}\)\s*(?=[가-힣A-Za-z])/, '').replace(/(?<=[가-힣A-Za-z])\s*\d{1,2}\)\s*$/, (m, o, str) => (str.match(/\(/g) || []).length < (str.match(/\)/g) || []).length ? '' : m).replace(/\s*\*+\s*$/, ''), rawName: r.name,
           unit: (r.unit || '').replace(/^3\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*S?\s*m$/i, '$1/Sm3').replace(/^\s*([㎎m]g|㎍|[μu]g|ng)\s*\/\s*(S?)\s*m\s*$/i, '$1/$2m3')   /* 위첨자 3이 빠진 「mg/Sm」 */.replace('S㎥', 'Sm³').replace('㎎', 'mg').replace('㎥', 'm³'),
-          tmsNote: /TMS/i.test(String(r.note || '')),
+          tmsNote: isTmsText(r.note),
           limits, note: r.note, masterId: hit ? hit.id : null, matched: !!hit, page: t.page, ocr: !!t.ocr,
           needsCheck: reasons.length > 0, checkReason: reasons.join(', '),
         });
       }
     }
     // 자가측정 표: 측정주기·비고에서 TMS(연속측정) 항목 파악. 한 칸에 여러 물질이 쉼표로 묶인 경우도 처리.
-    const TMS_RE = /TMS|굴뚝\s*자동\s*측정\s*기기|원격\s*감시/i;   // 「TMS」라고 적힌 것만 (예전: 연속측정·자동측정기기도 → TMS 없는 허가증의 먼지·황산화물이 TMS로 잡힘)
+    // 「TMS」라고 적힌 것만 (예전: 연속측정·자동측정기기도 → TMS 없는 허가증의 먼지·황산화물이 TMS로 잡힘)
     // 배출구 묶음(#A2～3)과 낱개(#A2·#A3)를 서로 찾게
     // 「#A11101~07」처럼 끝 번호를 줄여 쓴 묶음: 앞 번호의 앞자리를 붙여 #A11107로
     const expand = (c) => String(c).split(/\s*,\s*/).flatMap(expand1);
@@ -2783,7 +2791,7 @@ const renderScene = (themeId, time, scope, opts) => {
       if (t.rows.filter((r) => r.values.some((v) => EQUIP_RE.test(String(v || '')))).length >= Math.max(1, t.rows.length * 0.3)) continue;
       let lastStack = '';
       const rows = t.rows.map((r) => { const sText = r.stack && r.stack.trim() ? r.stack : lastStack; if (r.stack && r.stack.trim()) lastStack = r.stack;
-        const info = [...r.values, r.note || ''].join(' '); return { r, code: stackCode(sText), codes: stackCodes(sText), isTms: TMS_RE.test(info.replace(/\s+/g, ' ')), empty: !r.values.some((v) => String(v || '').trim()) && !/분기|반기|매월|월\s*\d|연\s*\d|\d\s*회|자가\s*측정/.test(String(r.name || '')) }; });
+        const info = [...r.values, r.note || ''].join(' '); return { r, code: stackCode(sText), codes: stackCodes(sText), isTms: [...r.values, r.note || ''].some(isTmsText), empty: !r.values.some((v) => String(v || '').trim()) && !/분기|반기|매월|월\s*\d|연\s*\d|\d\s*회|자가\s*측정/.test(String(r.name || '')) }; });
       // 세로로 합친 「연속측정」 칸: 글자는 가운데 한 줄에만 → 같은 배출구에서 붙어 있는 빈 줄도 TMS (TMS로 재는 물질만)
       // 위아래 모두 빈 줄일 때만 (두 줄짜리는 위 줄 주기 글자가 빠진 것과 구별 안 됨)
       const same = (i, j) => j >= 0 && j < rows.length && rows[j].code === rows[i].code && rows[j].empty;
@@ -2802,12 +2810,12 @@ const renderScene = (themeId, time, scope, opts) => {
         }
       }
     }
-    // TMS 표시가 배출구 칸(「TMS 번호」)·비고 칸(「(TMS)」)에만 있는 허가증: TMS로 재는 물질만 TMS
+    // 비고 칸 「(TMS)」, 배출구 칸 「(TMS : NOx)」
     const TMS_ITEM = /^(dust|so2|nox|hcl|hf|f|nh3|co)$/;
     // 물질마다 TMS가 적혀 있으면(자가측정 표·비고 칸) 그것만 따르고, 배출구 칸 표시는 그런 게 없을 때만
     for (const st of stacks) for (const it of st.items) if (it.tmsNote && TMS_ITEM.test(it.masterId || '')) { if (!it.tms) it.tmsSrc = 'note'; it.tms = true; st.tms = true; st.tmsExplicit = true; }
     for (const st of stacks) for (const it of st.items) {
-      if (!it.tms && !st.tmsExplicit && st.tmsMark && TMS_ITEM.test(it.masterId || '') && (!st.tmsOnly || st.tmsOnly.includes(it.masterId === 'f' ? 'hf' : it.masterId))) { it.tms = true; st.tms = true; it.tmsSrc = 'mark'; }
+      if (!it.tms && !st.tmsExplicit && st.tmsOnly && TMS_ITEM.test(it.masterId || '') && (st.tmsOnly.includes(it.masterId === 'f' ? 'hf' : it.masterId))) { it.tms = true; st.tms = true; it.tmsSrc = 'mark'; }
       delete it.tmsNote;
     }
     // 기준이 두 가지(「1안 15(12) / 2안 10(12)」): 직접 고르게
@@ -2831,14 +2839,14 @@ const renderScene = (themeId, time, scope, opts) => {
       // 남긴 줄에 단위가 비었으면 겹친 줄(다른 쪽 같은 표)의 단위로
       for (const it of st.items) { const b = best.get(key(it)); if (b !== it && !String(b.unit || '').trim() && String(it.unit || '').trim()) b.unit = it.unit; }
       st.items = st.items.filter((it) => best.get(key(it)) === it);
-      delete st.tmsMark; delete st.tmsExplicit; delete st.tmsOnly;
+      delete st.tmsExplicit; delete st.tmsOnly;
     }
     // OCR이 소수점을 놓친 값(「735」): 같은 허가증 다른 배출구의 같은 물질이 「73.5」처럼 점만 다르면 그 값으로 (확인 표시)
     { const dec = new Map(); for (const st of stacks) for (const it of st.items) (it.limits || []).forEach((v) => { const t = String(v || ''); if (it.ocr && /^\d+\.\d+$/.test(t)) dec.set(`${it.masterId}|${t.replace('.', '')}`, t); else if (!it.ocr && /^\d+\.\d+$/.test(t)) dec.set(`${it.masterId}|${t.replace('.', '')}`, t); });
       for (const st of stacks) for (const it of st.items) if (it.ocr) it.limits = (it.limits || []).map((v) => { const t = String(v || ''); const d = /^\d{3,}$/.test(t) && dec.get(`${it.masterId}|${t}`);
         if (d) { it.needsCheck = true; it.checkReason = [it.checkReason, `스캔 글자 「${t}」를 다른 배출구 같은 물질 값 「${d}」로 (소수점 빠진 것으로 봄)`].filter(Boolean).join(' · '); return d; } return v; }); }
     const selfPagesRead = [...new Set(freqTables.map((x) => x.page))];
-    return { ...info, periods, stacks, skipped, pageCount, selfPagesRead, parsedAt: new Date().toISOString() };
+    return { ...info, periods, stacks, skipped, pageCount, selfPagesRead, tmsv: 2, parsedAt: new Date().toISOString() };
   }
 
   // 메인: pdf.js 문서 → 허가서 객체. 텍스트 레이어가 없거나 표를 못 찾으면 opts.ocrPage(page, pageNo) 로 OCR 단어를 받아 처리.
@@ -2943,7 +2951,7 @@ const renderScene = (themeId, time, scope, opts) => {
       const elsewhere = new Map(cand.map((k) => [k.m.id, k.kk.some((kk) => otherLines.some((ol) => bestWindowRatio(ol, kk) <= 0.12))]));
       lines.forEach((l, li) => {
         const txt = l.ws.sort((a, b) => a.x - b.x).map((w) => w.s).join(' ');
-        if (!KEY.test(txt.replace(/\s+/g, ''))) return;
+        if (!KEY.test(txt.replace(/\s+/g, '')) || !isTmsText(txt)) return;
         // 같은 줄에서 한글 물질명과 가장 비슷한 것 하나(자모 단위 비교). 없으면 위·아래 줄에서 정확히 일치하는 것.
         const kor = (x) => normName(x).replace(/[^가-힣]/g, '');
         const n0 = kor(txt);
@@ -5887,7 +5895,9 @@ async function boot(){
   const chip=$('#storeChip'); setStatus(Store.mode==='db' ? '공유 저장소 정상' : (Store.mode==='file' ? '데이터 저장 정상' : '저장 위치: 이 브라우저'), Store.mode==='local'?'warn':'ok');
   if(!Store.canWrite){ setStatus('읽기 전용','bad'); }
   Store.subscribe('reports',(map,err)=>{ if(map){ Object.values(map).forEach(r=>{ if(r && !r.issued && Array.isArray(r.items)) r.items=r.items.map(it=>SGS.clearOldDl(it, it&&it.masterId)); }); state.reports=map; if(state.view==='reports') renderReports(); if(state.view==='home') renderHome(); inbox.ready=true; if(inbox.refresh) inbox.refresh(); } else if(err==='timeout'){ setStatus('저장소 응답 대기 중','warn'); } });
-  Store.subscribe('permits',(map)=>{ if(map){ const quiet = state.permitQuietUntil && Date.now()<state.permitQuietUntil; if(quiet){ Object.keys(map).forEach(k=>{ if(!state.permits[k]) state.permits[k]=map[k]; }); return; } state.permits=map; if(state.view==='permits') renderPermits(); if(state.view==='edit') renderEditor(); } });
+  // 예전 판이 읽어 둔 허가증의 TMS 표시는 잘못 붙은 것이 많아 쓰지 않음 (다시 읽으면 새 규칙으로 표시)
+  const oldTms=(map)=>{ Object.values(map).forEach(pm=>{ if(pm && pm.tmsv!==2) (pm.stacks||[]).forEach(s=>{ s.tms=false; (s.items||[]).forEach(i=>{ i.tms=false; i.tmsGuess=false; }); }); }); };
+  Store.subscribe('permits',(map)=>{ if(map){ oldTms(map); const quiet = state.permitQuietUntil && Date.now()<state.permitQuietUntil; if(quiet){ Object.keys(map).forEach(k=>{ if(!state.permits[k]) state.permits[k]=map[k]; }); return; } state.permits=map; if(state.view==='permits') renderPermits(); if(state.view==='edit') renderEditor(); } });
   Store.subscribe('settings',(map)=>{ if(map){ state.master=map.master||null; state.settings=map.main||null; applySky(); masterDraft=null; if(state.view==='master') renderMaster(); if(state.view==='settings') renderSettings(); if(state.view==='reports') renderReports(); if(state.view==='edit') renderEditor(); } });
   window.addEventListener('beforeunload',(e)=>{ if(state.curDirty){ e.preventDefault(); e.returnValue=''; } });
 }

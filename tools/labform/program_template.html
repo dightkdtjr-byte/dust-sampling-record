@@ -1271,10 +1271,10 @@ const HAS_PARSER = () => typeof SGS !== 'undefined' && typeof pdfjsLib !== 'unde
 function cleanPermit(p) {   // 저장·불러오기: 화면·넣기에 쓰는 칸만, 글자·숫자만
   if (!p || typeof p !== 'object' || !Array.isArray(p.stacks)) return null;
   const S = v => typeof v === 'string' || typeof v === 'number' ? cut(v, 200) : '', PG = v => Number.isInteger(v) && v > 0 && v < 5000 ? v : 0;
-  return { site: S(p.site).split(/\s*(?:대표자|소재지|사업자\s*등록\s*번호|업\s*종)/)[0].trim(), permitNo: S(p.permitNo), fileName: S(p.fileName), ocr: !!p.ocr,
+  return { site: S(p.site).split(/\s*(?:대표자|소재지|사업자\s*등록\s*번호|업\s*종)/)[0].trim(), permitNo: S(p.permitNo), fileName: S(p.fileName), ocr: !!p.ocr, tmsv: p.tmsv === 2 ? 2 : 0,   // tmsv 2: 물질 줄에 TMS라고 적힌 것만 표시하는 규칙으로 읽음 (예전 표시는 버림)
     periods: (Array.isArray(p.periods) ? p.periods : []).slice(0, 12).map(x => ({ label: S(x && x.label), start: x && typeof x.start === 'string' ? x.start.slice(0, 7) : null })),
     stacks: p.stacks.slice(0, 200).map(st => ({ code: S(st && st.code), items: (st && Array.isArray(st.items) ? st.items : []).slice(0, 120).map(i => ({ name: S(i && i.name), rawName: S(i && i.rawName), unit: S(i && i.unit), masterId: i && typeof i.masterId === 'string' ? i.masterId.slice(0, 40) : null,
-      limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: !!(i && i.tms), skip: !!(i && i.skip), needsCheck: !!(i && i.needsCheck), checkReason: S(i && i.checkReason), page: PG(i && i.page), selfPage: PG(i && i.selfPage) })), pages: (st && Array.isArray(st.pages) ? st.pages : []).map(PG).filter(Boolean).slice(0, 40) })) };
+      limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: p.tmsv === 2 && !!(i && i.tms), skip: !!(i && i.skip), needsCheck: !!(i && i.needsCheck), checkReason: S(i && i.checkReason), page: PG(i && i.page), selfPage: PG(i && i.selfPage) })), pages: (st && Array.isArray(st.pages) ? st.pages : []).map(PG).filter(Boolean).slice(0, 40) })) };
 }
 try { pm.permit = cleanPermit(JSON.parse(localStorage.getItem(PSTORE) || 'null')); if (pm.permit) pm.state = 'ready'; } catch (e) {}
 const PICKSTORE = 'labform-permit-pick-v1';

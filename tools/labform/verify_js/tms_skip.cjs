@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c || d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 300)));
   await p.goto(pathToFileURL(path.resolve(process.argv[2])).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.setPermit, null, { timeout: 120000 });
-  const P = { id: 'x', site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [
+  const P = { id: 'x', tmsv: 2, site: '가람산업(주)', permitNo: '1', periods: [], stacks: [{ code: '#1', items: [
     { name: '먼지', unit: 'mg/Sm³', limits: ['10(12)'], masterId: 'dust', tms: true },
     { name: '황산화물(SO2로서)', unit: 'ppm', limits: ['30(12)'], masterId: 'so2', tms: true },
     { name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }] }, { code: '#2', items: [{ name: '먼지', unit: 'mg/Sm³', limits: ['20'], masterId: 'dust', tms: true }] }] };
@@ -25,6 +25,8 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   const j2 = await p.evaluate(() => { const r = window.__labTest.rd(); return { cur: r.cur, f1: (r.jobs['#1'] || {}).info, f2: (r.jobs['#2'] || {}).info }; });
   const f2 = j2.cur === '#2' ? (await st()).files : j2.f2.files;
   chk(!f2.includes('시험기록부_먼지.xlsx'), '다른 배출구에서 빼기 → 그 배출구만', { j2: j2.cur, f2 });
+  await p.evaluate(P => { delete P.tmsv; window.__labTest.setPermit(P); }, P); const oldT = await p.evaluate(() => JSON.parse(localStorage.getItem('labform-permit-v1')).stacks.flatMap(s => s.items.filter(i => i.tms).map(i => i.name)));
+  chk(oldT.length === 0, '예전 판이 읽어 둔 허가증의 TMS 표시는 쓰지 않음', oldT);
   chk(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(ok.map(x => '✔ ' + x).join('\n')); if (bad.length) console.log(bad.map(x => '✖ ' + x).join('\n'));
   console.log(`tms_skip: 시험 통과 ${ok.length}/${ok.length + bad.length}`);
