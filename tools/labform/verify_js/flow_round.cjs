@@ -12,8 +12,8 @@ const cases = [   // [표준산소 또는 '', 날짜별 { hr, o2 }]
   ['', [{ hr: [24560.96], o2: [9.9, 10.1, 10] }]], ['', [{ hr: [24012.3, 25110], o2: [10.14, 10.15, 10.16] }]],
   ['4', [{ hr: [24012.3, 25110], o2: [9.9, 10.1, 10] }, { hr: [23987.6], o2: [10.2, 10.4, 10.3] }]]];
 for (let i = 0; i < 36; i++) cases.push([['', '4', '12', '15'][i % 4], Array.from({ length: i % 3 === 0 ? 2 : 1 }, () => ({ hr: Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => r2(500 + rnd() * 90000)), o2: Array.from({ length: 3 }, () => r2(3 + rnd() * 12)) }))]);
-const want = ([std, days]) => { const b = days.flatMap(d => d.hr.map(h => h / 60)), od = days.map(d => r2(mean(d.o2))), a = std ? days.flatMap((d, i) => d.hr.map(h => h * (21 - od[i]) / (21 - +std) / 60)) : [];
-  return [r1(mean(b)), std ? r1(mean(a)) : '-', r1(days.length > 1 ? mean(od) : mean(days[0].o2))]; };
+const want = ([std, days]) => { const b = days.flatMap(d => d.hr.map(h => h / 60)), od = days.map(d => days.length > 1 ? mean(d.o2) : r2(mean(d.o2))), a = std ? days.flatMap((d, i) => d.hr.map(h => h * (21 - od[i]) / (21 - +std) / 60)) : [];
+  return [r1(mean(b)), std ? r1(mean(a)) : '-', r1(mean(days.flatMap(d => d.o2)))]; };
 (async () => { const b = await chromium.launch(); try { const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   await p.goto(pathToFileURL(path.resolve(html)).href + '#reports'); await p.waitForFunction(() => window.__inboxState && window.__inboxState().ready && window.ExcelJS && window.JSZip, null, { timeout: 60000 });
   const got = await p.evaluate(async ({ cases, D }) => { const T = window.__sgsTest, out = [];

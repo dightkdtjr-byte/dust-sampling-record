@@ -3351,7 +3351,7 @@ const renderScene = (themeId, time, scope, opts) => {
         cell(`${OA}${h}`, '구분', HD); cell(`${OB}${h}`, '실측산소농도\n(%)', HD);
         const n = Math.max(3, runs.length); const first = h + 1; const last = first + n - 1; const ra = last + 1; const rs = ra + 1;
         const o2v = o2list.map(num).filter((x) => x != null);
-        const o2avg = o2v.length ? o2v.reduce((a, b) => a + b, 0) / o2v.length : null;   // 반올림은 성적서에 올리는 값에서 한 번만
+        const o2m = o2v.length ? o2v.reduce((a, b) => a + b, 0) / o2v.length : null; const o2avg = o2m == null || multi ? o2m : Math.round(o2m * 100) / 100;   // 하루: 산소 평균을 둘째 자리까지 (ES 01314 8.1). 여러 날: 맺지 않은 원래 값으로 냄
         const mins = [], hrs = [], afters = [], afterHrs = [];
         for (let k = 0; k < n; k++) {
           const x = runs[k]; const rr = first + k;
@@ -3380,7 +3380,7 @@ const renderScene = (themeId, time, scope, opts) => {
           else { cell(`E${ra}`, '-', AV); cell(`F${ra}`, '-', AV); }
         }
         cell(`${OA}${ra}`, '평균', AV);
-        cell(`${OB}${ra}`, fx(`IF(COUNT(${OB}${first}:${OB}${last})=0,"",AVERAGE(${OB}${first}:${OB}${last}))`, o2avg == null ? '' : o2avg), Object.assign({ fmt: '0.00' }, AV));
+        cell(`${OB}${ra}`, fx(`IF(COUNT(${OB}${first}:${OB}${last})=0,"",${multi ? `AVERAGE(${OB}${first}:${OB}${last})` : `ROUND(AVERAGE(${OB}${first}:${OB}${last}),2)`})`, o2avg == null ? '' : o2avg), Object.assign({ fmt: '0.00' }, AV));
         cell(`${OA}${rs}`, '표준산소', { font: { size: 9.5 } }); cell(`${OB}${rs}`, need ? std : '-', need ? { fmt: '0.00' } : {});
         blocks.push({ first, last, ra, rs, mins, afters, o2v, o2one: avg(o2v) });
         mins.forEach((v) => allMins.push(v)); afters.forEach((v) => allAfters.push(v));
@@ -4533,7 +4533,8 @@ function computeFlow(r, p){
   const need = !!lo.value || (!!f.stdO2Manual && numV(f.stdO2)!=null);
   const os=numV(f.stdO2);
   const allB=[], allA=[], dayO2=[]; const one=(v)=>SGS.round1(v).toFixed(1);   // 평균·성적서에 올리는 값: 첫째 자리
-  f.days.forEach(day=>{ const ov=day.o2s.map(numV).filter(v=>v!=null); const oa = meanOf(ov); day.o2avg=oa; dayO2.push(...ov);
+  f.days.forEach(day=>{ const ov=day.o2s.map(numV).filter(v=>v!=null); const om = meanOf(ov), oa = om==null || f.days.length>1 ? om : Math.round(om*100)/100; day.o2avg=oa;   // 하루는 둘째 자리(ES 01314 8.1), 여러 날은 원래 값 그대로
+    dayO2.push(...ov);
     day.runs.forEach(run=>{ const hr=numV(run.hr); run.before = hr==null ? '' : fixN(hr/60, 2);
       if(!run.afterManual){ const gHr = need && hr!=null ? corrFlow(hr, oa, os) : null; run.after = gHr==null ? '' : fixN(gHr/60, 2); run._a = gHr==null ? null : gHr/60; } else run._a = numV(run.after);   // 회차 값은 둘째 자리까지 보이기만 하고, 평균은 맺지 않은 값으로 내서 첫째 자리로 한 번만 맺음
       if(hr!=null){ allB.push(hr/60); if(run._a!=null) allA.push(run._a); } });
