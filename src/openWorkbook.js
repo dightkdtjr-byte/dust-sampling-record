@@ -1,5 +1,6 @@
 // 공개 양식 엑셀 만들기: 회사 양식 파일 없이, 프로그램이 처음부터 직접 그리는 통합 문서(xlsx).
 // 배포용 빌드의 엑셀 추출에 쓴다. 값은 화면에서 계산한 결과를 그대로 적는다 (화면 = 엑셀).
+import { dotDate, dotDatesIn, dotDateFormats } from './dateText.js';
 import JSZip from 'jszip';
 
 const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -200,6 +201,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
 <xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>
 <xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`);
   });
+  await dotDateFormats(zip);
   return zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
 };
 
@@ -320,7 +322,7 @@ export const buildRecordSheets = (reportInput, meta) => {
   s.put(r, 0, `${meta.title} · 「대기오염공정시험기준」 ${legacy ? 'ES 01301.1e(배출가스 중 먼지 – 반자동식 측정법) 표 3 "먼지시료채취 기록지"' : 'ES 01301.1f(배출가스 중 먼지 – 반자동식 측정법) 표 1 "먼지시료채취 기록지 (예)"'}와 ES 01114.c(배출가스 유속 및 유량 측정방법)의 기록 항목을 따름`, 'subtitle', COLS); r += 1;
 
   section('1. 일반 사항 및 배출구 제원');
-  pairs([['측정 일자', report.date || ''], ['사업장명', report.company || ''], ['배출구명', report.location || ''], ['작성자', report.sampler || '']]);
+  pairs([['측정 일자', dotDate(report.date)], ['사업장명', report.company || ''], ['배출구명', report.location || ''], ['작성자', report.sampler || '']]);
   // 날씨 칸은 기록부 화면에서 뺐다 → 예전 저장본에 값이 남아 있을 때만 적는다
   pairs([...(String(report.weather || '').trim() ? [['날씨', report.weather]] : []), ['대기 온도 (측정공 주변, ℃)', numOrText(report.atmTemp)], ['대기압 (측정공 주변, mmHg)', numOrText(report.atmPressure)], ['표준산소농도 Os (%)', numOrText(report.standardO2) === '' ? '해당 없음' : numOrText(report.standardO2)]]);
   const diameter = toNum(report.stackDiameter);
@@ -457,7 +459,7 @@ const buildTable3SheetLegacy = (report, meta, meters) => {
   const nozzle = toNum(report.nozzleDiameterUsed !== undefined ? report.nozzleDiameterUsed : report.nozzleDiameter);
   // 원문 배치: 왼쪽은 공장명~오리피스미터 △H, 한 줄 띄고 산소량·등속흡입계수 / 오른쪽은 피토관계수~배출가스정압, 한 줄 띄고 여과지 번호
   const left = [
-    ['공장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', report.date || ''],
+    ['공장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', dotDate(report.date)],
     ['측정번호', meta.measureNo || ''], ['오리피스미터  △H', numOrText(report.deltaHAt)], null, null,
     ['산소량 (%)', round(o2, 2)], ['등속흡입계수 (%)', numOrText(report.isokineticRate)],
   ];
@@ -536,7 +538,7 @@ const buildTable3Sheet = (report, meta, meters) => {
   const radii = Array.isArray(meta.radii) ? meta.radii : [];
   const radius = (i) => `r${i}(m): ${radii[i - 1] === undefined || radii[i - 1] === null ? '' : radii[i - 1]}`;
   const left = [
-    ['사업장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', report.date || ''],
+    ['사업장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', dotDate(report.date)],
     ['측정번호', meta.measureNo || ''], ['오리피스미터계수\n(ΔH@)', numOrText(report.deltaHAt)], ['오리피스상관계수\n(Kf)', toNum(report.kFactor) === null ? '' : round(toNum(report.kFactor), 4)],
     ['산소량(%)', round(o2, 2)], ['등속흡입계수(%)', numOrText(report.isokineticRate)], ['내경(m)', numOrText(report.stackDiameter), 'formValue2'],
   ];
@@ -612,7 +614,7 @@ const buildFlowTableSheet = (report, meta, meters) => {
   s.put(r, 0, '배출가스 유량 측정표', 'formTitle', N).height(r, 24); r += 1;
   s.put(r, 0, '「대기오염공정시험기준」 ES 01114.c (배출가스 유속 및 유량 측정방법)의 측정표 양식', 'note', N); r += 2;
   const diameter = toNum(report.stackDiameter);
-  const left = [['공장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', report.date || ''], ['측정번호', meta.measureNo || ''], ['굴뚝 단면적, ㎡', diameter === null ? '' : round(Math.PI * diameter * diameter / 4, 4)]];
+  const left = [['공장명', report.company || ''], ['측정대상명', report.location || ''], ['작성자명', report.sampler || ''], ['측정일', dotDate(report.date)], ['측정번호', meta.measureNo || ''], ['굴뚝 단면적, ㎡', diameter === null ? '' : round(Math.PI * diameter * diameter / 4, 4)]];
   const right = [['기온, ℃', numOrText(report.atmTemp)], ['기압, mmHg', numOrText(report.atmPressure)], ['피토관 계수', numOrText(report.pitotFactor)], ['수분량, %', numOrText(report.moisturePercent)], ['배출가스 밀도, kg/m³', meta.gasDensity === null || meta.gasDensity === undefined ? '' : meta.gasDensity], ['평균 유속, m/s', numOrText(report.avgVelocity)]];
   left.forEach((item, i) => {
     s.put(r, 0, item[0], 'formLabel'); s.put(r, 1, item[1], 'formValue', 2);
@@ -703,7 +705,7 @@ export const buildSamplingLogSheets = (data) => {
   dayRow(['일차', '시료채취일', '날씨', '기온 (℃)', '습도 (%)', '기압 (mmHg)', '풍향', '풍속 (m/s)'], 'head');
   (data.days || []).forEach((day, i) => {
     if (!day.date) return;
-    dayRow([`${i + 1}일차`, day.date, day.weather || '', numOrText(day.temp), numOrText(day.humidity), numOrText(day.pressure), day.windDir || '', numOrText(day.windSpeed)], 'num');
+    dayRow([`${i + 1}일차`, dotDate(day.date), day.weather || '', numOrText(day.temp), numOrText(day.humidity), numOrText(day.pressure), day.windDir || '', numOrText(day.windSpeed)], 'num');
   });
 
   section('3. 시료별 채취 기록');
@@ -711,7 +713,7 @@ export const buildSamplingLogSheets = (data) => {
   ['시료번호', '시험항목', '시료채취일', '채취\n시작', '채취\n종료', '가스미터\n시작값 (L)', '가스미터\n종료값 (L)', '시료채취량\n(L)', '가스미터\n온도 (℃)', '압력', '흡인유량\n(L/min)', '기타 참고사항'].forEach((label, c) => s.put(r, c, label, 'head'));
   r += 1;
   (data.rows || []).forEach((row) => {
-    [row.sampleNo || '', row.name || '', row.date || '', row.start || '', row.end || '', numOrText(row.meterStart), numOrText(row.meterEnd), row.volume === null || row.volume === undefined ? '' : row.volume, numOrText(row.temp), numOrText(row.pressure), numOrText(row.suctionRate), row.note || '']
+    [row.sampleNo || '', row.name || '', dotDate(row.date), row.start || '', row.end || '', numOrText(row.meterStart), numOrText(row.meterEnd), row.volume === null || row.volume === undefined ? '' : row.volume, numOrText(row.temp), numOrText(row.pressure), numOrText(row.suctionRate), row.note || '']
       .forEach((value, c) => s.put(r, c, value, c <= 1 || c === 11 ? 'text' : 'num'));
     s.height(r, 30);
     r += 1;
@@ -760,15 +762,15 @@ export const buildPresetSheets = (data) => {
     sheets.push(s);
   }
   sheets.push(table('샘플러', '입자 샘플러 프리셋', ['번호', '이름', '보정계수 Yd', '오리피스 계수 ΔH@', '교정일'], [8, 28, 14, 18, 13],
-    (data.samplers || []).map((item) => [item.id, item.name, item.yd, item.dHAt, item.calDate || ''])));
+    (data.samplers || []).map((item) => [item.id, item.name, item.yd, item.dHAt, dotDate(item.calDate)])));
   sheets.push(table('가스 샘플러', '가스 샘플러 프리셋', ['번호', '일련번호', '보정계수 Yd', '교정일'], [8, 20, 14, 13],
-    (data.gasSamplers || []).map((item) => [item.id, item.sn, item.yd, item.calDate || ''])));
+    (data.gasSamplers || []).map((item) => [item.id, item.sn, item.yd, dotDate(item.calDate)])));
   // 피토관: 유속별 Cp 표는 "유속:Cp" 쌍을 한 칸에 이어 적는다
   sheets.push(table('피토관', '피토관 프리셋', ['번호', '일련번호', '용도', '길이 (cm)', '교정일', '피토계수 Cp', '유속별 Cp (m/s : Cp)'], [7, 16, 9, 10, 12, 11, 60],
-    (data.pitotPresets || []).map((item) => [item.id, item.sn, item.usage, item.length, item.calDate, item.factor,
+    (data.pitotPresets || []).map((item) => [item.id, item.sn, item.usage, item.length, dotDate(item.calDate), item.factor,
       (Array.isArray(item.cpByVelocity) ? item.cpByVelocity : []).filter((row) => String(row.v ?? '').trim() !== '').map((row) => `${row.v} : ${row.cp}`).join('   ')])));
   // 교정 이력: 교정일·교정값을 바꿔 저장할 때마다 쌓인 줄 (오래된 것부터)
   sheets.push(table('교정 이력', '프리셋 변경 연혁 (교정 이력)', ['저장일', '구분', '장비', '교정일', '바꾼 값', '바꾸기 전', '비고'], [13, 12, 26, 13, 60, 60, 12],
-    (data.history || []).map((row) => [String(row.at || '').slice(0, 10), row.kindLabel || row.kind, row.name, row.calDate || '', row.detail, row.prevDetail || '', row.note || ''])));
+    (data.history || []).map((row) => [dotDate(String(row.at || '').slice(0, 10)), row.kindLabel || row.kind, row.name, dotDate(row.calDate), dotDatesIn(row.detail), dotDatesIn(row.prevDetail || ''), dotDatesIn(row.note || '')])));
   return sheets;
 };
