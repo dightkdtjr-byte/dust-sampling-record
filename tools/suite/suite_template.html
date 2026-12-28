@@ -979,10 +979,10 @@ async function fwMine(M) {
   let w = null; try { w = await winOf('labform', lfReady); if (w && w.__lvRoundIds) w.__lvRoundIds(); } catch (e) {}
   const R0 = RD(); if (!R0 || !w || !w.__lvDropStack) return null;
   const code = R0.stacks.find(c => { const j = (R0.jobs || {})[c] || {}, q = j.sh && j.sh.path; return Array.isArray(q) && q.length === 4 ? pmKey(q[0]) === pmKey(M.site) && q[1] === M.round && pmKey(q[3]) === pmKey(M.stack) : M.rid === R0.id && (ckey(c) === ckey(M.stack) || ckey((j.info || {}).stack || '') === ckey(M.stack)); });
-  if (!code) return null; const all = R0.stacks.length === 1;
+  if (!code || (FW.ms || []).some(i => i !== M && !(i.y === M.y && i.dir === M.dir) && pmKey(i.site) === pmKey(M.site) && i.round === M.round && pmKey(i.stack) === pmKey(M.stack))) return null; const all = R0.stacks.length === 1;   // 같은 측정의 폴더가 또 있으면(복사본) 진행 값은 둠
   return { all, drop: async () => { await w.__lvDropStack(code); try { const rw = await winOf('report', repReady, 20000); if (rw && rw.__lvDropRound) await rw.__lvDropRound(R0.id, code); } catch (e) {} } };
 }
-async function fwDropM(h, M) { const j = await LVShare.readJSON(h, [M.y, M.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); return j && j.id && h.dropMine ? (await h.dropMine(null, [j.id])) > 0 : false; }   // 삭제 표식을 함께 남김: 그 측정을 열어 둔 다른 PC가 되살리지 않게
+async function fwDropM(h, M) { const j = await LVShare.readJSON(h, [M.y, M.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); return j && j.id && h.dropMine ? (await h.dropMine(null, [j.id], { y: M.y, dir: M.dir })) > 0 : false; }   // 삭제 표식을 함께 남김: 그 측정을 열어 둔 다른 PC가 되살리지 않게
 async function fwDo(act, t) {
   const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('공유 폴더에 연결해야 합니다'); return; } const R = LVShare.raw(h);
   if (act === 'new') { const at = t && t.kind === 'directory' ? [...t.path, t.name] : FW.path.slice(); const n = await LVShare.mkdir(R, at, toast); if (n) { FW.path = at; await fwAfter(); } return; }
@@ -994,8 +994,8 @@ async function fwDo(act, t) {
   if (act === 'open') { if (isDir) { FW.path = [...t.path, t.name]; FW.file = null; FW.dsel = null; FW.site = ''; fwLoad(); } else { const fh = await (await LVShare.sub(R, t.path, false)).getFileHandle(t.name); await fwSys(t.path, t.name, await fh.getFile()); } return; }
   if (act === 'del') { const M = isDir && t.path.length === 1 ? (FW.ms || []).find(i => i.y === t.path[0] && i.dir === t.name) : null, mc = M ? await fwMine(M) : null, PK = M ? await pmLook(M.site, i => i.now ? !!mc && mc.all : i.y === M.y && i.dir === M.dir).catch(() => null) : null;
     if (!confirm(`「${t.name}」${isDir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n공유 폴더에서 지워지며 되돌릴 수 없습니다.${mc ? '\n지금 하고 있는 측정이라 넣은 값과 발급 전 성적서 초안도 함께 지워집니다.' : ''}${pmText(PK)}`)) return;
-    if (mc) await mc.drop();
-    const ok = (M && await fwDropM(h, M).catch(() => false)) || await LVShare.remove(R, t.path, t.name, true); if (!ok) { toast('삭제하지 못했습니다'); return; }
+    const ok = (M && await fwDropM(h, M).catch(() => false)) || await LVShare.remove(R, t.path, t.name, true); if (!ok) { toast('삭제하지 못했습니다. 엑셀로 열려 있으면 닫으세요'); return; }
+    if (mc) await mc.drop();   // 폴더가 지워진 뒤에만 진행 값을 비움
     if (isDir && FW.path.slice(0, t.path.length + 1).join('/') === [...t.path, t.name].join('/')) FW.path = t.path.slice();
     const pd = M ? await pmDrop(M.site, PK).catch(() => false) : false; if (pd) pmLocal(M.site); toast(`「${t.name}」${pd ? '과 허가증을' : ''} 삭제했습니다`); await fwAfter(); return; }
   if (act === 'rename') {
