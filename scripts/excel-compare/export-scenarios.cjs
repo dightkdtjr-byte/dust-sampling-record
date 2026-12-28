@@ -95,6 +95,8 @@ const build = (sc, ptsOverride) => {
     }
     const dl = p.waitForEvent('download', { timeout: 60000 }).catch(() => null);
     await p.getByRole('button', { name: '현재 내용 엑셀로 추출' }).click();
+    // 빈 칸이 있으면 뜨는 물음 창: 그대로 뽑는다
+    await p.getByRole('button', { name: '그대로 엑셀로 추출' }).click({ timeout: 2500 }).catch(() => {});
     const d = await dl;
     if (d) { await d.saveAs(`${out}/${sc.n}.xlsm`); console.log(sc.n, 'ok'); } else console.log(sc.n, 'NO DOWNLOAD');
     const der = await p.evaluate(() => window.__stackpilotDerivedForTest());

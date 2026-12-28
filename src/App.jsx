@@ -314,6 +314,33 @@ const spToast = (message) => {
     window.setTimeout(() => el.remove(), 2600);
   } catch (error) { /* 알림 띠는 없어도 된다 */ }
 };
+// 단추 두 개에 할 일을 그대로 적은 물음 창. 돌려주는 값: 'primary' | 'secondary' | null(닫음)
+// (브라우저의 확인/취소 창은 단추 글자를 바꿀 수 없어, 어느 쪽이 무슨 뜻인지 헷갈린다)
+const spChoice = ({ title, lines = [], primary, secondary }) => new Promise((resolve) => {
+  const overlay = document.createElement('div');
+  overlay.className = 'sp-modal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  const box = document.createElement('div');
+  box.className = 'sp-modal-box';
+  const h = document.createElement('p'); h.className = 'sp-modal-title'; h.textContent = title; box.appendChild(h);
+  if (lines.length) {
+    const ul = document.createElement('ul'); ul.className = 'sp-modal-list';
+    lines.forEach((line) => { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); });
+    box.appendChild(ul);
+  }
+  const row = document.createElement('div'); row.className = 'sp-modal-buttons';
+  const done = (value) => { document.removeEventListener('keydown', onKey, true); overlay.remove(); resolve(value); };
+  const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); done(null); } };
+  const button = (label, value, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.addEventListener('click', () => done(value)); row.appendChild(b); return b; };
+  button(secondary, 'secondary', 'sp-modal-secondary');
+  const main = button(primary, 'primary', 'sp-modal-primary');
+  box.appendChild(row); overlay.appendChild(box);
+  overlay.addEventListener('mousedown', (event) => { if (event.target === overlay) done(null); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(overlay);
+  main.focus();
+});
 // 비어 있는 칸으로 화면을 옮기고 테두리를 깜빡여 알려 준다
 const spJumpToField = (name) => {
   try {
@@ -11280,9 +11307,13 @@ export default function App() {
   }
 
   // 화면의 '현재 내용 엑셀로 추출': 빠진 칸이 있으면 먼저 알려 주고, 그래도 뽑을지 묻는다
-  const exportCurrentWithCheck = () => {
+  const exportCurrentWithCheck = async () => {
     const missing = findMissingForExport(formData, selectedSheet || 'dust');
-    if (missing.length && !window.confirm(`비어 있는 칸이 있습니다.\n\n${missing.map((line) => `· ${line}`).join('\n')}\n\n[확인] 그대로 엑셀로 추출   [취소] 돌아가서 채우기`)) { spJumpToField(missing.firstKey); return; }
+    if (missing.length) {
+      const answer = await spChoice({ title: '비어 있는 칸이 있습니다', lines: missing, primary: '빈 칸 채우러 가기', secondary: '그대로 엑셀로 추출' });
+      if (answer === 'primary') { spJumpToField(missing.firstKey); return; }
+      if (answer !== 'secondary') return;
+    }
     exportToTemplateExcel(null);
   };
 
