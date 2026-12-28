@@ -61,7 +61,7 @@ const { chromium, fs, startServer, sleep, T, boot, waitFor, logFile, logJ, stdJ,
   const keys = await P2.F.evaluate(() => stdLogAll().map(e => e.to)); ok(keys.every((x, q) => !q || keys[q - 1] >= x), '최근 것부터 (날짜 내림차순)', keys);
   ok(/LOT-H3\s*LOT-OFF/.test(rows[0][3]) && rows[0][4] === '오설록', '맨 위 = 가장 나중에 고친 것 「옛 값 → 새 값」과 고친 사람', rows[0]);
   ok(rows.some(r => r[4] === '이름 없음' && /견본제조/.test(r[3])), '실험자 없는 PC가 고친 것은 「이름 없음」', rows.map(r => r[4]));
-  ok(/^\d{4}-\d{2}-\d{2} ?\d{2}:\d{2}$/.test(rows[0][0]), '날짜와 시각', rows[0][0]);
+  ok(/^\d\d\. \d\d\. \d\d\. ?\d{2}:\d{2}$/.test(rows[0][0]), '날짜와 시각', rows[0][0]);
   await P2.F.evaluate(() => { window.__dn = []; const d0 = download; download = (n, b) => { window.__dn.push(n); d0(n, b); }; });
   const [dl] = await Promise.all([P2.p.waitForEvent('download'), P2.F.click('[data-std-xlsx]')]); const dn = (await P2.F.evaluate(() => window.__dn))[0]; const xp = await dl.path(), xb = fs.readFileSync(xp);
   const X = await P2.F.evaluate(async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let q = 0; q < bin.length; q++) u[q] = bin.charCodeAt(q); const B = await readBook(u), sh = B.sheets['표준물질 연혁']; const out = []; for (let r = 1; r < 40; r++) { const row = 'ABCDEFGH'.split('').map(c => { const x = sh && sh.get(c + r); return x ? String(x.v) : ''; }); if (!row[0]) break; out.push(row); } return out; }, xb.toString('base64'));

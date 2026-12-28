@@ -3881,7 +3881,7 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
   if (!S.files) top.push({ lv: 'warn', msg: '시료채취기록부 파일 없음' });
   for (const nm of withJob(code, () => (Array.isArray(info.none) ? info.none : []))) top.push({ lv: 'warn', msg: `${nm}: 시험기록부 없음. 성적서에 직접 넣으세요` });
   if (!I.sample) top.push({ lv: 'bad', msg: '채취일 없음' });
-  { const no = withJob(code, () => S.items.filter(x => x.f && !anaDay(x.f)).map(x => plain(x.name))); if (no.length) top.push({ lv: 'warn', msg: `분석일자 없음${no.length < S.items.length ? ` (${no.join(', ')})` : ''}. 성적서에서 분석기간을 넣으면 시작일이 들어갑니다` }); }
+  { const no = withJob(code, () => S.items.filter(x => x.f && !anaDay(x.f)).map(x => plain(x.name))); if (no.length) top.push({ lv: 'warn', msg: `분석일자 없음${no.length < S.items.length ? ` (${no.join(', ')})` : ''}. 성적서의 분석 시작일을 따름` }); }
   if (I.sample && I.receipt && I.receipt < I.sample) top.push({ lv: 'bad', msg: '인수일이 채취일보다 앞섬' });
   { const bad = withJob(code, () => S.items.filter(x => x.f && anaDay(x.f) && anaDay(x.f) < whenDay(x.f)).map(x => plain(x.name))); if (bad.length) top.push({ lv: 'bad', msg: `분석일이 채취일보다 앞섬 (${bad.join(', ')})` }); }
   const rows = S.items.map(x => { const ps = [];

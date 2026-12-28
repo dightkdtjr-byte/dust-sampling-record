@@ -28,15 +28,15 @@ const { chromium, fs, path, startServer, sleep, T, boot, waitFor, make, PM, F1, 
   const fz = () => P1.F.evaluate(() => { rdIssued.c = {}; return [rdIssued('#1'), rdIssued('#2'), stdFrozen('#1'), stdFrozen('#2')]; });
   let z = await fz(); ok(z[0] === false && z[1] === true && z[2] === null && z[3] === null, '발급완료했어도 표준물질이 최신과 같으면 표시 없음', z);
   const i = await rowOf(P1); await edit(P1, i, 'lot', 'LOT-AFTER'); await sleep(1000);
-  z = await fz(); ok(z[2] === null && z[3] === '2026-12-20', '표준물질을 고치면 발급완료한 #2 만 「발급 때 표준물질」 (발급일)', z);
+  z = await fz(); ok(z[2] === null && z[3] === '26. 12. 20.', '표준물질을 고치면 발급완료한 #2 만 「발급 때 표준물질」 (발급일)', z);
   const w = await P1.F.evaluate(f => { const g = STD_G.find(g => g.use.some(u => u.f === f)), lotOf = c => withJob(c, () => (stdWrites(f).find(x => x[1] === g.use.find(u => u.f === f).c.lot) || [])[2] || g.d.lot); return [lotOf('#1'), lotOf('#2'), g.d.lot]; }, F1);
   ok(w[0] === 'LOT-AFTER' && w[1] === w[2], '진행 중인 #1 은 최신 값, 발급완료한 #2 는 그때 값', w);
   await P1.p.evaluate(() => { location.hash = '#work'; }); await sleep(800); await P1.F.evaluate(() => { location.hash = ''; if (typeof rdStep !== 'undefined' && rdStep !== 'in') { rdStep = 'in'; render(); } }); await sleep(2500);
   const dom = await P1.F.evaluate(() => ({ step: rdStep, n1: document.querySelectorAll('[data-rd-o="#1"] .std-fz').length, t2: (document.querySelector('[data-rd-o="#2"] .std-fz') || {}).textContent || '', pv: (document.querySelector('#rdPv .std-fz') || {}).textContent || '', cur: RD.cur }));
-  ok(dom.n1 === 0 && dom.t2 === '발급 때 표준물질 (2026-12-20)', '측정 화면: #2 에만 「발급 때 표준물질 (2026-12-20)」', dom);
+  ok(dom.n1 === 0 && dom.t2 === '발급 때 표준물질 (26. 12. 20.)', '측정 화면: #2 에만 「발급 때 표준물질 (26. 12. 20.)」', dom);
   if (shot) await P1.p.screenshot({ path: shot + '_issued.png' });
   await P1.F.evaluate(async () => { await rdUse('#2'); }); await sleep(3000); const pv = await P1.F.evaluate(() => ({ cur: RD.cur, pv: (document.querySelector('#rdPv .std-fz') || {}).textContent || '', on: document.body.classList.contains('rd-pvon') }));
-  ok(!pv.on || pv.pv === '발급 때 표준물질 (2026-12-20)', '#2 를 보고 있으면 옆 미리보기 머리에도 보임', pv);
+  ok(!pv.on || pv.pv === '발급 때 표준물질 (26. 12. 20.)', '#2 를 보고 있으면 옆 미리보기 머리에도 보임', pv);
   if (shot) await P1.p.screenshot({ path: shot + '_issued2.png' });
   await P1.F.click('[data-rd-o="#2"] .std-fz'); await P1.F.waitForSelector('.stdlog', { timeout: 15000 }); const top = await P1.F.evaluate(() => document.querySelector('.stdlog tbody tr').innerText.replace(/\s+/g, ' '));
   ok(/LOT-AFTER/.test(top), '그 표시를 누르면 연혁 (무엇이 바뀌었는지)', top);

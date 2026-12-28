@@ -10,7 +10,7 @@ exports.start = async (opt = {}) => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const T = { b, ctx, srv, url, errs: [], dialogs: [] };
   await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__LABFORM_TEST = true; });
-  T.newPage = async (wipe) => { const p = await ctx.newPage(); p.on('pageerror', e => T.errs.push(String(e))); p.on('dialog', d => { T.dialogs.push(d.message().slice(0, 160)); (T.onDialog ? T.onDialog(d) : d.accept('시험자')); });
+  T.newPage = async (wipe) => { const p = await ctx.newPage(); p.on('pageerror', e => T.errs.push(String(e))); p.on('dialog', d => { T.dialogs.push(d.message().slice(0, 600)); (T.onDialog ? T.onDialog(d) : d.accept('시험자')); });
     await p.goto(url); await p.waitForLoadState('load'); await p.waitForTimeout(2500);
     if (wipe) { await p.evaluate(async () => { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) await root.removeEntry(n, { recursive: true }); localStorage.clear(); sessionStorage.clear(); const ds = await indexedDB.databases(); for (const d of ds) indexedDB.deleteDatabase(d.name); }); await p.reload(); await p.waitForSelector('#vault'); }
     if (await p.locator('#vault [data-vault]').count()) await p.click('#vault [data-vault]').catch(() => {}); await p.waitForTimeout(1500); return p; };
