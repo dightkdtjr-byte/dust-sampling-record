@@ -2,16 +2,18 @@
 const PY = `
 import sys, datetime
 from openpyxl import Workbook
-def log(fn, site, stack, day, vol):
+def log(fn, site, stack, day, vol, names=('암모니아',)):
     wb = Workbook(); s = wb.active; s.title = '통합시료채취기록부'
     s['A5'], s['B5'] = '사업장명', site; s['A6'], s['B6'], s['E6'], s['F6'] = '배출시설', '보일러', '배출구', stack
     for i, v in enumerate(['일차', '시료채취일', '', '', '', '', '', '기압'], 1): s.cell(8, i, v or None)
     s.cell(9, 1, '1일차'); s.cell(9, 2, day); s.cell(9, 8, 760)
     for i, v in enumerate(['시료번호', '시험항목', '시료채취일', '', '', '', '', '시료채취량(L)', '가스미터온도(℃)', '압력', '기타참고사항'], 1): s.cell(12, i, v or None)
-    for i, v in enumerate(['S-1', '암모니아', day, None, None, None, None, vol, 21, 5, ''], 1): s.cell(13, i, v)
+    for k, nm in enumerate(names):
+        for i, v in enumerate(['S-%d' % (k + 1), nm, day, None, None, None, None, vol, 21, 5, ''], 1): s.cell(13 + k, i, v)
     wb.save(fn)
 d = sys.argv[1]; D = datetime.datetime.strptime(sys.argv[2], '%Y-%m-%d')
 log(d + '/a.xlsx', '가람산업(주)', '#2', D, 20.5); log(d + '/b.xlsx', '견본산업(주)', '#7', D, 19); log(d + '/c.xlsx', '가람산업(주)', '#1', D, 18)
+log(d + '/d.xlsx', '가람산업(주)', '#1', D, 18, ('황화수소', '암모니아-1(BA)', '암모니아-2(H2O2)'))
 wb = Workbook(); wb.active['A1'] = '회의'; wb.save(d + '/memo.xlsx')`;
 const fs = require('fs'), os = require('os'), path = require('path'); const { execFileSync } = require('child_process');
 exports.make = day => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvat-')); execFileSync('python3', ['-I', '-c', PY, dir, day]); return n => fs.readFileSync(path.join(dir, n)).toString('base64'); };

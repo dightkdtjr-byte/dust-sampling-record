@@ -1617,6 +1617,7 @@ function cleanEntry(o) {   // 저장·백업 값 검사: ENTRY 기록부·칸만
   const out = emptyEntry(); let dropped = 0; cleanEntry.dropped = 0;
   if (!o || typeof o !== 'object' || o.v !== 1) return out;
   const S = (v, n) => typeof v === 'string' ? cut(v, n) : '';
+  if (o.xl && typeof o.xl === 'object') { out.xl = {}; for (const f of Object.keys(o.xl)) if (own(FILES, f)) out.xl[f] = 1; }   // 폴더에 엑셀이 있는 기록부
   if (o.job && typeof o.job === 'object' && typeof o.job.id === 'string') out.job = { id: cut(o.job.id, 40), at: S(o.job.at, 30), site: S(o.job.site, 80), stack: S(o.job.stack, 60),
     files: (Array.isArray(o.job.files) ? o.job.files : []).filter(x => x && typeof x.hash === 'string').slice(0, 60).map(x => Object.assign({ name: S(x.name, 120), fmt: SP_FMT.includes(x.fmt) ? x.fmt : '', kind: S(x.kind, 12), hash: cut(x.hash, 16), at: S(x.at, 30) }, typeof x.flow === 'number' && Number.isFinite(x.flow) && x.flow > 0 ? { flow: x.flow } : {}, typeof x.o2 === 'number' && Number.isFinite(x.o2) ? { o2: x.o2 } : {}, Array.isArray(x.o2s) && x.o2s.length ? { o2s: x.o2s.filter(v => typeof v === 'number' && Number.isFinite(v)).slice(0, 3) } : {}, /^\d{4}-\d{2}-\d{2}$/.test(String(x.day || '')) ? { day: x.day } : {})) };
   if (out.job) { if (typeof o.job.qa === 'string' && o.job.qa) out.job.qa = cut(o.job.qa, 20);   // qa: 측정을 만든 사람 · std: 공유 폴더 파일에 마지막으로 쓴 표준물질 (고친 칸만)
@@ -2767,10 +2768,8 @@ async function printGroup(zip) {   // 인쇄용: 보이는 시트를 모두 선�
     zip.file(tgt[id[1]], x); }
   return n;
 }
-// 양식 손질: 서명란 이름은 띄우지 않고 이름만(「오 설 록 (인)」 → 「오설록」), 가운데 맞춘 칸은 글자가 넘치면 줄여서 다 보이게(셀에 맞춤)
+// 양식 손질: 가운데 맞춘 칸은 글자가 넘치면 줄여서 다 보이게(셀에 맞춤)
 async function tidyBook(zip) {
-  try { const RE = /(<t(?:\s[^>]*)?>)\s*((?:[가-힣] ){1,4}[가-힣])\s*\(\s*인\s*\)\s*(<\/t>)/g;   // 공유 글자표와 시트 안 글자(inlineStr) 모두
-    for (const f of zip.file(/^xl\/(sharedStrings\.xml|worksheets\/[^/]+\.xml)$/)) { const x = await f.async('string'); if (!x.includes('인')) continue; const y = x.replace(RE, (m, a, n, b) => a + n.replace(/ /g, '') + b); if (y !== x) zip.file(f.name, y); } } catch (e) { console.warn(e); }
   try { const f = zip.file('xl/styles.xml'); if (f) { const x = await f.async('string'), y = x.replace(/<cellXfs\b[\s\S]*?<\/cellXfs>/, sec => sec.replace(/<alignment\b[^>]*\/>/g, al => /horizontal="center"/.test(al) && !/wrapText="1"/.test(al) && !/shrinkToFit=/.test(al) ? al.replace(/\/>$/, ' shrinkToFit="1"/>') : al)); if (y !== x) zip.file('xl/styles.xml', y); } } catch (e) { console.warn(e); }
 }
 async function buildFile(name, opt) {   // 내려받기 (v2.5 부터 결과 칸 저장값도 새로 계산해 씀)
@@ -4224,7 +4223,7 @@ function dlDone(list) {
 const serial = iso => { const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : null; };
 const SIGN = v => {   // 서명란 꼴: "이 상 석 (인)" — 한글 이름은 붙여 써도 한 칸씩 띄움
   let n = String(v).trim().replace(/\s*\(\s*인\s*\)$/, '').trim(); const c = n.replace(/\s+/g, '');
-  return /^[가-힣]{2,5}$/.test(c) ? c : n;   // 이름만, 띄우지 않고 (예: 오설록)
+  return !n ? '' : (/^[가-힣]{2,5}$/.test(c) ? c.split('').join(' ') : n) + ' (인)';
 };
 function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
   const map = INFO[name], out = {}; if (!map) return out;
@@ -4246,8 +4245,8 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
     }
     if (A !== null && dateCell(c.analysis) && !c.analysis.formula) put(sh, c.analysis.cell, A);
     if (hour !== null && c.hour) put(sh, c.hour.cell, hour);
-    if (c.tester && !c.tester.formula) put(sh, c.tester.cell, String(qaWho(name) || ''), true);   // 담당 = 이 PC 실험자(QA/QC에서 고른 이름, 그 사람의 QA/QC 값과 함께 따라감) · 없으면 비움
-    if (String(info.manager).trim() && c.manager && !c.manager.formula) put(sh, c.manager.cell, SIGN(info.manager), true);
+    if (c.tester && !c.tester.formula) put(sh, c.tester.cell, SIGN(qaWho(name) || ''), true);   // 담당 = 이 PC 실험자(QA/QC에서 고른 이름, 그 사람의 QA/QC 값과 함께 따라감) · 없으면 비움
+    if (c.manager && !c.manager.formula) put(sh, c.manager.cell, String(info.manager).trim() ? SIGN(info.manager) : '오설록', true);   // 안 적었으면 예시 이름만
   }
   for (const r of DATA.filter(x => x.file === name)) {
     const pi = permitInfo(r), v = permitCellVal(pi, info.permit[key(r)]);
@@ -4554,11 +4553,6 @@ function shHead() {
   return { date: isoDate(ds[0] || info.sample || ''), site: String(info.site || (entry.job && entry.job.site) || '').trim(), stack: String(info.stack || (entry.job && entry.job.stack) || '').trim(),
     round: RD ? rdRoundDate() : '', files: FILE_LIST.filter(isStarted).map(f => title(f)) };
 }
-function shInfoText(H, who, list) {
-  const L = [['사업장', H.site], ['배출구', H.stack], ['채취일', H.date], ['인수일', info.receipt], ['분석일', info.analysis], ['의뢰기관', info.client], ['담당', info.tester], ['기술책임자', info.manager],
-    ['저장한 사람', who], ['저장한 때', shWhen(new Date().toISOString())], ['시험기록부', list.map(f => outName(f)).join('\r\n          ')], ['시료채취기록부', SP_KEEP.map(x => x.name).join(', ')]];
-  return '﻿' + L.filter(x => String(x[1] ?? '').trim()).map(([k, v]) => `${k.padEnd(6, ' ')}: ${v}`).join('\r\n') + '\r\n';
-}
 // ── 자동 저장: 값·기본정보·채취기록부가 바뀌면 4초 뒤 사업장\시험기록부\「채취일 배출구」에 완성 엑셀 (바뀐 기록부만)
 //    사업장\채취기록부\「채취일 배출구」에 읽은 스택파일럿 엑셀 원본. 사업장명·채취일·배출구가 바뀌면 폴더를 옮김
 let shTimer = 0;
@@ -4670,9 +4664,11 @@ async function shAutoRun() {
     if (entry.job && qa.me && !entry.job.qa) entry.job.qa = qa.me;
     for (const f of list) {
       const n = outName(f), d = outDir(f), kk = outKey(f), hs = entryHash(f), p2 = d ? [...path, d] : path; names.add(kk);
+      let there = true; try { await fsFile(h, p2, n); } catch (e) { if (e && e.name === 'NotFoundError') there = false; }   // 엑셀은 저절로 만들지 않음(「받기」로 받음). 폴더에 이미 있는 것만 값을 맞추고, 폴더 이름이 바뀌었으면 새 자리에 다시 씀
+      const X = entry.xl = entry.xl || {}, had = SHV.saved[kk] === undefined && X[f]; if (there) X[f] = 1; else if (!had) delete X[f];
       if (SHV.saved[kk] !== hs) { const fk = [...p2, LVShare.safe(n)].join('/'), vs = fsVals(f), un = await fsEdited(h, p2, n);
         if (un && (fsMine[fk] === undefined || fsMine[fk] === vs) && (fsTry[fk] || 0) < 3) { fsWait.add(fk); unread.push(f); continue; }   // 사람이 폴더에서 고쳐 저장했고 아직 읽지 않은 엑셀: 덮지 않고 먼저 읽음 (화면에서 이 기록부 값을 고친 것이 아닐 때)
-        if (!full(f)) { await LVShare.sub(h, p2, true); if (await fsIsOwn(h, p2, n)) { await LVShare.remove(h, p2, LVShare.safe(n)); fsForget(fk); } SHV.saved[kk] = hs; continue; }
+        if (!full(f) || !(there || had)) { await LVShare.sub(h, p2, true); if (await fsIsOwn(h, p2, n)) { await LVShare.remove(h, p2, LVShare.safe(n)); fsForget(fk); } SHV.saved[kk] = hs; continue; }
         for (const s of Object.keys((entry.wb[f] || {}).raw || {})) await rawGet(f, s); if (rawLost(f)) continue;
         const bytes = await buildFile(f), ws = (String(FSEEN[fk] || '').match(/\|(wait|bad|skip)$/) || [])[1];
         if (un || ws) { try { const nn = await fsAside(h, p2, n, ws || ((fsTry[fk] || 0) >= 3 ? 'wait' : 'old')); if (nn) aside.push(nn); } catch (e) { console.warn(e); held.push(plain(title(f))); continue; } }   // 값으로 넣지 않은 사람의 파일: 덮지 않고 다른 이름으로 남김
@@ -4698,7 +4694,7 @@ async function shAutoRun() {
     }
     for (const x of SP_KEEP) { const k = '채취:' + x.name; if (SHV.saved[k] !== x.bytes.length) { await LVShare.write(h, ck, x.name, x.bytes); SHV.saved[k] = x.bytes.length; fsOwn(ck, x.name, x.bytes); } }
     if ((RD && RD.cur) !== cur0) return;   // 저장하는 사이 배출구가 바뀜: 이 폴더에 다른 배출구 값을 쓰지 않음
-    await LVShare.write(h, path, '측정정보.txt', shInfoText(H, who, list));
+    { const t = await LVShare.readText(h, path, '측정정보.txt'); if (t && /^\uFEFF?사업장/.test(t) && /저장한 사람/.test(t)) await LVShare.remove(h, path, '측정정보.txt'); }   // 예전 판이 만들던 파일
     const savedAt = new Date().toISOString();
     await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, round: RD ? RD.id : '', saved: savedAt, who, head: H, info, entry, files: SHV.saved, seen: fsSeenOf(path) }, null, 1));
     SHV.seen = savedAt; SHV.newerOk = null;
@@ -4948,7 +4944,7 @@ async function fbDelete(k) {   // 왼쪽 폴더 창에서 바로 지움 (물어�
   if (!dir.length) { toast('맨 위 폴더의 파일은 삭제할 수 없습니다'); return; }
   if (!confirm(`「${x.name}」${x.dir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n공유 폴더에서 지워지며 되돌릴 수 없습니다.`)) return;
   const ok = await LVShare.remove(h, dir, x.name, !!x.dir); if (!ok) { toast('삭제하지 못했습니다'); return; }
-  fsForget(fbKey(dir, x.name)); try { const kk = [x.name, ...Object.keys(SHV.saved || {}).filter(n => n === x.name || n.startsWith(x.name + '/'))]; for (const n of kk) delete SHV.saved[n]; } catch (e) {}
+  fsForget(fbKey(dir, x.name)); try { const kk = [x.name, ...Object.keys(SHV.saved || {}).filter(n => n === x.name || n.startsWith(x.name + '/'))]; for (const n of kk) SHV.saved[n] = ''; } catch (e) {}
   if (x.dir && vh.rescan) await vh.rescan(); toast(`「${x.name}」 삭제했습니다`); FB.at = null; fbLoad();
 }
 function fbMenuClose() { const m = document.getElementById('fbMenu'); if (m) m.remove(); }
