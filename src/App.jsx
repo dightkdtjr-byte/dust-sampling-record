@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, Fragment } from 'react';
 import { createPortal } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import JSZip from 'jszip';
 import { recalcWorkbookCaches } from './xlsxRecalc.js';
 import { tidyWorkbook, rowsAt, hideRowBlocks, removeDrawingsOnHiddenRows, moveRowCells, insertSheetRows, readSheetCellText, centerSheetPictures, fitPictureInBox, setPictureSourceAspect, unlinkCameraPictures, boxSheetRanges, addSourcePictures, replaceSourcePictures, clearRowBlocks, deleteSheetRows, tidyCalcSheetLayout } from './xlsxTidy.js';
@@ -2859,6 +2860,40 @@ const IS_POPUP_WINDOW = typeof window !== 'undefined'
 // 메뉴에서 새로 연 종합 기록부 창 (불러오기 아님): 다른 기록부처럼 빈 기록지로 시작한다
 // 기록부 창: 열릴 때 화면이 떠오르듯 나타나게 표시를 붙인다 (움직임은 index.css)
 if (IS_POPUP_WINDOW) document.documentElement.classList.add('sp-popup');
+// 기록부 창을 띄울 때의 첫 화면: 제목이 떠오른 뒤 기록부 머리글 자리로 올라가고, 기록부가 위에서부터 차례로 나타난다.
+// 화면 본체와 따로 그려 두어, 본 창의 로그인을 이어받는 동안에도 끊기지 않는다
+const spSplash = (() => {
+  if (!IS_POPUP_WINDOW || !/[#&]sheet=/.test(window.location.hash)) return null;
+  const host = document.createElement('div');
+  host.className = 'sp-opening';
+  host.setAttribute('data-opening', '');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  root.render(
+    <>
+      <div className="sp-opening-inner">
+        <StackpilotWordmark className="sp-opening-mark" />
+        <div className="sp-opening-bar"><span /></div>
+        <p className="sp-opening-text">기록부 여는 중…</p>
+      </div>
+    </>,
+  );
+  const shownAt = Date.now();
+  let state = 'show';
+  const remove = () => { if (state === 'gone') return; state = 'gone'; root.unmount(); host.remove(); document.documentElement.classList.remove('sp-popup-enter'); };
+  const leave = () => {
+    if (state !== 'show') return;
+    state = 'leave';
+    window.setTimeout(() => {
+      document.documentElement.classList.add('sp-popup-enter');
+      host.classList.add('is-leaving');
+      window.setTimeout(remove, 1500);
+    }, Math.max(0, 650 - (Date.now() - shownAt)));
+  };
+  // 무슨 일이 있어도 화면을 가린 채로 남지 않게 한다
+  window.setTimeout(() => { if (state === 'show') remove(); }, 8000);
+  return { leave, remove: () => { if (state === 'show') remove(); } };
+})();
 const OPENED_SAMPLING_LOG_FRESH = IS_POPUP_WINDOW && (() => {
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   return params.get('sheet') === 'samplinglog' && !params.get('load');
@@ -11743,16 +11778,17 @@ export default function App() {
     return () => { observer.disconnect(); document.removeEventListener('input', onTyped, true); };
   }, [selectedSheet]);
 
+  // 기록부가 준비되면 첫 화면을 걷는다. 로그인을 이어받지 못해 로그인 화면을 보여야 할 때는 바로 치운다
+  useEffect(() => {
+    if (!spSplash) return;
+    if (selectedSheet) spSplash.leave();
+    else if (isStorageHydrated && !(activeUser && isUserUnlocked)) spSplash.remove();
+  }, [selectedSheet, isStorageHydrated, activeUser, isUserUnlocked]);
+
   // 기록부 창을 막 띄웠을 때: 본 창의 로그인을 이어받는 동안 로그인 화면이 잠깐 비치지 않게 빈 화면을 둔다
   if (!selectedSheet && IS_POPUP_WINDOW && (!isStorageHydrated || (activeUser && isUserUnlocked))
     && SHEET_MENU.some((sheet) => sheet.id === new URLSearchParams(window.location.hash.replace(/^#/, '')).get('sheet'))) {
-    return (
-      <div className="sp-opening" data-opening>
-        <StackpilotWordmark className="sp-opening-mark" />
-        <div className="sp-opening-bar"><span /></div>
-        <p className="sp-opening-text">기록부 여는 중…</p>
-      </div>
-    );
+    return <div className="sp-opening-under" />;
   }
 
   if (!selectedSheet) {
