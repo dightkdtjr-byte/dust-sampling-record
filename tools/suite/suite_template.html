@@ -491,16 +491,16 @@ function show() {
   if (rp) {   // 발급한 성적서 · 허가증 · 항목표 · 개정 이력 · 설정 (성적서 프로그램 화면을 그대로)
     document.body.classList.remove('rep'); REP.code = null;
     const f = frameOf('report'); if (f) f.classList.add('on');
-    winOf('report', repReady).then(w => { if (!w || where().v !== 'rep') return; try { w.document.documentElement.classList.remove('lv-pane', 'lv-edit', 'lv-tab'); if (w.location.hash !== '#' + r.page) w.location.hash = '#' + r.page; } catch (e) {} });
+    winOf('report', repReady).then(w => { if (!w || where().v !== 'rep') return; try { w.document.documentElement.classList.remove('lv-pane', 'lv-edit', 'lv-tab'); if (w.location.hash !== '#' + r.page) inHash(w, '#' + r.page); } catch (e) {} });
     document.title = REPT[r.page] + ' · ' + TITLE;
   } else if (qa) {   // QA/QC (시험기록부 프로그램의 화면)
     document.body.classList.remove('rep'); REP.code = null;
     const f = frameOf('labform'); if (f) f.classList.add('on');
-    { const hh = r.std ? '#std' : '#qaqc'; winOf('labform', lfReady).then(w => { if (w && where().v === 'qa' && w.location.hash !== hh) w.location.hash = hh; }); }
+    { const hh = r.std ? '#std' : '#qaqc'; winOf('labform', lfReady).then(w => { if (w && where().v === 'qa' && w.location.hash !== hh) inHash(w, hh); }); }
     document.title = (r.std ? '표준물질' : 'QA/QC') + ' · ' + TITLE;
   } else if (work) {
     const f = frameOf('labform'); if (f) f.classList.add('on');
-    try { const w = f && f.contentWindow; if (w && /^#(qaqc|std)$/.test(w.location.hash)) w.location.hash = ''; } catch (e) {}
+    try { const w = f && f.contentWindow; if (w && /^#(qaqc|std)$/.test(w.location.hash)) inHash(w, '#'); } catch (e) {}
     winOf('report', repReady).catch(() => {});   // 성적서를 미리 띄워 둠 (안 보이게): 결과가 나오는 대로 반영
     if (r.app === 'report') { STEP = 3; REP.off = false; repAuto(true); } else { if (STEP === 3) STEP = 2; repAuto(false); }
     document.title = (RD() ? (RD().site || '측정') : '새 측정') + ' · ' + TITLE;
@@ -525,7 +525,7 @@ document.addEventListener('click', e => {
 });
 async function scrollStep(at) {   // 시험기록부 안 「측정」 판의 그 단계로
   const w = await winOf('labform', lfReady); if (!w) return;
-  if (/^#f=/.test(w.location.hash)) { w.location.hash = ''; await new Promise(r => setTimeout(r, 80)); }
+  if (/^#f=/.test(w.location.hash)) { inHash(w, '#'); await new Promise(r => setTimeout(r, 80)); }
   const li = w.document.querySelectorAll('#round .rd-steps li')[Number(at) - 1] || w.document.querySelector('#round');
   if (li) li.scrollIntoView({ block: 'start', behavior: 'smooth' }); paintBar();
 }
@@ -655,6 +655,12 @@ document.addEventListener('click', e => {
 const FWK = 'lv-folder-v2';
 const FW = Object.assign({ open: false, path: [], view: 'list', sort: 'name', q: '', size: innerWidth >= 1900 ? 17 : 14, x: null, y: null, w: 1080, h: 600 }, readLS(FWK, {}), { open: false, path: [], q: '', file: null, dsel: null, site: '', at: null, xp: new Set(), getting: new Set(), kids: {}, cols: [], top: [], hits: null, nos: null, meta: {}, ls: {}, hist: [], hi: -1, pv: null, pvUrl: '', vs: '' });   // 들어올 때마다 맨 위 폴더부터 (전에 열었던 곳은 기억하지 않음) · dsel = 목록에서 고른 폴더 · site = 왼쪽 칸에서 고른 사업장
 const fwAt = () => (FW.dsel || FW.file) && FW.at || FW.path;   // 고른 것이 든 폴더 (펼친 줄에서 고르면 지금 폴더보다 아래일 수 있음)
+// 새로고침: 보던 폴더·펼친 줄·고른 줄·스크롤을 그대로 (새로 켤 때는 맨 위부터)
+const FWS = 'lv-folder-at', FWB = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n && n.type === 'reload' ? JSON.parse(sessionStorage.getItem(FWS) || 'null') : null; } catch (e) { return null; } })();
+if (FWB) { if (Array.isArray(FWB.path)) FW.path = FWB.path.map(String); FW.site = String(FWB.site || ''); FW.xp = new Set(Array.isArray(FWB.xp) ? FWB.xp : []); }
+window.addEventListener('pagehide', () => { try { const l = FW.err || !FW.open ? null : $('#fwMain').firstElementChild, f = FW.file && document.querySelector('#fwMain .on[data-fw-k="file"]'), d = !f && FW.dsel && document.querySelector('#fwMain .on[data-fw-p]'); if (l) FWB2.top = l.scrollTop; sessionStorage.setItem(FWS, JSON.stringify({ path: FW.path, site: FW.site, xp: [...FW.xp], sel: l ? ((f || d || {}).dataset || {}).fwP || '' : FWB2.sel, top: FWB2.top })); } catch (e) {} });
+const FWB2 = { sel: (FWB && FWB.sel) || '', top: (FWB && FWB.top) || 0, go: !!FWB };
+function fwBack2() { if (!FWB2.go || !FW.open || FW.err) return; FWB2.go = false; const r = FWB2.sel && [...document.querySelectorAll('#fwMain [data-fw-p]')].find(x => x.dataset.fwP === FWB2.sel); if (r && !r.classList.contains('on')) r.click(); const l = $('#fwMain').firstElementChild; if (l) l.scrollTop = FWB2.top; }
 const fwKeep = () => writeLS(FWK, { path: FW.path, view: FW.view, sort: FW.sort, size: FW.size, x: FW.x, y: FW.y, w: FW.w, h: FW.h });
 const FWI = { fo: '<svg class="fo" viewBox="0 0 32 26"><path class="b" d="M2 4.500A2.500 2.500 0 0 1 4.500 2h7.300c.700 0 1.300.300 1.800.800L15.600 5H27.500A2.500 2.500 0 0 1 30 7.500V10H2z"/><path class="f" d="M2 8.500h28v13A2.500 2.500 0 0 1 27.500 24h-23A2.500 2.500 0 0 1 2 21.500z"/></svg>', doc: '<svg class="fi" viewBox="0 0 26 32"><path class="p" d="M4.500 1.500h12L23 8v21a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 3 29V3a1.500 1.500 0 0 1 1.500-1.500z"/><path class="c" d="M16.500 1.500V8H23z"/><rect class="t" x="6.500" y="17" width="13" height="8" rx="1.500"/></svg>',
   grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>', list: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', cols: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9.300 4v16M14.700 4v16"/></svg>',
@@ -733,9 +739,19 @@ async function fwLoad() {
   { const cur = FW.cols[FW.cols.length - 1]; const at = fwAt(), k = at.join('/'), xs = cur && cur.path.join('/') === k ? cur.items.filter(x => !x.at) : cur && !cur.path.length && cur.items.some(x => x.at && x.at.join('/') === k) ? cur.items.filter(x => x.at && x.at.join('/') === k) : FW.kids[JSON.stringify(at)];
     if (FW.dsel && (FW.hits || !xs || !xs.some(x => x.kind !== 'file' && x.name === FW.dsel))) FW.dsel = null; }
   fwFileNow();
-  { const k = JSON.stringify([FW.path, FW.site]); if (FW.hist[FW.hi] !== k) { FW.hist = FW.hist.slice(0, FW.hi + 1); FW.hist.push(k); if (FW.hist.length > 60) FW.hist.shift(); FW.hi = FW.hist.length - 1; } }   // 뒤로 · 앞으로
-  fwPaint(); paintSide(); fwMetaLoad(h, seq);
+  { const k = JSON.stringify([FW.path, FW.site]); navFw(k, FW.hist[FW.hi] !== k); if (FW.hist[FW.hi] !== k) { FW.hist = FW.hist.slice(0, FW.hi + 1); FW.hist.push(k); if (FW.hist.length > 60) FW.hist.shift(); FW.hi = FW.hist.length - 1; } }   // 뒤로 · 앞으로
+  fwPaint(); fwBack2(); paintSide(); fwMetaLoad(h, seq);
 }
+// ── 브라우저의 뒤로·앞으로: 측정에서는 전 탭, 폴더 화면에서는 전 폴더로 (주소는 그대로 두고 자리만 기억)
+const NAV = { back: false, n: 0 };
+const inHash = (w, h) => w.location.replace(w.location.href.split('#')[0] + h);   // 틀 안의 화면을 바꿔도 뒤로 가기에 빈 자리가 생기지 않게
+const navPut = (st, add) => { try { if (add) NAV.n++; const x = Object.assign({ n: NAV.n }, st); add ? history.pushState(x, '') : history.replaceState(x, ''); } catch (e) {} };
+window.__lvStep = (was, to, rid) => { if (NAV.back || where().v !== 'work') return; const c = history.state; if (!c || c.s !== was || c.r !== rid) navPut({ s: was, r: rid }, false); navPut({ s: to, r: rid }, true); };
+function navFw(k, isNew) { if (where().v !== 'home' || !FW.open || FW.err) return; const c = history.state; if (c && c.fw === k) return; navPut({ fw: k }, isNew && !!(c && c.fw)); }
+window.addEventListener('popstate', async e => { const c = e.state; if (!c) return; const down = c.n < NAV.n; NAV.n = c.n;
+  if (c.s) { const R = RD(); if (where().v !== 'work' || !R || R.id !== c.r) return; const w = await winOf('labform', x => typeof x.rdSetStep === 'function', 20000); if (!w || history.state !== c && (history.state || {}).s !== c.s) return; NAV.back = true; try { w.rdSetStep(c.s); } catch (x) {} NAV.back = false; paintBar(); return; }
+  if (c.fw && where().v === 'home') { const now = JSON.stringify([FW.path, FW.site]); if (c.fw === now) { if (down && FW.hi > 0) history.back(); return; }
+    const i = FW.hist[FW.hi - 1] === c.fw ? FW.hi - 1 : FW.hist[FW.hi + 1] === c.fw ? FW.hi + 1 : -1; if (i >= 0) FW.hi = i; const [p, s] = JSON.parse(c.fw); FW.path = p; FW.site = s || ''; FW.file = null; FW.dsel = null; FW.q = ''; $('#fwQ').value = ''; fwLoad(); } });
 function fwHist(d) { const i = FW.hi + d; if (i < 0 || i >= FW.hist.length) return; FW.hi = i; const [p, s] = JSON.parse(FW.hist[i]); FW.path = p; FW.site = s || ''; FW.file = null; FW.dsel = null; FW.q = ''; $('#fwQ').value = ''; fwLoad(); }
 // 측정 폴더의 지금 상태 (그 측정이 공유 폴더에 저장해 둔 값): 단계 · 값을 넣은 시험기록부 · 마지막 저장. 30초 동안은 다시 읽지 않음
 async function fwMetaLoad(R, seq) {
@@ -1013,7 +1029,7 @@ async function fwDo(act, t) {
   const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('공유 폴더에 연결해야 합니다'); return; } const R = LVShare.raw(h);
   if (act === 'new') { const at = t && t.kind === 'directory' ? [...t.path, t.name] : FW.path.slice(); const n = await LVShare.mkdir(R, at, toast); if (n) { FW.path = at; await fwAfter(); } return; }
   t = t || fwSel(); if (!t) return; const isDir = t.kind === 'directory';
-  if ((act === 'del' || act === 'rename') && !t.path.length) { toast('맨 위 폴더와 파일은 이름을 바꾸거나 삭제할 수 없습니다'); return; }
+  if ((act === 'del' || act === 'rename') && !t.path.length && !(isDir && !/^(\d{4}|기타|_.*)$/.test(t.name))) { toast('프로그램이 쓰는 폴더는 이름을 바꾸거나 삭제할 수 없습니다'); return; }
   if ((act === 'del' || act === 'rename') && isDir && (LVShare.RKINDS.includes(t.name) || /^_/.test(t.name) || (t.path.length === 1 && t.name === '허가증'))) { toast('프로그램이 쓰는 폴더는 이름을 바꾸거나 삭제할 수 없습니다'); return; }
   if (act === 'rename' && isDir && t.path.length === 1 && (FW.ms || []).some(i => i.y === t.path[0] && i.dir === t.name)) { if (!$('#fw').classList.contains('dock')) { toast('측정 폴더의 번호는 첫 화면에서 바꾸세요'); return; }
     const re = !!FW.hits || FW.path.length > 1; FW.file = null; if (re) { FW.q = ''; $('#fwQ').value = ''; FW.site = ''; FW.path = t.path.slice(); } FW.at = t.path.slice(); FW.dsel = t.name; if (re) { await fwLoad(); FW.at = t.path.slice(); FW.dsel = t.name; } fwPaint(); const m = fwMs([t.path[0], t.name]); if (m) fwNoOpen(m); return; }   // 측정 폴더의 이름 = 성적서 번호
@@ -1041,7 +1057,25 @@ document.addEventListener('contextmenu', e => { const w = e.target.closest && e.
   const m = document.createElement('div'); m.id = 'fwMenu'; m.__t = t;
   m.innerHTML = (t ? `<button type="button" data-m="open">열기</button><button type="button" data-m="rename">이름 바꾸기</button><button type="button" class="d" data-m="del">삭제</button>` : '') + (!t || t.kind === 'directory' ? `<button type="button" data-m="new">새 폴더</button>` : '');
   document.body.appendChild(m); m.style.left = Math.min(e.clientX, innerWidth - 170) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px'; });
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fwMenu [data-m]'); const m = $('#fwMenu'); if (b && m) { const t = m.__t; fwMenuClose(); fwDo(b.dataset.m, t); return; } fwMenuClose();
+// 왼쪽 칸: 진행 중인 측정 · 연도 · 사업장 · 폴더를 오른쪽 단추로
+const msName = m => m.dir + (m.round ? ` (${mday(roundDate(m.round))})` : '');
+function sideMenu(e) { const el = e.target.closest && e.target.closest('.side .si[data-stack], .side .job, .side [data-sched], #sideTree [data-fw-go]'); if (!el || el.matches('[data-nav-home]')) return null;
+  const R = RD(), ms = FW.ms || [], it = [], add = (t, f, d) => it.push([t, f, d]), M = m => ({ path: [m.y], name: m.dir, kind: 'directory' }), del = (m, many) => add(many ? `${msName(m)} 삭제` : '측정 삭제', () => fwDo('del', M(m)), true);
+  add('열기', () => el.click());
+  if (el.classList.contains('job')) { const c = el.dataset.stack, m = R && ms.find(i => i.rid === R.id && ckey(i.stack) === ckey(c || '')); if (m) { add('폴더 보기', () => fwSide([m.y, m.dir])); del(m); } else if (R) add('측정 삭제', () => curDelete(), true); }
+  else if (el.dataset.sched) { const x = (SCHED || []).find(s => s.id === el.dataset.sched), k = x && ms.filter(i => ckey(i.site + i.stack) === ckey(x.name) && (!x.sample || roundDate(i.round) === x.sample)); if (k && k.length === 1) { add('폴더 보기', () => fwSide([k[0].y, k[0].dir])); del(k[0]); } }
+  else { const p = JSON.parse(el.dataset.fwGo), s = el.dataset.fwSite, y = p[0];
+    if (s) { const l = ms.filter(i => i.y === y && i.site === s); l.slice(0, 8).forEach(m => del(m, l.length > 1)); if (!ms.some(i => pmKey(i.site) === pmKey(s))) add('허가증 삭제', () => pmGone(s), true); }
+    else if (/^\d{4}$/.test(y) || y === '기타' || /^_/.test(y)) add('새 폴더', () => fwDo('new', { path: [], name: y, kind: 'directory' }));
+    else { const t = { path: [], name: y, kind: 'directory', side: true }; add('새 폴더', () => fwDo('new', t)); add('이름 바꾸기', () => fwDo('rename', t)); add('폴더 삭제', () => fwDo('del', t), true); } }
+  return it; }
+function fwSide(path) { const go = () => { FW.q = ''; $('#fwQ').value = ''; FW.site = ''; FW.path = path; FW.file = null; FW.dsel = null; fwLoad(); }; if (where().v === 'home') go(); else { location.hash = ''; setTimeout(go, 60); } }
+async function pmGone(site) { const k = await pmLook(site, () => false).catch(() => null); if (!k) { toast('허가증이 없습니다'); return; } if (k.keep) { toast('다른 측정이 쓰는 허가증이라 남겼습니다'); return; }
+  if (!confirm(`「${site}」의 허가증을 삭제할까요?\n${k.files.slice(0, 5).join('\n')}\n\n공유 폴더에서 지워지며 되돌릴 수 없습니다.`)) return; const ok = await pmDrop(site, k).catch(() => false); if (ok) pmLocal(site); toast(ok ? '허가증을 삭제했습니다' : '삭제하지 못했습니다'); await fwAfter(); }
+document.addEventListener('contextmenu', e => { if (!e.target.closest || !e.target.closest('.side')) return; const it = sideMenu(e); e.preventDefault(); fwMenuClose(); if (!it) return;
+  const m = document.createElement('div'); m.id = 'fwMenu'; it.forEach(([t, f, d]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.m = 'side'; b.textContent = t; if (d) b.className = 'd'; b.__f = f; m.appendChild(b); });
+  document.body.appendChild(m); m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px'; });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fwMenu [data-m]'); const m = $('#fwMenu'); if (b && b.__f) { e.preventDefault(); e.stopPropagation(); fwMenuClose(); b.__f(); return; } if (b && m) { const t = m.__t; fwMenuClose(); fwDo(b.dataset.m, t); return; } fwMenuClose();
   const d = e.target.closest && e.target.closest('#fw [data-fw-do]'); if (d) fwDo(d.dataset.fwDo); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fwMenuClose(); const el = $('#fw'); if (!el || el.hidden || !FW.open || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') || !fwSel()) return; if (!el.contains(document.activeElement) && document.activeElement !== document.body) return;
   if (e.key === 'Delete') { e.preventDefault(); fwDo('del'); } else if (e.key === 'Enter' && (FW.file || FW.dsel) && !document.activeElement.closest('button, a, label')) { e.preventDefault(); FW.file ? fwAct('open') : fwDo('open'); } else if (e.key === 'F2') { e.preventDefault(); fwDo('rename'); } });

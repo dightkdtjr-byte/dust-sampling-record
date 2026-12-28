@@ -1364,7 +1364,8 @@ async function pmvDraw() {   // 지금 쪽을 그림 (같은 쪽·크기는 그�
 window.addEventListener('hashchange', () => { if (route() || /^#(qaqc|editions|std)$/.test(location.hash)) { document.body.classList.remove('rd-pm', 'rd-rep'); rdRepTabOff(); } });
 const RSTEP = 'labform-rd-step-v1';
 let rdStep = (() => { try { return sessionStorage.getItem(RSTEP) || 'in'; } catch (e) { return 'in'; } })();
-function rdSetStep(v) { rdStep = v; try { sessionStorage.setItem(RSTEP, v); } catch (e) {} if (!route()) render(); window.scrollTo(0, 0); }
+function rdSetStep(v) { const was = rdStep; if (was !== v && RD) try { if (window.parent !== window && window.parent.__lvStep) window.parent.__lvStep(was, v, RD.id); } catch (e) {}   // 뒤로 가기로 앞 탭에
+  rdStep = v; try { sessionStorage.setItem(RSTEP, v); } catch (e) {} if (!route()) render(); window.scrollTo(0, 0); }
 async function pmScanPages(data) {   // PDF 쪽수 · 「허가배출기준」 표 쪽 · 자가측정(TMS) 표 쪽
   const doc = await pdfjsLib.getDocument({ data }).promise;
   const hits = [], self = [], texts = {}; let blank = 0;

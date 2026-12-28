@@ -4371,7 +4371,7 @@ $('#btnNewReport').addEventListener('click', ()=>{
     pages:[{ id:SGS.uid('pg'), sampleDate:'', analysisStart:'', analysisEnd:'', analysisPeriod:'', flow:{before:'',after:'',o2:'',stdO2:''} }], items:[], createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() };
   state.cur = r; state.curDirty = true; location.hash = '#edit'; if(state.view==='edit') renderEditor();
 });
-function openReport(id){ const r = state.reports[id]; if(!r) return; state.cur = JSON.parse(JSON.stringify(r)); state.curDirty=false; location.hash='#edit'; if(state.view==='edit') renderEditor(); }
+function openReport(id, quiet){ const r = state.reports[id]; if(!r) return; state.cur = JSON.parse(JSON.stringify(r)); state.curDirty=false; (quiet ? location.replace(location.href.split('#')[0]+'#edit') : (location.hash='#edit')); if(state.view==='edit') renderEditor(); }
 
 /* ---------------- 성적서 편집 ---------------- */
 function suggestIssueNo(exceptId){
@@ -5863,7 +5863,7 @@ window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWri
   return Object.values(state.reports).some(x=>x && x.labRound===p.round && inboxKey(x.stackCode)===inboxKey(p.stack)); }catch(e){ console.warn(e); return false; } };
 window.__lvOpenReport=async(id)=>{ if(!state.reports[id]) return false; if(state.cur && state.cur.id===id && state.view==='edit') return true;
   if(state.cur && state.cur.id!==id && state.curDirty && state.reports[state.cur.id]){ if(srvNewerHit()) return false; await saveReport(); if(state.curDirty) return false; }   // 다른 성적서로 넘어가기 전에 고치던 것을 저장   // 이미 열려 있으면 다시 열지 않음 (고치던 내용이 사라지던 것)
-  openReport(id); return true; };   // LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
+  openReport(id, true); return true; };   // 뒤로 가기에 자리를 더하지 않음 · LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
 window.__sgsTest={ store:Store, toggleIssued:(id)=>toggleIssued(state.reports[id], true), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxParse2:(x)=>inboxParse2(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
 // LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
 window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return false;

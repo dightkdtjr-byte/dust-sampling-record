@@ -415,7 +415,7 @@ function pageHelpers() {
     const vc = await b.newContext({ viewport: { width: 375, height: 800 } });
     await vc.addInitScript(() => { window.__LABFORM_TEST = true; });
     const vp = await vc.newPage(); const verrs = []; vp.on('pageerror', e => verrs.push(String(e))); vp.on('dialog', d => d.accept());
-    await vp.goto(pathToFileURL(path.resolve(vault)).href + '#app=labform');
+    await vp.goto(pathToFileURL(path.resolve(vault)).href); await vp.evaluate(() => { location.hash = '#app=labform'; });
     let fr = null;
     for (let i = 0; i < 120 && !fr; i++) { fr = vp.frames().find(f => f !== vp.mainFrame() && f.url().startsWith('about:srcdoc')); if (!fr) await vp.waitForTimeout(500); }
     ok(!!fr, '틀 찾음');
