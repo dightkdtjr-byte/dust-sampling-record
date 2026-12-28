@@ -22,11 +22,11 @@ def line_sub(m):
 html2 = re.sub(r'^const ([A-Z]+) = "__[A-Z]+__";.*$', line_sub, html, flags=re.M)
 assert n == 10, f'자료 자리 {n}개 (10개여야 함)'
 sys.path.insert(0, HERE)
-import json, base64, hg_cond, head_fit, day_fmt, due_day
+import json, base64, hg_cond, head_fit, day_fmt, due_day, thc_dl
 def hg_line(m):   # 수은 양식의 조작조건: 기기 출력지 그림 → 글자 (hg_cond.py)
     o = json.loads(m.group(1)); k, = [x for x in o if '수은' in x]; o[k] = base64.b64encode(hg_cond.fix(base64.b64decode(o[k]))).decode()
     log = []
-    for f in o: o[f] = base64.b64encode(due_day.fix(f, day_fmt.fix(head_fit.fix(f, base64.b64decode(o[f]), log)), log)).decode()   # 계산과정 머리글 크기 (head_fit.py)
+    for f in o: o[f] = base64.b64encode(thc_dl.fix(f, due_day.fix(f, day_fmt.fix(head_fit.fix(f, base64.b64decode(o[f]), log)), log))).decode()   # 계산과정 머리글 크기 (head_fit.py)
     print('\n'.join(log)); return 'const FILES = ' + json.dumps(o) + ';'
 html2, k = re.subn(r'^const FILES = (\{.*?\});', hg_line, html2, count=1, flags=re.M); assert k == 1
 def entry_line(m):   # 상태 칸에서 알림 글만 담아 둔 칸을 뺌 (entry_map.py 와 같은 규칙: 이 칸은 기기 자료가 있으면 늘 「기기 자료 확인」)
@@ -39,6 +39,14 @@ def entry_line(m):   # 상태 칸에서 알림 글만 담아 둔 칸을 뺌 (ent
         gone += len(e['status']) - len(keep); e['status'] = keep
     print('알림 글 칸 뺌', gone); return 'const ENTRY = ' + json.dumps(E, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';'
 html2, k = re.subn(r'^const ENTRY = (\{.*?\});', entry_line, html2, count=1, flags=re.M); assert k == 1
+def qa_line(m):   # 총탄화수소 검출한계 3 ppm 은 양식 값에서 뺌 (thc_dl.py)
+    Q = json.loads(m.group(1)); k = 0
+    for f in Q:
+        if '총탄화수소' in f:
+            for t in Q[f]:
+                for r in t['rows']: k += r['d'].pop('mdl', None) is not None
+    print('총탄화수소 검출한계 뺌', k); return 'const QA = ' + json.dumps(Q, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';'
+html2, k = re.subn(r'^const QA = (\{.*?\});', qa_line, html2, count=1, flags=re.M); assert k == 1
 html = html2
 # 공정시험기준 개정 이력은 전 프로그램 것이 아니라 저장소 revisions.py 것 (시행일을 고치면 바로 반영)
 sys.path.insert(0, HERE)

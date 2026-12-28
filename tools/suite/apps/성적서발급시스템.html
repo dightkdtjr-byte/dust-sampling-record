@@ -235,6 +235,7 @@ a.brand{color:inherit;text-decoration:none}
 .fb-t.fb-o2{flex:0 0 150px;width:150px}
 .fb-day{margin-top:8px}
 .fb-day+.fb-day{border-top:1px dashed #d5dee3;padding-top:8px}
+.sdx{display:flex;align-items:center;gap:6px} .sdx input{flex:1;min-width:0} .sdx-add{align-self:flex-start}
 .fb-dayh{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
 .fb-date{width:auto;min-width:130px}
 .fb-total{margin-top:8px;font-size:13px}
@@ -2076,6 +2077,9 @@ const renderScene = (themeId, time, scope, opts) => {
     const d = toISODate(s);
     return d ? d.slice(2).split('-').join('. ') + '.' : (s || '');
   }
+  // 시료채취일 모두: 이틀 넘게 채취했으면 pg.sampleDays (첫날 = sampleDate). 성적서에는 하루에 한 줄, 사흘부터는 한 줄에 둘씩
+  const pageDays = (pg) => { const d = toISODate(pg && pg.sampleDate), l = [...new Set(((pg && Array.isArray(pg.sampleDays) && pg.sampleDays) || []).map(toISODate).filter(Boolean))].sort(); return l.length > 1 && l.includes(d) ? l : d ? [d] : []; };
+  const daysText = (pg) => { const l = pageDays(pg); if (l.length < 2) return fmtDateDots(pg && pg.sampleDate); const a = l.map(fmtDateDots); if (a.length === 2) return a.join('\n'); const o = []; for (let i = 0; i < a.length; i += 2) o.push(a.slice(i, i + 2).join(', ')); return o.join('\n'); };
   const dayText = (s) => String(s || '').replace(/(?<!\d)\d{4}\s*[.\-/]\s*\d{1,2}\s*[.\-/]\s*\d{1,2}(?!\d)\.?/g, (m) => fmtDateDots(m));   // 글 속의 날짜도 같은 꼴로 (전에 저장한 분석기간)
 
   /* ---------- 4. PDF 허가서 파서 (격자선 기반) ---------- */
@@ -3209,7 +3213,7 @@ const renderScene = (themeId, time, scope, opts) => {
       set('J2', '품질책임자', { name: '굴림', size: 14, bold: true });
       set('B4', '발급번호', F_LABEL); set('C4', report.issueNo || '', F_LABEL);
       set('F4', '의뢰문서', F_LABEL); set('G4', fmtRequestDoc(report.requestDoc), F_LABEL);
-      set('B5', '시료채취일', F_LABEL); set('C5', fmtDateDots(pg.group.sampleDate), F_LABEL);
+      set('B5', '시료채취일', F_LABEL); set('C5', daysText(pg.group), F_LABEL, { wrapText: true }); { const n = String(daysText(pg.group)).split('\n').length; if (n > 1) ws.getRow(5).height = Math.max(30, n * 17); }
       set('F5', '분석기간', F_LABEL); set('G5', dayText(pg.group.analysisPeriod), F_LABEL);
       set('B6', '의뢰기관', F_LABEL); set('B7', '(부서)', F_LABEL);
       set('C6', report.client || '', F_LABEL);
@@ -3478,7 +3482,7 @@ const renderScene = (themeId, time, scope, opts) => {
       const g = pg.group, fl = g.flow || {};
       setV(tp.hdr.issue, report.issueNo || '');
       setV(tp.hdr.req, fmtRequestDoc(report.requestDoc));
-      setV(tp.hdr.sample, fmtDateDots(g.sampleDate));
+      setV(tp.hdr.sample, daysText(g)); { const n = String(daysText(g)).split('\n').length; if (n > 1) { const c = ws.getCell(tp.hdr.sample); c.alignment = Object.assign({}, c.alignment, { wrapText: true, shrinkToFit: false }); ws.getRow(5).height = Math.max(ws.getRow(5).height || 0, n * 17); } }
       setV(tp.hdr.period, dayText(g.analysisPeriod));
       setV(tp.hdr.client, report.client || '');
       setV(tp.hdr.stack, report.stackName || '');
@@ -3759,7 +3763,7 @@ const renderScene = (themeId, time, scope, opts) => {
   function uid(prefix) { return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   return {
-    dayText, DEFAULT_MASTER, round1, clearOldDl, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
+    dayText, pageDays, daysText, DEFAULT_MASTER, round1, clearOldDl, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
     parsePermitFromOcr, assemblePermit, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, parsePageTable, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, unitKey, UNIT_POW, UNIT_NAME, unitShift, shiftDecimal, limitUnitOf, LIMIT_UNIT_RE, analysisEndDate, inferTestDays, inferDigits, autoMasterFromPermit, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
@@ -4643,7 +4647,7 @@ function renderPagesBox(){
   $('#pagesBox').innerHTML = (r.pages||[]).map((p,i)=>`<div class="pagecard" data-pid="${esc(p.id)}">
     <div class="head"><b>${i+1}회차</b><div class="row"><span class="muted" style="font-size:12px">${(r.items||[]).filter(it=>it.pageId===p.id).length}항목</span>${r.pages.length>1?`<button class="small danger" data-act="delpage">삭제</button>`:''}</div></div>
     <div class="fields">
-      <div class="field"><label>시료채취일</label><input type="date" data-pk="sampleDate" value="${esc(SGS.toISODate(p.sampleDate))}"></div>
+      <div class="field"><label>시료채취일</label><input type="date" data-pk="sampleDate" value="${esc(SGS.toISODate(p.sampleDate))}">${SGS.pageDays(p).slice(1).map((d,k)=>`<div class="sdx"><input type="date" data-sdx="${k+1}" value="${esc(d)}" aria-label="시료채취일 ${k+2}일째"><button class="small" type="button" data-sdx-del="${k+1}">삭제</button></div>`).join('')}${SGS.toISODate(p.sampleDate)?'<button class="small sdx-add" type="button" data-sdx-add>날짜 추가</button>':''}</div>
       <div class="field"><label>분석 시작일</label><input type="date" data-pk="analysisStart" value="${esc(SGS.toISODate(p.analysisStart))}"></div>
       <div class="field"><label>분석 종료일</label><input type="date" data-pk="analysisEnd" value="${esc(SGS.toISODate(p.analysisEnd))}"></div>
       <div class="field"><label>시료 인수일 (비우면 시료채취일)</label><input type="date" data-pk="receiptDate" value="${esc(SGS.toISODate(p.receiptDate))}"></div>
@@ -4655,7 +4659,12 @@ function renderPagesBox(){
   $$('#flowsBox .pagecard').forEach(card=>{ const p = r.pages.find(x=>x.id===card.dataset.pid); bindFlowBox(card, r, p); });
   $$('#pagesBox .pagecard').forEach(card=>{
     const p = r.pages.find(x=>x.id===card.dataset.pid);
-    $$('[data-pk]',card).forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.pk; p[k]= el.value; if(k==='receiptHour'){ const h=hour23(el.value); if(h!==null) p.afternoon=h>=13; else if(el.value.trim()==='') p.afternoon=true; el.classList.toggle('invalid', h===null && el.value.trim()!==''); }
+    const setDays=(l)=>{ const u=[...new Set(l.filter(Boolean))].sort(); p.sampleDate=u[0]||''; if(u.length>1) p.sampleDays=u; else delete p.sampleDays; refreshLimits(); markDirty(); renderPagesBox(); renderItems(); renderCompare(); renderDeadline(); renderPreview(); };   // 이틀 넘게 채취한 날
+    { const s0=$('[data-pk=sampleDate]',card); if(s0) s0.addEventListener('change',()=>{ if(Array.isArray(p.sampleDays)) setDays(SGS.pageDays(p)); }); }
+    $$('[data-sdx]',card).forEach(el=>el.addEventListener('change',()=>{ const v=SGS.toISODate(el.value); if(!v || v<'2000') return; const l=SGS.pageDays(p).slice(); l[+el.dataset.sdx]=v; setDays(l); }));
+    $$('[data-sdx-del]',card).forEach(b=>b.addEventListener('click',()=>{ const l=SGS.pageDays(p).slice(); l.splice(+b.dataset.sdxDel,1); setDays(l); }));
+    { const b=$('[data-sdx-add]',card); if(b) b.addEventListener('click',()=>{ const l=SGS.pageDays(p), t=new Date(l[l.length-1]+'T00:00:00'); t.setDate(t.getDate()+1); setDays([...l, `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`]); }); }
+    $$('[data-pk]',card).forEach(el=>el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{ const k=el.dataset.pk; if(k==='sampleDate' && Array.isArray(p.sampleDays) && SGS.toISODate(el.value)>='2000'){ const l=SGS.pageDays(p).slice(1); p.sampleDays=[SGS.toISODate(el.value),...l]; } p[k]= el.value; if(k==='receiptHour'){ const h=hour23(el.value); if(h!==null) p.afternoon=h>=13; else if(el.value.trim()==='') p.afternoon=true; el.classList.toggle('invalid', h===null && el.value.trim()!==''); }
       if(k==='sampleDate'||k==='methodEdition'){ const me=$('[data-pk=methodEdition]',card); if(me) me.innerHTML=editionOptions(p); if(k==='methodEdition') renderItems(); }
       if(k==='sampleDate'){ if(!p.analysisStart && el.value && !r.labRound){ p.analysisStart=el.value; const a=$('[data-pk=analysisStart]',card); if(a) a.value=el.value; } refreshLimits(); renderItems(); renderCompare(); }
       if(k==='analysisStart'||k==='analysisEnd'||k==='sampleDate'){ if(p.analysisStart&&p.analysisEnd&&p.analysisEnd<p.analysisStart) toast('분석 종료일이 시작일보다 빠릅니다'); composeAnalysis(p); }
@@ -5002,7 +5011,7 @@ function renderPreviewSimple(){
       <tr><td colspan="6" rowspan="2" class="title">시험성적서</td><td colspan="2" class="lb">기술책임자</td><td class="lb">품질책임자</td></tr>
       <tr><td colspan="2" style="height:46px"></td><td></td></tr>
       <tr><td class="lb">발급번호</td><td colspan="3">${esc(r.issueNo)}</td><td class="lb">의뢰문서</td><td colspan="4">${esc(SGS.fmtRequestDoc(r.requestDoc)).replace(/\n/g,'<br>')}</td></tr>
-      <tr><td class="lb">시료채취일</td><td colspan="3">${esc(SGS.fmtDateDots(pg.group.sampleDate))}</td><td class="lb">분석기간</td><td colspan="4">${esc(SGS.dayText(pg.group.analysisPeriod))}</td></tr>
+      <tr><td class="lb">시료채취일</td><td colspan="3">${esc(SGS.daysText(pg.group)).replace(/\n/g,'<br>')}</td><td class="lb">분석기간</td><td colspan="4">${esc(SGS.dayText(pg.group.analysisPeriod))}</td></tr>
       <tr><td class="lb">의뢰기관<br><span class="sm">(부서)</span></td><td colspan="3">${esc(r.client)}</td><td class="lb">굴뚝명칭</td><td colspan="4">${esc(r.stackName)}</td></tr>
       <tr><td colspan="9" class="band">시 료 채 취</td></tr>
       <tr><td class="lb" rowspan="2">배출가스</td><td colspan="2" class="lb sm">배출가스 유량<br>(산소보정 전)</td><td colspan="2" class="lb sm">배출가스 유량<br>(산소보정 후)</td><td colspan="2" class="lb sm">실측산소농도</td><td colspan="2" class="lb sm">표준산소농도</td></tr>
@@ -5472,14 +5481,14 @@ function inboxParse(raw){
   }
   if(!items.length && o.noItems!==true) return null;   // 결과가 아직 없어도 의뢰문서·제외 항목·실측산소·유량은 받음 (묶음 v2)
   const flows=(Array.isArray(o.flows)?o.flows:[]).slice(0,15).map(x=>x && typeof x==='object' ? { kind:['먼지','금속','PAHs','수은','유량'].includes(x.kind)?x.kind:'', hr:inboxNum(x.hr), o2:inboxNum(x.o2), day:SGS.toISODate(inboxCut(x.day,20))||'' } : null).filter(x=>x && x.hr!=null && x.hr>0 && x.hr<1e9);   // 시료채취기록부의 건조 배출가스 유량 (Sm³/hr)
-  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), receiptDate:SGS.toISODate(inboxCut(o.receiptDate,20))||'', items, flows };
+  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), sampleDays:(Array.isArray(o.sampleDays)?o.sampleDays:[]).slice(0,7).map(d=>SGS.toISODate(inboxCut(d,20))).filter(Boolean), receiptDate:SGS.toISODate(inboxCut(o.receiptDate,20))||'', items, flows };
 }
 function inboxDoneList(){ let a=[]; try{ const t=inboxGet(INBOX_DONE)||''; if(t && t.length<20000) a=JSON.parse(t); }catch(e){} a=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; return a.concat(inbox.mine.filter(x=>!a.includes(x))).slice(-INBOX_DONE_MAX); }
 function inboxMark(id, on){ inbox.mine=inbox.mine.filter(x=>x!==id); if(on) inbox.mine.push(id); inbox.mine=inbox.mine.slice(-INBOX_DONE_MAX); const a=inboxDoneList().filter(x=>x!==id); if(on) a.push(id); inboxSet(INBOX_DONE, JSON.stringify(a.slice(-INBOX_DONE_MAX))); }
 function inboxCheck(){ try{ const raw=inboxGet(INBOX_KEY); if(raw!==inbox.raw){ inbox.raw=raw; inbox.cur=inboxParse(raw); }
   const raw2=inboxGet(INBOX2_KEY); if(raw2!==inbox.raw2){ inbox.raw2=raw2; inbox.batches=inboxParse2(raw2); }
   inboxRender(); inboxAuto(); }catch(e){ console.warn(e); } }
-function inboxMeta(p){ return [p.site||p.client, p.stack, p.sampleDate?'채취일 '+p.sampleDate:''].filter(Boolean).join(' · '); }
+function inboxMeta(p){ return [p.site||p.client, p.stack, p.sampleDate?'채취일 '+ymd(p.sampleDate):''].filter(Boolean).join(' · '); }
 function inboxRender(){
   const bar=$('#inboxBar'); if(!bar) return; const done=inboxDoneList(), held=inboxHeld();
   const p=(inbox.cur && !done.includes(inbox.cur.id)) ? inbox.cur : (inbox.batches.find(b=>held.includes(b.id) && !done.includes(b.id))||null); inbox.show=p;   // 자동으로 못 넣은 묶음은 손으로
@@ -5592,7 +5601,7 @@ function inboxOpen(p){
     if(r && (r.pages||[]).length>1) h+=`<label class="row">회차 <select data-pg>${r.pages.map((pg,i)=>`<option value="${esc(pg.id)}" ${pg.id===pageId?'selected':''}>${i+1}회차${pg.sampleDate?' '+esc(ymd(pg.sampleDate)):''}</option>`).join('')}</select></label>`;
     if(r){ const s=inboxScore(p, r), pg=(r.pages||[]).find(x=>x.id===pageId), pd=pg?SGS.toISODate(pg.sampleDate):'';
       if(p.stack && !s.stackHit) h+=badge('warn',['배출구 다름', `기록부 ${p.stack} ↔ 성적서 ${r.stackCode||r.stackName||'-'}`]);
-      if(p.sampleDate && pd && pd!==p.sampleDate) h+=badge('warn',['채취일 다름', `기록부 ${p.sampleDate} ↔ 성적서 ${pd}`]);
+      if(p.sampleDate && pd && pd!==p.sampleDate) h+=badge('warn',['채취일 다름', `기록부 ${ymd(p.sampleDate)} ↔ 성적서 ${ymd(pd)}`]);
       if(r.issued) h+=badge('gray',['발급완료','']); }
     h+='</div>';
     if(r && live && state.curDirty && live.id!==r.id) h+='<p class="help" style="margin:0 0 8px">작성 중인 성적서는 저장한 뒤 닫힙니다</p>';
@@ -5736,6 +5745,7 @@ async function inboxAutoOne(p, only){
   const pageId=inboxPickPage(p, r), pg=(r.pages||[]).find(x=>x.id===pageId);
   if(pg){ const put=(k, v, mk)=>{ if(!v) return; if(pg[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; const a=pg.analysisStart, b2=pg.analysisEnd;
     put('analysisStart', p.anaStart, 'a1:'+pg.id); put('analysisEnd', p.anaEnd, 'a2:'+pg.id); if(pg.analysisStart!==a || pg.analysisEnd!==b2) composeAnalysis(pg); }
+  if(pg){ const mk='sds:'+pg.id, was=(pg.sampleDays||[]).join(), now=(p.sampleDays||[]).join(); if(was!==now && was===String(r.labMeta[mk]||'')){ if(now) pg.sampleDays=p.sampleDays.slice(); else delete pg.sampleDays; extra=true; } if((pg.sampleDays||[]).join()===now && String(r.labMeta[mk]||'')!==now){ r.labMeta[mk]=now; extra=true; } }   // 이틀 넘게 채취한 날
   if(pg && p.sampleDate){ const c0=SGS.toISODate(pg.sampleDate)||'', mk='sd:'+pg.id; if(c0!==p.sampleDate && (!c0 || c0===r.labMeta[mk])){ pg.sampleDate=p.sampleDate; r.labMeta[mk]=p.sampleDate; refreshLimitsFor(r, pm); extra=true; } else if(c0===p.sampleDate && r.labMeta[mk]!==p.sampleDate){ r.labMeta[mk]=p.sampleDate; extra=true; } }
   if(pg){ const put=(k, v, mk)=>{ if(!v) return; if(pg[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; put('receiptDate', p.receiptDate, 'rc:'+pg.id); const h0=pg.receiptHour; if(pg.afternoon!==false || String(h0??'').trim()!=='') put('receiptHour', p.receiptHour, 'rh:'+pg.id); if(pg.receiptHour!==h0) pg.afternoon=+pg.receiptHour>=13; }   // 인수일: 발급기한이 이 날부터
   if(p.client && (made || (r.client===p.client && r.labMeta.client!==p.client))){ r.labMeta.client=p.client; extra=true; } else if(p.client && r.client!==p.client && (String(r.client??'').trim()==='' || r.client===r.labMeta.client)){ r.client=p.client; r.labMeta.client=p.client; extra=true; }   // 의뢰기관
@@ -5834,7 +5844,7 @@ window.__lvIssueNo=(id,no,at,solo)=>{ no=String(no||'').trim().slice(0,60); if(!
 window.__lvDropPermit=async(site)=>{ const k=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase(); let n=0;   // 측정과 함께 허가증을 지움: 남은 성적서가 쓰는 허가증은 둠
   for(const p of Object.values(state.permits)){ if(!p || !site || k(p.site)!==k(site) || Object.values(state.reports).some(r=>r && r.permitId===p.id)) continue; await Store.del('permits',p.id); for(const pg of (p.imagePages||[])){ try{ await Store.del('permitImages', `${p.id}_p${pg}`); }catch(_){} } delete state.permits[p.id]; n++; }
   if(n){ try{ renderPermits(); }catch(e){} } return n; };
-window.__lvDropRound=async(id)=>{ if(!id) return 0; let n=0; for(const x of Object.values(state.reports)){ if(x && x.labRound===id && !x.issued){ await Store.del('reports', x.id); delete state.reports[x.id]; if(state.cur && state.cur.id===x.id){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } n++; } } if(n){ try{ renderReports(); }catch(e){} } return n; };
+window.__lvDropRound=async(id,stack)=>{ if(!id) return 0; let n=0; for(const x of Object.values(state.reports)){ if(x && x.labRound===id && !x.issued && (!stack || inboxKey(x.stackCode)===inboxKey(stack))){ await Store.del('reports', x.id); delete state.reports[x.id]; if(state.cur && state.cur.id===x.id){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } n++; } } if(n){ try{ renderReports(); }catch(e){} } return n; };
 window.__lvNoTop=(t)=>{ const was=JSON.stringify(window.__lvTop||{}); window.__lvTop=t; if(was!==JSON.stringify(t) && state.cur && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(state.cur.id)||'발급번호'; } };
 window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
 // LABVAULT 성적서 탭: 결과를 넣기 전에도 이 배출구 성적서 초안을 만듦 (허가증 항목 · 의뢰문서 · 분석기간)

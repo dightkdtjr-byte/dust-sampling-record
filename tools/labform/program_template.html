@@ -1678,6 +1678,8 @@ function cleanEntry(o) {   // 저장·백업 값 검사: ENTRY 기록부·칸만
     if (w.pick && typeof w.pick === 'object') { if (typeof w.pick.metals === 'string') x.pick.metals = cut(w.pick.metals, 80); if (typeof w.pick.qa === 'string') x.pick.qa = cut(w.pick.qa, 20); if (typeof w.pick.baroDay === 'string' && dateOk(w.pick.baroDay)) x.pick.baroDay = w.pick.baroDay; if (typeof w.pick.rep === 'string') x.pick.rep = cut(w.pick.rep, 160); }
     if (typeof w.ana === 'string' && dateOk(w.ana)) x.ana = w.ana;   // 이 항목의 분석일자
     if (Array.isArray(w.days)) { const l = w.days.filter(q => typeof q === 'string' && dateOk(q)).slice(0, 7); if (l.length) x.days = l; }   // 이틀 넘게 채취한 날 (손으로 고침)
+    if (w.alt && typeof w.alt === 'object') for (const [d, o] of Object.entries(w.alt).slice(0, 7)) { if (!dateOk(d) || !o || typeof o !== 'object') continue;   // 뒷날 채취 값
+      for (const [s, rec] of Object.entries(o)) { if (!slotOk(f, s) || !rec || typeof rec !== 'object') continue; const r = {}; for (const k of SP_KEYS) { const c = cleanSampVal(rec[k], k); if (c) r[k] = c; } if (Object.keys(r).length) ((x.alt = x.alt || {})[d] = x.alt[d] || {})[s] = r; } }
     if (w.ok && typeof w.ok.batch === 'string') x.ok.batch = cut(w.ok.batch, 16);
     if (w.sent && typeof w.sent === 'object' && typeof w.sent.id === 'string') x.sent = { id: cut(w.sent.id, 120), at: S(w.sent.at, 30), hash: S(w.sent.hash, 16) };
     if (w.dl && typeof w.dl === 'object' && typeof w.dl.hash === 'string') x.dl = { hash: S(w.dl.hash, 16), at: S(w.dl.at, 30) };
@@ -1992,11 +1994,12 @@ function cellValue(f, field) {   // 돌려줌: { v, s } (s: t 입력 · g 제안
   const rec = ((entry.samp[f] || {})[field.slot || 'main']) || null, v = spValue(field, rec);
   return v === null ? null : { v, s: 'sp' };
 }
-// 허가증 대조에서 제외한 물질만 든 기록부: 채취기록부에 그 물질이 적혀 있어도 되살리지 않음. 사람이 기록부에 값을 넣은 것은 그대로 둠. 채취 값은 남겨 두어 「다시 포함」하면 바로 씀
+// 허가증 대조에서 제외한 물질만 든 기록부: 채취기록부에 그 물질이 적혀 있어도 되살리지 않음. 직접 넣은 값도 남겨 두어 「다시 포함」하면 바로 씀
 function rdLeftOut(f) {
-  if (!RD || !pm.permit || (info.files || []).includes(f)) return false; const w = entry.wb[f]; if (w && (w.src || Object.keys(w.vals || {}).length || Object.keys(w.raw || {}).length)) return false;
+  if (!RD || !pm.permit || (info.files || []).includes(f)) return false;
   const S = rdStackOf(info.stack) || rdStackOf(RD.cur); return !!S && S.items.some(i => i.skip && (it => it && (BY_FILE[f] || []).some(r => r.item === it))(itemOf(i)));
 }
+const rdSkipItem = it => { const S = it && RD && pm.permit && (rdStackOf(info.stack) || rdStackOf(RD.cur)); return !!S && S.items.some(i => i.skip && itemOf(i) === it) && !S.items.some(i => !i.skip && itemOf(i) === it); };   // 허가증 대조에서 제외한 물질
 function isStarted(name) { const w = entry.wb[name]; return !!(w && w.on) && !rdLeftOut(name); }   // 값을 넣은 기록부 (decision 5)
 function hasVals() { return FILE_LIST.some(isStarted) || Object.keys(entry.quick || {}).length > 0 || !!(entry.job && (entry.job.files || []).length); }   // 이 배출구에 넣은 것이 있나 (기록부 값 · 값 바로 넣기 · 채취기록부)
 
@@ -2298,13 +2301,13 @@ function mergeSP(parsed, E, picks) {
   const allDates = [...[...byRow.values()].map(R => R.date), ...reps.map(p => p.date)].filter(Boolean).sort();
   const go = !!picks.go;
   if (coSet.length > 1) out.banner.push({ bad: true, text: `사업장: ${cos.join(' · ')}` });
-  if (allDates.length && dayDiff(allDates[0], allDates[allDates.length - 1]) > 7) out.banner.push({ bad: true, text: `날짜: ${allDates[0]} ~ ${allDates[allDates.length - 1]} (7일 넘음)` });
+  if (allDates.length && dayDiff(allDates[0], allDates[allDates.length - 1]) > 7) out.banner.push({ bad: true, text: `날짜: ${dots(allDates[0])} ~ ${dots(allDates[allDates.length - 1])} (7일 넘음)` });
   if (info.site && cos.length && !coSet.includes(coN(info.site))) out.banner.push({ bad: true, text: `사업장: 기본정보 ${info.site} · 파일 ${cos[0]}` });
   else if (!info.site && E.job && E.job.site && cos.length && !coSet.includes(coN(E.job.site))) out.banner.push({ bad: true, text: `사업장: 지금 측정 ${E.job.site} · 파일 ${cos[0]}` });
   const code = (logs.find(L => L.code) || {}).code || '', fac = (logs.find(L => L.facility) || {}).facility || '';
   const stN = s => lab(String(s || '').replace(/^#+/, '')).toLowerCase();
   if (info.stack && code && stN(info.stack) !== stN(code)) out.banner.push({ bad: true, text: `배출구: 기본정보 ${info.stack} · 파일 ${code}` });
-  if (info.sample && allDates.length && !(RD && RD.autoDay === info.sample) && dayDiff(info.sample, allDates[0]) > 7) out.banner.push({ bad: true, text: `채취일: 지금 측정 ${info.sample} · 파일 ${allDates[0]}` });   // 새 측정이 저절로 넣은 오늘 날짜는 비교 안 함
+  if (info.sample && allDates.length && !(RD && RD.autoDay === info.sample) && dayDiff(info.sample, allDates[0]) > 7) out.banner.push({ bad: true, text: `채취일: 지금 측정 ${dots(info.sample)} · 파일 ${dots(allDates[0])}` });   // 새 측정이 저절로 넣은 오늘 날짜는 비교 안 함
   if (code && reps.length) for (const p of reps) if (p.stack && !stN(p.stack).includes(stN(code)) && !(fac && stN(p.stack).includes(stN(fac)))) { out.banner.push({ bad: false, text: `배출구 확인: 통합 기록부 ${code} · ${SP_KIND[p.kind]} 기록지 ${p.stack}` }); break; }
   if (out.banner.length && !go) out.ready = false;
   out.go = go;
@@ -2457,17 +2460,25 @@ async function anaSet(code, f, v) {
 document.addEventListener('change', e => { const t = e.target, q = t.dataset && t.dataset.rdAna; if (!q || !RD) return; const [code, f] = q.split('|'), v = t.value; if (v && !(dateOk(v) && v >= '2000')) { t.classList.add('invalid'); return; } t.classList.remove('invalid'); anaSet(code, f, v); });
 function whenHtml(code, x) {
   const l = withJob(code, () => whenDays(x.f)), nm = esc(plain(x.name)), K = i => `${esc(code)}|${esc(x.f)}|${i}`; if (!l.length) l.push('');
-  return `<span class="rv-when">${l.map((d, i) => `<span><label><i>채취일</i><input type="date" data-rd-when="${K(i)}" value="${esc(d)}" aria-label="${nm} 채취일"></label>${i ? '' : `<label><i>분석일자</i><input type="date" data-rd-ana="${esc(code)}|${esc(x.f)}" value="${esc(withJob(code, () => anaDay(x.f)))}" aria-label="${nm} 분석일자"></label>`}${l.length > 1 ? `<button type="button" class="linkbtn" data-rd-wdel="${K(i)}" aria-label="${nm} ${esc(d)} 삭제">삭제</button>` : ''}${i === l.length - 1 ? `<button type="button" class="linkbtn" data-rd-wadd="${K(i)}">날짜 추가</button>` : ''}</span>`).join('')}</span>`;
+  return `<span class="rv-when">${l.map((d, i) => `<span><label><i>채취일</i><input type="date" data-rd-when="${K(i)}" value="${esc(d)}" aria-label="${nm} 채취일"></label>${i ? '' : `<label><i>분석일자</i><input type="date" data-rd-ana="${esc(code)}|${esc(x.f)}" value="${esc(withJob(code, () => anaDay(x.f)))}" aria-label="${nm} 분석일자"></label>`}${l.length > 1 ? `<button type="button" class="linkbtn" data-rd-wdel="${K(i)}" aria-label="${nm} ${esc(dots(d))} 삭제">삭제</button>` : ''}${i === l.length - 1 ? `<button type="button" class="linkbtn" data-rd-wadd="${K(i)}">날짜 추가</button>` : ''}</span>`).join('')}</span>`;
 }
 async function whenSet(code, f, fn) {
   const sw = code !== RD.cur; if (sw) await rdUse(code); if (!RD || RD.cur !== code) return; const was = whenDays(f), d0 = whenDay(f), w = wbOf(f); let l = was.slice(); fn(l); l = l.filter(Boolean); if (!l.length) return; const raw = l.join();
+  if (w.alt) {   // 둘째 날 채취 값: 날짜를 고치면 따라가고, 그날을 지우면 버리고, 첫날을 지우면 그 값을 씀
+    const A = {}; for (const [d, o] of Object.entries(w.alt)) { const i = was.indexOf(d), n = l.length === was.length && i >= 0 ? l[i] : d; if (l.includes(n)) A[n] = o; }
+    for (const [s, r] of Object.entries(entry.samp[f] || {})) if (r.date && l.length < was.length && was.includes(r.date.v) && !l.includes(r.date.v)) { const d = Object.keys(A).sort().find(x => A[x][s]); if (d) { entry.samp[f][s] = A[d][s]; delete A[d][s]; if (!Object.keys(A[d]).length) delete A[d]; } }
+    if (Object.keys(A).length) w.alt = A; else delete w.alt;
+  }
   for (const s of Object.values(entry.samp[f] || {})) if (s.date && s.date.v) { const i = was.indexOf(s.date.v); s.date.v = l.length === was.length && i >= 0 ? l[i] : l.includes(s.date.v) ? s.date.v : l[0]; }
   l = [...new Set(l)].sort(); const d = l.includes(d0) ? d0 : l[0];   // 시험기록부 채취일: 먼저 정해진 날이 남아 있으면 그날, 아니면 첫날
-  w.date = d === info.sample ? null : d; w.days = l;
-  const fs = rdState(code).items.filter(x => x.f).map(x => x.f), ds = [...new Set(fs.map(x => whenDay(x)))];   // 항목 날짜가 모두 같아지면 그날이 이 배출구의 방문일 (측정 폴더·성적서 채취일)
-  if (ds.length === 1 && ds[0] !== info.sample) { for (const x of fs) if (entry.wb[x]) entry.wb[x].date = null; saveEntry(); rdSetMeta(code, { sample: ds[0], dayHand: '1' }); }
+  w.date = d; w.days = l;
+  const fs = rdState(code).items.filter(x => x.f).map(x => x.f), old = info.sample;   // 항목 채취일 중 첫날이 이 배출구의 채취일 (측정 폴더·성적서). 저절로 넣은 오늘 그대로인 항목은 같이 바뀌고, 정해진 항목은 제 날을 지킴
+  const free = x => x !== f && !!RD.autoDay && RD.autoDay === old && !info.dayHand && !(entry.wb[x] && (entry.wb[x].date || entry.wb[x].days)) && !Object.values(entry.samp[x] || {}).some(s => s.date && s.date.v);
+  const first = [...new Set(fs.filter(x => !free(x)).concat(f).map(whenDay))].filter(Boolean).sort()[0]; let moved = false;
+  if (first && first !== old) { for (const x of fs) if (x !== f && !free(x) && whenDay(x) === old) wbOf(x).date = old; else if (free(x)) moved = true; saveEntry(); rdSetMeta(code, { sample: first, dayHand: '1' }); }
+  for (const x of fs) if (entry.wb[x] && entry.wb[x].date === info.sample) entry.wb[x].date = null;
   saveEntry(); rdStash(); rdSave(); if (isStarted(f)) scheduleCalc(f, 300); autoSendSoon(); if (rdMadeOk()) shAuto(600);
-  if (sw || l.join() !== raw || l.length !== was.length) render();   // 배출구를 바꿨거나 줄이 달라짐
+  if (sw || moved || l.join() !== raw || l.length !== was.length) render();   // 배출구를 바꿨거나 줄이 달라짐
 }
 const whenKey = s => { const [code, f, i] = s.split('|'); return [code, f, +i]; };
 document.addEventListener('change', e => { const t = e.target, q = t.dataset && t.dataset.rdWhen; if (!q || !RD) return; const [code, f, i] = whenKey(q), v = t.value;
@@ -2477,37 +2488,42 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
 function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장 → samp·sug·wb·기본정보 → 저장
   if (!m || !m.ready) return null;
   const snap = { at: new Date().toISOString(), samp: clone(entry.samp), sug: clone(entry.sug), job: clone(entry.job), wb: {}, vals: {}, gone: {}, info: {} };
-  for (const [f, w] of Object.entries(entry.wb)) snap.wb[f] = { on: w.on, date: w.date, pick: clone(w.pick), at: w.at };
+  for (const [f, w] of Object.entries(entry.wb)) snap.wb[f] = { on: w.on, date: w.date, days: w.days, alt: clone(w.alt || null), pick: clone(w.pick), at: w.at };
   const oldS = info.sample, oldR = info.receipt;
   for (const p of m.info) if (p.tick) { if (p.k === 'sel') { snap.info['sel|' + p.f] = info.sel[p.f] ? clone(info.sel[p.f]) : null; info.sel[p.f] = p.rows; } else { snap.info[p.k] = info[p.k]; info[p.k] = p.v; } }
   const now = new Date().toISOString();
   if (!entry.job) entry.job = { id: 'J' + String(m.first || now.slice(0, 10)).replace(/-/g, '') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'), at: now, site: m.site, stack: m.stack, files: [] };
   if (!entry.job.site) entry.job.site = m.site; if (!entry.job.stack) entry.job.stack = m.stack;
   for (const p of m.use) entry.job.files.push(Object.assign({ name: cut(p.name, 120), fmt: p.fmt, kind: p.kind || '', hash: p.hash, at: now }, p.rep && typeof p.rep.gasFlow === 'number' ? { flow: p.rep.gasFlow } : {}, p.rep && typeof p.rep.o2 === 'number' ? { o2: p.rep.o2 } : {}, p.rep && Array.isArray(p.rep.o2s) && p.rep.o2s.length ? { o2s: p.rep.o2s.slice(0, 3) } : {}, /^\d{4}-\d{2}-\d{2}$/.test(String((p.rep && p.rep.date) || p.date || '')) ? { day: String((p.rep && p.rep.date) || p.date) } : {}, spItemDays(p).length ? { idays: spItemDays(p) } : {}, (p.rows || []).some(r => r.date) ? { days: [...new Set(p.rows.map(r => r.date).filter(Boolean))].sort().slice(0, 7) } : {}));
-  const done = new Set();
+  const done = new Set(), kept = new Set();
   for (const r of m.rows) {
     if (!r.tick) continue;
-    const rec = ((entry.samp[r.f] = entry.samp[r.f] || {})[r.slot] = (entry.samp[r.f] || {})[r.slot] || {}), w = wbOf(r.f);
+    // 같은 항목을 다른 날 또 채취함: 시험기록부에는 첫날의 날짜와 채취량이 함께 들어가고, 뒷날 것은 w.alt 에 둠 (첫날을 지우면 그 값을 씀)
+    const w = wbOf(r.f), S0 = entry.samp[r.f] = entry.samp[r.f] || {}, was = S0[r.slot], wd = was && was.date && was.date.v, nd = r.vals.date && r.vals.date.win ? r.vals.date.win.v : '';
+    const vol = o => !!o && ['volL', 'stdL'].some(k => o[k]), late = !!(wd && nd && nd > wd && vol(was)), alt = d => { w.alt = w.alt || {}; return (w.alt[d] = w.alt[d] || {}); };
+    if (wd && nd && nd < wd && vol(was)) { alt(wd)[r.slot] = was; delete S0[r.slot]; kept.add(r.f); } if (late) kept.add(r.f);
+    const rec = late ? (alt(nd)[r.slot] = {}) : (S0[r.slot] = S0[r.slot] || {});
     for (const [k, c] of Object.entries(r.vals)) {
       if (!c.win) continue;
       const o = c.list.filter(s => s !== c.win).slice(0, 3).map(s => ({ v: s.v, f: s.f, r: cut(s.r, 40) }));
       rec[k] = Object.assign({ v: c.win.v, f: c.win.f, r: cut(c.win.r, 40), n: cut(c.win.n, 80) }, c.win.p ? { p: c.win.p } : {}, o.length ? { o } : {});
+      if (late) continue;
       if (c.conflict && !c.conflict.keep) { (snap.vals[r.f] = snap.vals[r.f] || {})[c.conflict.cell] = w.vals[c.conflict.cell]; delete w.vals[c.conflict.cell]; }
       if (c.gone && c.gone.again) { (snap.gone[r.f] = snap.gone[r.f] || {})[c.gone.cell] = 1; delete w.gone[c.gone.cell]; }
     }
-    if (Object.keys(r.sug).length) { const s = ((entry.sug[r.f] = entry.sug[r.f] || {})[r.slot] = (entry.sug[r.f] || {})[r.slot] || {}); Object.assign(s, clone(r.sug)); }
+    if (!late && Object.keys(r.sug).length) { const s = ((entry.sug[r.f] = entry.sug[r.f] || {})[r.slot] = (entry.sug[r.f] || {})[r.slot] || {}); Object.assign(s, clone(r.sug)); }
     w.on = true; w.at = now; done.add(r.f);
     if (m.picks.metals && SP_ROWS.some(x => x.group === 'metals' && x.file === r.f)) w.pick.metals = m.picks.metals.value;
     if (m.picks['baro|' + r.f]) w.pick.baroDay = m.picks['baro|' + r.f].value;
     const rk = Object.values(m.picks).find(p => p.kind && SP_ROWS.some(x => x.report === p.kind && x.file === r.f)); if (rk) w.pick.rep = rk.value;
   }
-  for (const [f, s] of Object.entries(m.shared)) if (done.has(f)) { const sb = s.src; ((entry.samp[f] = entry.samp[f] || {})['*'] = {}).baro = { v: s.baro, f: sb.f, r: cut(sb.r, 40), n: cut(sb.n, 80) }; }
+  for (const [f, s] of Object.entries(m.shared)) if (done.has(f) && !((entry.samp[f] || {})['*'] && m.dates[f] && Object.values(entry.samp[f]).some(x => x.date && x.date.v && x.date.v < m.dates[f]))) { const sb = s.src; ((entry.samp[f] = entry.samp[f] || {})['*'] = {}).baro = { v: s.baro, f: sb.f, r: cut(sb.r, 40), n: cut(sb.n, 80) }; }
   for (const [f, w] of Object.entries(entry.wb)) if (!done.has(f) && !w.date && oldS && info.sample !== oldS && isStarted(f)) w.date = oldS;   // 방문일이 바뀌어도 먼저 넣은 항목의 채취일은 그대로
-  for (const f of done) { const d = m.dates[f], w = wbOf(f); w.date = d && d !== info.sample ? d : null; delete w.days; }
+  for (const f of done) { const d = Object.values(entry.samp[f] || {}).map(s => s.date && s.date.v).filter(Boolean).concat(m.dates[f] || []).sort()[0], w = wbOf(f); w.date = d && d !== info.sample ? d : null; delete w.days; }
   receiptFollow(info, oldS); if (info.sample !== oldS) { if (RD) limitsByDay(info, RD.cur, oldS); rdSameDate(oldS, oldR); }
   saveInfo(); saveEntry();
   try { const t = JSON.stringify(snap); if (t.length <= 60000) localStorage.setItem(SPSTORE, t); else localStorage.removeItem(SPSTORE); } catch (e) {}
-  return { n: done.size, files: [...done], blanks: spBlanks(m) };
+  return { n: done.size, files: [...done], blanks: spBlanks(m), kept: [...kept] };
 }
 function spUndoable() { try { return !!localStorage.getItem(SPSTORE); } catch (e) { return false; } }
 function undoSP() {   // 마지막 가져오기 하나만 되돌림
@@ -2515,8 +2531,8 @@ function undoSP() {   // 마지막 가져오기 하나만 되돌림
   entry.samp = s.samp || {}; entry.sug = s.sug || {}; entry.job = s.job || null;
   for (const f of new Set([...Object.keys(entry.wb), ...Object.keys(s.wb || {})])) {
     const b = (s.wb || {})[f], w = entry.wb[f];
-    if (b) { const x = wbOf(f); x.on = b.on; x.date = b.date; x.pick = b.pick || {}; x.at = b.at || ''; }
-    else if (w) { w.pick = {}; w.date = null; w.on = Object.keys(w.vals).length > 0; if (!w.on && !Object.keys(w.gone).length) delete entry.wb[f]; }
+    if (b) { const x = wbOf(f); x.on = b.on; x.date = b.date; if (b.days) x.days = b.days; else delete x.days; if (b.alt) x.alt = b.alt; else delete x.alt; x.pick = b.pick || {}; x.at = b.at || ''; }
+    else if (w) { w.pick = {}; w.date = null; delete w.days; delete w.alt; w.on = Object.keys(w.vals).length > 0; if (!w.on && !Object.keys(w.gone).length) delete entry.wb[f]; }
   }
   for (const [f, cells] of Object.entries(s.vals || {})) for (const [c, v] of Object.entries(cells)) if (v) wbOf(f).vals[c] = v;
   for (const [f, cells] of Object.entries(s.gone || {})) for (const c of Object.keys(cells)) wbOf(f).gone[c] = 1;
@@ -2578,7 +2594,7 @@ function spPreview(m) {
   const notes = m.files.flatMap(s => s.ok ? s.msgs.map(x => `${s.name}: ${x}`) : []);
   const ban = m.banner.length ? `<div class="sp-ban ${m.banner.some(b => b.bad) ? 'bad' : ''}"><b>${m.banner.some(b => b.bad) ? '다른 측정 파일 같습니다' : '배출구 확인'}</b> ${m.banner.map(b => esc(b.text)).join(' · ')} ${m.go ? '<span class="pill ok">계속함</span>' : '<button class="btn tall" id="spGo">이 파일로 계속</button>'}</div>` : '';
   const IN = { site: '사업장', stack: '배출구', sample: '시료채취일', sel: '분석 항목' };
-  const infos = m.info.map(p => { const id = p.k === 'sel' ? 'sel|' + p.f : p.k; return `<label class="sp-chk"><input type="checkbox" data-sp-info="${esc(id)}" ${p.tick ? 'checked' : ''}>${esc(IN[p.k])}${p.k === 'sel' ? ' ' + chem(title(p.f)) : ''} <b>${esc(p.v)}</b>${p.cur ? ` <span class="hint">(지금 값 ${esc(p.cur)})</span>` : ''}</label>`; }).join('');
+  const infos = m.info.map(p => { const id = p.k === 'sel' ? 'sel|' + p.f : p.k; return `<label class="sp-chk"><input type="checkbox" data-sp-info="${esc(id)}" ${p.tick ? 'checked' : ''}>${esc(IN[p.k])}${p.k === 'sel' ? ' ' + chem(title(p.f)) : ''} <b>${esc(p.k === 'sample' ? dots(p.v) : p.v)}</b>${p.cur ? ` <span class="hint">(지금 값 ${esc(p.k === 'sample' ? dots(p.cur) : p.cur)})</span>` : ''}</label>`; }).join('');
   const sel = (id, p, label) => `<label class="sp-pick">${esc(label)} <select data-sp-pick="${esc(id)}">${p.value === '' ? '<option value="" selected disabled>고르기</option>' : ''}${p.options.map(o => `<option value="${esc(o.key)}" ${o.key === p.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
   const picks = Object.entries(m.picks).map(([id, p]) => id === 'metals' ? sel(id, p, '금속 시료 고르기') : id.startsWith('rep|') ? sel(id, p, `${SP_KIND[p.kind]} 기록지 고르기`) : sel(id, p, `${title(p.f)} 대기압 (하나만 넣음)`)).join('');
   const sub = r => {   // 다른 값 고르기·지금 값 유지·다시 넣기
@@ -2620,7 +2636,7 @@ function spApplyNow() {
   for (const x of spState.raw || []) if (x.bytes instanceof Uint8Array) fsSettled(fsSig(x.bytes));
   spState = null; closeModal(); render();
   const one = r.files.filter(f => ENTRY[f] && ENTRY[f].on);
-  toast(`기록부 ${r.n}종에 채취 값을 넣었습니다. 빈칸 ${r.blanks}곳`, one.length === 1 && typeof openEntry === 'function' ? { label: '값 넣기 열기', fn: () => openEntry(one[0]) } : null);
+  toast(r.kept.length ? `${r.kept.map(f => plain(title(f))).join(', ')}: 이틀 채취했습니다. 시험기록부에는 첫날 채취량이 들어갑니다` : `기록부 ${r.n}종에 채취 값을 넣었습니다. 빈칸 ${r.blanks}곳`, one.length === 1 && typeof openEntry === 'function' ? { label: '값 넣기 열기', fn: () => openEntry(one[0]) } : null);
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t.closest) return;
@@ -2760,7 +2776,7 @@ function ordTag(f) {   // 「01.」 · 여러 물질 기록부(중금속·VOCs)�
 function outDir(f) { const t = ordTag(f).trim(); return t ? LVShare_safe(t + ' ' + safeName(title(f))) : ''; }   // 서버의 항목 폴더 「01. 먼지」 (번호는 폴더에만, 엑셀 이름에는 없음)
 const LVShare_safe = n => (window.LVShare ? LVShare.safe(n) : n);
 const outKey = f => { const d = outDir(f), n = LVShare_safe(outName(f)); return d ? d + '/' + n : n; };
-function outName(f) { return [ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
+function outName(f) { const d = whenDays(f)[0]; return [d && dateOk(d) ? d.replace(/-/g, '').slice(2) : ymd6(), safeName(title(f)), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_') + f.slice(f.lastIndexOf('.')); }
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 
 // 엑셀 '기준' 시트 칸 고치기
@@ -3049,7 +3065,14 @@ function saveCalc(f, c) {
   let t = JSON.stringify(o); if (t.length > 30000) t = JSON.stringify({ [f]: c });
   try { if (t.length <= 30000) localStorage.setItem(CSTORE, t); } catch (e) {}
 }
-function calcOf(f) { const c = CALC[f] || loadCalc()[f]; return c && c.h === entryHash(f) ? c : null; }   // 지금 값으로 한 계산만
+// 기기 자료(로우데이터)가 있어야 결과가 나오는 줄인데 아직 안 넣음: 계산해도 양식의 예시 자료 값이라 결과로 치지 않음 (엑셀로 넣어도 기기 자료가 예시 그대로면 같음)
+function rawLack(f, row) {
+  const E = ENTRY[f], rs = (E && E.raw) || [], x = rs.length && E.results.find(y => y.row === row); if (!x) return false;
+  const own1 = rs.filter(R => R.sheet === shOf(x.calc)), m = (entry.wb[f] || {}).raw || {}; return (own1.length ? own1 : rs.filter(R => R.slot !== '검정곡선')).some(R => !m[R.slot]);
+}
+const NORAW = { st: 'need', why: '로우데이터 없음', d: '', calc: null, calcO2: null, final: null };
+function calcOf(f) { const c = CALC[f] || loadCalc()[f]; if (!c || c.h !== entryHash(f)) return null;
+  return c.rows.some(y => ['ok', 'over', 'nd'].includes(y.st) && rawLack(f, y.row)) ? Object.assign({}, c, { rows: c.rows.map(y => rawLack(f, y.row) ? Object.assign({}, y, NORAW) : y) }) : c; }   // 지금 값으로 한 계산만
 const fmtV = v => typeof v === 'number' ? String(Number(v.toPrecision(15))) : v === null || v === undefined ? '' : String(v);
 const shOf = c => String(c || '').slice(0, String(c || '').lastIndexOf('!'));
 function statusFor(f, x) {   // 이 결과 줄의 상태 칸: 다른 물질 시트의 상태는 빼고 (벤젠 자료가 없다고 스타이렌까지 막지 않게)
@@ -3061,6 +3084,7 @@ function rowResult(f, x, r, iss, err) {
   const miss = missFor(f, iss, x.row);
   if (err || !r || (r.stats && r.stats.failed > 0) || [x.display, x.calc, x.calcO2, x.final].some(c => c && V[c] === '#FAIL!')) { out.st = 'err'; out.why = '계산하지 못했습니다. 엑셀에서 열어 확인하세요'; }
   else if (miss.length) { out.st = 'need'; out.why = miss.every(m => /현장바탕/.test(m.u.lab)) ? '현장바탕 필요' : miss.some(m => m.chk.lv === 'red') ? '채취 값 빠짐' : `빠진 값 ${miss.length}곳`; out.miss = miss.map(m => m.u.c); }
+  else if (rawLack(f, x.row)) Object.assign(out, NORAW);
   else if ([out.d, out.calc, out.calcO2, out.final].some(v => String(v ?? '').includes('기기 자료 확인')) || statusFor(f, x).some(c => String(V[c] ?? '').includes('기기 자료 확인'))) { out.st = 'raw'; out.why = '기기 자료 확인'; }
   else if (out.d.includes('실측산소 입력')) { out.st = 'o2'; out.why = out.d; }
   else if (out.d.trim() === '') { out.st = 'empty'; out.why = '입력 필요'; }
@@ -3446,7 +3470,7 @@ async function rawFiles(f, slot, files) {
   catch (err) { console.warn(err); toast('읽지 못했습니다: ' + (err && err.message || err)); }
 }
 document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.rawFile) return; const f = route(); if (f) rawFiles(f, t.dataset.rawFile, t.files); t.value = ''; });
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-raw-clear]'); if (!t) return; const f = route(); if (f && confirm('넣은 로우데이터를 지울까요? 지우면 양식 예시 자료로 계산됩니다.')) rawTake(f, t.dataset.rawClear, null); });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-raw-clear]'); if (!t) return; const f = route(); if (f && confirm('넣은 로우데이터를 지울까요? 다시 넣을 때까지 결과가 나오지 않습니다.')) rawTake(f, t.dataset.rawClear, null); });
 document.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('.rawbox'); if (d) { e.preventDefault(); d.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('.rawbox'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
 document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('.rawbox'); if (!d) return; e.preventDefault(); d.classList.remove('over'); const f = route(); if (f) rawFiles(f, d.dataset.rawSlot, e.dataTransfer.files); });
@@ -3762,8 +3786,8 @@ function rdItems(code) {   // 배출구 하나의 시험기록부 줄 (허가 �
     const c = calcOf(f), w = entry.wb[f] || {}, live = isDeep(f), rs = E.raw || [], rm = w.raw || {}, snd = !live && E.results.some(x => x.send);
     let res = E.results.filter(x => !(E.sel && info.sel[f] && !info.sel[f].includes(String(x.row))) && (!snd || x.send)).map(x => { const R = rowOf(f, x.row), r = c && c.rows.find(y => y.row === x.row);
       const q = !live ? quickEval(f, x.row) : null;
-      return { row: x.row, unit: R ? cur(R).unit : '', raw: !live ? String((quickOf(f + '|' + x.row) || {}).v ?? '') : '', warn: q ? q.warn || '' : '', label: R ? itemLabel(R, cur(R)) : '', st: !live ? (q ? q.st : '') : r ? r.st : 'busy', text: !live ? (q ? q.text : '') : r ? resText(r) : '계산 중', limit: R ? (P => P.tpl ? '' : P.t)(permitOf(R)) : '' }; });   // 합친 시트 줄(암모니아 전체)은 원래 줄의 허가배출기준
-    const inP = x => al.has((rowOf(f, x.row) || {}).item); if (al && res.some(inP)) res = res.filter(x => inP(x) || x.raw !== '' || ['ok', 'over', 'nd'].includes(x.st));   // 한 기록부에 물질이 여럿이면 허가증에 있는 것만 (값을 넣은 것은 그대로)
+      return { row: x.row, unit: R ? cur(R).unit : '', raw: !live ? String((quickOf(f + '|' + x.row) || {}).v ?? '') : '', warn: q ? q.warn || '' : '', label: R ? itemLabel(R, cur(R)) : '', st: !live ? (q ? q.st : '') : r ? r.st : 'busy', text: !live ? (q ? q.text : '') : r ? resText(r) : E.heavy ? '결과 계산 필요' : '계산 중', limit: R ? (P => P.tpl ? '' : P.t)(permitOf(R)) : '' }; });   // 합친 시트 줄(암모니아 전체)은 원래 줄의 허가배출기준
+    const it1 = x => (rowOf(f, x.row) || {}).item, inP = x => al.has(it1(x)); if (al) res = res.filter(x => !rdSkipItem(it1(x))); if (al && res.some(inP)) res = res.filter(x => inP(x) || x.raw !== '' || ['ok', 'over', 'nd'].includes(x.st));   // 한 기록부에 물질이 여럿이면 허가증에 있는 것만 (값을 넣은 것은 그대로)
     const quick = !live && res.some(x => x.raw !== ''), R0 = (BY_FILE[f] || [])[0], needO2 = !live && !!(R0 && cur(R0).o2) && res.some(x => parsePermit(x.limit).O2 !== null);
     const O = needO2 ? quickO2(f, res[0].row) : { v: '', auto: false };
     if (quick) return { f, name: title(f), live: false, quick, needO2, mo: O.v, moAuto: O.auto, res, raw: 0, rawN: 0, src: null, done: res.every(x => ['ok', 'over', 'nd'].includes(x.st)) };
@@ -3932,9 +3956,10 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
       if (miss) ps.push({ lv: 'bad', msg: `필수 칸 ${miss}개 빔` });
       for (const y of iss) if (!isMiss(y) && y.chk.lv && y.chk.msg && y.chk.lv !== 'need') { const k = (y.chk.lv === 'red' ? 'bad' : 'warn') + '|' + y.chk.msg; by.set(k, (by.get(k) || 0) + 1); }
       for (const [k, n] of by) { const [lv, msg] = k.split('|'); ps.push({ lv, msg: `${msg} ${n}칸` }); }
-      if (x.res.some(r => !['ok', 'over', 'nd'].includes(r.st))) ps.push({ lv: 'bad', msg: '결과 계산 안 됨' });
+      const no = x.res.filter(r => !['ok', 'over', 'nd'].includes(r.st)), lack = no.filter(r => withJob(code, () => rawLack(x.f, r.row)));
+      if (lack.length) ps.push({ lv: 'bad', msg: x.res.length > 1 && lack.length < x.res.length ? `로우데이터 없음 ${lack.length}개 물질` : '로우데이터 없음' }); if (no.length > lack.length) ps.push({ lv: 'bad', msg: '결과 계산 안 됨' });
       for (const r of x.res) if (r.st === 'over') ps.push({ lv: 'warn', msg: `${plain(chem(r.label)) || plain(x.name)} 허가배출기준 초과 (${r.text.replace(' (초과)', '')}${r.limit ? ' / 기준 ' + r.limit + (r.unit ? ' ' + unitTxt(r.unit) : '') : ''})` });
-      if (x.rawN && x.raw < x.rawN) ps.push({ lv: 'warn', msg: `로우데이터 ${x.raw}/${x.rawN}` }); }
+      if (!lack.length && x.rawN && x.raw < x.rawN) ps.push({ lv: 'warn', msg: `로우데이터 ${x.raw}/${x.rawN}` }); }
     return { x, ps }; });
   const all = [...top, ...rows.flatMap(r => r.ps)];
   return { top, rows, bad: all.filter(q => q.lv === 'bad').length, warn: all.filter(q => q.lv === 'warn').length };
@@ -4087,11 +4112,11 @@ document.addEventListener('click', e => {
 // ── 홈: 이번 측정 판 (spec C1) ──
 function progOf(f, iss, g) { const L = iss.filter(x => !x.u.rec && x.u.fld.g === g && x.u.fld.pol === 'sample' && (x.u.fld.req === 1 || x.u.fld.zero || (x.u.fld.req === 'o2' && o2Need(f, x.u)))); return [L.filter(x => !isMiss(x) && x.r.v !== '').length, L.length]; }
 function sendCount() { let n = 0; for (const f of FILE_LIST.filter(isLive)) { const c = calcOf(f); if (c) n += c.rows.filter(r => ['ok', 'over', 'nd'].includes(r.st) && (ENTRY[f].results.find(x => x.row === r.row) || {}).send).length; } return n; }
-function jobDates() { const ds = []; for (const f of FILE_LIST.filter(isStarted)) { const w = entry.wb[f]; if (w.date) ds.push(w.date); for (const s of Object.values(entry.samp[f] || {})) if (s.date && s.date.v) ds.push(s.date.v); const l = whenDays(f); if (l.length > 1) ds.push(...l); } if (!ds.length && info.sample) ds.push(info.sample); return [...new Set(ds)].sort(); }
+function jobDates() { const ds = [], qk = Object.keys(entry.quick || {}); for (const f of FILE_LIST) { const w = entry.wb[f] || {}, on = isStarted(f); if (rdLeftOut(f) || !(on || w.date || w.days || qk.some(k => k.startsWith(f + '|')))) continue; if (on) for (const s of Object.values(entry.samp[f] || {})) if (s.date && s.date.v) ds.push(s.date.v); ds.push(...whenDays(f).filter(Boolean)); } if (!ds.length && info.sample) ds.push(info.sample); return [...new Set(ds)].sort(); }
 function boardHtml() {
   const fs = FILE_LIST.filter(isStarted); if (!fs.length && !Object.keys(entry.samp).length) return '';
   const ds = jobDates(), site = info.site || (entry.job && entry.job.site) || '', stack = info.stack || (entry.job && entry.job.stack) || '';
-  const head = ['이번 측정', site, stack, ds.length ? md(ds[0]) + (ds[ds.length - 1] !== ds[0] ? '~' + md(ds[ds.length - 1]) : '') : ''].filter(Boolean).map(esc).join(' · ');
+  const head = [site, stack, ds.length ? md(ds[0]) + (ds[ds.length - 1] !== ds[0] ? '~' + md(ds[ds.length - 1]) : '') : ''].filter(Boolean).map(esc).join(' · ');
   const rows = fs.map(f => {
     const live = isLive(f), w = entry.wb[f];
     if (!live) { const n = spOnly(f) ? spWrites(f).length : 0;
@@ -4164,10 +4189,10 @@ function sendRows() {
     const E = ENTRY[f], c = calcOf(f), iss = issuesOf(f), red = iss.filter(x => x.chk.lv === 'red' && !isMiss(x) && !x.u.rec);
     for (const x of E.results) {
       if (!x.send || (E.sel && info.sel[f] && !info.sel[f].includes(String(x.row)))) continue;
-      const r = rowOf(f, x.row); if (!r) continue;
+      const r = rowOf(f, x.row); if (!r || rdSkipItem(r.item)) continue;
       const res = c && c.rows.find(y => y.row === x.row), P = permitOf(r), pp = parsePermit(P.t), why = [];
-      if (!res) why.push('계산 중');
-      else if (res.st === 'need') why.push('입력 필요: ' + [...new Set(missFor(f, iss, x.row).map(m => m.u.fld.lab))].slice(0, 3).join('·'));
+      if (!res) why.push(E.heavy ? '결과 계산 필요' : '계산 중');
+      else if (res.st === 'need') why.push('입력 필요: ' + ([...new Set(missFor(f, iss, x.row).map(m => m.u.fld.lab))].slice(0, 3).join('·') || '로우데이터'));
       else if (res.st === 'o2') why.push('입력 필요: 실측산소');
       else if (!['ok', 'over', 'nd'].includes(res.st)) why.push(res.why);
       if (!why.length && red.length) why.push('확인 필요: ' + red[0].u.lab);
@@ -4197,10 +4222,10 @@ function recO2days(rows) {   // 기록지가 없을 때: 기록부에 적은 회
   } catch (e) { return []; }
 }
 function buildPayload(rows) {   // 성적서 inboxParse 가 읽는 꼴 (spec D2)
-  const J = ensureJob(), ds = FILE_LIST.filter(isLive).map(sampleFor).filter(d => d && dateOk(d)).sort();
+  const J = ensureJob(), ds = jobDates().filter(d => d && dateOk(d)), d1 = ds[0] || info.sample || '';
   return { v: 1, id: `labform-${J.id}-${Date.now().toString(36)}`, at: new Date().toISOString(), from: 'labform',
     client: info.client, site: info.site || J.site || '', stack: info.stack || J.stack || '',
-    sampleDate: info.sample || ds[0] || '', receiptDate: info.receipt || info.sample || ds[0] || '',   /* 인수일을 비우면 시료채취일 */ receiptHour: String(info.hour ?? '').trim() !== '' && hourOk(info.hour) ? String(+info.hour) : '17', analysisDate: info.analysis || '', reqNo: String(info.reqno || '').trim(), reqDate: info.reqdate || '', anaStart: info.ana1 || anaSpan()[0], anaEnd: info.ana2 || anaSpan()[1], o2days: (() => { const by = {}; for (const x of (J.files || []).slice().reverse()) if (Array.isArray(x.o2s) && x.o2s.length && !by[x.day || '']) by[x.day || ''] = x.o2s.slice(0, 3);   // 같은 날 기록지를 다시 넣으면 나중 것
+    sampleDate: d1, sampleDays: ds.length > 1 ? ds.slice(0, 7) : [], receiptDate: info.receipt || d1,   /* 인수일을 비우면 시료채취일 */ receiptHour: String(info.hour ?? '').trim() !== '' && hourOk(info.hour) ? String(+info.hour) : '17', analysisDate: info.analysis || '', reqNo: String(info.reqno || '').trim(), reqDate: info.reqdate || '', anaStart: info.ana1 || anaSpan()[0], anaEnd: info.ana2 || anaSpan()[1], o2days: (() => { const by = {}; for (const x of (J.files || []).slice().reverse()) if (Array.isArray(x.o2s) && x.o2s.length && !by[x.day || '']) by[x.day || ''] = x.o2s.slice(0, 3);   // 같은 날 기록지를 다시 넣으면 나중 것
         let ks = Object.keys(by).sort(); if (ks.length > 1 && ks[0] === '') ks = ks.slice(1); return ks.length ? ks.slice(0, 3).map(d => ({ date: d, o2s: by[d] })) : recO2days(rows); })(),   // 가스분석기 실측산소: 날짜마다 1·2·3회 (이틀이면 두 묶음)
     items: rows.slice(0, 200).map(x => ({ masterId: Object.keys(MID).find(k => MID[k] === x.item) || '', item: x.item, unit: x.unit, value: x.value, text: x.text, nd: x.text.startsWith('불검출'),
       limit: x.limit, o2: x.o2, file: x.f, row: x.row, over: / \(초과\)$/.test(x.text), hash: entryHash(x.f) })),
@@ -4268,7 +4293,7 @@ function rdBatch(code, rows, all) {   // 성적서로 가는 묶음 하나 (지�
   // 전에 성적서로 보낸 기록부에서 결과가 없어진 물질: 성적서가 그때 넣은 값을 비움 (계산 중·확인 필요로 멈춘 줄은 넣지 않음)
   const blank = []; for (const r of (all || sendRows())) { if (!r.gone || r.ok || !(entry.wb[r.f] && entry.wb[r.f].sent) || rows.some(o => o.item === r.item) || blank.some(o => o.item === r.item)) continue; blank.push({ masterId: Object.keys(MID).find(k => MID[k] === r.item) || '', item: r.item }); }
   const skips = S ? S.items.filter(i => i.skip).map(i => ({ masterId: i.masterId || '', name: i.name || i.rawName || '' })) : [];   // 허가증 대조에서 「제외」한 물질: 성적서에서도 뺌
-  const sig = fnvs(JSON.stringify([p.client, p.site, code, p.sampleDate, p.items.map(i => [i.masterId, i.item, i.unit, i.value, i.text, i.o2]), p.flows, p.o2days, skips, blank, p.reqNo, p.reqDate, p.anaStart, p.anaEnd, p.receiptDate, p.receiptHour, S ? S.items.filter(i => !i.skip).map(i => [i.name || i.rawName || '', i.unit || '', i.limits || []]) : []]));
+  const sig = fnvs(JSON.stringify([p.client, p.site, code, p.sampleDate, p.items.map(i => [i.masterId, i.item, i.unit, i.value, i.text, i.o2]), p.flows, p.o2days, skips, blank, p.reqNo, p.reqDate, p.anaStart, p.anaEnd, p.receiptDate, p.receiptHour, ...(p.sampleDays.length ? [p.sampleDays] : []), S ? S.items.filter(i => !i.skip).map(i => [i.name || i.rawName || '', i.unit || '', i.limits || []]) : []]));
   return Object.assign(p, { id: `labform-${RD.id}-${rdCodeKey(code) || 'x'}-${sig}`, round: RD.id, stack: code,
     permit: P ? { site: P.site, permitNo: P.permitNo, fileName: P.fileName, periods: P.periods, stacks: S ? [Object.assign({}, S, { items: S.items.filter(i => !i.skip) })] : [] } : null, skips, blank });
 }
@@ -4704,14 +4729,23 @@ async function rdSetNo(code, no, at) {
   if (r.busy || r.lock) wait(); rdNoSeen(code, r); return r;
 }
 // 성적서 화면에서 고친 기본 정보(의뢰기관·의뢰문서·날짜) → 그 배출구의 기본정보. 시험기록부 엑셀에도 같은 값이 들어감
+// 채취일을 다른 날로 (성적서에서 고침): 항목 날짜·채취 값의 날짜·채취기록부에서 읽은 날짜가 함께 바뀜. m = { 옛 날: 새 날 }
+function dayMap(E, m) {
+  if (!E) return; const g = d => (d && m[d]) || d;
+  for (const w of Object.values(E.wb || {})) { if (w.date) w.date = g(w.date); if (Array.isArray(w.days)) w.days = [...new Set(w.days.map(g))].sort(); if (w.alt) w.alt = Object.fromEntries(Object.entries(w.alt).map(([d, o]) => [g(d), o])); }
+  for (const o of [...Object.values(E.samp || {}), ...Object.values(E.wb || {}).flatMap(w => Object.values(w.alt || {}))]) for (const s of Object.values(o || {})) if (s && s.date && s.date.v) s.date.v = g(s.date.v);
+  for (const x of (E.job && E.job.files) || []) { if (x.day) x.day = g(x.day); if (Array.isArray(x.days)) x.days = [...new Set(x.days.map(g))].sort(); if (Array.isArray(x.idays)) x.idays = x.idays.map(([d, f]) => [g(d), f]); }
+}
+const rdDayList = code => RD && RD.jobs[code] ? withJob(code, jobDates).filter(d => dateOk(d)) : [];   // 이 배출구의 채취일 모두 (성적서와 맞춰 봄)
 const META_F = ['dayHand', 'client', 'reqno', 'reqdate', 'sample', 'receipt', 'hour', 'ana1', 'ana2'];
 function rdSetMeta(code, v) {
   if (!RD || !RD.jobs[code]) return false; const cur = code === RD.cur, J = RD.jobs[code], I = cur ? info : (J.info = J.info || {}), a = document.activeElement;
   if (cur && a && a.dataset && a.dataset.i && document.hasFocus()) return false;   // 기본정보를 치는 중
+  if (v.days && typeof v.days === 'object') { dayMap(cur ? entry : J.entry, v.days); delete J._entry; if (cur) saveEntry(); if (v.days[I.sample]) v = Object.assign({}, v, { sample: v.days[I.sample], dayHand: '1' }); }
   for (const k of META_F) { if (v[k] === undefined) continue; const x = String(v[k]).trim().slice(0, 80), was = I[k]; I[k] = x; if (was === x) continue;
     if (k === 'sample') { if (v.receipt === undefined) receiptFollow(I, was); if (cur) dayTyped(was); else limitsByDay(I, code, was); }
     const el = cur && $('#ip-' + k); if (el) { el.value = x; el.classList.add('changed'); el.classList.remove('invalid'); } }
-  if (cur) { saveInfo(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(300); } else { delete J._info; rdSave(); }
+  if (cur) { saveInfo(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(300); if (v.days) boardIdle(); } else { delete J._info; rdSave(); }
   return true;
 }
 const shRepNo = () => +((String(info.repno || '').match(/(\d+)\s*$/) || [])[1] || 0);
@@ -4834,6 +4868,7 @@ async function shAutoRun() {
     if (SHV.msg === 'dup' && SHV.dup) setTimeout(shDupGo, 0);
     if (fsUnread) setTimeout(() => { rdFolderScan(); }, 300); }
 }
+const shPathTxt = q => [q[0], dots(String(q[1] || '').slice(0, 10)), q[3]].filter(Boolean).join(' · ');
 function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: [글, 단추 html]
   if (!window.LVShare || SHV.st === 'nosupport') return null;
   if (SHV.msg === 'gone' && SHV.st === 'ok' && !SHV.busy) return ['다른 PC에서 이 측정을 삭제했습니다', '<button class="btn sm tall" id="shReup">다시 올리기</button>'];
@@ -4852,8 +4887,8 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (SHV.noBusy && !SHV.err) return [`측정 폴더의 파일이 열려 있어 폴더 번호를 ${SHV.noBusy}번으로 바꾸지 못했습니다. 파일을 닫으면 다시 바꿉니다`, '<button class="btn sm tall" id="shRetry">다시 바꾸기</button>'];
   if (SHV.err) return ['공유 폴더에 저장하지 못했습니다: ' + SHV.err, '<button class="btn sm tall" id="shRetry">다시 저장</button>'];
   if (SHV.pending) return ['바뀐 값을 곧 저장합니다', ''];
-  if (SHV.path && SHV.at) return [`공유 폴더에 자동 저장됨 (${shWhen(SHV.at).split(' ').pop()}) · ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
-  if (SHV.path) return [`공유 폴더: ${SHV.path.join(' › ')}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
+  if (SHV.path && SHV.at) return [`공유 폴더에 자동 저장됨 (${shWhen(SHV.at).split(' ').pop()}) · ${shPathTxt(SHV.path)}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
+  if (SHV.path) return [`공유 폴더: ${shPathTxt(SHV.path)}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
   return ['공유 폴더에 저장한 값이 없습니다', ''];
 }
 function shPaint() { const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || SHV.noBusy || (SHV.msg && (SHV.msg.lock || SHV.msg.newer || SHV.msg === 'gone' || (SHV.msg === 'dup' && SHV.dup)))));
@@ -5458,6 +5493,12 @@ const rawDb = (() => {
   return { open, get, put, del, clearJob, mode: () => mode };
 })();
 window.__lvRoundIds = () => { try { if (RD && RD.cur) { rdStash(); rdSave(); } } catch (e) {} return RD ? { rid: RD.id, ids: RD.stacks.map(c => RD.jobs[c] && RD.jobs[c].sh && RD.jobs[c].sh.id).filter(Boolean), stacks: RD.stacks.slice() } : null; };   // LABVAULT 홈의 「삭제」: 이 측정이 만든 폴더를 가리는 표식
+window.__lvDropStack = async code => {   // LABVAULT 첫 화면에서 배출구 하나의 측정 폴더를 지움: 그 배출구만 이 측정에서 뺌 (다시 저장하지 않음). 마지막 배출구면 측정을 비움
+  if (!RD || !RD.jobs[code]) return false; const nx = RD.stacks.find(c => c !== code && RD.jobs[c]); if (!nx) { window.__lvDropRound(); return true; }
+  if (RD.cur === code) { clearTimeout(shTimer); SHV.pending = false; SHV.path = null; SHV.id = null; SHV.saved = {}; await rdUse(nx); }
+  RD.stacks = RD.stacks.filter(c => c !== code); delete RD.jobs[code]; if (RD.sent) delete RD.sent[code]; rdSave();
+  const o = outbox2(), n = o.batches.length; o.batches = o.batches.filter(b => !(b && b.round === RD.id && b.stack === code)); if (o.batches.length < n) try { localStorage.setItem(OUTBOX2, JSON.stringify(o)); } catch (e) {}
+  render(); return true; };
 window.__lvDropRound = () => { clearTimeout(shTimer); SHV.pending = false; SHV.path = null; SHV.id = null; SHV.saved = {}; RD = null; rdSave(); newJob(true); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); rdStep = 'in'; try { sessionStorage.removeItem(RSTEP); } catch (e) {} location.hash = ''; render(); };   // LABVAULT 홈의 「삭제」: 진행 중인 측정을 이 PC에서 비움 (다시 저장하지 않음)
 // ── 시험용 (주소 끝에 #test 일 때만): 저장·Worker 시험 결과를 콘솔과 window.__labTest.probe 에 ──
 if (/#test\b/.test(location.hash) || window.__LABFORM_TEST === true) {   // LABVAULT 틀(srcdoc)에는 주소 #이 없어 시험 도구가 이 값을 미리 넣음
