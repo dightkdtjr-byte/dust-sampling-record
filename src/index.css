@@ -1167,7 +1167,7 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 .sp-popup-leave #root > * { animation: spWindowOut 0.2s ease-in forwards; }
 .sp-opening { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #f4f5f4; }
 .sp-popup #root > .sp-opening { animation: none; }
-.sp-opening-mark { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 0.32em; color: #2a3944; }
+.sp-opening-mark { height: 4.2rem; width: auto; user-select: none; }
 .sp-opening-bar { width: 180px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(42, 57, 68, 0.12); }
 .sp-opening-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: #c4523a; animation: spOpeningBar 0.9s ease-in-out infinite; }
 .sp-opening-text { margin: 0; font-size: 13px; color: #66747c; }
