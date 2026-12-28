@@ -259,13 +259,13 @@
       try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}
       await scan(); return n; });
     // 측정 삭제: 그 측정이 만든 폴더만 지움. 폴더.json 의 측정 표식(rid)이 같거나, 시험기록부\_프로그램용\측정.json 의 id 가 이 측정 것일 때만 (같은 날 다른 측정·다른 PC의 측정은 그대로)
-    root.dropMine = (rid, ids) => one(async () => { ids = Array.isArray(ids) ? ids.filter(Boolean) : []; if (!rid && !ids.length) return 0;
-      const all = await scan(), gone = [], marks = [];
+    root.dropMine = (rid, ids, at) => one(async () => { ids = Array.isArray(ids) ? ids.filter(Boolean) : []; if (!rid && !ids.length) return 0;
+      const all = await scan(), gone = [], marks = [], twin = [];
       for (const it of all) { const m = (await rjson([it.y, it.dir, P], MF)) || {}, j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json');
-        const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue;
+        const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue; if (at && (it.y !== at.y || it.dir !== at.dir)) { twin.push(j && j.id); continue; }   // at: 고른 폴더 하나만 (같은 측정의 옛 폴더·복사본은 둠)
         try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it]); } catch (e) {} }
       if (gone.length) { if (rid) marks.push([rid, null]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
-        for (const [id, it] of marks) { try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { site: it.site, round: it.round, stack: it.stack, no: it.no } : {})); } catch (e) {} } }
+        for (const [id, it] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { site: it.site, round: it.round, stack: it.stack, no: it.no } : {})); } catch (e) {} } }
       for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) continue;   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return gone.length; });
