@@ -7,7 +7,7 @@ const H = require('./_flow.cjs');
   const reps = async () => (await T.rep(p)).evaluate(() => Object.values(window.__sgsTest.reports()).map(x => ({ no: x.issueNo, round: x.labRound, pages: (x.pages || []).map(g => g.sampleDate), dl: x.deadline, items: (x.items || []).map(i => [i.name, String(i.result ?? '')]).filter(i => i[1]) })));
   const toRep = async () => { await f.evaluate(() => rdSetStep('rep')); for (let i = 0; i < 30; i++) { await p.waitForTimeout(500); if (await p.evaluate(() => document.body.classList.contains('rept'))) break; } await p.waitForTimeout(7000); };
   await toRep(); const r1 = await reps(); console.log('처음 성적서', JSON.stringify(r1), '시험기록부 채취일', await f.evaluate(() => info.sample));
-  await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(700); await T.setInfo(f, 'ip-sample', '2026-12-10'); await T.setInfo(f, 'ip-receipt', '2026-12-10');
+  await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(700); await T.setInfo(f, 'ip-sample', '2026-12-10'); { const no = await f.evaluate(() => ['ip-receipt', 'ip-analysis', 'ip-ana1', 'ip-ana2'].filter(i => document.getElementById(i))); R.chk(!no.length, '기본정보에 인수일·분석일자·분석기간 칸 없음', no); }
   await f.click('#rdInfoSave'); for (let i = 0; i < 80; i++) { const s = await f.evaluate(() => (document.querySelector('.rv-stp.on') || {}).innerText || ''); if (/시험기록부/.test(s)) break; await p.waitForTimeout(500); } await T.idle(f);
   await T.quick(f, '#1', '황화수소', '1.3');   // 값도 한 번 고침 (묶음이 새로 나가게)
   const ob = await f.evaluate(() => (JSON.parse(localStorage.getItem('suite-results-v2') || '{}').batches || []).map(b => [b.stack, b.sampleDate, b.items.map(i => i.text)])); console.log('묶음', JSON.stringify(ob));

@@ -1490,9 +1490,8 @@ function infoPanel(slim) {
           ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
           ${fld('reqno', 'text', 'placeholder="예: 대기총량과-1234"', '성적서 「의뢰문서」 칸')}${fld('reqdate', 'date')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
-          ${fld('sample', 'date', '', RD ? '항목별 채취일은 시료채취 단계' : '')}${fld('receipt', 'date', '', '비우면 채취일')}
-          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
-          ${fld('ana1', 'date', '', '비우면 시험기록부 분석일자')}${fld('ana2', 'date')}
+          ${fld('sample', 'date', '', RD ? '항목별 채취일은 시료채취 단계' : '')}${RD ? '' : fld('receipt', 'date', '', '비우면 채취일')}
+          ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${RD ? '' : fld('analysis', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 개정</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
           ${fld('manager', 'text', 'placeholder="예: 오설록"')}
         </div>
@@ -2410,8 +2409,9 @@ function whenDays(f) {
   return [...s].filter(Boolean).sort().slice(0, 7);
 }
 // 분석일자도 항목마다 (없으면 기본정보의 분석일자). 성적서 분석기간 = 항목 분석일자의 처음 ~ 끝
-const anaDay = f => { const w = entry.wb[f] || {}; return isoDate(w.ana || info.analysis || '') || ''; };
-const anaSpan = () => { let fs = []; try { fs = rdFilesSafe(); } catch (e) {} const l = (RD && fs.length ? fs : FILE_LIST.filter(isLive)).filter(f => !rdLeftOut(f)).map(anaDay).filter(Boolean).sort(); return l.length ? [l[0], l[l.length - 1]] : ['', '']; };
+const anaOwn = f => { const w = entry.wb[f] || {}; return isoDate(w.ana || info.analysis || '') || ''; };
+const anaDay = f => anaOwn(f) || isoDate(info.ana1 || '') || '';   // 항목에 분석일자가 없으면 성적서에서 넣은 분석 시작일
+const anaSpan = () => { let fs = []; try { fs = rdFilesSafe(); } catch (e) {} const l = (RD && fs.length ? fs : FILE_LIST.filter(isLive)).filter(f => !rdLeftOut(f)).map(anaOwn).filter(Boolean).sort(); return l.length ? [l[0], l[l.length - 1]] : ['', '']; };
 async function anaSet(code, f, v) {
   const sw = code !== RD.cur; if (sw) await rdUse(code); if (!RD || RD.cur !== code) return; const w = wbOf(f); if (v && v !== info.analysis) w.ana = v; else delete w.ana;
   saveEntry(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(600); if (sw || !v) render();
@@ -3201,7 +3201,7 @@ document.addEventListener('change', e => { const t = e.target; if (!t.dataset ||
   if (iss) { info.repno = t.value = was; t.classList.toggle('changed', !!was); saveInfo(); toast('발급완료한 성적서의 번호입니다. 성적서에서 발급완료를 취소한 뒤 바꾸세요'); return; }
   t.dataset.was = info.repno || ''; if (rdMadeOk()) shAuto(300); });
 document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.i) infoShare(t.dataset.i, t.dataset.was || '', String(info[t.dataset.i] || '')); });
-const INFO_ALL = ['client', 'reqno', 'reqdate', 'receipt', 'hour', 'analysis', 'ana1', 'ana2', 'manager'];
+const INFO_ALL = ['client', 'reqno', 'reqdate', 'hour', 'manager'];
 function infoShare(k, was, v) {   // 배출구마다 같은 값: 비었거나 고치기 전 값과 같은 배출구에만 옮김 (따로 넣은 값·발급완료한 배출구는 그대로)
   if (!INFO_ALL.includes(k) || v.trim() === '' || !RD || !RD.cur || RD.stacks.length < 2) return; let n = 0;
   for (const c of RD.stacks) { const J = c !== RD.cur && RD.jobs[c]; if (!J || !J.info || rdIssued(c) === true) continue; const o = String(J.info[k] || ''); if (o.trim() === '' || o === was) { if (o !== v) { J.info[k] = v; n++; } } }
@@ -3649,7 +3649,7 @@ function rdFromPermit(P) {   // 허가증을 읽으면: 같은 사업장 회차�
     const keep = cleanInfo(info), hadRD = !!RD;   // 의뢰기관·담당은 이어서, 채취일은 오늘 (스택파일럿 엑셀을 넣으면 그 날로 바뀜), 인수·분석일은 비움
     RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || '', permit: P.fileName || '', stacks: [], cur: null, jobs: {}, at: new Date().toISOString(), autoDay: (!hadRD && keep.sample) ? '' : todayISO() };
     entry = emptyEntry(); _saveEntry(); for (const k in CALC) delete CALC[k]; for (const k in RAWG) delete RAWG[k]; SP_KEEP.length = 0; shSetPath(null);
-    info = cleanInfo(Object.assign(emptyInfo(), { client: keep.client, sample: (!hadRD && keep.sample) || todayISO(), receipt: hadRD ? '' : keep.receipt, hour: hadRD ? '' : keep.hour, analysis: hadRD ? '' : keep.analysis, tester: keep.tester, manager: keep.manager, reqno: keep.reqno || '', reqdate: keep.reqdate || '' })); _saveInfo();
+    info = cleanInfo(Object.assign(emptyInfo(), { client: keep.client, sample: (!hadRD && keep.sample) || todayISO(), hour: hadRD ? '' : keep.hour, tester: keep.tester, manager: keep.manager, reqno: keep.reqno || '', reqdate: keep.reqdate || '' })); _saveInfo();
   } else { RD.permit = P.fileName || RD.permit; RD.site = P.site || RD.site; }
   if (P.stacks.length === 1 && !RD.stacks.length) rdToggle(P.stacks[0].code);
   rdSave(); return true;
@@ -3870,7 +3870,7 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
   if (!S.files) top.push({ lv: 'warn', msg: '시료채취기록부 파일 없음' });
   for (const nm of withJob(code, () => (Array.isArray(info.none) ? info.none : []))) top.push({ lv: 'warn', msg: `${nm}: 시험기록부 없음. 성적서에 직접 넣으세요` });
   if (!I.sample) top.push({ lv: 'bad', msg: '채취일 없음' });
-  { const no = withJob(code, () => S.items.filter(x => x.f && !anaDay(x.f)).map(x => plain(x.name))); if (no.length) top.push({ lv: 'warn', msg: `분석일자 없음${no.length < S.items.length ? ` (${no.join(', ')})` : ''}. 기록부에 양식의 예시 날짜가 남습니다` }); }
+  { const no = withJob(code, () => S.items.filter(x => x.f && !anaDay(x.f)).map(x => plain(x.name))); if (no.length) top.push({ lv: 'warn', msg: `분석일자 없음${no.length < S.items.length ? ` (${no.join(', ')})` : ''}. 성적서에서 분석기간을 넣으면 시작일이 들어갑니다` }); }
   if (I.sample && I.receipt && I.receipt < I.sample) top.push({ lv: 'bad', msg: '인수일이 채취일보다 앞섬' });
   { const bad = withJob(code, () => S.items.filter(x => x.f && anaDay(x.f) && anaDay(x.f) < whenDay(x.f)).map(x => plain(x.name))); if (bad.length) top.push({ lv: 'bad', msg: `분석일이 채취일보다 앞섬 (${bad.join(', ')})` }); }
   const rows = S.items.map(x => { const ps = [];
@@ -4150,7 +4150,7 @@ function buildPayload(rows) {   // 성적서 inboxParse 가 읽는 꼴 (spec D2)
   const J = ensureJob(), ds = FILE_LIST.filter(isLive).map(sampleFor).filter(d => d && dateOk(d)).sort();
   return { v: 1, id: `labform-${J.id}-${Date.now().toString(36)}`, at: new Date().toISOString(), from: 'labform',
     client: info.client, site: info.site || J.site || '', stack: info.stack || J.stack || '',
-    sampleDate: info.sample || ds[0] || '', receiptDate: info.receipt || '', analysisDate: info.analysis || '', reqNo: String(info.reqno || '').trim(), reqDate: info.reqdate || '', anaStart: info.ana1 || anaSpan()[0], anaEnd: info.ana2 || anaSpan()[1], o2days: (() => { const by = {}; for (const x of (J.files || []).slice().reverse()) if (Array.isArray(x.o2s) && x.o2s.length && !by[x.day || '']) by[x.day || ''] = x.o2s.slice(0, 3);   // 같은 날 기록지를 다시 넣으면 나중 것
+    sampleDate: info.sample || ds[0] || '', receiptDate: info.receipt || info.sample || ds[0] || '',   /* 인수일 = 시료채취일 (성적서에서 고치면 그 날) */ analysisDate: info.analysis || '', reqNo: String(info.reqno || '').trim(), reqDate: info.reqdate || '', anaStart: info.ana1 || anaSpan()[0], anaEnd: info.ana2 || anaSpan()[1], o2days: (() => { const by = {}; for (const x of (J.files || []).slice().reverse()) if (Array.isArray(x.o2s) && x.o2s.length && !by[x.day || '']) by[x.day || ''] = x.o2s.slice(0, 3);   // 같은 날 기록지를 다시 넣으면 나중 것
         let ks = Object.keys(by).sort(); if (ks.length > 1 && ks[0] === '') ks = ks.slice(1); return ks.length ? ks.slice(0, 3).map(d => ({ date: d, o2s: by[d] })) : recO2days(rows); })(),   // 가스분석기 실측산소: 날짜마다 1·2·3회 (이틀이면 두 묶음)
     items: rows.slice(0, 200).map(x => ({ masterId: Object.keys(MID).find(k => MID[k] === x.item) || '', item: x.item, unit: x.unit, value: x.value, text: x.text, nd: x.text.startsWith('불검출'),
       limit: x.limit, o2: x.o2, file: x.f, row: x.row, over: / \(초과\)$/.test(x.text), hash: entryHash(x.f) })),
