@@ -20,6 +20,8 @@ log(d + '/e.xlsx', '가람산업(주)', '#1', D, 18, ('황화수소', '암모니
 s['A10'], s['B10'], s['H10'] = '2일차', D2, 758; s['D12'], s['E12'] = '시작', '종료'
 for r, dd, a, b in ((13, D, datetime.time(10, 20), datetime.time(10, 40)), (14, D2, datetime.time(14, 0), datetime.time(14, 20)), (15, D2, '14:30', '14:50')): s.cell(r, 3, dd); s.cell(r, 4, a); s.cell(r, 5, b)
 wb.save(d + '/e.xlsx')
+# f: 황화수소를 이틀 채취 (둘째 날 기록부)
+log(d + '/f.xlsx', '가람산업(주)', '#1', D2, 19, ('황화수소',)); wb = openpyxl.load_workbook(d + '/f.xlsx'); s = wb.active; s['D12'], s['E12'] = '시작', '종료'; s['D13'], s['E13'] = '09:10', '09:30'; wb.save(d + '/f.xlsx')
 wb = Workbook(); wb.active['A1'] = '회의'; wb.save(d + '/memo.xlsx')`;
 const fs = require('fs'), os = require('os'), path = require('path'); const { execFileSync } = require('child_process');
 exports.make = day => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvat-')); execFileSync('python3', ['-I', '-c', PY, dir, day]); return n => fs.readFileSync(path.join(dir, n)).toString('base64'); };
