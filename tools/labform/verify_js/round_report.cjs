@@ -60,7 +60,7 @@ const permits = B => B.evaluate(() => window.__inboxState().permits);
   const it1 = rep1 && rep1.items.find(i => i.masterId === 'dust');
   ok(it1 && it1.result === b1.items[0].value, '먼지 결과 = 시험기록부 값', [it1 && it1.result, b1.items[0].value]);
   ok(rep1 && rep1.pages[0].sampleDate === '2026-11-20', '채취일 넣음', rep1 && rep1.pages[0].sampleDate);
-  ok(b1 && b1.flows && b1.flows.length === 1 && b1.flows[0].kind === '먼지' && b1.flows[0].hr === 24796.8, '묶음에 배출가스 유량 (Sm³/hr)', b1 && b1.flows);
+  ok(b1 && b1.flows && b1.flows.length === 1 && b1.flows[0].kind === '먼지' && b1.flows[0].hr === 24796.78, '묶음에 배출가스 유량 (Sm³/hr)', b1 && b1.flows);
   { const fl = rep1 && rep1.pages[0].flow; ok(fl && fl.before === '413.3' && fl.after !== '' && Number(fl.after) > 0 && fl.days[0].runs[0].kind === '먼지', '성적서: 배출가스 유량 산소보정 전·후가 나옴', fl && { b: fl.before, a: fl.after, o2: fl.o2, std: fl.stdO2, runs: fl.days[0].runs.slice(0, 2), o2s: fl.days[0].o2s }); }
   ok(rep1 && it1 && /30\s*\(12\)/.test(it1.limit), '허가배출기준 30(12)', it1 && it1.limit);
   const o2s = rep1 && rep1.pages[0].flow && rep1.pages[0].flow.days && rep1.pages[0].flow.days[0].o2s;

@@ -17,7 +17,7 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   await ctx.addInitScript(() => { window.__LABFORM_TEST = true; window.__lvTestDir = async () => navigator.storage.getDirectory(); });
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('#vault');
   await p.evaluate(async () => { const root = await navigator.storage.getDirectory(); for await (const [n] of root.entries()) await root.removeEntry(n, { recursive: true }); });
-  await p.click('#vault [data-vault]'); await p.waitForFunction(() => document.querySelector('.srvline[data-vault]').innerText === '서버 연결됨');
+  await p.click('#vault [data-vault]'); await p.waitForFunction(() => document.querySelector('.srvline[data-vault]').innerText === '연결됨');
   await p.evaluate(() => { location.hash = '#work'; });
   const A = await (await p.waitForSelector('iframe[title="시험기록부"]', { state: 'attached', timeout: 120000 })).contentFrame();
   await A.waitForFunction(() => window.__labTest && window.__labTest.calcNow, null, { timeout: 120000 });

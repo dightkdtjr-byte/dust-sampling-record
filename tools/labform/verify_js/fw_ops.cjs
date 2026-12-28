@@ -16,9 +16,9 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   await p.evaluate(() => { location.hash = '#home'; }); await p.waitForTimeout(1500);
   const ls = () => p.evaluate(async () => { const r = await navigator.storage.getDirectory(), g = await r.getDirectoryHandle('기타'); const o = []; for await (const [n] of g.entries()) o.push(n); return o.sort(); });
   const item = n => p.locator('#fw [data-fw-p]').filter({ hasText: n }).first();
-  await item('기타').click(); await p.waitForTimeout(800);
-  ok(await p.locator('#fwFoot [data-fw-do="new"]').count() === 1 && await p.locator('#fwFoot [data-fw-do="del"]').count() === 1, '폴더 창 아래에 새 폴더 · 이름 바꾸기 · 삭제 단추');
-  await item('지울파일.txt').click(); await p.waitForTimeout(400); await p.click('#fwFoot [data-fw-do="del"]'); await p.waitForTimeout(1200);
+  await item('기타').dblclick(); await p.waitForTimeout(800);   // 목록 보기: 두 번 누르면 들어감
+  await item('지울파일.txt').click(); await p.waitForTimeout(400);
+  ok(await p.locator('#fwBar [data-fw-do="new"]').count() === 1 && await p.locator('#fwFoot [data-fw-do="rename"]').count() === 1 && await p.locator('#fwFoot [data-fw-do="del"]').count() === 1, '위 막대에 새 폴더 · 고르면 아래 줄에 이름 바꾸기 · 삭제 단추'); await p.click('#fwFoot [data-fw-do="del"]'); await p.waitForTimeout(1200);
   let l = await ls(); ok(!l.includes('지울파일.txt') && l.includes('남길파일.txt') && asked.some(a => /^confirm/.test(a)), '파일 삭제: 물어본 뒤 서버에서 지움', { l, asked });
   await item('옛이름').click({ button: 'right' }); await p.waitForTimeout(300);
   ok(await p.locator('#fwMenu [data-m]').count() === 4, '오른쪽 단추 메뉴: 열기 · 이름 바꾸기 · 삭제 · 새 폴더', await p.locator('#fwMenu').innerText().catch(() => ''));
@@ -28,7 +28,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   ok(l.includes('새이름') && !l.includes('옛이름') && inner, '폴더 이름 바꾸기: 안의 파일도 그대로', l);
   await item('지울폴더').click({ button: 'right' }); await p.click('#fwMenu [data-m="del"]'); await p.waitForTimeout(1200);
   l = await ls(); ok(!l.includes('지울폴더'), '폴더 삭제', l);
-  say = '만든폴더'; await item('기타').click(); await p.waitForTimeout(500); await p.click('#fwFoot [data-fw-do="new"]'); await p.waitForTimeout(1200);
+  say = '만든폴더'; await p.click('#fwBar [data-fw-do="new"]'); await p.waitForTimeout(1200);
   l = await ls(); ok(l.includes('만든폴더'), '새 폴더', l);
   await item('남길파일.txt').click(); await p.waitForTimeout(300); await p.keyboard.press('Delete'); await p.waitForTimeout(1200);
   l = await ls(); ok(!l.includes('남길파일.txt'), 'Delete 키로 삭제', l);

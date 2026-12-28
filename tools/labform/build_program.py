@@ -3,6 +3,8 @@
 # 프로그램 안에 기록부 원본(xlsx/xlsm)·기준표·원문 그림·JSZip이 모두 들어 있어 인터넷 없이 브라우저에서 연다.
 # 기준을 고친 뒤 내려받으면 각 기록부의 숨김 '기준' 시트 칸(D·E·F·G·H·I)을 고쳐 준다 (기록부 하나 또는 전체 zip).
 import sys, os, json, base64, glob, datetime
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hg_cond
 
 VERSION = '3.0.0'
 golden, master, jszip, out = sys.argv[1:5]
@@ -23,7 +25,7 @@ for d_ in data:
     d_['qc'] = QC.get(f"{d_['file']}|{d_['row']}")
 files = {}
 for p in sorted(glob.glob(os.path.join(golden, '*.xls*'))):
-    files[os.path.basename(p)] = base64.b64encode(open(p, 'rb').read()).decode()
+    files[os.path.basename(p)] = base64.b64encode(hg_cond.fix(open(p, 'rb').read()) if '수은' in os.path.basename(p) else open(p, 'rb').read()).decode()   # 수은: 조작조건 그림 → 글자
 # 원문 문장 등 RULES (총칙·정도보증)
 RULES = {
     'calc': '총칙 1.6·2.14.2',

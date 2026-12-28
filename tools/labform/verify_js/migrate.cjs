@@ -21,8 +21,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   ok(!K.some(k => k.startsWith('가람산업(주)/') || k.startsWith('허가증/')), '옮긴 예전 폴더는 맨 위에서 없어짐', K.filter(k => /^(가람|허가증)/.test(k)));
   ok(t['_프로그램용/예전 폴더/가람산업(주)/2026-11-20 회차/시험기록부/#1/먼지 시험기록부.xlsx'] === 3 && t['_프로그램용/예전 폴더/가람산업(주)/메모.txt'] === 4, '원래 폴더는 _프로그램용\\예전 폴더 에 그대로 보관');
   ok(t['내 자료/그냥.txt'] === 1, '측정 폴더가 아닌 폴더는 건드리지 않음');
-  await p.evaluate(() => { location.hash = ''; }); await p.waitForFunction(() => [...document.querySelectorAll('.site')].some(e => /가람산업/.test(e.innerText)), null, { timeout: 30000 }).catch(() => {});
-  ok(await p.evaluate(() => [...document.querySelectorAll('.site')].some(e => /가람산업/.test(e.innerText))), '옮긴 뒤 사업장 목록에 그대로 보임');
+  await p.evaluate(() => { location.hash = ''; }); await p.waitForFunction(() => [...document.querySelectorAll('#sideTree .site')].some(e => /가람산업/.test(e.innerText)), null, { timeout: 30000 }).catch(() => {});
+  ok(await p.evaluate(() => [...document.querySelectorAll('#sideTree .site')].some(e => /가람산업/.test(e.innerText))), '옮긴 뒤 왼쪽 칸 폴더 나무(연도 › 사업장)에 그대로 보임');
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`migrate: 시험 통과 ${pass}/${pass + fail}`); await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(String(e).slice(0, 800)); process.exit(1); });

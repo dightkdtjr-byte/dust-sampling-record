@@ -30,7 +30,7 @@ if ($Install) {   # 한 번만: 윈도를 켤 때마다 도우미가 조용히 �
   $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $dst + '" -NoBrowser'
   $sh = New-Object -ComObject WScript.Shell; $lnk = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'LABVAULT.lnk')); $lnk.TargetPath = 'powershell.exe'; $lnk.Arguments = $arg; $lnk.WindowStyle = 7; $lnk.Save()
   if (-not (Running 47810)) { Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden }
-  Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('설치했습니다. 이제 LABVAULT를 열면 폴더를 고르지 않아도 서버에 연결됩니다.', 'LABVAULT'); exit 0
+  Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('설치했습니다. 이제 LABVAULT를 열면 폴더를 고르지 않아도 공유 폴더에 연결됩니다.', 'LABVAULT'); exit 0
 }
 $l = $null
 if (-not $Port) { $Port = 47810 }
@@ -45,6 +45,11 @@ function Send($c, [int]$code, [byte[]]$body, [string]$type) { $c.Response.Status
   if ($c.Request.Headers['Origin'] -eq 'null') { $h = $c.Response.Headers; $h['Access-Control-Allow-Origin'] = 'null'; $h['Access-Control-Allow-Headers'] = 'X-LV-Key, Content-Type'; $h['Access-Control-Allow-Methods'] = 'GET, PUT, POST, DELETE, OPTIONS'; $h['Access-Control-Expose-Headers'] = 'X-LV-Mtime'; $h['Access-Control-Allow-Private-Network'] = 'true'; $h['Access-Control-Max-Age'] = '600' }
   if ($type) { $c.Response.ContentType = $type }; $c.Response.Headers['Cache-Control'] = 'no-store'; if ($body) { $c.Response.ContentLength64 = $body.Length; $c.Response.OutputStream.Write($body, 0, $body.Length) }; $c.Response.Close() }
 function Json($c, $o) { Send $c 200 ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $o -Compress -Depth 4))) 'application/json; charset=utf-8' }
+function Q($rq, [string]$k) {   # 주소의 값을 늘 UTF-8 로 읽음 (윈도 파워셸 5.1 의 QueryString 은 한글을 PC 기본 글자셋으로 풀어 깨질 수 있음)
+  $u = $rq.RawUrl; $i = $u.IndexOf('?'); if ($i -lt 0) { return $null }
+  foreach ($kv in $u.Substring($i + 1).Split('&')) { $j = $kv.IndexOf('='); if ($j -gt 0 -and $kv.Substring(0, $j) -ceq $k) { return [Uri]::UnescapeDataString($kv.Substring($j + 1)) } }
+  return $null
+}
 function PathOf([string]$p) {   # 서버 폴더 밖으로는 못 나감
   if ($null -eq $p) { $p = '' }
   $parts = @($p -split '/' | Where-Object { $_ -ne '' })
@@ -67,10 +72,10 @@ while ($l.IsListening) {
     if ($path -eq '/__lv/pair' -and $m -eq 'POST') {   # 화면의 「서버 연결」: 이 PC 사람이 윈도 확인 창에서 「예」를 눌러야 열쇠를 줌
       $yes = $env:LV_AUTO_PAIR -eq '1'
       if (-not $yes) { Add-Type -AssemblyName System.Windows.Forms; $top = New-Object System.Windows.Forms.Form; $top.TopMost = $true
-        $yes = [System.Windows.Forms.MessageBox]::Show($top, "LABVAULT 화면을 서버 폴더에 연결할까요?`n`n$Root", 'LABVAULT', 'YesNo', 'Question') -eq 'Yes'; $top.Dispose() }
+        $yes = [System.Windows.Forms.MessageBox]::Show($top, "LABVAULT 화면을 공유 폴더에 연결할까요?`n`n$Root", 'LABVAULT', 'YesNo', 'Question') -eq 'Yes'; $top.Dispose() }
       if ($yes) { Json $c @{ key = $key } } else { Send $c 403 $null $null }; continue }
     if ($rq.Headers['X-LV-Key'] -ne $key) { Send $c 403 $null $null; continue }
-    $op = $path.Substring(6); $f = PathOf $rq.QueryString['p']
+    $op = $path.Substring(6); $f = PathOf (Q $rq 'p')
     if ($null -eq $f) { Send $c 400 $null $null; continue }
     if ($op -eq 'ping') { Json $c @{ ok = $true; name = 'LABVAULT' }; continue }
     if ($op -eq 'stat') { if (Test-Path -LiteralPath $f -PathType Container) { Json $c @{ kind = 'directory' } } elseif (Test-Path -LiteralPath $f -PathType Leaf) { Json $c @{ kind = 'file' } } else { Send $c 404 $null $null }; continue }
@@ -94,7 +99,7 @@ while ($l.IsListening) {
       Json $c @{ ok = $true }; continue }
     if ($op -eq 'rm' -and $m -eq 'DELETE') {
       if ($f -eq $Root) { Send $c 400 $null $null; continue }
-      if (Test-Path -LiteralPath $f) { if ($rq.QueryString['r'] -eq '1') { Remove-Item -LiteralPath $f -Recurse -Force } else { Remove-Item -LiteralPath $f -Force } }
+      if (Test-Path -LiteralPath $f) { if ((Q $rq 'r') -eq '1') { Remove-Item -LiteralPath $f -Recurse -Force } else { Remove-Item -LiteralPath $f -Force } }
       Json $c @{ ok = $true }; continue }
     Send $c 404 $null $null
   } catch { try { Send $c 500 ([Text.Encoding]::UTF8.GetBytes("$_")) 'text/plain; charset=utf-8' } catch {} }

@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); });
   const open = async () => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept('시험자')); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('#vault', { state: 'attached' }); if (await p.locator('#vault [data-vault]').count()) await p.click('#vault [data-vault]').catch(() => {}); return p; };
   const p = await open();
-  await p.evaluate(() => { location.hash = '#set'; }); await p.waitForSelector('[data-std-open]'); await p.click('[data-std-open]');
+  await p.evaluate(() => { location.hash = '#set'; }); await p.waitForSelector('#lv [data-std-open]'); await p.click('#lv [data-std-open]');   // 설정 화면의 단추 (왼쪽 칸에도 같은 바로가기가 있음)
   const fr = () => p.frames().find(f => f !== p.mainFrame() && f.url() !== 'about:blank' && f.name() !== 'x') ;
   let F = null; for (let i = 0; i < 120 && !F; i++) { for (const f of p.frames()) { try { if (await f.evaluate(() => typeof STD_G !== 'undefined' && !!document.querySelector('.stdpage'))) { F = f; break; } } catch (e) {} } if (!F) await p.waitForTimeout(500); }
   ok(!!F, '설정 「표준물질 · 고치기」 → 표준물질 화면'); if (!F) throw new Error('표준물질 화면 없음');

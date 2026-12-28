@@ -59,7 +59,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   chk(/사업장/.test(t1.txt) && /저장한 사람\s*: 시험자/.test(t1.txt), '측정정보.txt', t1.txt);
   chk(t1.js && t1.js.id && t1.js.who === '시험자' && Object.keys(t1.js.files).length === t1.files.length + 2, '측정.json (id·파일 지문)', t1.js && { id: t1.js.id, files: Object.keys(t1.js.files) });
   chk(t1.lock && t1.lock.who === '시험자', '편집중.json');
-  chk(/LABVAULT 서버에 자동 저장됨/.test(await p.$eval('#shAutoSt', e => e.textContent)), '이번 측정 판에 「자동 저장됨」', await p.$eval('#shAutoSt', e => e.textContent));
+  chk(/공유 폴더에 자동 저장됨/.test(await p.$eval('#shAutoSt', e => e.textContent)), '이번 측정 판에 「자동 저장됨」', await p.$eval('#shAutoSt', e => e.textContent));
   const xl0 = await p.evaluate(async () => { const h = await LVShare.getDir(), d = await LVShare.sub(h, SHV.path, false), n = FILE_LIST.filter(isStarted).map(outName)[0]; const z = await JSZip.loadAsync(await (await (await d.getFileHandle(n)).getFile()).arrayBuffer()); return !!z.file('xl/workbook.xml'); });
   chk(xl0, '저장한 엑셀이 열림');
   // ④ 값 하나 바꾸면 그 기록부만 다시 씀
@@ -107,7 +107,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   // ⑧ 다른 사람이 연 측정: 자동 저장 멈춤 → 그래도 저장
   const at8 = await p.evaluate(async () => { const h = await LVShare.getDir(); await LVShare.write(h, [...SHV.path, LVShare.P], '편집중.json', JSON.stringify({ who: '다른사람', dev: 'otherpc', at: new Date().toISOString() })); SHV.lockOk = null; info.analysis = '2026-12-01'; saveInfo(); return SHV.at; });
   await p.waitForFunction(() => SHV.msg && SHV.msg.lock && !SHV.busy, null, { timeout: 30000 });
-  chk(/다른사람님이 .* 자동 저장 멈춤/.test(await p.$eval('#shAutoSt', e => e.textContent)), '다른 사람이 열면 자동 저장 멈춤 표시');
+  chk(/다른사람님이 .* 자동 저장이 멈췄습니다/.test(await p.$eval('#shAutoSt', e => e.textContent)), '다른 사람이 열면 자동 저장 멈춤 표시');
   await p.click('#shForce'); await saved(at8);
   chk(await p.evaluate(async () => (await LVShare.readJSON(await LVShare.getDir(), [...SHV.path, LVShare.P], '측정.json')).info.analysis === '2026-12-01'), '「그래도 저장」 → 저장됨');
   // ⑨ 폴더 화면: 맨 위 사업장 → 시험기록부·채취기록부·성적서·허가증 → 측정 「이어서 하기」

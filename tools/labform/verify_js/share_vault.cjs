@@ -60,6 +60,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   chk(hid, '틀 안 시험기록부의 따로 된 폴더 단추 숨김');
   // ④
   // 내려받기
+  if (await p.evaluate(() => !document.querySelector('#sideMore').classList.contains('open'))) await p.click('.side [data-side-more]');   // 「시험기록부 내려받기」는 「더 보기」 안
   await p.click('.side [data-dl]'); await p.waitForSelector('#dlMenu:not([hidden]) [data-dlk="all"]');
   const mi = await p.$$eval('#dlMenu [data-dlk]', x => x.map(e => e.dataset.dlk));
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 180000 }), p.click('#dlMenu [data-dlk="stack"]')]);
@@ -68,7 +69,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.click('#crumb button[data-go=""]'); await p.waitForSelector('#newDrop');
   await p.waitForSelector('[data-auto-permit]', { timeout: 20000 }).catch(() => {});
   const cur = await p.$eval('#lv', e => e.innerText.replace(/\s+/g, ' '));
-  chk(/진행 중인 측정/.test(cur) && /견본산업/.test(cur) && /S9/.test(cur) && /S10/.test(cur) && /계속하기/.test(cur), '홈 「진행 중인 측정」 표 (배출구·결과·성적서)', cur.slice(0, 300));
+  chk(/진행 중인 측정/.test(cur) && /견본산업/.test(cur) && /S9/.test(cur) && /S10/.test(cur) && /이어서 하기/.test(cur), '홈 「진행 중인 측정」 표 (배출구·결과·성적서)', cur.slice(0, 300));
   chk(/새로 들어온 파일/.test(cur) && /새허가증\.pdf/.test(cur) && await p.$('[data-auto-permit]'), '탐색기로 허가증 폴더에 넣은 PDF → 홈 「새로 들어온 파일」에 저절로', cur.slice(0, 300));
   const side = await p.$eval('.side', e => e.innerText.replace(/\s+/g, ' '));
   chk(/진행 중/.test(side) && /견본산업\(주\)/.test(side) && /성적서/.test(side), '왼쪽 나무: 진행 중 · 단계 · 사업장', side.slice(0, 200));
