@@ -16,7 +16,7 @@ case "${1:-a}" in
  i) for n in flow_del_other flow_del_moved flow_del_report flow_skip flow_skip_dir flow_limit flow_permit2 flow_edge; do run $n "$LV"; done;;   # 측정 흐름: 삭제(내 폴더만·성적서 초안)·제외·기준 고침·다시 측정·검증
  j) run flow_raw "$R"; run tms_report "$R"; run tms_none "$R"; run calc_rule "$H" "$R"; run no_dl "$H" "$R"; run flow_round "$R" "$(mktemp -d "$T/fr.XXXXXX")";;   # 계산·표기 규칙: 기록부와 성적서의 판정(표기값 기준)·음수·실측산소·없어진 결과 비우기 · 검출한계 없는 항목(가스분석기·총탄화수소)
  k) run rep_first "$LV"; run rep_first_split "$LV"; run rep_dirty "$LV"; run rep_delete "$LV"; run rep_hold "$R"; run rep_xlsx_fit "$R" "$(mktemp -d "$T/rx.XXXXXX")";;   # 성적서 공유: 먼저 만든 쪽 남김·겹친 수정 물음·삭제 표식·발급 취소 엑셀 / 발급된 쪽 알림·없는 항목 알림 / 엑셀 한 장 맞춤
- l) run fw_pick "$LV" "$(mktemp -d "$T/fp.XXXXXX")"; runx fb_ops "$H" "$(mktemp -d "$T/fo.XXXXXX")";;   # 홈 파일 브라우저·왼쪽 폴더 칸: 같은 이름 파일 고르기·두 번 누름·프로그램 폴더 지킴·덮기 전 물음·대소문자만 다른 이름
+ l) run flow_permit_src "$LV"; run flow_permit_rep "$LV"; run fw_pick "$LV" "$(mktemp -d "$T/fp.XXXXXX")"; runx fb_ops "$H" "$(mktemp -d "$T/fo.XXXXXX")";;   # 홈 파일 브라우저·왼쪽 폴더 칸: 같은 이름 파일 고르기·두 번 누름·프로그램 폴더 지킴·덮기 전 물음·대소문자만 다른 이름
  m) runx std_unread "$H"; runx open_other_stack "$H" "$(mktemp -d "$T/os.XXXXXX")"; runx std_offline "$(mktemp -d "$T/so.XXXXXX")";;   # 읽지 않은 엑셀을 덮지 않음(표준물질·QA 변경) · 편집 중 표시가 남은 다른 배출구 읽기 · 끊긴 채 고친 표준물질
  n) for n in qa_noexp qa_reopen; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: 실험자 없는 PC가 넣은 기록부 · 넣은 사람을 지운 뒤
  o) for n in qa_clock qa_offline; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 시계가 다를 때 지움 · 끊긴 채 고치고 닫은 값

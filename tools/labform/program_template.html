@@ -1278,30 +1278,46 @@ try { const k = JSON.parse(localStorage.getItem(PICKSTORE) || 'null'); if (pm.pe
 const savePick = () => { try { pm.permit && pm.stack ? localStorage.setItem(PICKSTORE, JSON.stringify({ stack: pm.stack, period: pm.period })) : localStorage.removeItem(PICKSTORE); } catch (e) {} };
 const savePermit = () => { try { pm.permit ? localStorage.setItem(PSTORE, JSON.stringify(pm.permit)) : localStorage.removeItem(PSTORE); } catch (e) {} };
 // ── 허가증 대조 단계: 옆에 보여 줄 허가증 파일 (이 PC에만 간직) ──
-const pmSrc = { kind: '', name: '', buf: null, imgs: [], doc: null, n: 0 };
+const pmSrc = { kind: '', name: '', id: '', buf: null, imgs: [], doc: null, n: 0 };
 const pmView = { page: 1, zoom: 1, sel: '', cache: null, busy: 0, lens: false, lz: 2, hi: null };
 const pmIdb = () => new Promise((res, rej) => { const r = indexedDB.open('labform-permit-src', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function pmSrcSave() { try { const db = await pmIdb(); const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put({ kind: pmSrc.kind, name: pmSrc.name, buf: pmSrc.buf, imgs: pmSrc.imgs }, 'cur'); } catch (e) {} }
-async function pmSrcSet(files) {   // PDF 하나 또는 사진 여러 장
-  const list = Array.from(files || []), pdf = list.find(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
-  pmSrc.doc = null; pmView.cache = null; pmView.page = 1;
-  if (pdf) { pmSrc.kind = 'pdf'; pmSrc.name = pdf.name; pmSrc.buf = new Uint8Array(await pdf.arrayBuffer()); pmSrc.imgs = []; }
-  else { pmSrc.kind = list.length ? 'img' : ''; pmSrc.name = list.map(f => f.name).join(', '); pmSrc.buf = null; pmSrc.imgs = list.map(f => new Blob([f], { type: f.type })); }
-  pmSrc.n = 0; pmSrcSave();
+async function pmSrcSave() { try { const db = await pmIdb(); const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put({ kind: pmSrc.kind, name: pmSrc.name, id: pmSrc.id, buf: pmSrc.buf, imgs: pmSrc.imgs }, 'cur'); } catch (e) {} }
+const pmIdOf = P => P ? [P.fileName || '', rdCodeKey(P.site || ''), String(P.permitNo || '').replace(/\D/g, '')].join('|') : '';   // 어느 허가증의 원본인지: 파일 이름만으로는 다른 사업장의 「허가증.pdf」와 섞임
+function pmSrcOff() { Object.assign(pmSrc, { kind: '', name: '', id: '', buf: null, imgs: [], doc: null, n: 0 }); pmView.cache = null; pmView.hi = null; pmView.sel = ''; pmView.page = 1; }
+async function pmSrcSet(files, id = pmIdOf(pm.permit)) {   // PDF 하나 또는 사진 여러 장
+  const list = Array.from(files || []), pdf = list.find(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'), buf = pdf ? new Uint8Array(await pdf.arrayBuffer()) : null;
+  pmSrcOff(); pmSrc.id = id;
+  if (pdf) { pmSrc.kind = 'pdf'; pmSrc.name = pdf.name; pmSrc.buf = buf; }
+  else { pmSrc.kind = list.length ? 'img' : ''; pmSrc.name = list.map(f => f.name).join(', '); pmSrc.imgs = list.map(f => new Blob([f], { type: f.type })); }
+  pmSrcSave();
 }
-async function pmSrcLoad() {   // 다시 열었을 때: 이 PC에 간직한 파일 → 없으면 LABVAULT 서버의 사업장\허가증
-  if (pmSrc.kind || !pm.permit) return;
-  try { const db = await pmIdb(); const v = await new Promise(res => { const q = db.transaction('f').objectStore('f').get('cur'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
-    if (v && v.kind && v.name === pm.permit.fileName) { Object.assign(pmSrc, { kind: v.kind, name: v.name, buf: v.buf || null, imgs: v.imgs || [], doc: null, n: 0 }); return pmvDraw(); } } catch (e) {}
-  try { if (!window.LVShare || !pm.permit.fileName || /,/.test(pm.permit.fileName)) return; const h = await LVShare.ready(false); if (!h) return;
-    let d = h; for (const part of [LVShare.safe(pm.permit.site || ''), '허가증']) d = await d.getDirectoryHandle(part, { create: false });
-    const f = await (await d.getFileHandle(LVShare.safe(pm.permit.fileName))).getFile(); await pmSrcSet([new File([f], pm.permit.fileName, { type: /\.pdf$/i.test(pm.permit.fileName) ? 'application/pdf' : f.type })]); pmvDraw(); } catch (e) {}
+let pmLoading = null;
+function pmSrcLoad() {   // 지금 허가증의 원본: 이 PC에 간직한 파일 → 없으면 공유 폴더의 사업장\허가증. 앞서 보던 다른 허가증은 치움
+  const id = pmIdOf(pm.permit); if (!id || (pmSrc.kind && pmSrc.id === id)) return Promise.resolve();
+  if (pmLoading && pmLoading.id === id) return pmLoading.p;
+  const p = pmSrcFind(id).catch(e => console.warn(e)).then(() => { if (pmLoading && pmLoading.id === id) pmLoading = null; }); pmLoading = { id, p }; return p;
+}
+async function pmSrcFind(id) {
+  if (pmSrc.kind) pmSrcOff();
+  const P = pm.permit, now = () => pmIdOf(pm.permit) === id, name = P.fileName || ''; let v = null;
+  const put = () => { pmSrcOff(); Object.assign(pmSrc, { kind: v.kind, name: v.name, id, buf: v.buf || null, imgs: v.imgs || [] }); pmSrcShow(); };
+  try { const db = await pmIdb(); v = await new Promise(res => { const q = db.transaction('f').objectStore('f').get('cur'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch (e) {}
+  if (!now() || pmSrc.id === id) return; if (v && v.kind && v.id === id) return put();
+  if (name && window.LVShare) try { const h = await LVShare.ready(false); if (h) {
+    const base = [LVShare.safe(P.site || '사업장명 못 읽음'), '허가증'], d = await LVShare.sub(h, base, false), get = async n => { const f = await (await d.getFileHandle(LVShare.safe(n))).getFile(); return new File([f], n, { type: /\.pdf$/i.test(n) ? 'application/pdf' : f.type || 'image/jpeg' }); };
+    let fs = null; try { fs = [await get(name)]; } catch (e) { if (/,/.test(name)) { fs = []; for (const n of name.split(/,\s*/)) fs.push(await get(n)); } }   // 사진 여러 장으로 읽은 허가증
+    if (!now() || pmSrc.id === id) return; if (fs && fs.length) { await pmSrcSet(fs, id); return pmSrcShow(); } } } catch (e) {}
+  if (now() && pmSrc.id !== id && v && v.kind && !v.id && v.name === name) put();   // 전에 간직한 것(어느 허가증인지 적히지 않음)
+}
+function pmSrcShow() {   // 원본을 뒤늦게 읽으면: 고른 배출구의 쪽으로, 쪽 넘기기·돋보기까지
+  const P = pm.permit, S = P && (P.stacks.find(s => s.code === pmView.sel) || P.stacks.find(s => RD && RD.cur === s.code) || P.stacks[0]); if (S) { pmView.sel = S.code; pmView.page = pmStackPage(S); }
+  const e = document.querySelector('.pmc .pmv'); if (e) { e.innerHTML = pmViewHtml(); pmvDraw(); }
 }
 // 성적서 탭의 대조 화면으로 보낼 허가증 그림: 이 배출구의 허가배출기준·자가측정 쪽만
 window.__lvPermitPages = async (code, had) => {
   const P = pm.permit, st = P && P.stacks.find(s => s.code === code); if (!st || !P.fileName) return null;
-  if (!pmSrc.kind || pmSrc.name !== P.fileName) { pmSrc.kind = ''; await pmSrcLoad(); } if (!pmSrc.kind || pmSrc.name !== P.fileName) return null;
-  const n = await pmvCount(), pages = [...new Set(st.items.flatMap(i => [i.page, i.selfPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), images = [], src = `${P.fileName}|${n}`;
+  await pmSrcLoad(); if (!pmSrc.kind || pmSrc.id !== pmIdOf(P)) return null;
+  const n = await pmvCount(), pages = [...new Set(st.items.flatMap(i => [i.page, i.selfPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), images = [], src = `${pmSrc.name}|${n}|${pmSrc.kind === 'pdf' ? pmSrc.buf.length : pmSrc.imgs.reduce((a, x) => a + x.size, 0)}`;
   for (const pg of pages) { if (had && had.src === src && had.have.includes(pg)) continue; const cv = await pmPaint(pg, 1500, true);
     images.push({ page: pg, dataUrl: cv.toDataURL('image/jpeg', .82) }); }
   return { src, stack: code, images, pages: st.items.map(i => ({ name: i.name, masterId: i.masterId, page: i.page, selfPage: i.selfPage })) };
@@ -1338,7 +1354,7 @@ document.addEventListener('change', e => { if (e.target.id !== 'pmvLz') return; 
 window.addEventListener('resize', () => { clearTimeout(pmvDraw.t); pmvDraw.t = setTimeout(() => { if ($('#pmvBox') && $('#pmvBox').clientWidth) pmvDraw(); }, 200); });
 async function pmvDraw() {   // 지금 쪽을 그림 (같은 쪽·크기는 그려 둔 것을 다시 씀)
   const box = $('#pmvBox'); if (!box) return;
-  if (!pmSrc.kind) { pmSrcLoad(); return; }
+  if (!pmSrc.kind || pmSrc.id !== pmIdOf(pm.permit)) { pmSrcLoad(); return; }
   const my = ++pmView.busy, n = await pmvCount().catch(() => 0); if (my !== pmView.busy || !$('#pmvBox')) return;
   if (!n) { $('#pmvBox').innerHTML = '<p class="pmv-emp">허가증 파일을 열지 못했습니다</p>'; return; }
   pmView.page = Math.max(1, Math.min(n, pmView.page || 1));
@@ -4027,6 +4043,10 @@ function ckStepHtml() {   // 3단계: 배출구별 검증 결과
     <div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="in">이전</button><span class="grow"></span>${rdInShell() ? `<button type="button" class="rv-b pri" data-rd-step="rep">성적서</button>` : ''}</div>`;
 }
 function pmStackPage(S) { return (S.pages && S.pages[0]) || (S.items.find(i => i.page) || {}).page || 1; }
+function pmViewHtml() {   // 오른쪽 허가증: 원본이 있으면 쪽 넘기기·크기·돋보기, 없으면 파일 고르기
+  return pmSrc.kind && pmSrc.id === pmIdOf(pm.permit) ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button><button type="button" class="rv-b ghost ${pmView.lens ? 'on' : ''}" data-pmv="lens" aria-pressed="${pmView.lens}">돋보기</button><select id="pmvLz" aria-label="돋보기 배율">${[1.5, 2, 3].map(v => `<option value="${v}" ${v === pmView.lz ? 'selected' : ''}>${v}배</option>`).join('')}</select></div><div class="pmv-box" id="pmvBox"></div>`
+    : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 보기</b><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
+}
 function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · 허가배출기준 · TMS) + 오른쪽 허가증
   const P = pm.permit, n = RD ? RD.stacks.length : 0;
   if (!pmView.sel || !P.stacks.some(s => s.code === pmView.sel)) { const S0 = P.stacks.find(s => RD && RD.cur === s.code) || P.stacks.find(s => RD && RD.stacks.includes(s.code)) || P.stacks[0]; pmView.sel = (S0 || {}).code || ''; if (S0) pmView.page = pmStackPage(S0); }   // 처음: 고른 배출구의 쪽
@@ -4039,10 +4059,8 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
     return `<section class="pmc-s${on ? ' on' : ''}${S.code === pmView.sel ? ' sel' : ''}" data-pm-s="${esc(S.code)}">
       <div class="pmc-h"><button type="button" class="pmc-ck" role="checkbox" aria-checked="${on}" data-rd-stack="${esc(S.code)}" aria-label="${esc(S.code)} 측정">${on ? RVI(RV.check) : ''}</button><b>${esc(S.code || '번호 없음')}</b><span>${S.items.filter(i => !i.skip).length}물질${per ? ' · ' + esc(per) : ''}</span><span class="grow"></span><button type="button" class="pmc-pick${on ? ' on' : ''}" data-rd-stack="${esc(S.code)}">${on ? '측정함' : '측정할 배출구로 고르기'}</button></div>
       <div class="pmc-t"><div class="pmc-r hd"><span>물질</span><span>허가배출기준</span><span></span><span></span></div>${rows}</div></section>`; }).join('');
-  const view = pmSrc.kind ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button><button type="button" class="rv-b ghost ${pmView.lens ? 'on' : ''}" data-pmv="lens" aria-pressed="${pmView.lens}">돋보기</button><select id="pmvLz" aria-label="돋보기 배율">${[1.5, 2, 3].map(v => `<option value="${v}" ${v === pmView.lz ? 'selected' : ''}>${v}배</option>`).join('')}</select></div><div class="pmv-box" id="pmvBox"></div>`
-    : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 보기</b><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
   setTimeout(pmvDraw, 0);
-  return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${view}</div></div>
+  return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${pmViewHtml()}</div></div>
     <div class="pmc-ft"><span>${n ? `측정할 배출구 ${n}곳` : '측정할 배출구를 고르세요'}</span><span class="grow"></span><label class="rv-b ghost">허가증 다시 읽기<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label><button type="button" class="rv-b pri" id="rdStepNext"${n ? '' : ' disabled'}>다음</button></div>`;
 }
 function rdReimport(code) {   // 허가증 값이 바뀜 → 그 배출구 기본정보(허가배출기준·기록부)를 허가증에서 다시

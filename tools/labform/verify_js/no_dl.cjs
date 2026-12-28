@@ -22,6 +22,8 @@ let pass = 0, total = 0; const ck = (n, ok, d) => { total++; if (ok) pass++; con
   ck('저장된 물질목록: 예전 5·3 은 「-」로, 직접 고친 일산화탄소 5 는 그대로', o.m === '-,-,5,-', o);
   ck('발급 전 성적서: 총탄화수소 2.1 은 숫자, 황화수소 0.2 는 불검출', o.a === '2.1,불검출', o); ck('발급완료 성적서는 그대로', o.b === '불검출,불검출', o);
   await B.evaluate(async () => { const Store = window.__sgsTest.store; await Store.del('settings', 'master'); await Store.del('reports', 'old1'); await Store.del('reports', 'old2'); }); await B.reload(); await ready(B);
+  const bz = await B.evaluate(() => { const T = window.__sgsTest, g = (l, id) => { const x = l.find(m => m.id === id); return [x.method.replace('대기오염공정시험기준 ', ''), x.instrument, String(x.dl), x.digits, x.testDays].join('|'); }, old = [{ id: 'benzidine', name: '벤지딘', dl: '', method: '대기오염공정시험기준 ES (확인 필요)', instrument: 'LC', digits: 3, testDays: 7 }, { id: 'aniline', name: '아닐린', dl: '0.05', method: '대기오염공정시험기준 ES (확인 필요)', instrument: 'GC/MSD', digits: 2, testDays: 9 }], n = SGS.applyFieldMeasure(old), own = SGS.applyFieldMeasure([Object.assign({}, old[0], { method: 'ES 01518.2b', instrument: 'LC' })]); return [g(T.master(), 'benzidine'), g(T.master(), 'aniline'), g(n, 'benzidine'), g(n, 'aniline'), own[0].instrument]; });
+  ck('벤지딘 GC/ECD 0.01 · 아닐린 흡착관 GC/MS 0.03, 전에 저장한 「확인 필요」도 바뀌고 직접 고친 것은 그대로', bz.join() === 'ES 01518.1b|GC/ECD|0.01|2|7,ES 01520.b|ATD-GC/MSD|0.03|2|9,ES 01518.1b|GC/ECD|0.01|2|7,ES 01520.b|ATD-GC/MSD|0.05|2|9,LC', bz);
   // 기록부에서 낮은 값 → 성적서
   const p = await ctx.newPage(); p.on('dialog', d => d.accept()); p.on('pageerror', e => errs.push(String(e)));
   await p.goto(pathToFileURL(H).href + '#test'); await p.waitForFunction(() => window.__labTest && window.__labTest.setPermit, null, { timeout: 120000 });

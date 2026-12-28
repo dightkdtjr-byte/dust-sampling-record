@@ -623,7 +623,7 @@ window.lvReport = async (code, mode) => {
   frames.report.classList.add('on'); repFit(w); return true;
 };
 // 대조 화면에 보일 허가증 쪽을 시험기록부에서 받아 넣음 (없는 쪽만)
-async function repPermit(w, id, code) { try { const lf = frames.labform && frames.labform.contentWindow, need = w.__lvPermitNeed && w.__lvPermitNeed(id); if (!need || !lf || !lf.__lvPermitPages) return; const o = await lf.__lvPermitPages(code, need); if (o && o.images.length) await w.__lvPermitImages(Object.assign(o, { id: need.id })); } catch (e) {} }
+async function repPermit(w, id, code) { try { const lf = frames.labform && frames.labform.contentWindow, need = w.__lvPermitNeed && await w.__lvPermitNeed(id); if (!need || !lf || !lf.__lvPermitPages) return; const o = await lf.__lvPermitPages(code, need); if (o && o.images.length) await w.__lvPermitImages(Object.assign(o, { id: need.id })); } catch (e) {} }
 function repFit(w) { [120, 900].forEach(ms => setTimeout(() => { try { if (typeof w.renderPreview === 'function') w.renderPreview(); else w.dispatchEvent(new Event('resize')); } catch (e) {} }, ms)); }
 document.addEventListener('click', e => {
   if (e.target.closest('#repX')) { repClose(); return; }
