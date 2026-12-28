@@ -56,9 +56,10 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
     await menu(col(1, '허가증'), 'del');
     ok(fs.existsSync(path.join(root, '2026', '허가증', '가람산업(주)', '허가증.pdf')) && dl.length === d0, '⑤ 연도 안 「허가증」 폴더 삭제 막음', dl.slice(d0));
     say = '01. 가람산업(주) 바꿈'; await menu(col(1, M1), 'rename');
-    ok(fs.existsSync(dir1) && dl.length === d0, '⑤ 측정 폴더 이름 바꾸기 막음', [fs.readdirSync(path.join(root, '2026')), dl.slice(d0), (await toasts()).slice(-1)]);
-    ok((await toasts()).filter(t => /이름을 바꿀 수 없습니다|바꾸거나 삭제할 수 없습니다/.test(t)).length === 4, '⑤ 막을 때마다 까닭을 알림', (await toasts()).slice(-5));
+    ok(fs.existsSync(dir1) && dl.length === d0 && await p.locator('#fwPv [data-no-in]').isVisible(), '⑤ 측정 폴더 이름 바꾸기 = 성적서 번호 칸이 열림 (폴더는 그대로)', [fs.readdirSync(path.join(root, '2026')), dl.slice(d0), (await toasts()).slice(-1)]);
+    ok((await toasts()).filter(t => /이름을 바꿀 수 없습니다|바꾸거나 삭제할 수 없습니다/.test(t)).length === 3, '⑤ 막을 때마다 까닭을 알림', (await toasts()).slice(-5));
     // ⑥ 보통 폴더·파일은 그대로 됨 · 확장자를 빼먹으면 붙여 줌
+    await p.keyboard.press('Escape'); await col(1, M1).click(); await p.waitForTimeout(1000);
     await col(2, '참고').click(); await p.waitForTimeout(800); say = '확장자없음'; await menu(col(3, '원본.xlsx'), 'rename');
     ok(fs.existsSync(path.join(dir1, '참고', '확장자없음.xlsx')) && !fs.existsSync(path.join(dir1, '참고', '원본.xlsx')), '⑥ 파일 이름 바꾸기: 확장자를 붙여 줌', fs.readdirSync(path.join(dir1, '참고')));
     say = '참고 자료'; await menu(col(2, '참고'), 'rename');
