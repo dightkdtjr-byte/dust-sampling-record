@@ -574,7 +574,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
   </div>
   <div id="reportStats" class="row" style="margin-bottom:10px"></div>
   <div class="panel tablewrap"><table class="list" id="reportTable"><thead><tr>
-    <th>발급번호</th><th>굴뚝(배출구)</th><th>의뢰기관</th><th>시료채취일</th><th>항목 수</th><th>발급기한</th><th>발급</th><th>수정일</th><th></th></tr></thead><tbody></tbody></table>
+    <th>성적서 번호</th><th>굴뚝(배출구)</th><th>의뢰기관</th><th>시료채취일</th><th>항목 수</th><th>발급기한</th><th>발급</th><th>수정한 날</th><th></th></tr></thead><tbody></tbody></table>
     <div id="reportEmpty" class="empty" hidden>성적서가 없습니다.</div>
   </div>
 </section>
@@ -752,14 +752,14 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
     </div>
     <div class="panel">
       <h3>백업 저장·불러오기</h3>
-      <p class="muted">성적서, 허가증(캡처 포함), 물질목록, 설정을 백업 파일(.json) 하나로 저장합니다. 다른 PC로 옮기거나 브라우저 데이터가 지워졌을 때 이 파일을 불러오면 복구됩니다. 불러오면 같은 항목은 덮어씁니다.</p>
+      <p class="muted">성적서, 허가증(캡처 포함), 물질목록, 설정을 백업 파일(.json) 하나로 저장합니다. 브라우저 데이터가 지워졌을 때 이 파일을 불러오면 복구됩니다. 불러오면 같은 항목은 덮어씁니다.</p>
       <div class="row"><button class="primary" id="btnBackup">백업 저장</button><button type="button" id="btnRestore">백업 불러오기</button><input type="file" id="restoreFile" accept="application/json,.json" hidden></div>
       <p class="help" id="backupInfo"></p>
       <h3 style="margin-top:20px">법령 근거: 표준처리기간</h3>
       <p class="muted" style="margin:0 0 8px">환경분야 시험·검사 업무처리규정(환경부고시 제2025-165호, 시행 25. 10. 07.) 제9조제2항 및 별표 2 「환경분야 시험·검사의 표준처리기간」 대기 분야. 표준처리기간 = 시험검사기간(A) + 행정처리기간(B, 2일). 시료채취 소요기간은 제외하고, 접수일(13시 이후 접수 시)·공휴일·휴무토요일은 포함하지 않습니다. 규정되지 않은 항목은 시험방법이 유사한 항목의 기간을 준용합니다(비고 5).</p>
       <div class="tablewrap"><table class="list" id="statuteTable"><thead><tr><th>시험검사기간(A)</th><th>대기 분야 항목</th><th>표준처리기간(A+B)</th></tr></thead><tbody></tbody></table></div>
-      <h3 style="margin-top:20px">저장소</h3>
-      <div id="storeInfo" class="storeinfo"></div>
+      <h3 class="solo" style="margin-top:20px">저장소</h3>
+      <div id="storeInfo" class="storeinfo solo"></div>
       <h3 style="margin-top:20px">초기화</h3>
       <div class="resetbox">
         <label class="row" style="gap:6px"><input type="checkbox" data-rs="reports"> 성적서 전부 지우기 <span class="muted" data-rsn="reports"></span></label>
@@ -3481,7 +3481,7 @@ function renderEditor(){
   const permit = state.permits[r.permitId];
   $('#f-stack').innerHTML = '<option value="">(배출구 선택)</option>' + ((permit&&permit.stacks)||[]).map(s=>`<option value="${esc(s.code)}" ${s.code===r.stackCode?'selected':''}>${esc(s.code)} · ${esc((s.items||[]).length)}항목</option>`).join('');
   const st = permit && (permit.stacks||[]).find(s=>s.code===r.stackCode);
-  $('#permitInfo').innerHTML = permit ? `허가 적용기간: ${(permit.periods||[]).length<2 && !((permit.periods||[])[0]||{}).start ? '전체 기간' : (permit.periods||[]).map((p,i)=>`<span class="badge gray">${esc(p.label||('기간'+(i+1)))}${p.start?' ('+esc(p.start)+'~)':''}</span>`).join(' ')}${st&&st.control&&st.control!=='-'?` · 방지시설: ${esc(st.control)}`:''}${st&&(st.items||[]).some(x=>x.tms)?` · <span class="badge tms">TMS</span> 성적서 제외: <b>${esc(st.items.filter(x=>x.tms).map(x=>x.name).join(', '))}</b>`:''}` : '허가증을 고르세요';
+  $('#permitInfo').innerHTML = permit ? `허가 적용기간: ${(permit.periods||[]).length<2 && !((permit.periods||[])[0]||{}).start ? '전체 기간' : (permit.periods||[]).map((p,i)=>`<span class="badge gray">${esc(p.label||('기간'+(i+1)))}${p.start?' ('+esc(p.start)+'~)':''}</span>`).join(' ')}${st&&st.control&&st.control!=='-'?` · 방지시설: ${esc(st.control)}`:''}${st&&(st.items||[]).some(x=>x.tms)?` · <span class="badge tms">TMS</span>${r.labRound?'':' 성적서 제외:'} <b>${esc(st.items.filter(x=>x.tms).map(x=>x.name).join(', '))}</b>`:''}` : '허가증을 고르세요';
   renderPagesBox(); renderItems(); renderEntryGrid(); renderDeadline(); renderPreview(); renderCompare();
   $('#addMasterSel').innerHTML = activeMaster().map(m=>`<option value="${esc(m.id)}">${esc(m.order)}. ${esc(m.name)}</option>`).join('');
   $('#extraDaysLabel').textContent = settings().extraDays;
@@ -3573,7 +3573,7 @@ function applyStackTo(r, permit, st){
   const prev = r.items||[];
   r.stackName = `${permit.site||''} ${st.code}`.trim();
   const firstPage = r.pages[0].id;
-  r.items = (st.items||[]).filter(pi=>!pi.tms).map(pi=>{
+  r.items = (st.items||[]).filter(pi=>r.labRound ? !pi.skip : !pi.tms).map(pi=>{
     let m = master().find(x=>x.id===pi.masterId); if(!m){ m = SGS.matchMaster(pi.name, master()); if(m) pi.masterId=m.id; }
     const old = prev.find(o=>(pi.masterId && o.masterId===pi.masterId) || SGS.normName(o.name)===SGS.normName(pi.name));
     const u = unitFor(m, pi);

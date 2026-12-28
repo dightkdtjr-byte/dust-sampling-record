@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
       const fills = [...document.querySelectorAll('.rv-b.pri, .btn.fill')].filter(vis).map(e => e.textContent.trim()), ft = R.querySelector('.pmc-ft'), fr = ft ? ft.getBoundingClientRect() : null;
       return { step: R.dataset.step, h1: h.textContent, size: parseFloat(cs.fontSize), weight: +cs.fontWeight, fills, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, ftBottom: fr ? Math.round(innerHeight - fr.bottom) : null, w: Math.round(R.getBoundingClientRect().width), x: Math.round(h.getBoundingClientRect().left) }; });
     const bar = await p.evaluate(() => { const m = document.querySelector('.mtop').getBoundingClientRect(), fr = document.querySelector('.frame[data-app="labform"]').getBoundingClientRect(); return { h: Math.round(m.height), top: Math.round(fr.top), here: (document.querySelector('#crumb .here') || {}).textContent || '' }; });
-    ok(bar.h === 52 && bar.top === 52 && /측정/.test(bar.here), '위 막대는 첫 화면과 같은 52px, 작업 화면은 그 바로 아래', bar);
+    ok(bar.h === 52 && bar.top === 52 && /측정|채취 전/.test(bar.here), '위 막대는 첫 화면과 같은 52px, 작업 화면은 그 바로 아래', bar);
     const s1 = await look(); await snap('_1pm');
     ok(s1.step === 'pm' && /배출구를 고르세요|허가증과 대조하세요/.test(s1.h1) && s1.size >= 26 && s1.weight >= 700, '1단계: 큰 제목 하나', s1);
     ok(s1.fills.length === 1 && s1.fills[0] === '다음' && s1.over <= 0 && s1.ftBottom === 0, '1단계: 채운 단추는 「다음」 하나, 아래 막대는 화면 아래 끝, 옆으로 넘치지 않음', s1);
@@ -78,7 +78,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await p.evaluate(() => { location.hash = '#work'; }); await p.waitForTimeout(1200);
     await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(1200); await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(900); const w3 = await look(); await snap('_3in_1920');
     const mid = await f.evaluate(() => { const r = document.getElementById('round').getBoundingClientRect(), fin = document.getElementById('rdFin'), l = fin ? fin.getBoundingClientRect().right : 0; return { gapL: Math.round(r.left - l), gapR: Math.round(innerWidth - r.right), body: Math.round(document.querySelector('[data-rd-o]').getBoundingClientRect().left - l), bw: Math.round(document.querySelector('[data-rd-o]').getBoundingClientRect().width), w: Math.round(r.width) }; });
-    ok(w3.over <= 0 && mid.gapL === 32 && mid.gapR === 32 && mid.body === 32 && mid.bw <= 1400 && w3.ftBottom === 0, '1920×1080: 폴더 칸 옆 같은 왼쪽 선(32px), 본문은 1400px 안, 옆으로 넘치지 않음', { w3, mid });
+    ok(w3.over <= 0 && mid.gapL === 32 && mid.gapR === 32 && mid.body === 32 && mid.bw === mid.w && w3.ftBottom === 0, '1920×1080: 폴더 칸 옆 같은 왼쪽 선(32px), 본문은 오른쪽 끝까지, 옆으로 넘치지 않음', { w3, mid });
     ok(!errs.length, '화면 오류 없음', errs);
   } catch (e) { fail++; console.log('  ✕ 시험이 중간에 멈춤 · ' + String(e && e.stack || e).slice(0, 700)); }
   console.log(`work_design: 시험 통과 ${pass}/${pass + fail}`);

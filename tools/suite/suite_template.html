@@ -156,7 +156,7 @@
   body.rept .frame[data-app="labform"] { width:100%; height:var(--rh,170px); bottom:auto; }
   body.rept .frame[data-app="report"].on { left:0; right:0; top:calc(44px + var(--rh,170px)); width:100%; height:calc(100% - 44px - var(--rh,170px)); border-left:0; }
   @media (max-width:1100px) { :root { --pw:100%; } body.rep .frame[data-app="labform"] { display:none; } }
-  #fw { --fz:14px; position:fixed; z-index:50; background:#fff; border-radius:8px; box-shadow:0 0 0 1px rgba(0,0,0,.12), 0 12px 32px rgba(0,0,0,.16); overflow:hidden; display:flex; flex-direction:column; min-width:560px; min-height:360px; }
+  #fw { --fz:14px; position:fixed; z-index:50; background:#fff; border-radius:8px; box-shadow:0 0 0 1px rgba(0,0,0,.12); overflow:hidden; display:flex; flex-direction:column; min-width:560px; min-height:360px; }
   #fw[hidden] { display:none; }
   #fwFoot button { margin-left:10px; }
   #fwBar { display:flex; align-items:center; gap:10px; height:48px; flex:none; padding:0 12px 0 16px; background:#f7f7f5; border-bottom:1px solid var(--line); cursor:move; user-select:none; } #fwBar b { font-size:14px; font-weight:600; }
@@ -166,7 +166,7 @@
   .fw-vs { display:flex; background:#ecebe6; border-radius:6px; padding:2px; } .fw-vs button { width:30px; height:26px; border:0; background:none; border-radius:4px; display:grid; place-items:center; color:var(--soft); } .fw-vs button.on { background:#fff; color:var(--ink); box-shadow:none; }
   #fwSize { width:70px; accent-color:#6f6e69; } #fwX { width:30px; height:30px; border:0; background:none; border-radius:7px; display:grid; place-items:center; color:var(--soft); } #fwX:hover { background:rgba(0,0,0,.07); color:var(--ink); }
   #fwBody { flex:1; min-height:0; display:flex; font-size:var(--fz); } #fwBody { position:relative; } #fwBody.fw-over { box-shadow:inset 0 0 0 2px #1668e3; background:#f1f6ff; }
-  .fw-tools { display:flex; gap:6px; } .fw-del { color:#b42318; } #fwMenu { position:fixed; z-index:9000; min-width:150px; padding:5px; background:#fff; border:1px solid var(--line-2); border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.16); font-size:13.5px; } #fwMenu button { display:block; width:100%; text-align:left; padding:7px 10px; border:0; background:none; border-radius:6px; font:inherit; cursor:pointer; } #fwMenu button:hover { background:#f0efea; } #fwMenu button.d { color:#b42318; }
+  .fw-tools { display:flex; gap:6px; } .fw-del { color:#b42318; } #fwMenu { position:fixed; z-index:9000; min-width:150px; padding:5px; background:#fff; border:1px solid var(--line-2); border-radius:8px; font-size:13.5px; } #fwMenu button { display:block; width:100%; text-align:left; padding:7px 10px; border:0; background:none; border-radius:6px; font:inherit; cursor:pointer; } #fwMenu button:hover { background:#f0efea; } #fwMenu button.d { color:#b42318; }
   #fwFoot { min-height:38px; height:auto; gap:8px; flex:none; display:flex; align-items:center; padding:0 12px 0 16px; border-top:1px solid var(--line); font-size:12px; color:var(--soft); }
   #fwGrip { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; }
   .fw-cols { flex:1; display:flex; min-width:0; overflow-x:auto; } .fw-col { width:clamp(220px, calc(var(--fz) * 16.5), 340px); flex:none; border-right:1px solid var(--line); overflow-y:auto; padding:6px; }
@@ -231,7 +231,7 @@
   .fw-list > .fw-row:nth-child(odd):not(.hd):not(.on) { background:none; } .fw-row.hd { min-height:34px; padding-top:0; padding-bottom:0; border-bottom:1px solid var(--line); margin-bottom:4px; color:var(--soft); }
   .fw-row:hover:not(.hd):not(.on) { background:#f7f7f5; } .fw-row.on, .fw-row.on:hover:not(.hd) { background:#1668e3; color:#fff; border-radius:6px; border-bottom-color:transparent; }
   #fwMain.tight .fw-row:not(.hit) { grid-template-columns:18px 22px minmax(0,1fr) 76px 122px; } #fwMain.tight .fw-row .k4, #fwMain.tight .fw-row .s { display:none; } .fw-row.on .t, .fw-row.on .s, .fw-row.on .w, .fw-row.on u { color:#fff; }
-  .fw-row .t.no { color:#b4610e; font-weight:600; } .fw-row.on .t.no { color:#fff; } .fw-row u, .kv u { text-decoration:none; margin-left:8px; font-weight:600; color:var(--soft); } .fw-row u.bad, .kv u.bad { color:#d44c47; } .fw-row u.warn, .kv u.warn { color:#b4610e; }
+  .fw-row .t.no { color:#b4610e; font-weight:600; } .fw-row.on .t.no { color:#fff; } .fw-row u, .kv u { text-decoration:none; margin-left:8px; font-weight:600; color:var(--soft); } .fw-row u.bad, .kv u.bad { color:#d44c47; } .fw-row u.warn, .kv u.warn { color:#b4610e; } .fw-row.on u.bad, .fw-row.on u.warn { color:#fff; }
   .fw-it.par.cur { background:#1668e3; color:#fff; } .fw-col .fw-it.par.cur:after { border-color:#fff; }
   .fw-empty { flex:1; text-align:center; }
   #fwPv { flex:none; width:clamp(340px, 34%, 440px); border-left:1px solid var(--line); background:#fff; overflow:auto; display:flex; flex-direction:column; font-size:14px; }
@@ -404,7 +404,7 @@ const PLAIN = '#round[data-step=new] ~ * { display:none !important; } .top{displ
   + ' #home.hero{display:none !important} .panel.round{border-radius:0 !important}'
   + ' .panel.info{margin-top:0 !important}'
   + ' .rv-prog{display:none !important} .qapage{border:0 !important;box-shadow:none !important;background:none !important}';
-const PLAIN_REPORT = ':root{--accent:#1668e3 !important;--accent-soft:#e8f0fd !important;--fg:#1f1f1d !important;--ink:#1f1f1d !important;--muted:#6b6a65 !important;--line:#e6e5df !important;--line-strong:#d9d8d2 !important;--ring:0 0 0 3px rgba(22,104,227,.16) !important;--r-sm:6px !important;--r-md:8px !important;--r-lg:8px !important;--ctl-h:36px !important;'
+const PLAIN_REPORT = '.solo,.appinfo>div:nth-child(2){display:none !important}:root{--accent:#1668e3 !important;--accent-soft:#e8f0fd !important;--fg:#1f1f1d !important;--ink:#1f1f1d !important;--muted:#6b6a65 !important;--line:#e6e5df !important;--line-strong:#d9d8d2 !important;--ring:0 0 0 3px rgba(22,104,227,.16) !important;--r-sm:6px !important;--r-md:8px !important;--r-lg:8px !important;--ctl-h:36px !important;'
   + '--font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif !important}'
   + ' .topbar{display:none !important} html.lv-pane #btnBack,html.lv-pane #btnDup,html.lv-pane #btnDel{display:none !important} html.lv-pane main{padding:14px 18px 60px !important} html.lv-pane h1{font-size:20px !important}'
   + ' html.lv-tab #btnBack,html.lv-tab #btnDup,html.lv-tab #btnDel{display:none !important} html.lv-tab main{padding:20px 32px 60px !important} html.lv-tab h1{font-size:20px !important}'
@@ -1516,7 +1516,7 @@ function paintSide() {
       const h1 = row(c, `${site} ${c}`, v && (v.all || v.at) ? [v.all ? '발급완료' : '일부 발급', mday(v.at)].filter(Boolean).join(' ') : fwStepText(rdStackStep(R, c)), v && v.all ? null : xs[0]); if (v && v.all) fin += h1; else cur += h1; } }
   const xs = (SCHED || []).filter(x => !used.has(x.id)).sort(byDue).slice(0, 8);   // 그 밖의 발급 전 성적서: 기한이 가까운 순. 오른쪽 숫자는 발급 기한까지 남은 날 하나만
   if (xs.length) cur += `<div class="hm-schs">${xs.map(x => { const sub = (x.no || '번호 없음') + ' ' + (x.sample && x.sampleLeft > 0 ? `채취 ${kdate(x.sample)}` : x.deadline ? `기한 ${kdate(x.deadline)}` : x.sample ? `채취 ${kdate(x.sample)}` : '채취일 없음');
-    return `<button class="hm-sch" type="button" data-sched="${esc(x.id)}" title="${esc([x.client, x.deadline ? '발급 기한 ' + kdate(x.deadline) : ''].filter(Boolean).join(', '))}"><span class="nt"><b>${esc(x.name || '(이름 없음)')}</b><small>${esc(sub)}</small></span>${dd(x)}</button>`; }).join('')}</div>`;
+    return `<button class="hm-sch" type="button" data-sched="${esc(x.id)}" title="${esc([x.client, x.deadline ? '발급기한 ' + kdate(x.deadline) : ''].filter(Boolean).join(', '))}"><span class="nt"><b>${esc(x.name || '(이름 없음)')}</b><small>${esc(sub)}</small></span>${dd(x)}</button>`; }).join('')}</div>`;
   $('#sideCur').innerHTML = (cur ? `<div class="sh"><span>진행 중인 측정</span></div>${cur}` : '') + (fin ? `<div class="sh"><span>발급완료한 측정</span></div>${fin}` : '');
   const top = (FW.top || []).filter(x => x.kind !== 'file'), at = home && !FW.err ? FW.path[0] || '' : null, yrs = top.filter(d => /^\d{4}$/.test(d.name)).map(d => d.name).sort(), last = yrs[yrs.length - 1];
   $('#sideTree').innerHTML = `<button class="si" type="button" data-fw-go="[]" data-nav-home ${home && at === '' ? 'aria-current="page"' : ''}>${I.srv}<span class="lbl">전체 폴더</span></button>` + top.map(d => {
@@ -1571,7 +1571,7 @@ function setHtml() {   // 설정: 서버 · 백업 · 화면 · 성적서·기�
     <div class="set-g"><h2>화면</h2>
       ${row('폴더 보기', '보기 방식·정렬·창 크기는 이 PC에 기억됩니다', '<button class="btn" type="button" id="setFwReset">처음 상태로</button>')}</div>
     <div class="set-g"><h2>성적서 · 기준</h2>
-      ${row('성적서 설정', '기관 정보, 성적서 번호, 발급 기한과 공휴일, 백업', '<button class="btn" type="button" data-rep="config">열기</button>')}
+      ${row('성적서 설정', '기관 정보, 성적서 번호, 발급기한과 공휴일, 백업', '<button class="btn" type="button" data-rep="config">열기</button>')}
       ${row('물질목록', '측정 항목, 분석 방법, 처리 기간', '<button class="btn" type="button" data-rep="master">열기</button>')}
       ${row('표준물질', '표준물질명, 제조사, 파기일, 농도, lot, cat 번호 (모든 기록부 공통)', '<button class="btn" type="button" data-std-open>고치기</button>')}
       ${row('공정시험기준 개정 이력', '개정 시행일별 ES 번호', '<button class="btn" type="button" data-rep="editions">열기</button>')}
