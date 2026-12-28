@@ -14,6 +14,12 @@ def log(fn, site, stack, day, vol, names=('암모니아',)):
 d = sys.argv[1]; D = datetime.datetime.strptime(sys.argv[2], '%Y-%m-%d')
 log(d + '/a.xlsx', '가람산업(주)', '#2', D, 20.5); log(d + '/b.xlsx', '견본산업(주)', '#7', D, 19); log(d + '/c.xlsx', '가람산업(주)', '#1', D, 18)
 log(d + '/d.xlsx', '가람산업(주)', '#1', D, 18, ('황화수소', '암모니아-1(BA)', '암모니아-2(H2O2)'))
+# e: 이틀 채취 + 시작·종료 시각 (황화수소 첫날, 암모니아 둘째 날)
+import openpyxl
+log(d + '/e.xlsx', '가람산업(주)', '#1', D, 18, ('황화수소', '암모니아-1(BA)', '암모니아-2(H2O2)')); wb = openpyxl.load_workbook(d + '/e.xlsx'); s = wb.active; D2 = D + datetime.timedelta(days=1)
+s['A10'], s['B10'], s['H10'] = '2일차', D2, 758; s['D12'], s['E12'] = '시작', '종료'
+for r, dd, a, b in ((13, D, datetime.time(10, 20), datetime.time(10, 40)), (14, D2, datetime.time(14, 0), datetime.time(14, 20)), (15, D2, '14:30', '14:50')): s.cell(r, 3, dd); s.cell(r, 4, a); s.cell(r, 5, b)
+wb.save(d + '/e.xlsx')
 wb = Workbook(); wb.active['A1'] = '회의'; wb.save(d + '/memo.xlsx')`;
 const fs = require('fs'), os = require('os'), path = require('path'); const { execFileSync } = require('child_process');
 exports.make = day => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvat-')); execFileSync('python3', ['-I', '-c', PY, dir, day]); return n => fs.readFileSync(path.join(dir, n)).toString('base64'); };

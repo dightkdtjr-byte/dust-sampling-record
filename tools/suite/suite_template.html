@@ -1136,6 +1136,19 @@ function repNos(w, r, st, wait) {
     for (const x of xs) if (!x.issued && (fromInfo(x) || (no && !tr(x.issueNo)))) hit = w.__lvIssueNo(x.id, no, nat, solo) || hit; }
   return hit;
 }
+// 성적서 화면에서 고친 기본 정보는 기본정보(시험기록부)로도. 시험기록부가 넣은 값(labMeta)에서 성적서만 바뀐 칸만, 치는 중이 아닐 때(3초 뒤)
+const RMETA = {}, RDONE = {};
+function repMeta(r, st, wait) {
+  r = RD() || r; const lw = frames.labform && frames.labform.contentWindow; if (!lw || typeof lw.rdSetMeta !== 'function') return; const tr = v => String(v == null ? '' : v).trim(), day = v => { const d = tr(v); return /^20\d\d-\d\d-\d\d$/.test(d) ? d : ''; };
+  for (const c of Object.keys(r.jobs || {})) { const xs = Object.values(st.reports || {}).filter(x => x && x.labRound === r.id && ckey(x.stackCode) === ckey(c)); if (xs.length !== 1 || xs[0].splitBase || xs[0].splitPart || wait.has(xs[0].id)) continue;
+    const x = xs[0], M = x.labMeta || {}, ps = x.pages || [], pg = ps.find(q => M['sd:' + q.id]) || ps[0], I = (r.jobs[c] || {}).info || {}, set = {}, txt = [];
+    const one = (k, v, mk, name) => { const i = tr(I[k]), m = tr(M[mk]); if (!v || v === m) return; if (i === v) { if (c === r.cur) set[k] = v; return; } if (i === m || !i) { set[k] = v; txt.push(name); } };
+    one('client', tr(x.client), 'client', '의뢰기관'); one('reqno', tr(x.requestNo), 'reqNo', '의뢰문서 번호'); one('reqdate', day(x.requestDate), 'reqDate', '의뢰문서 날짜');
+    if (pg) { one('receipt', day(pg.receiptDate), 'rc:' + pg.id, '접수일'); one('ana1', day(pg.analysisStart), 'a1:' + pg.id, '분석 시작일'); one('ana2', day(pg.analysisEnd), 'a2:' + pg.id, '분석 종료일'); if (ps.length === 1) one('sample', day(pg.sampleDate), 'sd:' + pg.id, '시료채취일'); if (set.sample && set.sample !== tr(I.sample)) set.dayHand = '1'; }
+    if (!Object.keys(set).length) { delete RMETA[c]; continue; } const sig = r.id + JSON.stringify(set); if (RDONE[c] === sig) continue;
+    if (!RMETA[c] || RMETA[c].sig !== sig) { RMETA[c] = { sig, at: Date.now() }; continue; } if (Date.now() - RMETA[c].at < 2500) continue;
+    if (lw.rdSetMeta(c, set)) { if (c === r.cur) RDONE[c] = sig; delete RMETA[c]; if (txt.length) toast(`${c} 기본정보도 바꿨습니다: ${txt.join(', ')}`); } }
+}
 let repSyncBusy = false;
 const XLS = {}, XLN = {}, GONE = {}, XLGK = 'lv-xlsx-gone-v1';   // XLGK: 발급 취소로 치운 엑셀 (PC마다 한 번만 치움: 그 뒤 사람이 같은 이름으로 넣은 파일은 두게)
 async function repSync() {
@@ -1177,6 +1190,7 @@ async function repSync() {
     for (const k of Object.keys(server)) { const S = server[k], L = local[k]; if (L && older(L, S.report)) continue; if (!L || older(S.report, L) || String(S.report.updatedAt || '') > String(L.updatedAt || '')) { const ok = await w.__lvPutReport({ report: S.report, permit: S.permit }); if (ok === true) { got++; local[k] = S.report; }
       else if (ok === 'dirty' && repSync.warned !== S.report.id + S.report.updatedAt) { repSync.warned = S.report.id + S.report.updatedAt; toast('다른 PC에서 이 성적서를 고쳐 저장했습니다. 저장할 때 어느 쪽을 남길지 묻습니다'); } } }
     { const now = w.__inboxState(), wait = new Set(Object.values(server).map(S => S.report).filter(x => { const L = (now.reports || {})[x.id]; return L && String(x.updatedAt || '') > String(L.updatedAt || ''); }).map(x => x.id));   // 다른 PC 것을 다 받은 뒤에 번호를 맞춤 (옛 사본에 새 번호만 붙여 덮지 않게). 아직 못 받은 성적서는 건드리지 않음
+      repMeta(r, now, wait);
       if (repNos(w, r, now, wait)) { if (got) toast(`다른 PC에서 수정한 성적서 ${got}건을 반영했습니다`); return; } }
     for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (S ? older(S.report, L) : split(L)) continue; if (!S || older(L, S.report) || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
     if (typeof w.__lvXlsx === 'function') for (const L of Object.values(local)) {   // 발급한 성적서 엑셀 → 그 측정의 「성적서」 폴더 (고치면 다시 넣음)

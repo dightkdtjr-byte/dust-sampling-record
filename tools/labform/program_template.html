@@ -729,6 +729,7 @@
   .rawpaste { border:2px solid transparent; background:#f7f7f5; } .rawpaste:focus { outline:0; border-color:var(--rv-blue, #1668e3); background:#fff; } .spdrop { border-style:solid; }
   body.dz-on .rv .rv-spd, body.dz-on .rv .rv-hero, body.dz-on .rawpaste { background:#f1f6ff; border:2px solid #a9c8f7; } body.dz-on .rv .rv-spd.has { padding:8px 16px 8px 18px; }
   body.dz-on .rv .rd-stack.rv-o.over .rv-spd, body.dz-on .rv .rv-spd.over, body.dz-on .rv .rv-hero.over, body.dz-on .rawbox.over .rawpaste { background:#e3eeff; border-color:#1668e3; } body.dz-on .rv .rv-hero > *, body.dz-on .rv .rv-spd > * { pointer-events:none; }
+  .rv-when { padding:14px 0 18px; display:grid; gap:10px; } .rv-when > div { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; } .rv-when label { display:flex; align-items:center; gap:10px; font-size:14px; } .rv-when label span { color:var(--rv-sub); min-width:42px; } .rv-when input { height:38px; padding:0 10px; border:1px solid #d6d5cf; border-radius:6px; background:#fff; font:inherit; font-size:15px; color:var(--rv-ink); } .rv-when input.invalid { border-color:#c33; } .rv-when em { font-style:normal; font-size:13px; color:var(--rv-sub); } .rv-when b { font-weight:600; font-size:15px; } .rv-tm { white-space:normal; margin-top:3px; }
   @media (max-width:600px) { body .rv .rv-spd { flex-wrap:wrap; } body .rv .rv-spd .rv-b { width:100%; justify-content:center; } body .rv .rv-spd .rv-sps { white-space:normal; } }
   body .rv .rv-qh { visibility:hidden; } body .rv .rv-q:focus-within .rv-qh { visibility:visible; }
   .field input:not(:placeholder-shown) ~ .hint [data-repno-ex] { display:none; }
@@ -823,6 +824,7 @@ function cleanInfo(o) {
   if (out.edition && !(REVISIONS.editions || []).some(e => e.date === out.edition) && !userEditions.some(e => e.date === out.edition)) out.edition = '';
   if (String(out.client).trim() === '') out.client = DEFAULT_CLIENT;
   if (typeof o.src === 'string') out.src = cut(o.src, 200);
+  for (const k of ['t1', 't2']) if (isHm(o[k])) out[k] = o[k]; if (o.dayHand) out.dayHand = '1';   // 채취 시각을 손으로 고침 · 채취일을 손으로 고침
   if (typeof o.repnoAt === 'string' && o.repnoAt) out.repnoAt = cut(o.repnoAt, 30);   // 성적서 번호를 고친 때 (성적서 쪽 번호와 어느 것이 나중인지)
   if (o.ord && typeof o.ord === 'object') { out.ord = {}; for (const [f, a] of Object.entries(o.ord)) if (FILES[f] && Array.isArray(a)) out.ord[f] = a.filter(n => Number.isInteger(n) && n > 0 && n < 1000).slice(0, 80); }
   const keys = new Set(DATA.map(key));
@@ -1474,7 +1476,7 @@ function dateNote() { const w = []; if (info.sample && info.receipt && info.rece
   return w.length ? `<span class="note" style="margin:0">${w.join(' · ')}</span>` : ''; }
 function infoPanel(slim) {
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis', 'reqdate', 'ana1', 'ana2'].includes(f) && info[f] && !dateOk(info[f]));
-  const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${f === 'sample' && RD ? '방문일' : IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   const limN = {}; for (const k of Object.keys(info.permit)) { const r = DATA.find(x => key(x) === k); if (r) limN[cur(r).item] = (limN[cur(r).item] || 0) + 1; }   // 이름이 겹칠 때만 시트 이름을 붙임
   const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(limN[cur(r).item] > 1 ? itemLabel(r, cur(r)) : cur(r).item)}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
@@ -1487,7 +1489,7 @@ function infoPanel(slim) {
           ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
           ${fld('reqno', 'text', 'placeholder="예: 대기총량과-1234"', '성적서 「의뢰문서」 칸')}${fld('reqdate', 'date')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
-          ${fld('sample', 'date')}${fld('receipt', 'date', '', '비우면 채취일')}
+          ${fld('sample', 'date', '', RD ? '채취일과 시각은 시료채취 단계' : '')}${fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '비우면 17시')}${fld('analysis', 'date')}
           ${fld('ana1', 'date', '', '비우면 성적서에서 넣음')}${fld('ana2', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 개정</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
@@ -1619,7 +1621,7 @@ function cleanEntry(o) {   // 저장·백업 값 검사: ENTRY 기록부·칸만
   const S = (v, n) => typeof v === 'string' ? cut(v, n) : '';
   if (o.xl && typeof o.xl === 'object') { out.xl = {}; for (const f of Object.keys(o.xl)) if (own(FILES, f)) out.xl[f] = 1; }   // 폴더에 엑셀이 있는 기록부
   if (o.job && typeof o.job === 'object' && typeof o.job.id === 'string') out.job = { id: cut(o.job.id, 40), at: S(o.job.at, 30), site: S(o.job.site, 80), stack: S(o.job.stack, 60),
-    files: (Array.isArray(o.job.files) ? o.job.files : []).filter(x => x && typeof x.hash === 'string').slice(0, 60).map(x => Object.assign({ name: S(x.name, 120), fmt: SP_FMT.includes(x.fmt) ? x.fmt : '', kind: S(x.kind, 12), hash: cut(x.hash, 16), at: S(x.at, 30) }, typeof x.flow === 'number' && Number.isFinite(x.flow) && x.flow > 0 ? { flow: x.flow } : {}, typeof x.o2 === 'number' && Number.isFinite(x.o2) ? { o2: x.o2 } : {}, Array.isArray(x.o2s) && x.o2s.length ? { o2s: x.o2s.filter(v => typeof v === 'number' && Number.isFinite(v)).slice(0, 3) } : {}, /^\d{4}-\d{2}-\d{2}$/.test(String(x.day || '')) ? { day: x.day } : {})) };
+    files: (Array.isArray(o.job.files) ? o.job.files : []).filter(x => x && typeof x.hash === 'string').slice(0, 60).map(x => Object.assign({ name: S(x.name, 120), fmt: SP_FMT.includes(x.fmt) ? x.fmt : '', kind: S(x.kind, 12), hash: cut(x.hash, 16), at: S(x.at, 30) }, typeof x.flow === 'number' && Number.isFinite(x.flow) && x.flow > 0 ? { flow: x.flow } : {}, typeof x.o2 === 'number' && Number.isFinite(x.o2) ? { o2: x.o2 } : {}, Array.isArray(x.o2s) && x.o2s.length ? { o2s: x.o2s.filter(v => typeof v === 'number' && Number.isFinite(v)).slice(0, 3) } : {}, /^\d{4}-\d{2}-\d{2}$/.test(String(x.day || '')) ? { day: x.day } : {}, Array.isArray(x.days) && x.days.length ? { days: x.days.filter(d => typeof d === 'string' && dateOk(d)).slice(0, 7) } : {}, Array.isArray(x.times) && x.times.length ? { times: x.times.filter(t => Array.isArray(t) && t.length === 4 && (!t[0] || dateOk(String(t[0]))) && (!t[1] || isHm(t[1])) && (!t[2] || isHm(t[2])) && FILES[t[3]]).slice(0, 80).map(t => t.map(String)) } : {})) };
   if (out.job) { if (typeof o.job.qa === 'string' && o.job.qa) out.job.qa = cut(o.job.qa, 20);   // qa: 측정을 만든 사람 · std: 공유 폴더 파일에 마지막으로 쓴 표준물질 (고친 칸만)
     if (o.job.std && typeof o.job.std === 'object') { const sv = {}; for (const [id, r] of Object.entries(o.job.std).slice(0, 80)) { if (!r || typeof r !== 'object') continue; const x = {}; for (const k of ['name', 'maker', 'exp', 'conc', 'lot']) if (typeof r[k] === 'string' && r[k]) x[k] = cut(r[k], 80); if (Object.keys(x).length) sv[cut(id, 200)] = x; } out.job.std = sv; } }
   for (const [f, slots] of Object.entries(o.samp && typeof o.samp === 'object' ? o.samp : {})) {
@@ -2043,6 +2045,10 @@ const txt = c => c && c.v !== null && c.v !== undefined && c.t !== 'e' ? String(
 const numOf = c => { if (!c || c.t === 'e' || c.t === 'b') return null; if (typeof c.v === 'number') return Number.isFinite(c.v) ? c.v : null; const t = String(c.v).trim().replace(/,/g, ''); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
 const serialIso = n => { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000); return d.toISOString().slice(0, 10); };
 const dateOf = c => { if (!c) return null; if (c.t === 'n') return c.v > 20000 && c.v < 80000 ? serialIso(c.v) : null; const t = txt(c).slice(0, 10), d = isoDate(t); return d && dateOk(d) ? d : null; };
+// 시각: 엑셀 시각(하루의 몇 분의 몇) 또는 「10:20」 → 「10:20」. 0시(빈 양식)는 없는 것으로
+const hmOf = c => { const n = numOf(c); let m = null; if (n !== null) m = Math.round((n % 1) * 1440) % 1440; else { const x = /^(\d{1,2})\s*[:시]\s*(\d{1,2})/.exec(txt(c)); if (x && +x[1] < 24 && +x[2] < 60) m = +x[1] * 60 + +x[2]; } return m ? String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : ''; };
+const isHm = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || ''));
+const spTimes = p => { const o = []; for (const r of p.rows || []) if (r.t1 || r.t2) for (const f of r.files || []) if (!o.some(x => x[3] === f && x[0] === (r.date || '') && x[1] === r.t1 && x[2] === r.t2)) o.push([r.date || '', r.t1, r.t2, f]); return o.slice(0, 80); };   // [날짜, 시작, 종료, 기록부]
 function detectSP(book) {
   const S = book.sheets, has = n => !!S[n];
   if (has('기준') && book.names.some(n => n.startsWith('시험기록부'))) return { fmt: 'own' };
@@ -2097,7 +2103,7 @@ function parseTplLog(book) {
   for (const x of SP_ROWS) {
     const r = x.row, no = txt(S.at(r, 4)); if (!no) continue;
     const files = spMatchName(x, txt(S.at(r, 2)), false); if (!files) throw spErr(`양식이 다름: ${r}행 = ${x.name} 아님`);
-    const I = numOf(S.at(r, 9)), J = numOf(S.at(r, 10)), K = numOf(S.at(r, 11)), date = dateOf(S.at(r, 6)), o = { row: r, x, files, name: txt(S.at(r, 2)), no, date, sampler: txt(S.at(r, 5)), note: '', msgs: [], ref: {} };
+    const I = numOf(S.at(r, 9)), J = numOf(S.at(r, 10)), K = numOf(S.at(r, 11)), date = dateOf(S.at(r, 6)), o = { row: r, x, files, name: txt(S.at(r, 2)), no, date, t1: lab(txt(S.at(12, 7))) === '시작' ? hmOf(S.at(r, 7)) : '', t2: lab(txt(S.at(12, 8))) === '종료' ? hmOf(S.at(r, 8)) : '', sampler: txt(S.at(r, 5)), note: '', msgs: [], ref: {} };
     o.absorb = x.absorb ? !isTube(o.sampler) : false;
     let vol = K;
     if (I !== null && J !== null && J - I !== 0) { if (K === null || K / (J - I) < 0.9 || K / (J - I) > 1.1) { vol = null; o.msgs.push('계산 안 된 파일: 엑셀에서 열어 저장한 뒤 다시 넣으세요'); } }
@@ -2120,12 +2126,12 @@ function parseOpenLog(book) {
   for (const [r, m] of S.rows()) if (/^\d+일차$/.test(lab(txt(m.get(1))))) { const d = dateOf(S.at(r, cD)); if (d) days.push({ date: d, baro: numOf(S.at(r, cB)), ref: N + colName(cB) + r }); }
   const H = { no: '시료번호', name: '시험항목', date: '시료채취일', volL: '시료채취량(L)', temp: '가스미터온도(℃)', press: '압력', note: '기타참고사항' }, col = {};
   for (const [k, L] of Object.entries(H)) { col[k] = colBy(th, [L]); if (!col[k]) msgs.push(`머리글 없음: ${L}`); }
-  const rows = [];
+  const cT1 = colBy(th, ['시작', '채취시작', '시료채취시작']), cT2 = colBy(th, ['종료', '채취종료', '시료채취종료']), rows = [];
   for (let r = th + 1; r <= th + 400; r++) {
     const a = txt(S.at(r, 1)); if (!a || a.startsWith('※')) break;
     const name = col.name ? txt(S.at(r, col.name)) : '', hit = spRowOf(name);
     if (!hit) { msgs.push(`모르는 물질: ${name || r + '행'}`); continue; }
-    const g = k => col[k] ? S.at(r, col[k]) : null, x = hit.x, o = { row: x.row, x, files: hit.files, name, no: txt(g('no')), date: dateOf(g('date')), note: txt(g('note')), sampler: '', msgs: [], ref: {} };
+    const g = k => col[k] ? S.at(r, col[k]) : null, x = hit.x, o = { row: x.row, x, files: hit.files, name, no: txt(g('no')), date: dateOf(g('date')), t1: cT1 ? hmOf(S.at(r, cT1)) : '', t2: cT2 ? hmOf(S.at(r, cT2)) : '', note: txt(g('note')), sampler: '', msgs: [], ref: {} };
     o.absorb = x.absorb ? /흡수액/.test(o.note) : false;
     o.volL = numOf(g('volL')); o.ref.volL = N + colName(col.volL || 8) + r; o.ref.date = N + colName(col.date || 3) + r; o.ref.no = N + 'A' + r;
     const t = numOf(g('temp')), p = numOf(g('press'));
@@ -2370,7 +2376,7 @@ function mergeSP(parsed, E, picks) {
   // 기록부 날짜 (가장 이른 채취일)
   for (const r of out.rows) { const d = r.vals.date && r.vals.date.win ? r.vals.date.win.v : null; if (d && r.tick && (!out.dates[r.f] || d < out.dates[r.f])) out.dates[r.f] = d; }
   // 기본정보 제안: 빈 칸은 체크, 다른 값이 있으면 체크 안 함 (파일 값으로)
-  const pi = picks.info || {}, prop = (k, v) => { if (!v) return; const cur = String(info[k] || '').trim(); if (cur === String(v).trim()) return; out.info.push({ k, v: String(v), cur, tick: pi[k] ?? (!cur || (k === 'sample' && RD && RD.autoDay === cur)) }); };   // 새 측정이 저절로 넣은 오늘 날짜는 파일 날로 바꿈 (손으로 넣은 날은 그대로)
+  const pi = picks.info || {}, prop = (k, v) => { if (!v) return; const cur = String(info[k] || '').trim(); if (cur === String(v).trim()) return; out.info.push({ k, v: String(v), cur, tick: pi[k] ?? (!cur || (k === 'sample' && !!RD && dayFree(cur, v))) }); };   // 새 측정이 저절로 넣은 오늘 날짜는 파일 날로 바꿈 (손으로 넣은 날은 그대로)
   prop('site', (logs.find(L => L.company) || {}).company || (reps.find(p => p.company) || {}).company);
   prop('stack', code || (reps.find(p => p.stack) || {}).stack);
   prop('sample', [...byRow.values()].filter(R => !skip.has(R.row)).map(R => R.date).filter(Boolean).sort()[0] || reps.map(p => p.date).filter(Boolean).sort()[0]);
@@ -2393,6 +2399,26 @@ function spBlanks(m) {   // 넣은 뒤 빈 필요 칸 (채취 칸, req 1)
   for (const r of m.rows) if (r.tick && ENTRY[r.f]) for (const x of ENTRY[r.f].fields) if (x.g === 'samp' && x.req === 1 && (x.slot === r.slot || (x.slot === '*' && r.slot === (ENTRY[r.f].slots[0] || {}).id))) { const k = K2SAMP[x.k]; if (!(r.vals[k] && r.vals[k].win) && !(x.slot === '*' && m.shared[r.f])) n++; }
   return n;
 }
+// 방문일은 채취기록부를 넣으면 실제 채취일로 바뀜. 채취일을 손으로 고쳤거나(dayHand) 먼저 넣은 채취기록부의 더 이른 날이면 그대로
+const spDays = () => { const a = []; for (const x of (entry.job && entry.job.files) || []) a.push(x.day, ...(x.days || [])); return [...new Set(a.filter(Boolean))].sort(); };
+const dayFree = (cur, v) => { if (info.dayHand) return false; return !spDays().includes(cur) || v < cur; };
+// 한 배출구의 채취일마다 [시작, 종료]: 채취기록부에서 읽은 것. 첫날은 손으로 고친 시각이 먼저
+function whenOf(code) { return withJob(code, () => {
+  const by = {}, d0 = isoDate(info.sample || '') || '', a0 = spDays()[0], mp = d => info.dayHand && d && d === a0 ? d0 : d;   // 첫날을 손으로 고쳤으면 채취기록부의 첫날 자리에
+  if (d0) by[d0] = ['', '']; for (const d of [...jobDates(), ...spDays()].map(mp)) if (d) by[d] = by[d] || ['', ''];
+  for (const x of (entry.job && entry.job.files) || []) for (const [d, a, b] of x.times || []) { const k = mp(d) || d0; if (!k) continue; const o = by[k] = by[k] || ['', '']; if (a && (!o[0] || a < o[0])) o[0] = a; if (b && (!o[1] || b > o[1])) o[1] = b; }
+  const auto = new Set(spDays()); if (d0 && !auto.has(d0) && !info.dayHand && auto.size) delete by[d0];
+  if (by[d0]) { if (isHm(info.t1)) by[d0][0] = info.t1; if (isHm(info.t2)) by[d0][1] = info.t2; }
+  return Object.keys(by).sort().slice(0, 7).map(d => ({ d, a: by[d][0], b: by[d][1], first: d === d0, sp: auto.has(d) })); }); }
+const timesOf = (code, f) => withJob(code, () => { const o = []; for (const x of (entry.job && entry.job.files) || []) for (const [d, a, b, g] of x.times || []) if (g === f && !o.some(y => y[0] === d && y[1] === a && y[2] === b)) o.push([d, a, b]); return o.sort().slice(0, 6); });
+const info0 = code => withJob(code, () => info);
+function whenHtml(code) {
+  const l = whenOf(code), c = esc(code), rest = l.filter(x => !x.first), one = l.find(x => x.first) || { d: '', a: '', b: '' }, sp = l.some(x => x.sp);
+  const inp = (k, type, v, name) => `<label><span>${name}</span><input type="${type}" data-rd-when="${c}|${k}" value="${esc(v)}" aria-label="${c} ${name}"></label>`;
+  return `<div class="rv-when"><div>${inp('sample', 'date', one.d, '채취일')}${inp('t1', 'time', one.a, '시작')}${inp('t2', 'time', one.b, '종료')}<em>${info0(code).dayHand ? '직접 고침' : sp ? '채취기록부에서 읽음' : '방문일'}</em></div>${rest.map(x => `<div class="more"><label><span>채취일</span><b>${esc(x.d)}</b></label>${x.a || x.b ? `<b>${esc(x.a || '')} ~ ${esc(x.b || '')}</b>` : ''}</div>`).join('')}</div>`;
+}
+document.addEventListener('change', e => { const t = e.target, w = t.dataset && t.dataset.rdWhen; if (!w) return; const i = w.lastIndexOf('|'), code = w.slice(0, i), k = w.slice(i + 1), v = t.value;
+  if (k === 'sample' && !(dateOk(v) && v >= '2000')) { t.classList.add('invalid'); return; } t.classList.remove('invalid'); (code === RD.cur ? Promise.resolve() : rdUse(code)).then(() => { rdSetMeta(code, k === 'sample' ? { sample: v, dayHand: '1' } : { [k]: v }); }); });
 function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장 → samp·sug·wb·기본정보 → 저장
   if (!m || !m.ready) return null;
   const snap = { at: new Date().toISOString(), samp: clone(entry.samp), sug: clone(entry.sug), job: clone(entry.job), wb: {}, vals: {}, gone: {}, info: {} };
@@ -2402,7 +2428,7 @@ function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장
   const now = new Date().toISOString();
   if (!entry.job) entry.job = { id: 'J' + String(m.first || now.slice(0, 10)).replace(/-/g, '') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'), at: now, site: m.site, stack: m.stack, files: [] };
   if (!entry.job.site) entry.job.site = m.site; if (!entry.job.stack) entry.job.stack = m.stack;
-  for (const p of m.use) entry.job.files.push(Object.assign({ name: cut(p.name, 120), fmt: p.fmt, kind: p.kind || '', hash: p.hash, at: now }, p.rep && typeof p.rep.gasFlow === 'number' ? { flow: p.rep.gasFlow } : {}, p.rep && typeof p.rep.o2 === 'number' ? { o2: p.rep.o2 } : {}, p.rep && Array.isArray(p.rep.o2s) && p.rep.o2s.length ? { o2s: p.rep.o2s.slice(0, 3) } : {}, /^\d{4}-\d{2}-\d{2}$/.test(String((p.rep && p.rep.date) || p.date || '')) ? { day: String((p.rep && p.rep.date) || p.date) } : {}));
+  for (const p of m.use) entry.job.files.push(Object.assign({ name: cut(p.name, 120), fmt: p.fmt, kind: p.kind || '', hash: p.hash, at: now }, p.rep && typeof p.rep.gasFlow === 'number' ? { flow: p.rep.gasFlow } : {}, p.rep && typeof p.rep.o2 === 'number' ? { o2: p.rep.o2 } : {}, p.rep && Array.isArray(p.rep.o2s) && p.rep.o2s.length ? { o2s: p.rep.o2s.slice(0, 3) } : {}, /^\d{4}-\d{2}-\d{2}$/.test(String((p.rep && p.rep.date) || p.date || '')) ? { day: String((p.rep && p.rep.date) || p.date) } : {}, spTimes(p).length ? { times: spTimes(p) } : {}, (p.rows || []).some(r => r.date) ? { days: [...new Set(p.rows.map(r => r.date).filter(Boolean))].sort().slice(0, 7) } : {}));
   const done = new Set();
   for (const r of m.rows) {
     if (!r.tick) continue;
@@ -2835,7 +2861,7 @@ function unitNames(f, out) {
   const at = u => { const m = u.c.match(/^(.*)!([A-Z]+)(\d+)$/); return m ? { sh: m[1], r: +m[3] } : null; }, ana = out.filter(u => u.fld.g === 'ana' && !u.rec), role = {}, cnt = {}, part = (Object.entries(ROWPART).find(([k]) => f.includes(k)) || [0, []])[1];
   const both = new Set(ana.filter(u => u.fld.k === 'blank').map(u => u.fld.lab)), pair = new Set(ana.filter(u => u.fld.k === 'x' && both.has(u.fld.lab)).map(u => u.fld.lab));
   for (const u of ana) { const p = at(u); if (!p || !pair.has(u.fld.lab)) continue; const pt = (part.find(([a, b]) => p.r >= a && p.r <= b) || [])[2] || '', nm = (pt ? pt + ' ' : '') + (u.fld.k === 'blank' ? '현장바탕' : '시료'); role[p.sh + '|' + p.r] = `${nm} ${cnt[p.sh + nm] = (cnt[p.sh + nm] || 0) + 1}`; }
-  for (const u of out) { const un = unitTxt(u.fld.u), p = at(u), base = un ? u.fld.lab.replace(/\s*[(\[]([^()\[\]]*)[)\]]\s*$/, (m, x) => unitNorm(x) === unitNorm(un) ? '' : m) : u.fld.lab, r = p && u.fld.g === 'ana' && role[p.sh + '|' + p.r];
+  for (const u of out) { const un = unitTxt(u.fld.u), p = at(u), base = un ? u.fld.lab.replace(/\s*[(\[]([^()\[\]]*)[)\]]\s*$/, (m, x) => unitNorm(x) === unitNorm(un) ? '' : m) : u.fld.lab, r0 = p && u.fld.g === 'ana' && role[p.sh + '|' + p.r], r = !r0 ? '' : cellsOf(u.fld.c).length > 1 ? r0 : ana.filter(y => y.fld.lab === u.fld.lab).length > 1 ? r0.replace(/ \d+$/, '') : '';   // 한 칸짜리는 같은 이름이 또 있을 때만
     u.lab = r ? `${r} ${base}` : u.lab === u.fld.lab ? base : base + u.lab.slice(u.fld.lab.length); }
 }
 const unitAt = (f, c) => unitsOf(f).find(u => u.c === c);
@@ -3696,10 +3722,11 @@ function rdRowHtml(code, x) {
   const toQ = x.live ? `<button type="button" class="linkbtn tall rv-toq" data-rd-toq="${esc(code)}|${esc(x.f)}">최종값만 입력</button>` : '';
   const raw = x.raw ? `<span class="rv-src raw">넣음${x.rawN > 1 ? ` ${x.raw}/${x.rawN}` : ''}</span>` : x.rawN ? '<span class="rv-emp">—</span>' : '';
   const sub = one && x.res[0].label && !plain(chem(x.res[0].label)).includes(plain(x.name)) && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${chem(x.res[0].label)}</span>` : '';
+  const tm = timesOf(code, x.f).map(([d, a, b], i, l) => `${d && !(i && l[i - 1][0] === d) ? d.slice(5).replace('-', '.') + ' ' : ''}${a}${b ? '~' + b : ''}`), when = tm.length ? `<span class="rv-nsub rv-tm">${esc(tm.join(', '))}</span>` : '';
   const A = `data-rd-entry="${esc(code)}" data-f="${esc(x.f)}"`, B = `data-rd-attach="${esc(code)}|${esc(x.f)}"`;
   const act = x.live ? `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-get rv-in" ${A} aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}<span>수정</span></button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
     : `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-get rv-in" ${A} title="채취 값과 분석 값을 넣어 프로그램에서 계산" aria-label="${esc(plain(x.name))} 프로그램에서 입력">${RVI(RV.pen)}<span>프로그램에서 입력</span></button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
-  return `<div class="rv-r${x.live ? '' : x.quick ? ' quick' : ' todo'}${!x.live && x.res.length > 1 ? ' multi' : ''}"><div class="rv-c1">${chem(x.name)}${sub}</div><div class="rv-c2">${res}</div><div class="rv-c3">${one ? lims[0] ? `${esc(lims[0])}${x.res[0].unit && /\d/.test(lims[0]) ? ` <i class="rv-u">${chem(unitTxt(x.res[0].unit))}</i>` : ''}` : '' : ''}</div><div class="rv-c4">${raw}</div><div class="rv-c6">${src}${toQ}</div><div class="rv-c5">${act}</div></div>`;
+  return `<div class="rv-r${x.live ? '' : x.quick ? ' quick' : ' todo'}${!x.live && x.res.length > 1 ? ' multi' : ''}"><div class="rv-c1">${chem(x.name)}${sub}${when}</div><div class="rv-c2">${res}</div><div class="rv-c3">${one ? lims[0] ? `${esc(lims[0])}${x.res[0].unit && /\d/.test(lims[0]) ? ` <i class="rv-u">${chem(unitTxt(x.res[0].unit))}</i>` : ''}` : '' : ''}</div><div class="rv-c4">${raw}</div><div class="rv-c6">${src}${toQ}</div><div class="rv-c5">${act}</div></div>`;
 }
 function rdStackHtml(code) {
   const S = rdState(code), shell = rdInShell();
@@ -3717,6 +3744,7 @@ function rdStackHtml(code) {
     <div class="rd-sh rv-oh"><b class="rv-num">${esc(code)}</b><span class="rv-oi">${esc(title2)}</span><span class="grow"></span><button type="button" class="rv-b ghost" data-rd-info="${esc(code)}">기본정보</button></div>
     <div class="rv-rail">${rdStage(s1, '시료채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '넣기 전')}${rdStage(s2, '결과', v2)}${rdStage(s3, '성적서', v3, a3)}${stdFrozenHtml(code)}</div>
     <div class="rv-acts">${a1}${a2}</div>
+    ${whenHtml(code)}
     <div class="rv-tb"><div class="rv-r hd"><div class="rv-c1">항목</div><div class="rv-c2">최종값</div><div class="rv-c3">허가배출기준</div><div class="rv-c4">로우데이터</div><div class="rv-c6">시험기록부 파일</div><div class="rv-c5">시험기록부</div></div>${S.items.map(x => rdRowHtml(code, x)).join('')}</div>
 
   </section>`;
@@ -4605,6 +4633,17 @@ async function rdSetNo(code, no, at) {
   const h = await LVShare.ready(false).catch(() => null), r = h && h.putNo ? await h.putNo(q[0], q[1], q[3], no, { at, id: J.sh.id }).catch(() => null) : null; if (!r) { wait(); return { fail: true }; }
   if (r.stale) { const K = RD && RD.jobs[code]; if (K) { K.info = Object.assign({}, K.info, { repno: r.no, repnoAt: r.at }); delete K._info; if (RD.cur === code) { info.repno = r.no; info.repnoAt = r.at; _saveInfo(); } rdSave(); } return r; }
   if (r.busy || r.lock) wait(); rdNoSeen(code, r); return r;
+}
+// 성적서 화면에서 고친 기본 정보(의뢰기관·의뢰문서·날짜) → 그 배출구의 기본정보. 시험기록부 엑셀에도 같은 값이 들어감
+const META_F = ['dayHand', 't1', 't2', 'client', 'reqno', 'reqdate', 'sample', 'receipt', 'ana1', 'ana2'];
+function rdSetMeta(code, v) {
+  if (!RD || !RD.jobs[code]) return false; const cur = code === RD.cur, J = RD.jobs[code], I = cur ? info : (J.info = J.info || {}), a = document.activeElement;
+  if (cur && a && a.dataset && a.dataset.i && document.hasFocus()) return false;   // 기본정보를 치는 중
+  for (const k of META_F) { if (v[k] === undefined) continue; const x = String(v[k]).trim().slice(0, 80), was = I[k]; I[k] = x; if (was === x) continue;
+    if (k === 'sample') { if (cur) dayTyped(was); else limitsByDay(I, code, was); }
+    const el = cur && $('#ip-' + k); if (el) { el.value = x; el.classList.add('changed'); el.classList.remove('invalid'); } }
+  if (cur) { saveInfo(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(300); } else { delete J._info; rdSave(); }
+  return true;
 }
 const shRepNo = () => +((String(info.repno || '').match(/(\d+)\s*$/) || [])[1] || 0);
 // 같은 사업장·채취일·배출구의 측정이 공유 폴더에 이미 있음: 값을 넣기 전이면 빈 값으로 덮지 않고 그 측정을 이어서 엶

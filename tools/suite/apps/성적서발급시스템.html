@@ -5681,14 +5681,14 @@ async function inboxAutoOne(p, only){
     for(const k of p.skips){ const i=(r.items||[]).findIndex(it=>hitOf(it,k) && (String(it.result??'').trim()==='' || (r.labVals[it.id]!==undefined && String(it.result??'').trim()===String(r.labVals[it.id]).trim()))); if(i>=0){ r.labSkipped.push(r.items[i]); r.items.splice(i,1); extra=true; } }   // 제외 한 건에 항목 하나만
     if(!r.labSkipped.length) delete r.labSkipped; }
   { r.labMeta=(r.labMeta && typeof r.labMeta==='object') ? r.labMeta : {};   // 의뢰문서·분석기간: 비어 있거나 전에 시험기록부가 넣은 그대로일 때만
-    const put=(o, k, v, mk)=>{ if(!v || o[k]===v) return; if(String(o[k]??'').trim()==='' || o[k]===r.labMeta[mk]){ o[k]=v; r.labMeta[mk]=v; extra=true; } };
+    const put=(o, k, v, mk)=>{ if(!v) return; if(o[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(o[k]??'').trim()==='' || o[k]===r.labMeta[mk]){ o[k]=v; r.labMeta[mk]=v; extra=true; } };
     put(r, 'requestNo', p.reqNo, 'reqNo'); put(r, 'requestDate', p.reqDate, 'reqDate'); if(extra) composeRequestDoc(r); }
   const pageId=inboxPickPage(p, r), pg=(r.pages||[]).find(x=>x.id===pageId);
-  if(pg){ const put=(k, v, mk)=>{ if(!v || pg[k]===v) return; if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; const a=pg.analysisStart, b2=pg.analysisEnd;
+  if(pg){ const put=(k, v, mk)=>{ if(!v) return; if(pg[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; const a=pg.analysisStart, b2=pg.analysisEnd;
     put('analysisStart', p.anaStart, 'a1:'+pg.id); put('analysisEnd', p.anaEnd, 'a2:'+pg.id); if(pg.analysisStart!==a || pg.analysisEnd!==b2) composeAnalysis(pg); }
-  if(pg && p.sampleDate){ const c0=SGS.toISODate(pg.sampleDate)||'', mk='sd:'+pg.id; if(c0!==p.sampleDate && (!c0 || c0===r.labMeta[mk])){ pg.sampleDate=p.sampleDate; r.labMeta[mk]=p.sampleDate; refreshLimitsFor(r, pm); extra=true; } else if(c0===p.sampleDate && !r.labMeta[mk]) r.labMeta[mk]=p.sampleDate; }
-  if(pg){ const put=(k, v, mk)=>{ if(!v || pg[k]===v) return; if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; put('receiptDate', p.receiptDate, 'rc:'+pg.id); }   // 접수일: 발급기한이 이 날부터
-  if(made && p.client) r.labMeta.client=p.client; else if(p.client && r.client!==p.client && (String(r.client??'').trim()==='' || r.client===r.labMeta.client)){ r.client=p.client; r.labMeta.client=p.client; extra=true; }   // 의뢰기관
+  if(pg && p.sampleDate){ const c0=SGS.toISODate(pg.sampleDate)||'', mk='sd:'+pg.id; if(c0!==p.sampleDate && (!c0 || c0===r.labMeta[mk])){ pg.sampleDate=p.sampleDate; r.labMeta[mk]=p.sampleDate; refreshLimitsFor(r, pm); extra=true; } else if(c0===p.sampleDate && r.labMeta[mk]!==p.sampleDate){ r.labMeta[mk]=p.sampleDate; extra=true; } }
+  if(pg){ const put=(k, v, mk)=>{ if(!v) return; if(pg[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; put('receiptDate', p.receiptDate, 'rc:'+pg.id); }   // 접수일: 발급기한이 이 날부터
+  if(p.client && (made || (r.client===p.client && r.labMeta.client!==p.client))){ r.labMeta.client=p.client; extra=true; } else if(p.client && r.client!==p.client && (String(r.client??'').trim()==='' || r.client===r.labMeta.client)){ r.client=p.client; r.labMeta.client=p.client; extra=true; }   // 의뢰기관
   { const nz=(v)=>String(v??'').normalize('NFKC').replace(/\s/g,''); r.labLim=(r.labLim && typeof r.labLim==='object') ? r.labLim : {};   // 기록부에서 고친 허가배출기준: 단위가 같은 항목만. 성적서에서 손으로 고친 기준은 그대로
     inboxRows(p, r, pageId).rows.forEach(x=>{ const it=x.it, lim=x.pi.limit||''; if(!lim || !/\d/.test(lim) || x.es || SGS.limitUnitOf(it.limit) || SGS.limitUnitOf(lim)) return;
       if(x.pi.unit && it.unit && unitKey(x.pi.unit)!==unitKey(it.unit)) return;

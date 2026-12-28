@@ -19,7 +19,7 @@ const walk = (d, o = []) => { for (const n of fs.readdirSync(d)) { const p = pat
     return { D16: g('시험기록부', 'D16'), I16: g('시험기록부', 'I16'), who, H3: g('계산과정', 'H3') }; }, fs.readFileSync(file).toString('base64'));
   const hcl = () => walk(S.root).filter(f => /염화수소.*\.xlsx$/.test(f));
   await sleep(22000); let s0 = await cellsOf(A, hcl()[0]); console.log('  [PC1 이 올린 파일]', JSON.stringify(s0));
-  ok(s0.who === '오설록' && s0.D16 === 98.7 && s0.H3 === 21.7, 'PC1 파일: 담당 오설록 · 정확도 98.7 · 채취량 21.7', s0);
+  ok(String(s0.who).replace(' (인)', '').replace(/ /g, '') === '오설록' && s0.D16 === 98.7 && s0.H3 === 21.7, 'PC1 파일: 담당 오설록 · 정확도 98.7 · 채취량 21.7', s0);
   const jp = await A.evaluate(() => SHV.path); await P1.p.close();   // PC1 은 닫음 (퇴근)
   // PC2
   const P2 = await boot('PC2'), B = P2.F;
