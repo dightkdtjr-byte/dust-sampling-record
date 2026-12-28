@@ -21,6 +21,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
       const n = r.cells.filter(c => c[1] === 'n' && c[2] !== ''), days = n.map(c => [c[0], Math.floor(+c[2])]);
       chk(!r.fmts.length, `${f}: 예전 날짜 꼴 남음`, r.fmts.slice(0, 5)); chk(!days.some(d => d[1] && d[1] < 30000), `${f}: 이상한 날짜`, days.filter(d => d[1] && d[1] < 30000).slice(0, 5));   // 0(빈칸을 따라가는 칸)은 표시 형식 ;; 로 안 보임
       chk(!days.some(d => [46477, 46478].includes(d[1])), `${f}: 양식의 예시 날짜(27. 03. 31.·27. 04. 01.) 남음`, days.filter(d => [46477, 46478].includes(d[1])).slice(0, 5));
+      if (/먼지/.test(f)) chk(!days.some(d => /계산과정!(B8|E8)$/.test(d[0]) && d[1]), `${f}: 칭량 날짜 예시 남음`, days);
       chk(days.some(d => d[1] === 46316), `${f}: 채취일 26. 10. 21.`, days.slice(0, 5)); if (ana && !/SOx|총탄화수소/.test(f)) chk(days.some(d => d[1] === 46318), `${f}: 분석일자 26. 10. 23.`, days.slice(0, 5));
     }
   }

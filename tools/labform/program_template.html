@@ -4314,6 +4314,7 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
     if (c.tester && !c.tester.formula) put(sh, c.tester.cell, SIGN(qaWho(name) || ''), true);   // 담당 = 이 PC 실험자(QA/QC에서 고른 이름, 그 사람의 QA/QC 값과 함께 따라감) · 없으면 비움
     if (c.manager && !c.manager.formula) put(sh, c.manager.cell, String(info.manager).trim() ? SIGN(info.manager) : '오설록', true);   // 안 적었으면 예시 이름만
   }
+  if (S !== null && /먼지/.test(name)) for (const c of ['B8', 'C8', 'E8', 'F8']) put('계산과정', c, '', true);   // 먼지 칭량 날짜·시간: 양식의 예시는 남기지 않음
   for (const r of DATA.filter(x => x.file === name)) {
     const pi = permitInfo(r), v = permitCellVal(pi, info.permit[key(r)]);
     if (!pi || pi.formula || !v) continue;   // 중금속·VOCs는 첫 장 입력 표 칸 (물질 시트가 가져감)
