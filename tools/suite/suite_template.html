@@ -584,7 +584,7 @@ window.lvRepTab = async code => {   // 시험기록부 화면이 「성적서」
   try { return await lvReport(code, 'tab'); } finally { repTabBusy = false; }
 };
 function lvRepTabOffKeep() { document.body.classList.remove('rept'); try { const w = frames.report && frames.report.contentWindow; if (w) w.document.documentElement.classList.remove('lv-tab'); } catch (e) {} }
-window.lvRepTabOff = () => { if (!REP.tab && !document.body.classList.contains('rept')) { REP.tabFail = null; return; } REP.tab = null; REP.tabFail = null; lvRepTabOffKeep(); const f = frames.report; if (f && where().v === 'work' && !document.body.classList.contains('rep')) f.classList.remove('on'); };
+window.lvRepTabOff = () => { if (!REP.tab && !document.body.classList.contains('rept')) { REP.tabFail = null; return; } try { const w = REP.tab && frames.report && frames.report.contentWindow; if (w && w.__lvLeave) w.__lvLeave(); } catch (e) {} REP.tab = null; REP.tabFail = null; lvRepTabOffKeep(); const f = frames.report; if (f && where().v === 'work' && !document.body.classList.contains('rep')) f.classList.remove('on'); };
 addEventListener('resize', () => { if (document.body.classList.contains('rept')) repTabFit(); });
 function repClose() { REP.off = true; REP.code = null; document.body.classList.remove('rep'); const f = frames.report; if (f && where().v === 'work') f.classList.remove('on'); }
 // 시험기록부가 물음: 이 회차·배출구의 성적서가 모두 발급완료인가 (true · false · 성적서가 아직 안 떴으면 null)
@@ -692,8 +692,9 @@ setInterval(fwTick, 3000); addEventListener('focus', () => { fwTick.at = 0; fwTi
 function fwFileNow() {   // 미리 보던 파일이 지워졌으면 미리보기를 닫고, 내용이 바뀌었으면 새 내용으로
   const f = FW.file; if (!f || FW.hits) return; const k = fwAt().join('/'), c = FW.cols.find(c => c.path.join('/') === k), xs = c ? c.items : FW.kids[JSON.stringify(fwAt())]; if (!xs) return;
   const n = xs.find(x => x.kind === 'file' && x.name === f.name && !x.at); if (!n) FW.file = null; else if (n.mod !== f.mod || n.size !== f.size) { FW.file = n; const pv = $('#fwPv'); if (pv) pv.__h = ''; } }
+const fwHit = (s, q) => { const N = x => x.toLowerCase().replace(/\s+/g, ''), t = N(s); return q.split(/\s+/).every(w => t.includes(w)); };   // 낱말이 모두 들어 있으면 (빈칸 무시)
 async function fwFind(h, path, q, depth, out) {   // 지금 폴더 아래에서 이름 찾기 (네 단계, 300개까지)
-  for (const it of await fwList(h, path)) { if (out.length >= 300) return out; if (it.name.toLowerCase().includes(q)) out.push(Object.assign(it, { at: path }));
+  for (const it of await fwList(h, path)) { if (out.length >= 300) return out; if (fwHit(it.name, q)) out.push(Object.assign(it, { at: path }));
     if (it.kind === 'directory' && depth > 0) await fwFind(h, [...path, it.name], q, depth - 1, out); }
   return out;
 }
@@ -710,7 +711,7 @@ async function fwLoad() {
   const top = fwSort([], await fwList(h, [])), q = FW.q.trim().toLowerCase();
   if (q) { const hits = await fwFind(h, FW.path, q, 4, []);
     for (const m of FW.ms || []) { const M = FW.meta && FW.meta[m.y + '/' + m.dir], no = String((M && M.info && M.info.repno) || '').toLowerCase(); if (no.includes(q) && (!FW.path.length || FW.path[0] === String(m.y)) && FW.path.length < 2 && !hits.some(x => x.name === m.dir && x.at.join('/') === String(m.y))) hits.unshift({ name: m.dir, kind: 'directory', at: [String(m.y)] }); }   // 성적서 번호로도 찾음
-    if (seq !== fwSeq) return; FW.hits = hits; }
+    if (seq !== fwSeq) return; const M = x => x.kind !== 'file' && fwMs([...x.at, x.name]); hits.sort((a, b) => { const m = M(a), n = M(b); return m && n ? (a.at[0] === b.at[0] ? fwLate(m, n) : a.at[0] < b.at[0] ? 1 : -1) : !!n - !!m; }); FW.hits = hits; }
   else { FW.hits = null; const cols = []; for (let i = FW.view === 'cols' ? 0 : FW.path.length; i <= FW.path.length; i++) { const p = FW.path.slice(0, i); cols.push({ path: p, items: i ? fwSort(p, await fwList(h, p)) : FW.view === 'cols' ? top : await fwHome(h, top) }); }
     const kids = {}; if (FW.view === 'list') for (const k of [...FW.xp]) { const p = JSON.parse(k); try { await LVShare.sub(h, p, false); kids[k] = await fwKidsOf(h, p); } catch (e) { FW.xp.delete(k); } } if (seq !== fwSeq) return; FW.kids = kids; if (seq !== fwSeq) return; FW.cols = cols; }
   const ps = {}; for (const d of top) if (d.kind !== 'file' && /^\d{4}$/.test(d.name)) { try { ps[d.name] = (await LVShare.list(h, [d.name, '허가증'])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name)).map(x => x.name); } catch (e) { ps[d.name] = []; } }   // 허가증만 넣어 둔 사업장
@@ -856,6 +857,7 @@ function fxSide(code) { const vis = e => { const b = e && e.getBoundingClientRec
 async function fxTo(html, x, y, w, to, wait) { const d = document.createElement('div'); d.className = 'fx-go'; d.innerHTML = html; d.style.cssText = `left:${x - w / 2}px;top:${y - w / 2}px;width:${w}px;height:${w}px`; document.body.appendChild(d); const b = to.getBoundingClientRect(), dx = b.left + Math.min(b.width / 2, 40) - x, dy = b.top + b.height / 2 - y;
   try { await d.animate([{ transform:'translateY(10px)', opacity:0 }, { transform:'none', opacity:1, offset:.28 }, { transform:'none', opacity:1, offset:.42 }, { transform:`translate(${dx}px, ${dy}px) scale(.32)`, opacity:.15 }], { duration:820, delay:wait || 0, easing:'ease-in-out', fill:'both' }).finished; } catch (e) {} d.remove(); try { to.animate([{ backgroundColor:'#dfeafc' }, {}], { duration:700 }); } catch (e) {} }
 window.__lvMade = codes => { if (fwCalm() || document.hidden || where().v !== 'work') return; const r = $('.main') || document.body, b = r.getBoundingClientRect(), n = Math.min(codes.length, 5), cx = b.left + b.width * .68, cy = b.top + 122; codes.slice(0, n).forEach((c, i) => { const t = fxTree() || fxSide(c); if (t) fxTo(`${FWI.fo}<b>${esc(c)}</b>`, cx + (i - (n - 1) / 2) * 96, cy, 72, t, i * 90); }); };
+window.__lvRepMark = () => { try { frames.labform.contentWindow.rdRepMark(); } catch (e) {} };
 window.__lvIssuedFx = async no => {   // 발급완료: 성적서에 도장이 찍히고, 그 성적서가 측정으로 들어감
   if (fwCalm() || document.hidden) return; const fr = document.querySelector('.frame[data-app="report"]'); if (!fr) return; const f = fr.getBoundingClientRect(); if (f.width < 50) return;
   let cx = f.left + f.width / 2, cy = f.top + f.height / 2; try { const pg = [...fr.contentDocument.querySelectorAll('.xlpaper')].find(e => { const b = e.getBoundingClientRect(); return b.width > 60 && b.bottom > 80 && b.top < f.height - 80; }); if (pg) { const b = pg.getBoundingClientRect(), t = Math.max(b.top, 0), u = Math.min(b.bottom, f.height); cx = f.left + b.left + b.width / 2; cy = f.top + (t + u) / 2; } } catch (e) {}
@@ -1082,6 +1084,8 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest || !e.targ
   document.body.appendChild(m); m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px'; });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#fwMenu [data-m]'); const m = $('#fwMenu'); if (b && b.__f) { e.preventDefault(); e.stopPropagation(); fwMenuClose(); b.__f(); return; } if (b && m) { const t = m.__t; fwMenuClose(); fwDo(b.dataset.m, t); return; } fwMenuClose();
   const d = e.target.closest && e.target.closest('#fw [data-fw-do]'); if (d) fwDo(d.dataset.fwDo); }, true);
+document.addEventListener('keydown', async e => { if (e.target.id !== 'fwQ' || e.key !== 'Enter' || e.isComposing || !FW.q.trim()) return; e.preventDefault(); clearTimeout(fwLoad.t); await fwLoad(); const r = document.querySelector('#fwMain [data-fw-p]'); if (!r || !FW.hits) return; r.click(); for (let i = 0; i < 20; i++) { await new Promise(x => setTimeout(x, 100)); const b = document.querySelector('#fwPv .fp-go'); if (b && !FW.hits) { b.focus(); break; } } });   // 검색 뒤 Enter: 맨 위 것 열기
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyS') e.preventDefault(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fwMenuClose(); const el = $('#fw'); if (!el || el.hidden || !FW.open || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') || !fwSel()) return; if (!el.contains(document.activeElement) && document.activeElement !== document.body) return;
   if (e.key === 'Delete') { e.preventDefault(); fwDo('del'); } else if (e.key === 'Enter' && (FW.file || FW.dsel) && !document.activeElement.closest('button, a, label')) { e.preventDefault(); FW.file ? fwAct('open') : fwDo('open'); } else if (e.key === 'F2') { e.preventDefault(); fwDo('rename'); } });
 async function fwToggle(p, only) {   // 줄 펼치기·접기 · only = 첫 화면에서 측정을 고름: 그 측정만 펼침

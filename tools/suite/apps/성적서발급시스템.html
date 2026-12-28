@@ -3018,9 +3018,10 @@ function deadlineBadge(r){
   return `<span class="mono">${esc(ymd(d.deadline))}</span> <span class="badge ${cls}">${txt}</span>`;
 }
 async function toggleIssued(r, force){
-  if(!r.issued && !force){ const no=(r.items||[]).filter(it=>String(resultInputOf(it)??'').trim()==='').map(it=>it.name), fl=flowMissing(r);
-    const own=(r.issueNo||'').trim(), ob=r.splitBase&&r.splitPart?r.splitBase:own, m=[r.labRound && (!own || ob===r.sugNo)?`발급번호를 넣지 않음: ${own||suggestIssueNo(r.id)}(으)로 발급`:'', no.length?`결과가 빈 항목: ${no.join(', ')}`:'', fl.length?`산소보정 유량이 빈 회차: ${fl.join(', ')}회차`:''].filter(Boolean);
-    if(m.length && !confirm(m.join('\n')+'\n그대로 발급완료로 할까요?')) return; }
+  if(r.issued && !force && !confirm(`${r.issueNo||'성적서'} 발급완료를 취소할까요?`)) return;
+  if(!r.issued && !force){ const no=(r.items||[]).filter(it=>String(resultInputOf(it)??'').trim()==='').map(it=>it.name), fl=flowMissing(r), an=(r.pages||[]).map((p,i)=>p.analysisStart&&p.analysisEnd?0:i+1).filter(Boolean), df=(r.items||[]).filter(it=>labDiff(it,r)).map(it=>it.name);
+    const own=(r.issueNo||'').trim(), ob=r.splitBase&&r.splitPart?r.splitBase:own, m=[r.labRound && (!own || ob===r.sugNo)?`발급번호를 넣지 않음: ${own||suggestIssueNo(r.id)}(으)로 발급`:'', no.length?`결과가 빈 항목: ${no.join(', ')}`:'', fl.length?`산소보정 유량이 빈 회차: ${fl.join(', ')}회차`:'', an.length?`분석기간이 빈 회차: ${an.join(', ')}회차`:'', (r.requestNo||'').trim()?'':'의뢰문서 번호가 비어 있음', df.length?`시험기록부와 다른 항목: ${df.join(', ')}`:''].filter(Boolean);
+    if(m.length && !confirm(m.join('\n')+'\n그대로 발급완료로 할까요?')){ if(state.view==='edit' && state.cur && state.cur.id===r.id){ const e=[...$$('#itemTable [data-ik=result]'),...$$('[data-pk=analysisStart],[data-pk=analysisEnd]'),$('#f-requestNo')].find(x=>x && x.offsetParent && !x.value.trim()); if(e){ e.scrollIntoView({block:'center'}); e.focus({preventScroll:true}); } } return; } }
   const wasIssued = !!r.issued;
   if(!wasIssued && !(r.issueNo||'').trim()){ r.issueNo = r.sugNo = suggestIssueNo(r.id); }
   const gone0 = r.xlsxGone, goneAt0 = r.xlsxGoneAt, sug0 = r.sugNo; if(!wasIssued) delete r.sugNo;   // 발급하면 임시 번호도 정해진 번호
@@ -3029,6 +3030,7 @@ async function toggleIssued(r, force){
   try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r));
     if(state.cur && state.cur.id===r.id){ state.cur.issued=r.issued; state.cur.issuedAt=r.issuedAt; state.cur.issueNo=r.issueNo; state.cur.updatedAt=r.updatedAt; if(r.issued) delete state.cur.sugNo; if(r.xlsxGone){ state.cur.xlsxGone=r.xlsxGone; state.cur.xlsxGoneAt=r.xlsxGoneAt; } else { delete state.cur.xlsxGone; delete state.cur.xlsxGoneAt; } }
     if(r.issued) try{ if(window.parent!==window && window.parent.__lvIssuedFx) window.parent.__lvIssuedFx(r.issueNo); }catch(e){}
+    try{ if(window.parent!==window && window.parent.__lvRepMark) window.parent.__lvRepMark(); }catch(e){}
     toast(r.issued ? `${r.issueNo} 발급완료로 표시했습니다` : `${r.issueNo||'성적서'} 발급완료를 취소했습니다`);
   }catch(e){ r.issued=wasIssued; if(sug0!==undefined) r.sugNo=sug0; if(gone0){ r.xlsxGone=gone0; r.xlsxGoneAt=goneAt0; } else { delete r.xlsxGone; delete r.xlsxGoneAt; } toast('저장하지 못했습니다: '+(e&&e.code||e)); }
   if(state.view==='reports') renderReports(); if(state.view==='edit'){ renderIssueBtn(); if(state.cur && state.cur.id===r.id && r.issueNo){ const el=$('#f-issueNo'); if(el && el.value!==r.issueNo) el.value=r.issueNo; setEditTitle(r.issueNo); renderPreview(); } }   // 번호를 비우고 발급하면 정해진 번호를 칸·제목·용지에도
@@ -3971,7 +3973,8 @@ function resultMismatch(it){
   return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `입력 자릿수(${dec})가 고정 자릿수(${it.digits})와 다릅니다` };
 }
 function dispOf(it, r){ const d=dispResult(it, r), {mismatch, why}=resultMismatch(it), over=!!d && itOver(it); return { text:(d||'\u00a0')+(over?' (초과)':''), cls:'disp'+(mismatch?' mismatch':'')+(d==='불검출'?' nd':'')+(over?' over':''), why }; }   // 화면의 표기값 칸 (인쇄 값은 dispResult 그대로)
-function dispSync(tr, it, r){ const D=dispOf(it, r), sp=$('.disp',tr); if(!sp) return; sp.textContent=D.text; sp.className=D.cls; sp.title=D.why; }
+function labDiff(it, r){ const v=r.labVals && r.labVals[it.id]; return v!==undefined && String(v).trim()!=='' && String(resultInputOf(it)??'').trim()!==String(v).trim() ? String(v).trim() : ''; }   // 성적서에서 고쳐 시험기록부 값과 달라진 결과
+function dispSync(tr, it, r){ const D=dispOf(it, r), sp=$('.disp',tr), lv=$('.labv',tr); if(lv){ const v=labDiff(it,r); lv.textContent=v?`시험기록부 ${v}`:''; lv.hidden=!v; } if(!sp) return; sp.textContent=D.text; sp.className=D.cls; sp.title=D.why; }
 const ES_TIP = '벤조(a)피렌(ES 01525.1a)은 ng/Sm³로 입력합니다. 1 000 ng/Sm³ 미만은 ng/Sm³ 소수점 첫째 자리, 그 이상은 mg/Sm³ 소수점 셋째 자리로 표기합니다.';
 const esUnitCell = (it) => `<span class="esu" title="${esc(ES_TIP)}">${esc(it.unit||'')}</span>`;
 // 벤조(a)피렌 결과를 친 뒤 그 줄(표기값·단위·검출한계·자릿수·허가배출기준)을 그 자리에서 맞춤 (입력 칸 초점 유지)
@@ -3994,7 +3997,7 @@ function renderItems(){
       <td><input class="name" data-ik="name" value="${esc(it.name)}">${it.tms&&it.tmsGuess?' <span class="badge tms" title="스캔본 글자 인식으로 찾은 TMS 항목입니다. 캡처와 대조하세요">TMS?</span>':''}${it.tms&&!it.tmsGuess?' <span class="badge tms" title="자가측정 표에 연속측정(TMS)으로 적힌 항목">TMS</span>':''}${it.needsCheck?` <span class="badge bad" title="${esc(it.checkReason||'')}">확인 필요</span>`:''}${it.masterId?'':' <span class="badge warn" title="물질목록과 연결되지 않음">미연결</span>'}</td>
       <td class="adv"><input data-ik="dl" value="${esc(it.dl)}" style="width:80px;text-align:center" ${on?`readonly title="${esc(ES_TIP)}"`:''}></td>
       <td><input class="limit ${String(it.limit||'').trim()?'':'miss'} ${/^(-|－|—|없음|해당\s*없음)$/.test(String(it.limit||'').trim())?'nolim':''} ${SGS.limitUnitOf(it.limit)?'lu':''}" data-ik="limit" value="${esc(it.limit)}" placeholder="?" title="${esc((it.limits||[]).join(' / '))}">${it.limitAuto===false?' <span class="badge gray">수동</span>':''}</td>
-      <td class="${es?'esin':''}"><input class="result" data-ik="result" value="${esc(resultInputOf(it))}" inputmode="decimal" placeholder="값 입력"${es?` aria-label="${esc(it.name)} 측정결과 (ng/Sm³)" title="${esc(ES_TIP)}"`:''}>${es?`<span class="inu">${esc(es.lo.unit)}</span>`:''}</td>
+      <td class="${es?'esin':''}"><input class="result" data-ik="result" value="${esc(resultInputOf(it))}" inputmode="decimal" placeholder="값 입력"${es?` aria-label="${esc(it.name)} 측정결과 (ng/Sm³)" title="${esc(ES_TIP)}"`:''}>${es?`<span class="inu">${esc(es.lo.unit)}</span>`:''}<small class="labv muted" style="display:block"${labDiff(it,r)?'':' hidden'}>${labDiff(it,r)?`시험기록부 ${esc(labDiff(it,r))}`:''}</small></td>
       <td class="${es?'esout':''}"><span class="${D.cls}" title="${esc(D.why)}">${esc(D.text)}</span>${es?`<span class="du">${esc(it.unit||'')}</span>`:''}</td>
       <td class="adv"><input type="number" min="0" max="8" data-ik="digits" value="${esc(it.digits)}" style="width:56px" title="${esc(on?ES_TIP:digitsLabel(it.digits))}" ${on?'readonly':''}><div class="dgr">${esc(on?'':digitsRule(it.digits))}</div></td>
       <td class="adv">${methodCell(it, m)}</td>
@@ -4042,7 +4045,7 @@ function renderDeadline(){
 let previewTimer=null, previewSeq=0;
 function renderPreview(){ try{ compareSync(); }catch(e){} clearTimeout(previewTimer); previewTimer=setTimeout(renderPreviewReal, 250); }
 async function renderPreviewReal(){
-  const r = state.cur; if(!r) return; const seq=++previewSeq;
+  const r = state.cur; if(!r) return; const seq=++previewSeq; { const b=$('#preview'); if(b && !b.children.length) b.innerHTML='<p class="muted">불러오는 중…</p>'; }
   try{
     const tpl = await getTemplate();
     syncFlows();
@@ -4103,9 +4106,9 @@ async function saveByUser(){ const n=srvNewerHit();   // 사람이 누른 저장
   state.srvNewer=null; await saveReport(n && n.rep && n.rep.updatedAt); return true; }
 $('#btnSave').addEventListener('click', ()=>{ saveByUser(); });
 // 발급번호만 고쳤으면 칸을 떠날 때 바로 저장 (LABVAULT: 기본정보와 측정 폴더 번호가 따라감). 같은 번호의 성적서가 있으면 알림
-{ const el=$('#f-issueNo'); let clean=false; el.addEventListener('focus',()=>{ clean=!state.curDirty; });
+{ const el=$('#f-issueNo');
   el.addEventListener('change',async()=>{ const r=state.cur, no=el.value.trim(); if(!r||!no) return; const o=reportList().find(x=>x.id!==r.id && (x.issueNo===no || (x.splitBase===no && x.splitBase!==r.splitBase)));
-    if(clean && r.labRound && state.reports[r.id] && !r.issued){ clean=false; await saveByUser(); }
+    if(r.labRound && state.reports[r.id] && !r.issued && !srvNewerHit()) await saveByUser();
     if(o) toast(`${no} 번호의 성적서가 또 있습니다: ${o.stackName||o.client||'사업장 없음'}`); }); }
 $('#btnPrintPermit').addEventListener('click',()=>{ const r=state.cur; const pm=r&&state.permits[r.permitId]; if(pm) openPrintPicker(pm, r.stackCode||''); else toast('연결된 허가증이 없습니다'); });
 function orderedItems(r){ return sortedItems(r); }
@@ -4124,6 +4127,8 @@ $('#searchInput').addEventListener('input',(e)=>renderSearch(e.target.value));
 $('#searchInput').addEventListener('keydown',(e)=>{ const rows=$$('#searchResults .sb-row'); if(e.key==='Escape'){ closeSearch(); return; } if(!rows.length) return;
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); searchSel=(searchSel+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length; rows.forEach((r,i)=>r.classList.toggle('on',i===searchSel)); rows[searchSel].scrollIntoView({block:'nearest'}); }
   if(e.key==='Enter'){ e.preventDefault(); const it=searchItems[searchSel]; if(it){ closeSearch(); it.go(); } } });
+document.addEventListener('keydown',(e)=>{ if((e.ctrlKey||e.metaKey) && !e.altKey && e.code==='KeyS'){ e.preventDefault(); const a=document.activeElement; if(a && a.matches('input,textarea')){ a.blur(); a.focus(); } if(state.view==='edit' && state.cur && (state.curDirty || !state.reports[state.cur.id])) saveByUser(); } });
+$('#itemTable').addEventListener('keydown',(e)=>{ if(e.key!=='Enter' || e.isComposing || e.target.dataset.ik!=='result') return; e.preventDefault(); const l=$$('#itemTable [data-ik=result]'), n=l[l.indexOf(e.target)+(e.shiftKey?-1:1)]; if(n){ n.focus(); n.select(); } });
 document.addEventListener('keydown',(e)=>{ if((e.ctrlKey||e.metaKey) && (e.key==='k'||e.key==='K')){ e.preventDefault(); openSearch(); } else if(e.key==='Escape' && !$('#searchBox').hidden) closeSearch(); });
 window.addEventListener('resize',()=>{ if(state.view==='edit') renderPreview(); });
 function fillSuggest(inp){
@@ -4140,7 +4145,7 @@ $('#btnFillReqDate').addEventListener('click',(e)=>{ e.preventDefault(); const i
 $('#f-requestDate').addEventListener('dblclick',()=>fillSuggest($('#f-requestDate')));
 $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#'+b.dataset.copyval); const raw=(inp.value.trim()||(inp.type==='date'?inp.dataset.suggest:inp.placeholder)||'').trim(); const v = inp.type==='date' && raw ? SGS.fmtDateDots(raw) : raw; if(v) copyText(v); else toast('복사할 값이 없습니다'); }));
 ['f-issueNo','f-requestNo'].forEach(id=>{ const inp=$('#'+id); inp.addEventListener('keydown',(e)=>{ if((e.key==='Tab'&&!e.shiftKey)||e.key==='ArrowRight'){ if(fillSuggest(inp)){ if(id==='f-issueNo' && e.key==='Tab' && state.cur) state.cur.sugNo=inp.value; if(e.key==='ArrowRight') e.preventDefault(); } } }); inp.addEventListener('dblclick',()=>fillSuggest(inp)); });
-$('#btnIssue').addEventListener('click', async()=>{ const r=state.cur; if(!r) return; if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; await toggleIssued(state.cur); });
+$('#btnIssue').addEventListener('click', async(e)=>{ const r=state.cur, b=e.currentTarget; if(!r || b.dataset.busy || e.detail>1) return; b.dataset.busy='1'; try{ if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; await toggleIssued(state.cur); }finally{ delete b.dataset.busy; } });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
 $('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; delete c.sugNo; delete c.lvIssue; delete c.lvAt; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
 // ── 일부 먼저 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
@@ -4772,7 +4777,7 @@ async function inboxAutoOne(p, only){
       return outs.length ? { msg:outs.map(o=>o.msg).join(' / '), id:outs[0].id, held:outs.some(o=>o.held) } : null; } }
   let r=(only ? cands.find(x=>x.id===only) : cands.find(x=>p.round && x.labRound===p.round && inboxKey(x.stackCode)===sk)) || null;
   if(!r){ const sc=cands.filter(x=>!x.labRound || x.labRound===p.round).map(x=>({ x, s:inboxScore(p, x) })).filter(o=>o.s.fit && o.s.stackHit && o.s.nameHit).sort((a,b)=>b.s.score-a.s.score); r=sc.length ? sc[0].x : null; }
-  if(r && r.issued){ inboxHold(p.id); return { msg:`${p.stack} 발급완료 성적서라 자동으로 넣지 않음`, held:true }; }
+  if(r && r.issued){ const q=inboxRows(p, r, inboxPickPage(p, r)); if(q.rows.every(x=>x.kind==='same'||x.kind==='none') && !q.dup.length && !inboxLost(p, r, q.miss).length){ inboxMark(p.id,true); return null; } inboxHold(p.id); return { msg:`${p.stack} 발급완료 성적서라 자동으로 넣지 않음`, held:true }; }
   let made=false, pm=null;
   if(!r){
     if(!(p.items||[]).length && !p.ensure){ inboxMark(p.id,true); return null; }   // 결과가 없으면 성적서를 새로 만들지는 않음 (성적서 단계에 들어갈 때 만듦)
@@ -4923,6 +4928,7 @@ window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWri
   const p=inboxParse2(JSON.stringify({ v:2, from:'labform', batches:[Object.assign({ items:[] }, b, { id:'x' })] }))[0]; if(!p || !p.round || !p.stack) return false;
   p.id='lv-ensure-'+p.round+'|'+p.stack; p.ensure=true; await inboxAutoOne(p); inboxMark(p.id,false);   // 초안만 만드는 것: 진짜 결과 묶음이 「받음」으로 표시되지 않게
   return Object.values(state.reports).some(x=>x && x.labRound===p.round && inboxKey(x.stackCode)===inboxKey(p.stack)); }catch(e){ console.warn(e); return false; } };
+window.__lvLeave=async()=>{ const c=state.cur; if(c && state.curDirty && state.reports[c.id] && !srvNewerHit()) await saveReport(); };   // 성적서 단계를 떠날 때 저장
 window.__lvOpenReport=async(id)=>{ if(!state.reports[id]) return false; if(state.cur && state.cur.id===id && state.view==='edit') return true;
   if(state.cur && state.cur.id!==id && state.curDirty && state.reports[state.cur.id]){ if(srvNewerHit()) return false; await saveReport(); if(state.curDirty) return false; }   // 다른 성적서로 넘어가기 전에 고치던 것을 저장   // 이미 열려 있으면 다시 열지 않음 (고치던 내용이 사라지던 것)
   openReport(id, true); return true; };   // 뒤로 가기에 자리를 더하지 않음 · LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기

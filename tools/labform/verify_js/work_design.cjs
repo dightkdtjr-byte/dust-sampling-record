@@ -26,7 +26,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const bar = await p.evaluate(() => { const m = document.querySelector('.mtop').getBoundingClientRect(), fr = document.querySelector('.frame[data-app="labform"]').getBoundingClientRect(); return { h: Math.round(m.height), top: Math.round(fr.top), here: (document.querySelector('#crumb .here') || {}).textContent || '' }; });
     ok(bar.h === 52 && bar.top === 52 && /측정/.test(bar.here), '위 막대는 첫 화면과 같은 52px, 작업 화면은 그 바로 아래', bar);
     const s1 = await look(); await snap('_1pm');
-    ok(s1.step === 'pm' && /배출구를 고르세요/.test(s1.h1) && s1.size >= 26 && s1.weight >= 700, '1단계: 큰 제목 하나 「측정할 배출구를 고르세요」', s1);
+    ok(s1.step === 'pm' && /배출구를 고르세요|허가증과 대조하세요/.test(s1.h1) && s1.size >= 26 && s1.weight >= 700, '1단계: 큰 제목 하나', s1);
     ok(s1.fills.length === 1 && s1.fills[0] === '다음' && s1.over <= 0 && s1.ftBottom === 0, '1단계: 채운 단추는 「다음」 하나, 아래 막대는 화면 아래 끝, 옆으로 넘치지 않음', s1);
     await f.click('#rdStepNext'); await p.waitForTimeout(400); const s2 = await look(); await snap('_2info');
     const inf = await f.evaluate(() => ({ labels: [...document.querySelectorAll('#infoPanel .field label')].map(l => l.textContent.trim()), ex: !!document.querySelector('[data-repno-ex]'), dot: /·/.test([...document.querySelectorAll('#infoPanel .field .hint')].map(e => e.textContent).join('')), hgt: Math.round(document.querySelector('#ip-client').getBoundingClientRect().height), bg: getComputedStyle(document.querySelector('#ip-client')).backgroundColor }));

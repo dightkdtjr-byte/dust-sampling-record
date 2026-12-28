@@ -13,7 +13,7 @@ const H = require('./_flow.cjs');
   const day = i0.sample.slice(0, 8), set = async (k, v) => { await r.fill(`[data-pk="${k}"]`, v); await r.press(`[data-pk="${k}"]`, 'Tab'); };
   await set('receiptDate', day + '05'); await set('analysisStart', day + '06'); await set('analysisEnd', day + '09'); await r.click('#btnSave');
   let v = await wait(async () => { const i = await inf('#1'); return { ok: i.client === '견본산업(주)' && i.reqno === '견본-77' && i.receipt === day + '05' && i.ana1 === day + '06' && i.ana2 === day + '09', i }; }); R.chk(v.ok, '성적서에서 넣은 값이 기본정보에', v);
-  const i2 = await inf('#2'); R.chk(!i2.reqno && !i2.ana2, '다른 배출구는 그대로', i2);
+  const i2 = await inf('#2'); R.chk(i2.reqno === '견본-77' && !i2.ana1 && !i2.ana2, '의뢰문서는 빈 다른 배출구에도, 분석기간은 그 배출구만', i2);
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_rep.png' });
   await p.waitForTimeout(4000); await set('sampleDate', day + '03'); await r.click('#btnSave'); v = await wait(async () => { const i = await inf('#1'), d = await T.dirs(p); return { ok: i.sample === day + '03', i, d }; }); R.chk(v.ok, '시료채취일을 성적서에서 고치면 기본정보도', v);
   await p.waitForTimeout(6000); await T.idle(f); const js = await f.evaluate(async () => { const h = await LVShare.getDir(), j = await LVShare.readJSON(h, [...SHV.path, LVShare.P], '측정.json'); return j && j.info; }); R.chk(js && js.sample === day + '03' && js.reqno === '견본-77' && js.client === '견본산업(주)', '공유 폴더의 측정에도 저장', js);
