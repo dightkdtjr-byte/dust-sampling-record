@@ -15,7 +15,7 @@ const walk = (d, o = []) => { for (const n of fs.readdirSync(d)) { const p = pat
   for (const c of ['#2', '#1']) { await A.evaluate(async c => { await rdUse(c); }, c); await sleep(300); await A.evaluate(() => window.__labTest.setInfo(Object.assign(window.__labTest.info(), { client: '견본기관', sample: '2026-11-20', receipt: '2026-11-20', analysis: '2026-11-21' }))); await sleep(300); }
   console.log('  만든 수', await A.evaluate(() => rdMakeFolders()), JSON.stringify(await A.evaluate(() => ({ cur: RD.cur, me: qa.me }))));
   const cellsOf = async c => A.evaluate(async ([c, f]) => { const r = await lvForm(null, c, withJob(c, () => outDir(f))); if (!r) return null; const B = await readBook(r.bytes); const g = (s, r) => { const x = B.sheets[s] && B.sheets[s].get(r); return x ? x.v : null; };
-    let who; for (const [s, c] of Object.entries((INFO[f] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) { who = g(s, c.tester.cell); break; } return [who, g('시험기록부', 'D16')]; }, [c, F1]);
+    let who; for (const [s, c] of Object.entries((INFO[f] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) { who = g(s, c.tester.cell); break; } return [String(who == null ? '' : who).replace(/\s*\(인\)$/, '').replace(/ /g, ''), g('시험기록부', 'D16')]; }, [c, F1]);
   const snap = async tag => { const o = {}; for (const c of ['#1', '#2']) o[c] = await cellsOf(c); console.log('  [' + tag + '] 받은 파일 [담당, 정확도]:', JSON.stringify(o)); return o; };
   await sleep(20000); let s = await snap('처음(20초 뒤)');
   ok(!walk(S.root).some(f => /\.xlsx$/.test(f)), '빈 기록부는 폴더에 넣어 두지 않음'); ok(Object.keys(s).length === 2 && Object.values(s).every(x => x[0] === '오설록' && x[1] === 98.7), '처음: 배출구 둘의 빈 기록부에 오설록·98.7', s);

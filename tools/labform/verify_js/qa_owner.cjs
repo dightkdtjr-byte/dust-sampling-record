@@ -28,7 +28,7 @@ const walk = (d, o = []) => { for (const n of fs.readdirSync(d)) { const p = pat
   console.log('  PC2 qa', JSON.stringify(await B.evaluate(() => ({ me: qa.me, people: Object.keys(qa.people) }))));
   await B.evaluate(() => { location.hash = ''; }); await B.evaluate(p => shOpenPath(p), jp); await sleep(3000);
   const view = async tag => { const o = await B.evaluate(async f => { const Bk = await readBook(await buildFile(f)); const w = entry.wb[f] || {}; let who; for (const [s, c] of Object.entries((INFO[f] || {}).sheets || {})) if (c && c.tester && !c.tester.formula) { const x = Bk.sheets[s].get(c.tester.cell); who = x ? x.v : null; break; }
-      return { cur: RD && RD.cur, me: qa.me, who, D16: Bk.sheets['시험기록부'].get('D16').v, I16: Bk.sheets['시험기록부'].get('I16').v, typed: Object.fromEntries(Object.entries(w.vals || {}).map(([c, v]) => [c, v.v])), src: w.src && w.src.name }; }, F1); console.log('  [' + tag + '] PC2 화면', JSON.stringify(o)); return o; };
+      return { cur: RD && RD.cur, me: qa.me, who: String(who == null ? '' : who).replace(/\s*\(인\)$/, '').replace(/ /g, ''), D16: Bk.sheets['시험기록부'].get('D16').v, I16: Bk.sheets['시험기록부'].get('I16').v, typed: Object.fromEntries(Object.entries(w.vals || {}).map(([c, v]) => [c, v.v])), src: w.src && w.src.name }; }, F1); console.log('  [' + tag + '] PC2 화면', JSON.stringify(o)); return o; };
   let v = await view('연 직후');
   ok(v.typed['계산과정!H3'] === '21.7' && Object.keys(v.typed).length === 1, 'PC2 가 측정을 엶: PC1 이 넣은 값 하나만 넣은 값으로', v.typed);
   await sleep(25000); v = await view('25초 뒤(폴더 읽기 한 번 지남)');

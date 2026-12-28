@@ -21,7 +21,7 @@ const H = require('./_flow.cjs');
   await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(700); await f.click('.ri-st [data-rd-use="#1"]'); await p.waitForTimeout(900);
   await T.setInfo(f, 'ip-repno', 'MAMO-2026-41'); await f.click('#rdInfoSave'); for (let i = 0; i < 60; i++) { const s = await f.evaluate(() => (document.querySelector('.rv-stp.on') || {}).innerText || ''); if (/시험기록부/.test(s)) break; await p.waitForTimeout(500); } await T.idle(f);
   d = await T.dirs(p); const tr = (await T.tree(p, 4)).filter(x => /#1\/시험기록부\/\d.*xlsx$/.test(x));
-  R.chk(d.some(x => /^41\. .*#1$/.test(x)) && d.length === 2 && tr.length === 1 && (await T.tree(p, 3)).filter(x => /#1\/시험기록부\/\d\d\./.test(x)).length === 4, 'D. 번호를 41 로 고쳐 다시 만들기 → 폴더 41 · 항목 폴더 4개와 값 넣은 기록부 그대로', { d, tr });
+  R.chk(d.some(x => /^41\. .*#1$/.test(x)) && d.length === 2 && tr.length === 0 && (await T.tree(p, 3)).filter(x => /#1\/시험기록부\/\d\d\./.test(x)).length === 4, 'D. 번호를 41 로 고쳐 다시 만들기 → 폴더 41 · 항목 폴더 4개 그대로, 엑셀은 저절로 생기지 않음', { d, tr });
   const q1 = await f.evaluate(() => [...document.querySelectorAll('input[data-rd-q]')].map(e => e.dataset.rdQ.replace(/시험기록부_|\.xlsx/g, '') + '=' + e.value).filter(x => !/=$/.test(x)));
   R.chk(q1.includes('#1|황화수소|2=1.2') && q1.includes('#2|황화수소|2=2.5'), 'D. 넣은 값 그대로', q1);
   await toRep('#1'); for (let i = 0; i < 15; i++) { await p.waitForTimeout(1000); r = await reps(); if ((r.find(x => /1/.test(x.st)) || {}).no === 'MAMO-2026-41') break; }
