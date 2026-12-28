@@ -19,7 +19,7 @@ const { chromium } = require('playwright'); const { pathToFileURL } = require('u
   const h = await p.evaluate(() => [...document.querySelectorAll('.pmc-r:not(.hd)')].map(x => Math.round(x.getBoundingClientRect().height)));
   ok(h.length === 3 && new Set(h).size === 1, '대조표 줄 높이가 모두 같음 (TMS 줄만 커지지 않음)', h);
   await p.click('#rdStepNext'); await p.waitForTimeout(300);
-  { const i = await p.evaluate(() => ({ on: (document.querySelector('.rv-stp.on') || {}).innerText || '', n: document.querySelectorAll('#infoPanel').length, in: !!document.querySelector('#round #infoPanel #ip-sample'), chips: document.querySelectorAll('.ri-st [data-rd-use]').length, cards: document.querySelectorAll('[data-rd-o]').length }));
+  { const i = await p.evaluate(() => ({ on: (document.querySelector('.rv-stp.on') || {}).innerText || '', n: document.querySelectorAll('#infoPanel').length, in: !!document.querySelector('#round #infoPanel #ip-repno'), chips: document.querySelectorAll('.ri-st [data-rd-use]').length, cards: document.querySelectorAll('[data-rd-o]').length }));
     ok(/기본정보/.test(i.on) && i.n === 1 && i.in && i.chips === 2 && !i.cards, '허가증 대조 「다음」 → 기본정보 단계 (기본정보 칸 · 배출구 고르기)', i);
     await p.fill('#ip-manager', '시험자'); await p.dispatchEvent('#ip-manager', 'input'); await p.dispatchEvent('#ip-manager', 'change'); await p.waitForTimeout(200);
     if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_info.png' }); }

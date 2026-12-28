@@ -1306,6 +1306,17 @@ async function pmSrcLoad() {   // 다시 열었을 때: 이 PC에 간직한 파�
     let d = h; for (const part of [LVShare.safe(pm.permit.site || ''), '허가증']) d = await d.getDirectoryHandle(part, { create: false });
     const f = await (await d.getFileHandle(LVShare.safe(pm.permit.fileName))).getFile(); await pmSrcSet([new File([f], pm.permit.fileName, { type: /\.pdf$/i.test(pm.permit.fileName) ? 'application/pdf' : f.type })]); pmvDraw(); } catch (e) {}
 }
+// 성적서 탭의 대조 화면으로 보낼 허가증 그림: 이 배출구의 허가배출기준·자가측정 쪽만
+window.__lvPermitPages = async (code, had) => {
+  const P = pm.permit, st = P && P.stacks.find(s => s.code === code); if (!st || !P.fileName) return null;
+  if (!pmSrc.kind || pmSrc.name !== P.fileName) { pmSrc.kind = ''; await pmSrcLoad(); } if (!pmSrc.kind || pmSrc.name !== P.fileName) return null;
+  const n = await pmvCount(), pages = [...new Set(st.items.flatMap(i => [i.page, i.selfPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), images = [], src = `${P.fileName}|${n}`;
+  for (const pg of pages) { if (had && had.src === src && had.have.includes(pg)) continue; const cv = document.createElement('canvas');
+    if (pmSrc.kind === 'pdf') { const q = await (await pmSrc.doc).getPage(pg), v0 = q.getViewport({ scale: 1 }), vp = q.getViewport({ scale: 1500 / v0.width }); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await q.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; }
+    else { const bm = await createImageBitmap(pmSrc.imgs[pg - 1]), k = Math.min(1, 1600 / bm.width); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); }
+    images.push({ page: pg, dataUrl: cv.toDataURL('image/jpeg', .82) }); }
+  return { src, stack: code, images, pages: st.items.map(i => ({ name: i.name, masterId: i.masterId, page: i.page, selfPage: i.selfPage })) };
+};
 async function pmvCount() {
   if (pmSrc.kind === 'pdf') { if (!pmSrc.doc) pmSrc.doc = pdfjsLib.getDocument({ data: pmSrc.buf.slice(0) }).promise; pmSrc.n = (await pmSrc.doc).numPages; }
   else pmSrc.n = pmSrc.imgs.length;
@@ -1482,7 +1493,7 @@ function dateNote() { const w = []; if (info.sample && info.receipt && info.rece
   return w.length ? `<span class="note" style="margin:0">${w.join(' · ')}</span>` : ''; }
 function infoPanel(slim) {
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis', 'reqdate', 'ana1', 'ana2'].includes(f) && info[f] && !dateOk(info[f]));
-  const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${f === 'sample' && RD ? '방문일' : IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
   const limN = {}; for (const k of Object.keys(info.permit)) { const r = DATA.find(x => key(x) === k); if (r) limN[cur(r).item] = (limN[cur(r).item] || 0) + 1; }   // 이름이 겹칠 때만 시트 이름을 붙임
   const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(limN[cur(r).item] > 1 ? itemLabel(r, cur(r)) : cur(r).item)}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
@@ -1495,7 +1506,7 @@ function infoPanel(slim) {
           ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
           ${fld('reqno', 'text', 'placeholder="예: 대기총량과-1234"', '성적서 「의뢰문서」 칸')}${fld('reqdate', 'date')}
           ${fld('site', 'text')}${fld('stack', 'text', 'placeholder="예: #A16"')}
-          ${fld('sample', 'date', '', RD ? '항목별 채취일은 시료채취 단계' : '')}${fld('receipt', 'date', '', '비우면 채취일')}
+          ${RD ? '' : fld('sample', 'date') + fld('receipt', 'date', '', '비우면 채취일')}
           ${fld('hour', 'number', 'min="0" max="23" step="1" placeholder="17"', '0~23시, 비우면 17시')}${RD ? '' : fld('analysis', 'date')}
           <div class="field"><label for="ip-edition">공정시험기준 개정</label><select id="ip-edition" data-i="edition" class="${info.edition ? 'changed' : ''}">${editionOptions()}</select></div>
           ${fld('manager', 'text', 'placeholder="예: 오설록"')}
@@ -2273,7 +2284,7 @@ function mergeSP(parsed, E, picks) {
   const code = (logs.find(L => L.code) || {}).code || '', fac = (logs.find(L => L.facility) || {}).facility || '';
   const stN = s => lab(String(s || '').replace(/^#+/, '')).toLowerCase();
   if (info.stack && code && stN(info.stack) !== stN(code)) out.banner.push({ bad: true, text: `배출구: 기본정보 ${info.stack} · 파일 ${code}` });
-  if (info.sample && allDates.length && !(RD && RD.autoDay === info.sample) && dayDiff(info.sample, allDates[0]) > 7) out.banner.push({ bad: true, text: `채취일: 기본정보 ${info.sample} · 파일 ${allDates[0]}` });   // 새 측정이 저절로 넣은 오늘 날짜는 비교 안 함
+  if (info.sample && allDates.length && !(RD && RD.autoDay === info.sample) && dayDiff(info.sample, allDates[0]) > 7) out.banner.push({ bad: true, text: `채취일: 지금 측정 ${info.sample} · 파일 ${allDates[0]}` });   // 새 측정이 저절로 넣은 오늘 날짜는 비교 안 함
   if (code && reps.length) for (const p of reps) if (p.stack && !stN(p.stack).includes(stN(code)) && !(fac && stN(p.stack).includes(stN(fac)))) { out.banner.push({ bad: false, text: `배출구 확인: 통합 기록부 ${code} · ${SP_KIND[p.kind]} 기록지 ${p.stack}` }); break; }
   if (out.banner.length && !go) out.ready = false;
   out.go = go;
@@ -2473,7 +2484,7 @@ function applySP(m) {   // 미리보기 「넣기」: 되돌리기 자리 저장
   for (const [f, s] of Object.entries(m.shared)) if (done.has(f)) { const sb = s.src; ((entry.samp[f] = entry.samp[f] || {})['*'] = {}).baro = { v: s.baro, f: sb.f, r: cut(sb.r, 40), n: cut(sb.n, 80) }; }
   for (const [f, w] of Object.entries(entry.wb)) if (!done.has(f) && !w.date && oldS && info.sample !== oldS && isStarted(f)) w.date = oldS;   // 방문일이 바뀌어도 먼저 넣은 항목의 채취일은 그대로
   for (const f of done) { const d = m.dates[f], w = wbOf(f); w.date = d && d !== info.sample ? d : null; delete w.days; }
-  if (info.sample !== oldS) { if (RD) limitsByDay(info, RD.cur, oldS); rdSameDate(oldS, oldR); }
+  receiptFollow(info, oldS); if (info.sample !== oldS) { if (RD) limitsByDay(info, RD.cur, oldS); rdSameDate(oldS, oldR); }
   saveInfo(); saveEntry();
   try { const t = JSON.stringify(snap); if (t.length <= 60000) localStorage.setItem(SPSTORE, t); else localStorage.removeItem(SPSTORE); } catch (e) {}
   return { n: done.size, files: [...done], blanks: spBlanks(m) };
@@ -3096,7 +3107,7 @@ function jobLine(f) {
   const w = entry.wb[f] || {}, s = (entry.samp[f] || {}).main || Object.values(entry.samp[f] || {})[0] || {};
   const site = info.site || (entry.job && entry.job.site) || '', stack = info.stack || (entry.job && entry.job.stack) || '';
   const d = w.date || (s.date && s.date.v) || '';
-  return [[site, stack].filter(Boolean).join(' '), d ? `채취일 ${md(d)}${s.date && s.date.v === d ? ' (시료채취기록부)' : ''}` : '', info.sample ? `기본정보 ${md(info.sample)}` : ''].filter(Boolean).map(esc).join(', ');
+  return [[site, stack].filter(Boolean).join(' '), d ? `채취일 ${md(d)}${s.date && s.date.v === d ? ' (시료채취기록부)' : ''}` : '', !d && info.sample ? `채취일 ${md(info.sample)}` : ''].filter(Boolean).map(esc).join(', ');
 }
 function renderEntry(f) {
   const E = ENTRY[f], g = group(f);
@@ -3605,10 +3616,12 @@ function dayTyped(prev) {
     const d = document.createElement('div'); d.innerHTML = infoPanel(true); for (const q of ['.lims', '.info-h .pill']) { const x = document.querySelector('#infoPanel ' + q), y = d.querySelector(q); if (x && y) x.replaceWith(y); }
     toast('허가배출기준을 채취일에 맞는 시기 값으로 바꿨습니다'); }
 }
+// 인수일은 채취일을 따라감: 예전 채취일과 같거나 새 채취일보다 앞선 인수일은 비움 (비우면 채취일)
+function receiptFollow(I, oldS) { if (RD && I.receipt && I.sample !== oldS && (I.receipt === oldS || I.receipt < I.sample)) I.receipt = ''; }
 function rdSameDate(oldS, oldR) {   // 한 배출구 채취일이 정해지면 같은 회차의 다른 배출구도 (비었거나 예전 날 그대로인 것만)
   if (!RD) return;
   for (const c of RD.stacks) { const J = RD.jobs[c]; if (c === RD.cur || !J || !J.info) continue;
-    if (!J.info.sample || J.info.sample === oldS) { if (!J.info.receipt || J.info.receipt === oldR) J.info.receipt = info.receipt || ''; const os = J.info.sample; J.info.sample = info.sample; limitsByDay(J.info, c, os); delete J._info; } }
+    if (!J.info.sample || J.info.sample === oldS) { if (!J.info.receipt || J.info.receipt === oldR) J.info.receipt = info.receipt || ''; const os = J.info.sample; J.info.sample = info.sample; receiptFollow(J.info, os); limitsByDay(J.info, c, os); delete J._info; } }
   rdSave();
 }
 function rdStash() {   // 지금 화면의 배출구 값 → RD
@@ -4675,7 +4688,7 @@ function rdSetMeta(code, v) {
   if (!RD || !RD.jobs[code]) return false; const cur = code === RD.cur, J = RD.jobs[code], I = cur ? info : (J.info = J.info || {}), a = document.activeElement;
   if (cur && a && a.dataset && a.dataset.i && document.hasFocus()) return false;   // 기본정보를 치는 중
   for (const k of META_F) { if (v[k] === undefined) continue; const x = String(v[k]).trim().slice(0, 80), was = I[k]; I[k] = x; if (was === x) continue;
-    if (k === 'sample') { if (cur) dayTyped(was); else limitsByDay(I, code, was); }
+    if (k === 'sample') { if (v.receipt === undefined) receiptFollow(I, was); if (cur) dayTyped(was); else limitsByDay(I, code, was); }
     const el = cur && $('#ip-' + k); if (el) { el.value = x; el.classList.add('changed'); el.classList.remove('invalid'); } }
   if (cur) { saveInfo(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(300); } else { delete J._info; rdSave(); }
   return true;

@@ -619,6 +619,7 @@ window.lvReport = async (code, mode) => {
   if (mode === 'tab' && !repStepOn()) return false;   // 여는 사이에 다른 단계로 감
   if (mode === 'xlsx') { const b = w.document.getElementById('btnXlsx'); if (b) b.click(); return true; }
   if (mode === 'tab') {   // 성적서 단계: 고치는 곳과 미리보기를 함께, 전체 너비로
+    repPermit(w, rep.id, code);
     document.body.classList.remove('rep'); REP.code = null; REP.tab = code; REP.tabFail = null; REP.off = false;
     try { const de = w.document.documentElement; de.classList.remove('lv-pane', 'lv-edit'); de.classList.add('lv-tab'); } catch (e) {}
     document.body.classList.add('rept'); frames.report.classList.add('on'); repTabFit(); setTimeout(repTabFit, 300); repFit(w); return true;
@@ -628,6 +629,8 @@ window.lvReport = async (code, mode) => {
   try { const ed = mode === 'edit'; w.document.documentElement.classList.add('lv-pane'); w.document.documentElement.classList.toggle('lv-edit', ed); $('#repEd').textContent = ed ? '미리보기' : '수정'; } catch (e) {}   // 성적서 탭으로 들어오면 바로 고치는 화면
   frames.report.classList.add('on'); repFit(w); return true;
 };
+// 대조 화면에 보일 허가증 쪽을 시험기록부에서 받아 넣음 (없는 쪽만)
+async function repPermit(w, id, code) { try { const lf = frames.labform && frames.labform.contentWindow, need = w.__lvPermitNeed && w.__lvPermitNeed(id); if (!need || !lf || !lf.__lvPermitPages) return; const o = await lf.__lvPermitPages(code, need); if (o && o.images.length) await w.__lvPermitImages(Object.assign(o, { id: need.id })); } catch (e) {} }
 function repFit(w) { [120, 900].forEach(ms => setTimeout(() => { try { if (typeof w.renderPreview === 'function') w.renderPreview(); else w.dispatchEvent(new Event('resize')); } catch (e) {} }, ms)); }
 document.addEventListener('click', e => {
   if (e.target.closest('#repX')) { repClose(); return; }

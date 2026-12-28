@@ -26,13 +26,13 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
   const p = await b.newPage(); await p.goto(pathToFileURL(path.resolve(process.argv[3])).href); await p.waitForTimeout(2000);
   const g = await p.evaluate(() => { const d = {}; for (const m of SGS.DEFAULT_MASTER) d[m.id] = m.testDays; const dl = (s, a) => SGS.computeDeadlines({ pages: [{ id: 'a', sampleDate: s, afternoon: a }], items: [{ pageId: 'a', masterId: 'dmds' }] }, SGS.DEFAULT_MASTER, {}).deadline;
     return { d, sat: [dl('2026-10-17', false), dl('2026-10-17', true)], fri: [dl('2026-10-16', false), dl('2026-10-16', true)], old: SGS.applyFieldMeasure([{ id: 'dmds', testDays: 9, testDaysBasis: '준용(휘발성유기화합물)' }, { id: 'dmds', testDays: 9, testDaysUser: true, testDaysBasis: '준용(휘발성유기화합물)' }]).map(m => m.testDays) }; });
-  // 공휴일 목록 = 「관공서의 공휴일에 관한 규정」 제3조로 센 대체공휴일 (2026~2028)
+  // 공휴일 목록 = 「관공서의 공휴일에 관한 규정」 제3조로 센 대체공휴일 (2026~2030)
   { const H = await p.evaluate(() => SGS.DEFAULT_HOLIDAY_LIST), own = H.filter(h => h[0] >= '2026-05-01' && !/^대체/.test(h[1])), all = new Set(own.map(h => h[0])), sub = new Set(), wd = s => new Date(s + 'T00:00:00Z').getUTCDay(), nx = s => new Date(Date.parse(s + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
     for (const [day, nm] of own) { const w = wd(day), six = /삼일절|제헌절|광복절|개천절|한글날|부처님|노동절|어린이날|성탄절/.test(nm) && !/추석/.test(nm), moon = /설날|추석/.test(nm);
       if ((six && (w === 0 || w === 6)) || (moon && w === 0) || (/·/.test(nm) && w !== 0 && w !== 6)) { let x = nx(day); while (all.has(x) || sub.has(x) || wd(x) === 0 || wd(x) === 6) x = nx(x); sub.add(x); } }
     const have = H.filter(h => h[0] >= '2026-05-01' && /^대체/.test(h[1])).map(h => h[0]); chk([...sub].sort().join() === have.sort().join(), '대체공휴일 목록이 규정과 같음', [[...sub].sort(), have]);
-    const o = await p.evaluate(() => { const l = SGS.DEFAULT_HOLIDAY_LIST.map(h => h[0]).filter(d => d !== '2027-05-03' && d !== '2027-07-19'); return [SGS.effectiveHolidays(l.concat('2027-11-11')).filter(d => /2027-(05-03|07-19|11-11)/.test(d)), SGS.effectiveHolidays(['2027-01-01'])]; });
-    chk(o[0].join() === '2027-05-03,2027-07-19,2027-11-11' && o[1].join() === '2027-01-01', '저장해 둔 목록에도 빠진 두 날을 더함', o); }
+    const o = await p.evaluate(() => { const l = SGS.DEFAULT_HOLIDAY_LIST.map(h => h[0]).filter(d => d !== '2027-05-03' && d !== '2027-07-19' && d < '2029'); window.__n = SGS.effectiveHolidays(l).length === SGS.DEFAULT_HOLIDAY_LIST.length; return [SGS.effectiveHolidays(l.concat('2027-11-11')).filter(d => /2027-(05-03|07-19|11-11)/.test(d)), SGS.effectiveHolidays(['2027-01-01']), window.__n]; });
+    chk(o[0].join() === '2027-05-03,2027-07-19,2027-11-11' && o[1].join() === '2027-01-01' && o[2], '저장해 둔 목록에도 빠진 두 날과 2029·2030년을 더함', o); }
   const ID = { CS2: 'cs2', PAHs: 'bap', VOCs: 'benzene', 먼지: 'dust', 브로민화합물: 'br', 비소화합물: 'as', 사이안화수소: 'hcn', 수은화합물: 'hg', 아세트알데하이드: 'acetaldehyde', 암모니아: 'nh3', 염화수소: 'hcl', 이황화메틸: 'dmds', 중금속: 'cd', 페놀화합물: 'phenol', 폼알데하이드: 'hcho', 플루오린화합물: 'f', 황화수소: 'h2s' };
   for (const [k, id] of Object.entries(ID)) chk(DAYN[k] === +g.d[id], `${k}: 기록부 ${DAYN[k]}일 = 성적서 ${g.d[id]}일`, id);
   chk(g.sat.join() === '2026-10-26,2026-10-26' && g.fri.join() === '2026-10-23,2026-10-26', '성적서: 토요일은 오전·오후 인수가 같고, 평일 오전은 하루 빠름', [g.sat, g.fri]); chk(g.old.join() === '4,9', '저장돼 있던 9일 → 4일 (직접 고친 값은 그대로)', g.old);

@@ -138,6 +138,8 @@ html[data-sky=night] .drop{background:rgba(255,255,255,.95);border-color:rgba(25
 .compare table.list td,.compare table.list th{padding:4px 6px;font-size:12px}
 .compare .curper{background:var(--accent-soft);font-weight:700;color:#0f4f58}
 .compare th.curper{color:#0f4f58}
+.compare .cmpres{text-align:right;font-weight:700;white-space:nowrap} .compare .cmpjud{white-space:nowrap} .compare tr.cmpover .cmpres,.compare tr.cmpover .cmpjud{color:#b4232c;font-weight:700}
+.lv-tab .compare{grid-template-columns:minmax(0,1fr)}
 .capwrap{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
 .captools{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
 .captools button{padding:2px 9px;font-size:13px;line-height:1.3}
@@ -645,7 +647,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
 
 
       <div class="panel" id="comparePanel">
-        <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">허가배출기준 대조 <span id="compareFlag" class="badge bad" hidden></span></h3><button class="small" id="btnPrintPermit" type="button" title="허가증에서 필요한 쪽만 인쇄">필요한 쪽 인쇄</button> <span class="muted" style="font-size:12px">표는 프로그램이 읽은 값, 그림은 허가증 캡처입니다</span></div>
+        <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">허가배출기준 대조 <span id="compareSum" class="badge gray" hidden></span> <span id="compareFlag" class="badge bad" hidden></span></h3><button class="small" id="btnPrintPermit" type="button" title="허가증에서 필요한 쪽만 인쇄">필요한 쪽 인쇄</button> <span class="muted" style="font-size:12px">표는 프로그램이 읽은 값, 그림은 허가증 캡처입니다</span></div>
         <div id="compareBanner" class="cmpwarn" hidden></div>
         <div class="compare"><div class="tablewrap" id="compareTable"></div><div id="compareImages"></div></div>
         <p class="help">표의 단위·허가배출기준 칸을 눌러 바로 고칠 수 있습니다. 고친 값은 허가증과 이 성적서에 함께 반영됩니다. 빨간 「<b style="color:#d92d20">?</b>」는 프로그램이 읽지 못한 칸입니다.</p>
@@ -3074,7 +3076,7 @@ const renderScene = (themeId, time, scope, opts) => {
 
   /* ---------- 6-1. 발급기한: 시료채취일 + 시험검사기간(근무일) + 추가일 ---------- */
   // 대한민국 공휴일(대체공휴일 포함). 설정에서 추가/수정 가능.
-  // 관공서의 공휴일에 관한 규정 기준 (2025~2028). 2026년부터 노동절(5/1)·제헌절(7/17) 공휴일
+  // 관공서의 공휴일에 관한 규정 기준 (2025~2030). 선거일은 공직선거법 제34조(2030년 지방선거는 현충일 전날이라 다음 주 수요일). 2026년부터 노동절(5/1)·제헌절(7/17) 공휴일
   const DEFAULT_HOLIDAY_LIST = [
     ['2025-01-01', '신정'], ['2025-01-27', '임시공휴일'], ['2025-01-28', '설날 연휴'], ['2025-01-29', '설날'], ['2025-01-30', '설날 연휴'],
     ['2025-03-01', '삼일절'], ['2025-03-03', '대체공휴일(삼일절)'], ['2025-05-05', '어린이날·부처님오신날'], ['2025-05-06', '대체공휴일(부처님오신날)'],
@@ -3094,6 +3096,14 @@ const renderScene = (themeId, time, scope, opts) => {
     ['2028-04-12', '국회의원 선거일'], ['2028-05-01', '노동절'], ['2028-05-02', '부처님오신날'], ['2028-05-05', '어린이날'], ['2028-06-06', '현충일'],
     ['2028-07-17', '제헌절'], ['2028-08-15', '광복절'], ['2028-10-02', '추석 연휴'], ['2028-10-03', '추석·개천절'], ['2028-10-04', '추석 연휴'],
     ['2028-10-05', '대체공휴일(추석)'], ['2028-10-09', '한글날'], ['2028-12-25', '성탄절'],
+    ['2029-01-01', '신정'], ['2029-02-12', '설날 연휴'], ['2029-02-13', '설날'], ['2029-02-14', '설날 연휴'], ['2029-03-01', '삼일절'],
+    ['2029-05-01', '노동절'], ['2029-05-05', '어린이날'], ['2029-05-07', '대체공휴일(어린이날)'], ['2029-05-20', '부처님오신날'], ['2029-05-21', '대체공휴일(부처님오신날)'],
+    ['2029-06-06', '현충일'], ['2029-07-17', '제헌절'], ['2029-08-15', '광복절'], ['2029-09-21', '추석 연휴'], ['2029-09-22', '추석'], ['2029-09-23', '추석 연휴'],
+    ['2029-09-24', '대체공휴일(추석)'], ['2029-10-03', '개천절'], ['2029-10-09', '한글날'], ['2029-12-25', '성탄절'],
+    ['2030-01-01', '신정'], ['2030-02-02', '설날 연휴'], ['2030-02-03', '설날'], ['2030-02-04', '설날 연휴'], ['2030-02-05', '대체공휴일(설날)'], ['2030-03-01', '삼일절'],
+    ['2030-03-27', '대통령 선거일'], ['2030-05-01', '노동절'], ['2030-05-05', '어린이날'], ['2030-05-06', '대체공휴일(어린이날)'], ['2030-05-09', '부처님오신날'],
+    ['2030-06-06', '현충일'], ['2030-06-12', '전국동시지방선거일'], ['2030-07-17', '제헌절'], ['2030-08-15', '광복절'], ['2030-09-11', '추석 연휴'], ['2030-09-12', '추석'],
+    ['2030-09-13', '추석 연휴'], ['2030-10-03', '개천절'], ['2030-10-09', '한글날'], ['2030-12-25', '성탄절'],
   ];
   const DEFAULT_HOLIDAYS = DEFAULT_HOLIDAY_LIST.map((x) => x[0]);
   const DEFAULT_HOLIDAY_NAMES = Object.fromEntries(DEFAULT_HOLIDAY_LIST);
@@ -3101,7 +3111,10 @@ const renderScene = (themeId, time, scope, opts) => {
   const OLD_DEFAULT_HOLIDAYS_KEY = '2025-01-01,2025-01-28,2025-01-29,2025-01-30,2025-03-01,2025-03-03,2025-05-05,2025-05-06,2025-06-03,2025-06-06,2025-08-15,2025-10-03,2025-10-05,2025-10-06,2025-10-07,2025-10-08,2025-10-09,2025-12-25,2026-01-01,2026-02-16,2026-02-17,2026-02-18,2026-03-01,2026-03-02,2026-05-05,2026-05-24,2026-05-25,2026-06-03,2026-06-06,2026-08-15,2026-08-17,2026-09-24,2026-09-25,2026-09-26,2026-09-28,2026-10-03,2026-10-05,2026-10-09,2026-12-25,2027-01-01,2027-02-06,2027-02-07,2027-02-08,2027-02-09,2027-03-01,2027-05-05,2027-05-13,2027-06-06,2027-08-15,2027-08-16,2027-09-14,2027-09-15,2027-09-16,2027-10-03,2027-10-04,2027-10-09,2027-10-11,2027-12-25,2027-12-27,2028-01-01,2028-01-26,2028-01-27,2028-01-28,2028-03-01,2028-05-02,2028-05-05,2028-06-06,2028-08-15,2028-10-02,2028-10-03,2028-10-04,2028-10-05,2028-10-09,2028-12-25';
   function effectiveHolidays(list) { if (!list || !list.length) return DEFAULT_HOLIDAYS; if (list.slice().sort().join(',') === OLD_DEFAULT_HOLIDAYS_KEY) return DEFAULT_HOLIDAYS;
     // 2027년 노동절·제헌절 대체공휴일이 없던 기본 목록을 저장해 둔 PC: 두 날만 더함 (직접 더한 날은 그대로)
-    const late = ['2027-05-03', '2027-07-19']; if (!late.some((d) => list.includes(d)) && DEFAULT_HOLIDAYS.every((d) => late.includes(d) || list.includes(d))) return [...list, ...late].sort(); return list; }
+    const late = ['2027-05-03', '2027-07-19']; if (!late.some((d) => list.includes(d)) && DEFAULT_HOLIDAYS.every((d) => d >= '2029' || late.includes(d) || list.includes(d))) list = [...list, ...late].sort();
+    // 2028년까지만 저장해 둔 PC: 없는 해(2029·2030)를 통째로 더함
+    const yr = (y) => (d) => d.startsWith(y); if (list.some(yr('2028'))) for (const y of ['2029', '2030']) if (!list.some(yr(y))) list = [...list, ...DEFAULT_HOLIDAYS.filter(yr(y))].sort();
+    return list; }
   function isoToDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
   function dateToIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
   function isWorkday(dt, holidaySet) { const d = dt.getDay(); return d !== 0 && d !== 6 && !holidaySet.has(dateToIso(dt)); }
@@ -4693,15 +4706,24 @@ function renderCompareBanner(st, idx){
   b.innerHTML = `${parts.join(' · ')}${(miss||chk)?'. 캡처와 대조해서 이 표에서 바로 고치세요. 확인한 줄은 「확인함」을 누르세요.':'. 이 기간에는 허가배출기준이 없습니다. 맞는지 확인하세요.'}`;
   flag.hidden = !(miss||chk); flag.textContent = miss ? `? ${miss}칸` : `확인 필요 ${chk}건`;
 }
+// 대조 표의 측정결과·판정: 성적서에 찍히는 값으로, 값을 고칠 때마다 맞춤
+function compareSync(){
+  const r=state.cur, permit=r && state.permits[r.permitId], st=permit && (permit.stacks||[]).find(x=>x.code===r.stackCode); if(!st) return; let over=0, none=0;
+  $$('#compareTable tr[data-ci]').forEach(tr=>{ const it=st.items[+tr.dataset.ci], a=$('.cmpres',tr), b=$('.cmpjud',tr); if(!it || !a || !b) return;
+    const ris=(r.items||[]).filter(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(SGS.cleanDisplayName(it.name||''))), vs=ris.map(x=>({ d:String(dispResult(x, r)||'').trim(), o:itOver(x), n:!/\d/.test(String(x.limit||'')) })).filter(x=>x.d);
+    const o=vs.some(x=>x.o); a.textContent=[...new Set(vs.map(x=>x.d))].join(', '); tr.classList.toggle('cmpover',o); if(o) over++; if(ris.length && !vs.length) none++;
+    b.textContent=!ris.length?'성적서에 없음':!vs.length?'값 없음':o?'초과':vs.every(x=>x.n)?'기준 없음':'기준 이내'; b.classList.toggle('muted',!o && b.textContent!=='기준 이내'); });
+  const s=$('#compareSum'); if(s){ s.textContent=[over?`초과 ${over}건`:'', none?`값 없음 ${none}건`:''].filter(Boolean).join(', ') || '모두 기준 이내'; s.className='badge '+(over?'bad':'gray'); s.hidden=!$('#compareTable tr[data-ci]'); }
+}
 let cmpSaveTimer=null;
 function savePermitQuiet(permit){ clearTimeout(cmpSaveTimer); cmpSaveTimer=setTimeout(async()=>{ state.permitQuietUntil=Date.now()+2500; try{ permit.updatedAt=new Date().toISOString(); await Store.set('permits', permit.id, permit); }catch(e){ toast('허가증을 저장하지 못했습니다: '+(e&&e.message||e)); } }, 400); }
 function renderCompareTable(r, permit, st, periods, idx){
   const reasons=(it)=>String(it.checkReason||'').split(/,\s*/).filter(Boolean);
-  $('#compareTable').innerHTML = `<table class="list"><thead><tr><th>허가증 물질명</th><th>단위</th>${periods.map((p,i)=>`<th class="${i===idx?'curper':''}">${esc(p.label||('기준'+(i+1)))}</th>`).join('')}<th>비고</th></tr></thead><tbody>${st.items.map((it,ii)=>{
+  $('#compareTable').innerHTML = `<table class="list"><thead><tr><th>허가증 물질명</th><th>단위</th>${periods.map((p,i)=>`<th class="${i===idx?'curper':''}">${esc(p.label||('기준'+(i+1)))}</th>`).join('')}<th>측정결과</th><th>판정</th><th>비고</th></tr></thead><tbody>${st.items.map((it,ii)=>{
     const u=String(it.unit||'');
     return `<tr data-ci="${ii}" class="${it.needsCheck?'cmpbad':''}"><td><input class="cmpin cmpname ${String(it.name||'').trim()?'':'miss'} ${it.editedName?'edited':''}" data-cf="name" value="${esc(it.name||'')}" placeholder="물질명" title="물질명 (잘못 읽혔으면 고치세요)">${it.tms?' <span class="badge tms" title="자가측정 표에 연속측정(TMS)으로 적힌 항목">TMS</span>':''}${it.ocr&&it.rawName?`<div class="muted" style="font-size:10px">읽힌 글자: ${esc(String(it.rawName).replace(/\n/g,' / '))}</div>`:''}${it.needsCheck?`<div class="cmpwhy">${reasons(it).map(x=>`<span class="badge bad">${esc(x)}</span>`).join('')}<button class="small" type="button" data-ok title="캡처와 대조해서 맞으면 누르세요">확인함</button></div>`:''}</td>
-      <td><input class="cmpin ${u.trim()?'':'miss'} ${it.editedUnit?'edited':''}" data-cf="unit" value="${esc(u)}" placeholder="?" title="단위"></td>${periods.map((p,i)=>{ const v=String((it.limits||[])[i]??''); return `<td class="${i===idx?'curper':''}"><input class="cmpin ${v.trim()?'':'miss'} ${/^(-|－|—|없음|해당\s*없음)$/.test(v.trim())?'nolim':''} ${(it.editedLim||[]).includes(i)?'edited':''}" data-cf="limit" data-pi="${i}" value="${esc(v)}" placeholder="?" title="${esc(p.label||'허가배출기준')}"></td>`; }).join('')}<td class="muted">${esc(it.note||'')}</td></tr>`; }).join('')}</tbody></table>`;
-  renderCompareBanner(st, idx);
+      <td><input class="cmpin ${u.trim()?'':'miss'} ${it.editedUnit?'edited':''}" data-cf="unit" value="${esc(u)}" placeholder="?" title="단위"></td>${periods.map((p,i)=>{ const v=String((it.limits||[])[i]??''); return `<td class="${i===idx?'curper':''}"><input class="cmpin ${v.trim()?'':'miss'} ${/^(-|－|—|없음|해당\s*없음)$/.test(v.trim())?'nolim':''} ${(it.editedLim||[]).includes(i)?'edited':''}" data-cf="limit" data-pi="${i}" value="${esc(v)}" placeholder="?" title="${esc(p.label||'허가배출기준')}"></td>`; }).join('')}<td class="cmpres"></td><td class="cmpjud"></td><td class="muted">${esc(it.note||'')}</td></tr>`; }).join('')}</tbody></table>`;
+  renderCompareBanner(st, idx); compareSync();
   const syncReport=(it)=>{ const ri=(r.items||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(SGS.cleanDisplayName(it.name||''))); if(!ri) return; if(esOn(ri)) ri.limitUnit=it.unit||''; else ri.unit=it.unit||''; ri.limits=(it.limits||[]).slice(); ri.limitAuto=true; ri.needsCheck=!!it.needsCheck; ri.checkReason=it.checkReason||''; };
   let liveTimer=null;
   const findRi=(it)=>(r.items||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(SGS.cleanDisplayName(it.name||'')));
@@ -4744,7 +4766,7 @@ async function renderCompare(){
   const imgs=[];
   for(const p of pages){ try{ const d = await Store.getDoc('permitImages', `${permit.id}_p${p}`); if(d&&d.dataUrl) imgs.push({page:p,dataUrl:d.dataUrl}); }catch(e){} }
   if(state.cur!==r) return;
-  box.innerHTML = imgs.length ? imgs.map(im=>`<div class="capwrap" style="margin-bottom:10px"><div class="captools"><span class="cap" style="padding:0 4px 0 2px">${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}</span><button data-z="-" title="축소">－</button><input type="range"><button data-z="+" title="확대">＋</button><span class="zl">100%</span><button class="small" data-z="fit">맞춤</button><button class="small" data-z="lens">돋보기</button><select data-lz title="돋보기 배율" style="font-size:12px;padding:1px 4px"><option value="1.5" selected>1.5배</option><option value="2">2배</option><option value="3">3배</option></select><span class="hint">휠·슬라이더로 확대, 드래그로 이동</span></div><div class="capture"><img src="${im.dataUrl}" alt="${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}"></div></div>`).join('') : (pages.length ? '<div class="cap">캡처가 저장되어 있지 않습니다. 허가증을 다시 올리면 캡처가 저장됩니다.</div>' : '') + '<div class="cap">이 허가증에는 캡처가 없습니다. 직접 입력했거나 예전 버전에서 만든 허가증입니다. 다시 올리면 캡처가 저장됩니다.</div>';
+  box.innerHTML = imgs.length ? imgs.map(im=>`<div class="capwrap" style="margin-bottom:10px"><div class="captools"><span class="cap" style="padding:0 4px 0 2px">${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}</span><button data-z="-" title="축소">－</button><input type="range"><button data-z="+" title="확대">＋</button><span class="zl">100%</span><button class="small" data-z="fit">맞춤</button><button class="small" data-z="lens">돋보기</button><select data-lz title="돋보기 배율" style="font-size:12px;padding:1px 4px"><option value="1.5" selected>1.5배</option><option value="2">2배</option><option value="3">3배</option></select><span class="hint">휠·슬라이더로 확대, 드래그로 이동</span></div><div class="capture"><img src="${im.dataUrl}" alt="${permit.ocr?"사진 "+im.page:"PDF "+im.page+"쪽"}"></div></div>`).join('') : (pages.length ? '<div class="cap">캡처가 저장되어 있지 않습니다. 허가증을 다시 올리면 캡처가 저장됩니다.</div>' : '') + '<div class="cap">허가증 그림이 없습니다.</div>';
   $$('.capwrap',box).forEach(setupCapture);
 }
 // ---- 검토 결과서: 필요한 쪽만 인쇄 ----
@@ -4938,7 +4960,7 @@ function renderDeadline(){
     + `<div><div class="k">성적서 발급기한(최종)</div><div class="v" style="color:inherit">${esc(d.deadline?ymd(d.deadline):'—')}</div><div class="k">주말·공휴일 제외, 환경분야 시험·검사 업무처리규정 별표 2</div></div>`;
 }
 let previewTimer=null, previewSeq=0;
-function renderPreview(){ clearTimeout(previewTimer); previewTimer=setTimeout(renderPreviewReal, 250); }
+function renderPreview(){ try{ compareSync(); }catch(e){} clearTimeout(previewTimer); previewTimer=setTimeout(renderPreviewReal, 250); }
 async function renderPreviewReal(){
   const r = state.cur; if(!r) return; const seq=++previewSeq;
   try{
@@ -5353,8 +5375,8 @@ function renderHolidays(){
   box.innerHTML = `<div class="hol-years">${years.map(y=>`<button type="button" class="chipbtn ${y===holDraft.year?'on':''}" data-hy="${y}">${y}년 <span class="hol-n">· ${holDraft.list.filter(d=>d.startsWith(y+'-')).length}일</span></button>`).join('')}<button type="button" class="chipbtn" data-hy-add title="다른 연도 추가">＋ 연도</button></div>
     <div class="hol-table"><table class="list"><thead><tr><th>날짜</th><th>요일</th><th>이름</th><th></th></tr></thead><tbody>${yl.map(d=>{ const dt=SGS.isoToDate?SGS.isoToDate(d):new Date(d); const w=dt.getDay(); return `<tr class="${w===0||w===6?'hol-we':''}"><td class="mono">${d}</td><td>${WD[w]}${w===0||w===6?' <span class="muted" style="font-size:11px">(주말)</span>':''}</td><td><input class="hol-name" data-hn="${d}" value="${esc(holDraft.names[d]||'')}" placeholder="이름"></td><td><button type="button" class="small danger" data-hdel="${d}" title="삭제">✕</button></td></tr>`; }).join('') || `<tr><td colspan="4" class="muted" style="padding:12px">${holDraft.year}년 공휴일이 없습니다.${def.size?' 아래 「이 연도 기본값」을 누르세요.':''}</td></tr>`}</tbody></table></div>
     <div class="row hol-add"><input type="date" data-hadd-d min="${holDraft.year}-01-01" max="${holDraft.year}-12-31"><input data-hadd-n placeholder="이름 (예: 임시공휴일)" style="flex:1;min-width:120px"><button type="button" class="small primary" data-hadd>추가</button>
-      ${def.size?`<button type="button" class="small" data-hdef title="${holDraft.year}년 기본 공휴일로 되돌림">이 연도 기본값${missing.length?` (빠진 ${missing.length}일)`:''}</button>`:''}<button type="button" class="small" data-hdefall title="2025~2028년 전체를 기본 공휴일로 되돌림">전체 기본값</button></div>
-    <div class="muted" style="font-size:12px">기본값은 「관공서의 공휴일에 관한 규정」에 따른 2025~2028년 공휴일입니다. 2026년부터 노동절과 제헌절이 들어갑니다. 임시공휴일이 새로 지정되면 추가하세요. 바꾼 뒤 「설정 저장」을 눌러야 적용됩니다.</div>`;
+      ${def.size?`<button type="button" class="small" data-hdef title="${holDraft.year}년 기본 공휴일로 되돌림">이 연도 기본값${missing.length?` (빠진 ${missing.length}일)`:''}</button>`:''}<button type="button" class="small" data-hdefall title="2025~2030년 전체를 기본 공휴일로 되돌림">전체 기본값</button></div>
+    <div class="muted" style="font-size:12px">기본값은 「관공서의 공휴일에 관한 규정」에 따른 2025~2030년 공휴일입니다. 2026년부터 노동절과 제헌절이 들어갑니다. 임시공휴일이 새로 지정되면 추가하세요. 바꾼 뒤 「설정 저장」을 눌러야 적용됩니다.</div>`;
   $$('[data-hy]',box).forEach(b=>b.onclick=()=>{ holDraft.year=+b.dataset.hy; renderHolidays(); });
   $('[data-hy-add]',box).onclick=()=>{ const y=prompt('추가할 연도 (예: 2029)', String(Math.max(...years)+1)); if(!y||!/^\d{4}$/.test(y.trim())) return; holDraft.year=+y; renderHolidays(); };
   $$('[data-hdel]',box).forEach(b=>b.onclick=()=>{ holDraft.list=holDraft.list.filter(d=>d!==b.dataset.hdel); renderHolidays(); });
@@ -5808,6 +5830,14 @@ window.__lvDropPermit=async(site)=>{ const k=s=>String(s||'').normalize('NFKC').
 window.__lvDropRound=async(id)=>{ if(!id) return 0; let n=0; for(const x of Object.values(state.reports)){ if(x && x.labRound===id && !x.issued){ await Store.del('reports', x.id); delete state.reports[x.id]; if(state.cur && state.cur.id===x.id){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } n++; } } if(n){ try{ renderReports(); }catch(e){} } return n; };
 window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };
 // LABVAULT 성적서 탭: 결과를 넣기 전에도 이 배출구 성적서 초안을 만듦 (허가증 항목 · 의뢰문서 · 분석기간)
+// LABVAULT: 시험기록부가 읽은 허가증의 해당 쪽 그림을 받아 대조 화면에 보임 (이 PC에만 저장)
+window.__lvPermitNeed=(id)=>{ const r=state.reports[id], pm=r && state.permits[r.permitId]; if(!pm || (!pm.fromLab && (pm.imagePages||[]).length)) return null; return { id:pm.id, site:pm.site, permitNo:pm.permitNo, stack:r.stackCode, have:(pm.imagePages||[]).slice(), src:pm.imageSrc||'' }; };
+window.__lvPermitImages=async(o)=>{ try{ const pm=o && state.permits[o.id]; if(!pm || !Array.isArray(o.images) || !o.images.length) return false;
+  const old=pm.imageSrc && pm.imageSrc!==o.src ? (pm.imagePages||[]) : []; if(pm.imageSrc!==o.src) pm.imagePages=[]; const st=(pm.stacks||[]).find(s=>inboxKey(s.code)===inboxKey(o.stack));
+  for(const it of (st&&st.items)||[]){ const h=(o.pages||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(it.name||'')); if(h){ it.page=h.page||0; it.selfPage=h.selfPage||0; } }
+  for(const im of o.images){ if(!/^data:image\/jpeg;base64,/.test(im.dataUrl)) continue; await Store.set('permitImages', `${pm.id}_p${im.page}`, { permitId:pm.id, page:im.page, dataUrl:im.dataUrl }); pm.imagePages=[...new Set([...(pm.imagePages||[]), im.page])].sort((a,b)=>a-b); }
+  for(const pg of old) if(!pm.imagePages.includes(pg)) await Store.del('permitImages', `${pm.id}_p${pg}`).catch(()=>{});
+  pm.imageSrc=o.src; await Store.set('permits', pm.id, pm); if(state.cur && state.cur.permitId===pm.id && state.view==='edit') renderCompare(); return true; }catch(e){ console.warn(e); return false; } };
 window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWrite) return false;
   const p=inboxParse2(JSON.stringify({ v:2, from:'labform', batches:[Object.assign({ items:[] }, b, { id:'x' })] }))[0]; if(!p || !p.round || !p.stack) return false;
   p.id='lv-ensure-'+p.round+'|'+p.stack; p.ensure=true; await inboxAutoOne(p); inboxMark(p.id,false);   // 초안만 만드는 것: 진짜 결과 묶음이 「받음」으로 표시되지 않게

@@ -27,12 +27,13 @@ exports.start = async (opt = {}) => {
     for (const c of stacks) { await f.click(`.pmc-pick[data-rd-stack="${c}"]`); await p.waitForTimeout(400); }
     await f.click('#rdStepNext'); await p.waitForTimeout(400);
     for (const c of stacks) { if (stacks.length > 1) { await f.click(`.ri-st [data-rd-use="${c}"]`); await p.waitForTimeout(600); }
-      if (sample) { await f.fill('#ip-sample', sample); await f.dispatchEvent('#ip-sample', 'input'); await f.dispatchEvent('#ip-sample', 'change'); await p.waitForTimeout(300); }
+      if (sample) await T.day(f, sample);
       if (repno[c]) { await f.fill('#ip-repno', repno[c]); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(300); } }
     await f.click('#rdInfoSave');
     for (let i = 0; i < 120; i++) { const s = await f.evaluate(() => (document.querySelector('.rv-stp.on') || {}).innerText || '').catch(() => ''); if (/시험기록부/.test(s)) break; await p.waitForTimeout(500); }
     await T.idle(f); };
-  T.setInfo = async (f, id, v) => { await f.fill('#' + id, v); await f.dispatchEvent('#' + id, 'input'); await f.dispatchEvent('#' + id, 'change'); await f.waitForTimeout(400); };
+  T.day = async (f, v) => { await f.evaluate(v => { if (document.activeElement) document.activeElement.blur(); return rdSetMeta(RD.cur, { sample: v }); }, v); await f.waitForTimeout(400); };   // 채취일 (기본정보에 칸이 없음)
+  T.setInfo = async (f, id, v) => { if (id === 'ip-sample') return T.day(f, v); await f.fill('#' + id, v); await f.dispatchEvent('#' + id, 'input'); await f.dispatchEvent('#' + id, 'change'); await f.waitForTimeout(400); };
   T.quick = async (f, code, frag, v, nth = 0) => { const loc = f.locator(`[data-rd-o="${code}"] .rv-r`, { hasText: frag }).locator('input[data-rd-q]').nth(nth); await loc.fill(v); await loc.press('Tab'); await f.waitForTimeout(900); };
   T.close = async () => { await b.close(); srv.close(); };
   return T;

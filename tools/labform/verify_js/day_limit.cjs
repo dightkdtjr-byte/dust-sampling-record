@@ -20,15 +20,13 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await f.click('.pmc-pick[data-rd-stack="#1"]'); await p.waitForTimeout(300); await f.click('.pmc-pick[data-rd-stack="#2"]'); await p.waitForTimeout(300);
     await f.evaluate(() => rdUse('#1')); await f.click('#rdStepNext'); await p.waitForTimeout(400);
     const lim = () => f.evaluate(() => { const q = (I, re) => Object.entries(I.permit).filter(([k]) => re.test(k.normalize('NFC'))).map(x => x[1])[0]; return { d: q(info, /먼지/), h: q(info, /황화수소/), c: q(info, /염화수소/), box: (document.querySelector('#infoPanel .lims') || {}).textContent || '', src: info.src, day: info.sample }; });
-    await f.fill('#ip-sample', '2026-12-20'); await p.waitForTimeout(300); const a = await lim();
+    const day = v => f.evaluate(v => { if (document.activeElement) document.activeElement.blur(); rdSetMeta(RD.cur, { sample: v }); }, v);
+    await day('2026-12-20'); await p.waitForTimeout(300); const a = await lim();
     ok(a.d === '10(12)' && a.h === '5' && a.c === '3', '2026-12-20 채취: 앞 시기 기준', a);
-    // 날짜를 자판으로: 연도를 치는 동안(0002…)은 바뀌지 않음
-    await f.evaluate(() => { const e = document.querySelector('#ip-sample'); for (const v of ['0002-01-05', '0020-01-05', '0202-01-05']) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } }); const mid = await lim();
-    ok(mid.d === '10(12)' && mid.h === '5', '연도를 치는 동안은 그대로', mid);
-    await f.fill('#ip-sample', '2027-01-05'); await p.waitForTimeout(300); const c = await lim(); await snap('_day');
+    await day('2027-01-05'); await p.waitForTimeout(300); const c = await lim(); await snap('_day');
     ok(c.d === '8(12)' && c.h === '3' && c.c === '3' && /8\(12\)/.test(c.box) && /2027/.test(c.src), '2027-01-05 채취: 뒤 시기 기준으로 바뀌고 화면 줄도 바뀜', c);
     await f.evaluate(() => { const k = Object.keys(info.permit).find(k => /먼지/.test(k.normalize('NFC'))); info.permit[k] = '9(12)'; saveInfo(); });
-    await f.fill('#ip-sample', '2026-12-20'); await p.waitForTimeout(300); const e = await lim();
+    await day('2026-12-20'); await p.waitForTimeout(300); const e = await lim();
     ok(e.d === '9(12)' && e.h === '5', '손으로 고친 먼지 9(12)는 그대로, 황화수소만 앞 시기 값', e);
     await f.evaluate(() => { const k = Object.keys(info.permit).find(k => /먼지/.test(k.normalize('NFC'))); info.permit[k] = '10(12)'; saveInfo(); });
     // 값을 넣은 뒤 날짜를 바꾸면 결과 판정도 새 기준으로
@@ -38,8 +36,11 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const Q = `[data-rd-o="#1"] input[data-rd-q=${JSON.stringify(h2s)}]`; await f.fill(Q, '4.2'); await f.press(Q, 'Tab');
     const row = () => f.evaluate(k => { const x = [...document.querySelectorAll('[data-rd-o="#1"] input[data-rd-q]')].find(x => x.dataset.rdQ === k); return x ? x.closest('.rv-r').innerText.replace(/\s+/g, ' ') : ''; }, h2s);
     const till = async re => { let t = ''; for (let i = 0; i < 60; i++) { t = await row(); if (re.test(t)) return t; await p.waitForTimeout(500); } return t; };
+    // 날짜를 자판으로: 연도를 치는 동안(0002…)은 바뀌지 않음
+    await f.evaluate(() => { const e = document.querySelector('[data-rd-when^="#1|"]'); for (const v of ['0002-01-05', '0020-01-05', '0202-01-05']) { e.value = v; for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); } }); await p.waitForTimeout(500); const mid = await lim();
+    ok(mid.d === '10(12)' && mid.h === '5' && mid.day === '2026-12-20', '연도를 치는 동안은 그대로', mid); await f.evaluate(() => render());
     const r1 = await till(/4\.2/); ok(/4\.2/.test(r1) && !/초과/.test(r1), '황화수소 4.2, 기준 5: 초과 아님', r1);
-    await f.click('.rv-stp[data-rd-step="info"]'); await p.waitForTimeout(400); await f.fill('#ip-sample', '2027-01-05'); await p.waitForTimeout(300); await f.click('.rv-stp[data-rd-step="in"]'); await p.waitForTimeout(500);
+    await f.click('.rv-stp[data-rd-step="info"]'); await p.waitForTimeout(400); await day('2027-01-05'); await p.waitForTimeout(300); await f.click('.rv-stp[data-rd-step="in"]'); await p.waitForTimeout(500);
     const r2 = await till(/초과/); ok(/초과/.test(r2) && /3/.test(r2), '채취일을 2027-01-05 로: 기준 3, 「초과」로 바뀜', r2);
     { const cr = await p.evaluate(() => document.querySelector('#crumb').innerText), first = await f.evaluate(() => rdDates()[0]); ok(cr.includes(first.slice(2).split('-').join('. ') + '. 측정'), '위 경로 줄의 날짜 = 지금 채취일(배출구 중 첫날)', [cr, first]); }
     // 값 넣기 화면의 탭
