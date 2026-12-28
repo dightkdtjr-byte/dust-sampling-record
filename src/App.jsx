@@ -11748,7 +11748,7 @@ export default function App() {
     && SHEET_MENU.some((sheet) => sheet.id === new URLSearchParams(window.location.hash.replace(/^#/, '')).get('sheet'))) {
     return (
       <div className="sp-opening" data-opening>
-        <p className="sp-opening-mark">STACKPILOT</p>
+        <StackpilotWordmark className="sp-opening-mark" />
         <div className="sp-opening-bar"><span /></div>
         <p className="sp-opening-text">기록부 여는 중…</p>
       </div>
