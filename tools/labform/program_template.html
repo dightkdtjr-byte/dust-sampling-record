@@ -499,6 +499,7 @@
   .pmc-r .linkbtn { justify-self:end; white-space:nowrap; }
   .pmv { position:sticky; top:12px; border:1px solid var(--rv-line); border-radius:8px; background:#f7f7f5; overflow:hidden; min-width:0; } .pmv:has(label.pmv-emp) { background:#fff; border:1px dashed #d6d5cf; } .pmv-bar { display:flex; align-items:center; gap:4px; padding:6px 10px; background:#fff; border-bottom:1px solid var(--rv-line); font-size:13px; color:var(--rv-sub); } .pmv-bar .rv-ib { font-size:18px; color:var(--rv-sub); }
   .pmv-box { height:calc(100vh - 250px); min-height:380px; overflow:auto; padding:12px; } .pmv-cv { display:block; margin:0 auto; background:#fff; box-shadow:none; max-width:none; }
+  .pmv-box.lens { cursor:crosshair; } #pmvLens { position:fixed; z-index:60; display:none; border:2px solid #1b64da; border-radius:50%; background:#fff; pointer-events:none; box-sizing:border-box; } body .rv .pmv-bar button.rv-b.ghost.on { color:#1b64da; background:#eaf1fd; } .pmv-bar select { height:30px; width:auto; padding:0 6px; font-size:13px; border:1px solid var(--rv-line); border-radius:6px; background:#fff; }
   .pmv-emp { height:100%; display:grid; place-content:center; justify-items:center; gap:8px; text-align:center; color:var(--rv-sub); font-size:13px; cursor:pointer; } .pmv-emp b { color:var(--rv-ink); font-size:14px; font-weight:600; } .pmv-emp .rv-b { margin-top:8px; }
   .pmc-ft { display:flex; align-items:center; gap:8px; margin-top:16px; padding:10px 0; position:sticky; bottom:0; z-index:5; background:var(--rv-bg, #fff); border-top:1px solid var(--rv-line, #e6e5e0); color:var(--rv-sub); font-size:14px; } .pmc-ft .rv-b.pri { min-width:96px; min-height:36px; } .pmc-ft .rv-b:disabled { opacity:.45; cursor:default; }
   @media (max-width:900px) { .pmc { grid-template-columns:1fr; } .pmv { position:static; order:-1; } .pmv-box { height:46vh; min-height:260px; } }
@@ -1288,7 +1289,7 @@ const savePick = () => { try { pm.permit && pm.stack ? localStorage.setItem(PICK
 const savePermit = () => { try { pm.permit ? localStorage.setItem(PSTORE, JSON.stringify(pm.permit)) : localStorage.removeItem(PSTORE); } catch (e) {} };
 // ── 허가증 대조 단계: 옆에 보여 줄 허가증 파일 (이 PC에만 간직) ──
 const pmSrc = { kind: '', name: '', buf: null, imgs: [], doc: null, n: 0 };
-const pmView = { page: 1, zoom: 1, sel: '', cache: null, busy: 0 };
+const pmView = { page: 1, zoom: 1, sel: '', cache: null, busy: 0, lens: false, lz: 2, hi: null };
 const pmIdb = () => new Promise((res, rej) => { const r = indexedDB.open('labform-permit-src', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function pmSrcSave() { try { const db = await pmIdb(); const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put({ kind: pmSrc.kind, name: pmSrc.name, buf: pmSrc.buf, imgs: pmSrc.imgs }, 'cur'); } catch (e) {} }
 async function pmSrcSet(files) {   // PDF 하나 또는 사진 여러 장
@@ -1311,9 +1312,7 @@ window.__lvPermitPages = async (code, had) => {
   const P = pm.permit, st = P && P.stacks.find(s => s.code === code); if (!st || !P.fileName) return null;
   if (!pmSrc.kind || pmSrc.name !== P.fileName) { pmSrc.kind = ''; await pmSrcLoad(); } if (!pmSrc.kind || pmSrc.name !== P.fileName) return null;
   const n = await pmvCount(), pages = [...new Set(st.items.flatMap(i => [i.page, i.selfPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), images = [], src = `${P.fileName}|${n}`;
-  for (const pg of pages) { if (had && had.src === src && had.have.includes(pg)) continue; const cv = document.createElement('canvas');
-    if (pmSrc.kind === 'pdf') { const q = await (await pmSrc.doc).getPage(pg), v0 = q.getViewport({ scale: 1 }), vp = q.getViewport({ scale: 1500 / v0.width }); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await q.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; }
-    else { const bm = await createImageBitmap(pmSrc.imgs[pg - 1]), k = Math.min(1, 1600 / bm.width); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); }
+  for (const pg of pages) { if (had && had.src === src && had.have.includes(pg)) continue; const cv = await pmPaint(pg, 1500, true);
     images.push({ page: pg, dataUrl: cv.toDataURL('image/jpeg', .82) }); }
   return { src, stack: code, images, pages: st.items.map(i => ({ name: i.name, masterId: i.masterId, page: i.page, selfPage: i.selfPage })) };
 };
@@ -1322,6 +1321,30 @@ async function pmvCount() {
   else pmSrc.n = pmSrc.imgs.length;
   return pmSrc.n;
 }
+const pmPaint = async (pg, w, max) => {   // 허가증 한 쪽을 너비 w 로 그림 (사진은 max 를 주면 원래 크기까지만)
+  const cv = document.createElement('canvas'), cx = () => cv.getContext('2d');
+  if (pmSrc.kind === 'pdf') { const q = await (await pmSrc.doc).getPage(pg), v0 = q.getViewport({ scale: 1 }), vp = q.getViewport({ scale: w / v0.width }); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await q.render({ canvasContext: cx(), viewport: vp }).promise; }
+  else { const bm = await createImageBitmap(pmSrc.imgs[pg - 1]), k = max ? Math.min(1, w / bm.width) : w / bm.width; cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cx().drawImage(bm, 0, 0, cv.width, cv.height); }
+  return cv;
+};
+// 돋보기: 마우스가 있는 자리를 둥근 창에 크게. 크게 그린 쪽(hi)이 준비되기 전에는 화면의 그림을 늘려 씀
+const pmLensOff = () => { const l = document.getElementById('pmvLens'); if (l) l.style.display = 'none'; };
+async function pmLensHi() {
+  const base = $('#pmvBox canvas'); if (!pmView.lens || !base) return; const w = Math.min(4200, base.clientWidth * pmView.lz * Math.min(2, window.devicePixelRatio || 1)), key = `${pmSrc.name}|${pmView.page}|${Math.round(w)}`;
+  if (pmView.hi && pmView.hi.key === key) return; pmView.hi = { key, cv: null }; try { const cv = await pmPaint(pmView.page, w, true); if (pmView.hi && pmView.hi.key === key) pmView.hi.cv = cv; } catch (e) {}
+}
+function pmLensAt(x, y) {
+  const base = $('#pmvBox canvas'), box = $('#pmvBox'); if (!pmView.lens || !base) return pmLensOff(); const r = base.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (x < Math.max(r.left, b.left) || x > Math.min(r.right, b.right) || y < Math.max(r.top, b.top) || y > Math.min(r.bottom, b.bottom)) return pmLensOff();
+  let l = document.getElementById('pmvLens'); if (!l) { l = document.createElement('canvas'); l.id = 'pmvLens'; document.body.appendChild(l); }
+  const D = 220, dpr = Math.min(2, window.devicePixelRatio || 1), src = (pmView.hi && pmView.hi.cv) || base, k = src.width / r.width, s = D / pmView.lz * k; if (l.width !== D * dpr) l.width = l.height = D * dpr;
+  l.style.cssText = `display:block;width:${D}px;height:${D}px;left:${x - D / 2}px;top:${y - D / 2}px`; const c = l.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, l.width, l.height); c.imageSmoothingQuality = 'high';
+  c.drawImage(src, (x - r.left) * k - s / 2, (y - r.top) * k - s / 2, s, s, 0, 0, l.width, l.height);
+}
+document.addEventListener('mousemove', e => { if (pmView.lens) { if (e.target.closest && e.target.closest('#pmvBox')) pmLensAt(e.clientX, e.clientY); else pmLensOff(); } });
+document.addEventListener('scroll', () => { if (pmView.lens) pmLensOff(); }, true);
+document.addEventListener('mouseleave', pmLensOff); window.addEventListener('hashchange', pmLensOff);
+document.addEventListener('change', e => { if (e.target.id !== 'pmvLz') return; pmView.lz = +e.target.value || 2; pmView.hi = null; pmLensHi(); });
 async function pmvDraw() {   // 지금 쪽을 그림 (같은 쪽·크기는 그려 둔 것을 다시 씀)
   const box = $('#pmvBox'); if (!box) return;
   if (!pmSrc.kind) { pmSrcLoad(); return; }
@@ -1331,13 +1354,10 @@ async function pmvDraw() {   // 지금 쪽을 그림 (같은 쪽·크기는 그�
   const wrap = $('#pmvBox'), W = Math.max(240, wrap.clientWidth - 24) * pmView.zoom, dpr = Math.min(2, window.devicePixelRatio || 1), key = `${pmSrc.name}|${pmView.page}|${Math.round(W)}`;
   let cv = pmView.cache && pmView.cache.key === key ? pmView.cache.cv : null;
   if (!cv) {
-    cv = document.createElement('canvas');
-    if (pmSrc.kind === 'pdf') { const pg = await (await pmSrc.doc).getPage(pmView.page), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v0.width * dpr });
-      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; }
-    else { const bm = await createImageBitmap(pmSrc.imgs[pmView.page - 1]), k = W * dpr / bm.width; cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); }
+    cv = await pmPaint(pmView.page, W * dpr);
     if (my !== pmView.busy) return; pmView.cache = { key, cv };
   }
-  const b2 = $('#pmvBox'); if (!b2) return; cv.style.width = Math.round(W) + 'px'; cv.className = 'pmv-cv'; b2.replaceChildren(cv);
+  const b2 = $('#pmvBox'); if (!b2) return; cv.style.width = Math.round(W) + 'px'; cv.className = 'pmv-cv'; b2.replaceChildren(cv); b2.classList.toggle('lens', pmView.lens); pmLensHi();
   const lb = $('#pmvLb'); if (lb) lb.textContent = `${pmSrc.kind === 'pdf' ? 'PDF' : '사진'} ${pmView.page} / ${n}${pmSrc.kind === 'pdf' ? '쪽' : ''}`;
   const z = $('#pmvZ'); if (z) z.textContent = Math.round(pmView.zoom * 100) + '%';
 }
@@ -3942,7 +3962,7 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
     return `<section class="pmc-s${on ? ' on' : ''}${S.code === pmView.sel ? ' sel' : ''}" data-pm-s="${esc(S.code)}">
       <div class="pmc-h"><button type="button" class="pmc-ck" role="checkbox" aria-checked="${on}" data-rd-stack="${esc(S.code)}" aria-label="${esc(S.code)} 측정">${on ? RVI(RV.check) : ''}</button><b>${esc(S.code || '번호 없음')}</b><span>${S.items.filter(i => !i.skip).length}물질${per ? ' · ' + esc(per) : ''}</span><span class="grow"></span><button type="button" class="pmc-pick${on ? ' on' : ''}" data-rd-stack="${esc(S.code)}">${on ? '측정함' : '측정할 배출구로 고르기'}</button></div>
       <div class="pmc-t"><div class="pmc-r hd"><span>물질</span><span>허가배출기준</span><span></span><span></span></div>${rows}</div></section>`; }).join('');
-  const view = pmSrc.kind ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button></div><div class="pmv-box" id="pmvBox"></div>`
+  const view = pmSrc.kind ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button><button type="button" class="rv-b ghost ${pmView.lens ? 'on' : ''}" data-pmv="lens" aria-pressed="${pmView.lens}">돋보기</button><select id="pmvLz" aria-label="돋보기 배율">${[1.5, 2, 3].map(v => `<option value="${v}" ${v === pmView.lz ? 'selected' : ''}>${v}배</option>`).join('')}</select></div><div class="pmv-box" id="pmvBox"></div>`
     : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 보기</b><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
   setTimeout(pmvDraw, 0);
   return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${view}</div></div>
@@ -4039,6 +4059,7 @@ document.addEventListener('click', e => {
       rdSetStep(v); if (k.dataset.ckGo) { const q = [...document.querySelectorAll('[data-rd-q]')].filter(e => e.dataset.rdQ.startsWith(k.dataset.ckGo + '|')), n = q.find(e => !e.value) || q[0]; if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); n.select(); } }
       return; } }
   { const k = C('[data-pm-ok]'); if (k) { const [c, i] = k.dataset.pmOk.split('|'), S = rdStackOf(c), it = S && S.items[+i]; if (it) { it.needsCheck = false; savePermit(); render(); } return; } }
+  { const k = C('[data-pmv="lens"]'); if (k) { pmView.lens = !pmView.lens; k.classList.toggle('on', pmView.lens); k.setAttribute('aria-pressed', pmView.lens); const b = $('#pmvBox'); if (b) b.classList.toggle('lens', pmView.lens); if (pmView.lens) pmLensHi(); else pmLensOff(); return; } }
   { const k = C('[data-pmv]'); if (k) { const a = k.dataset.pmv, Z = [1, 1.25, 1.5, 2, 3], zi = Math.max(0, Z.indexOf(pmView.zoom));
       if (a === 'prev') pmView.page--; else if (a === 'next') pmView.page++; else if (a === 'fit') pmView.zoom = 1; else pmView.zoom = Z[Math.max(0, Math.min(Z.length - 1, zi + (a === 'in' ? 1 : -1)))];
       pmvDraw(); return; } }

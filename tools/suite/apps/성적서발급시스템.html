@@ -647,10 +647,12 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
 
 
       <div class="panel" id="comparePanel">
-        <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">허가배출기준 대조 <span id="compareSum" class="badge gray" hidden></span> <span id="compareFlag" class="badge bad" hidden></span></h3><button class="small" id="btnPrintPermit" type="button" title="허가증에서 필요한 쪽만 인쇄">필요한 쪽 인쇄</button> <span class="muted" style="font-size:12px">표는 프로그램이 읽은 값, 그림은 허가증 캡처입니다</span></div>
+        <div class="row between" style="margin-bottom:8px"><h3 style="margin:0">허가배출기준 대조 <span id="compareSum" class="badge gray" hidden></span> <span id="compareFlag" class="badge bad" hidden></span></h3><div class="row" style="gap:6px"><button class="small" id="btnPrintPermit" type="button" title="허가증에서 필요한 쪽만 인쇄">필요한 쪽 인쇄</button><button class="small" id="btnCmpFold" type="button" aria-expanded="true" aria-controls="compareBody">접기</button></div></div>
+        <div id="compareBody">
         <div id="compareBanner" class="cmpwarn" hidden></div>
         <div class="compare"><div class="tablewrap" id="compareTable"></div><div id="compareImages"></div></div>
         <p class="help">표의 단위·허가배출기준 칸을 눌러 바로 고칠 수 있습니다. 고친 값은 허가증과 이 성적서에 함께 반영됩니다. 빨간 「<b style="color:#d92d20">?</b>」는 프로그램이 읽지 못한 칸입니다.</p>
+        </div>
       </div>
 
       <div class="panel">
@@ -4668,6 +4670,10 @@ function renderPagesBox(){
 $('#btnAddPage').addEventListener('click',()=>{ const s=settings(); state.cur.pages.push({id:SGS.uid('pg'),sampleDate:'',analysisPeriod:'',afternoon:true,flow:{before:'',after:'',o2:'',stdO2:''}}); markDirty(); renderEditor(); });
 
 let lensEl=null;
+// 대조 화면 접기: 제목과 요약만 남김. 이 PC에서 고른 상태를 기억
+const CMPFOLD='sgs-compare-fold';
+function cmpFold(v){ let on=false; try{ if(v!==undefined) localStorage.setItem(CMPFOLD, v?'1':''); on=localStorage.getItem(CMPFOLD)==='1'; }catch(e){ on=!!v; } const b=$('#compareBody'), t=$('#btnCmpFold'); if(!b||!t) return; b.hidden=on; t.textContent=on?'펼치기':'접기'; t.setAttribute('aria-expanded', String(!on)); if(lensEl) lensEl.style.display='none'; }
+$('#btnCmpFold').addEventListener('click',()=>cmpFold(!$('#compareBody').hidden)); cmpFold();
 function getLens(){ if(!lensEl){ lensEl=document.createElement('div'); lensEl.className='lens-box'; document.body.appendChild(lensEl); } return lensEl; }
 // 캡처 뷰어: 패널 안에서 ＋/－·슬라이더로 확대, 드래그로 이동, 돋보기 토글
 function setupCapture(wrap){
