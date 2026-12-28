@@ -1,25 +1,25 @@
-// 날짜 표기: 프로그램과 엑셀 어디서나 "26.10.21."처럼 두 자리 연도·월·일에 점을 찍고, 마지막에도 점을 찍는다.
+// 날짜 표기: 프로그램과 엑셀 어디서나 "26. 10. 21."처럼 두 자리 연도·월·일에 점을 찍고, 마지막에도 점을 찍는다.
 
-// 'YYYY-MM-DD'(뒤에 시각이 붙어도 됨) → 'YY.MM.DD.'  날짜가 아니면 받은 글 그대로
+// 'YYYY-MM-DD'(뒤에 시각이 붙어도 됨) → 'YY. MM. DD.'  날짜가 아니면 받은 글 그대로
 export const dotDate = (value) => {
   const text = String(value ?? '').trim();
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
-  return m ? `${m[1].slice(2)}.${m[2].padStart(2, '0')}.${m[3].padStart(2, '0')}.` : text;
+  return m ? `${m[1].slice(2)}. ${m[2].padStart(2, '0')}. ${m[3].padStart(2, '0')}.` : text;
 };
 
-// 연도 없이 월·일만: 'YYYY-MM-DD' → 'MM.DD.'
+// 연도 없이 월·일만: 'YYYY-MM-DD' → 'MM. DD.'
 export const dotMonthDay = (value) => {
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(value ?? '').trim());
-  return m ? `${m[2].padStart(2, '0')}.${m[3].padStart(2, '0')}.` : String(value ?? '');
+  return m ? `${m[2].padStart(2, '0')}. ${m[3].padStart(2, '0')}.` : String(value ?? '');
 };
 
-// 글 안에 섞여 있는 'YYYY-MM-DD'를 모두 'YY.MM.DD.'로 (예전에 저장된 연혁 글)
-export const dotDatesIn = (value) => String(value ?? '').replace(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g, (w, y, mo, d) => `${y.slice(2)}.${mo}.${d}.`);
+// 글 안에 섞여 있는 'YYYY-MM-DD'를 모두 'YY. MM. DD.'로 (예전에 저장된 연혁 글)
+export const dotDatesIn = (value) => String(value ?? '').replace(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g, (w, y, mo, d) => `${y.slice(2)}. ${mo}. ${d}.`);
 
 // 엑셀 날짜 칸의 표시 형식
-export const DOT_DATE_FORMAT = 'yy"."mm"."dd"."';
+export const DOT_DATE_FORMAT = 'yy". "mm". "dd"."';
 
-// 엑셀 파일 안의 날짜 표시 형식을 모두 "26.10.21."로 바꾼다 (시각이 든 형식은 그대로 둔다)
+// 엑셀 파일 안의 날짜 표시 형식을 모두 "26. 10. 21."로 바꾼다 (시각이 든 형식은 그대로 둔다)
 export const dotDateFormats = async (zip) => {
   const file = zip.file('xl/styles.xml');
   if (!file) return;
