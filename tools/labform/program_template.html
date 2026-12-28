@@ -4154,7 +4154,7 @@ function buildPayload(rows) {   // 성적서 inboxParse 가 읽는 꼴 (spec D2)
         let ks = Object.keys(by).sort(); if (ks.length > 1 && ks[0] === '') ks = ks.slice(1); return ks.length ? ks.slice(0, 3).map(d => ({ date: d, o2s: by[d] })) : recO2days(rows); })(),   // 가스분석기 실측산소: 날짜마다 1·2·3회 (이틀이면 두 묶음)
     items: rows.slice(0, 200).map(x => ({ masterId: Object.keys(MID).find(k => MID[k] === x.item) || '', item: x.item, unit: x.unit, value: x.value, text: x.text, nd: x.text.startsWith('불검출'),
       limit: x.limit, o2: x.o2, file: x.f, row: x.row, over: / \(초과\)$/.test(x.text), hash: entryHash(x.f) })),
-    flows: ((J.files || []).filter(x => typeof x.flow === 'number' && x.flow > 0).slice(0, 15).map(x => ({ day: x.day || '', kind: ({ dust: '먼지', metal: '금속', mercury: '수은', flow: '유량', pahs: 'PAHs' })[x.kind] || '', hr: Math.round(x.flow * 10) / 10, o2: typeof x.o2 === 'number' ? x.o2 : null }))) };   // 스택파일럿 기록지의 건조 배출가스 유량 (Sm³/hr) → 성적서 유량 칸
+    flows: ((J.files || []).filter(x => typeof x.flow === 'number' && x.flow > 0).slice(0, 15).map(x => ({ day: x.day || '', kind: ({ dust: '먼지', metal: '금속', mercury: '수은', flow: '유량', pahs: 'PAHs' })[x.kind] || '', hr: clean12(x.flow), o2: typeof x.o2 === 'number' ? x.o2 : null }))) };   // 스택파일럿 기록지의 건조 배출가스 유량 (Sm³/hr) → 성적서 유량 칸
 }
 function sendPayload(p, force) {   // 성적서 자리(suite-results-v1) 하나: 같은 측정이면 합치고, 다른 측정이 남아 있으면 물어봄. 쓴 뒤 다시 읽어 확인
   let cur0 = null, done = [];

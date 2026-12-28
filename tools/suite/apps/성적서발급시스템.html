@@ -3351,7 +3351,7 @@ const renderScene = (themeId, time, scope, opts) => {
         cell(`${OA}${h}`, '구분', HD); cell(`${OB}${h}`, '실측산소농도\n(%)', HD);
         const n = Math.max(3, runs.length); const first = h + 1; const last = first + n - 1; const ra = last + 1; const rs = ra + 1;
         const o2v = o2list.map(num).filter((x) => x != null);
-        const o2avg = o2v.length ? Math.round(o2v.reduce((a, b) => a + b, 0) / o2v.length * 100) / 100 : null;
+        const o2avg = o2v.length ? o2v.reduce((a, b) => a + b, 0) / o2v.length : null;   // 반올림은 성적서에 올리는 값에서 한 번만
         const mins = [], hrs = [], afters = [], afterHrs = [];
         for (let k = 0; k < n; k++) {
           const x = runs[k]; const rr = first + k;
@@ -3380,15 +3380,15 @@ const renderScene = (themeId, time, scope, opts) => {
           else { cell(`E${ra}`, '-', AV); cell(`F${ra}`, '-', AV); }
         }
         cell(`${OA}${ra}`, '평균', AV);
-        cell(`${OB}${ra}`, fx(`IF(COUNT(${OB}${first}:${OB}${last})=0,"",ROUND(AVERAGE(${OB}${first}:${OB}${last}),2))`, o2avg == null ? '' : o2avg), Object.assign({ fmt: '0.00' }, AV));
+        cell(`${OB}${ra}`, fx(`IF(COUNT(${OB}${first}:${OB}${last})=0,"",AVERAGE(${OB}${first}:${OB}${last}))`, o2avg == null ? '' : o2avg), Object.assign({ fmt: '0.00' }, AV));
         cell(`${OA}${rs}`, '표준산소', { font: { size: 9.5 } }); cell(`${OB}${rs}`, need ? std : '-', need ? { fmt: '0.00' } : {});
-        blocks.push({ first, last, ra, rs, mins, afters, o2avg, o2one: avg(o2v) });
+        blocks.push({ first, last, ra, rs, mins, afters, o2v, o2one: avg(o2v) });
         mins.forEach((v) => allMins.push(v)); afters.forEach((v) => allAfters.push(v));
         r = rs + 2;
       });
-      // 성적서에 들어가는 값: 하루면 그 평균, 이틀 이상이면 날짜 합친 평균 (실측산소는 날짜별 평균의 평균)
-      const b0 = blocks[0]; const dayO2 = blocks.map((b) => b.o2avg).filter((v) => v != null);
-      const vO2 = dayO2.length ? (multi ? avg(dayO2) : b0.o2one) : '';
+      // 성적서에 들어가는 값: 하루면 그 평균, 이틀 이상이면 모든 날의 원래 값을 합친 평균 (날짜별 평균을 다시 평균하지 않음)
+      const b0 = blocks[0]; const allO2 = blocks.flatMap((b) => b.o2v);
+      const vO2 = allO2.length ? avg(allO2) : '';
       let ref;
       if (!multi) ref = { before: `유량!${cMin}${b0.ra}`, after: cAm ? `유량!${cAm}${b0.ra}` : null, o2: `AVERAGE(유량!${OB}${b0.first}:${OB}${b0.last})`, o2n: `COUNT(유량!${OB}${b0.first}:${OB}${b0.last})=0`, stdRef: `유량!${OB}${b0.rs}` };
       else {
@@ -3397,7 +3397,7 @@ const renderScene = (themeId, time, scope, opts) => {
         cell(`${cMin}${t}`, fx(`IF(COUNT(${rng(cMin)})=0,"",ROUND(AVERAGE(${rng(cMin)}),1))`, avg(allMins)), Object.assign({ fmt: '#,##0.0' }, AV, { fill: 'FFE2EFF1' }));
         if (anyNeed) { cell(`${cAh}${t}`, '', Object.assign({}, AV, { fill: 'FFE2EFF1' })); cell(`${cAm}${t}`, need ? fx(`IF(COUNT(${rng(cAm)})=0,"",ROUND(AVERAGE(${rng(cAm)}),1))`, avg(allAfters)) : '-', Object.assign({ fmt: '#,##0.0' }, AV, { fill: 'FFE2EFF1' })); }
         cell(`${OA}${t}`, '평균', Object.assign({}, AV, { fill: 'FFE2EFF1' }));
-        cell(`${OB}${t}`, fx(`IF(COUNT(${blocks.map((b) => `${OB}${b.ra}`).join(',')})=0,"",ROUND(AVERAGE(${blocks.map((b) => `${OB}${b.ra}`).join(',')}),1))`, vO2), Object.assign({ fmt: '0.0' }, AV, { fill: 'FFE2EFF1' }));
+        cell(`${OB}${t}`, fx(`IF(COUNT(${rng(OB)})=0,"",ROUND(AVERAGE(${rng(OB)}),1))`, vO2), Object.assign({ fmt: '0.0' }, AV, { fill: 'FFE2EFF1' }));
         ref = { before: `유량!${cMin}${t}`, after: cAm ? `유량!${cAm}${t}` : null, o2: `유량!${OB}${t}`, stdRef: `유량!${OB}${b0.rs}` };
         r = t + 2;
       }
@@ -4525,6 +4525,7 @@ function ensureRuns(p){ p.flow=p.flow||{}; const f=p.flow;
   return f; }
 // 산소보정 유량 Q = Qa × (21 − Oa) / (21 − Os)  (Oa = 그날 실측산소농도 평균)
 function corrFlow(qa, oa, os){ if(qa==null||oa==null||os==null||os>=21||oa>=21) return null; return qa*(21-oa)/(21-os); }
+const hrShow=(v)=>{ const n=numV(v); return n!=null && /\.\d{3,}/.test(String(v)) ? String(Math.round(n*100)/100) : (v||''); };   // 칸에는 둘째 자리까지 보이고 계산은 원래 값
 const meanOf=(a)=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
 function computeFlow(r, p){
   const f=ensureRuns(p); const lo=limitO2(r,p);
@@ -4532,12 +4533,12 @@ function computeFlow(r, p){
   const need = !!lo.value || (!!f.stdO2Manual && numV(f.stdO2)!=null);
   const os=numV(f.stdO2);
   const allB=[], allA=[], dayO2=[]; const one=(v)=>SGS.round1(v).toFixed(1);   // 평균·성적서에 올리는 값: 첫째 자리
-  f.days.forEach(day=>{ const ov=day.o2s.map(numV).filter(v=>v!=null); const oa = ov.length ? Math.round(meanOf(ov)*100)/100 : null; day.o2avg=oa; if(oa!=null) dayO2.push(f.days.length>1 ? oa : meanOf(ov));
+  f.days.forEach(day=>{ const ov=day.o2s.map(numV).filter(v=>v!=null); const oa = meanOf(ov); day.o2avg=oa; dayO2.push(...ov);
     day.runs.forEach(run=>{ const hr=numV(run.hr); run.before = hr==null ? '' : fixN(hr/60, 2);
       if(!run.afterManual){ const gHr = need && hr!=null ? corrFlow(hr, oa, os) : null; run.after = gHr==null ? '' : fixN(gHr/60, 2); run._a = gHr==null ? null : gHr/60; } else run._a = numV(run.after);   // 회차 값은 둘째 자리까지 보이기만 하고, 평균은 맺지 않은 값으로 내서 첫째 자리로 한 번만 맺음
       if(hr!=null){ allB.push(hr/60); if(run._a!=null) allA.push(run._a); } });
     const b=day.runs.filter(x=>numV(x.hr)!=null); day.beforeAvg = b.length?one(meanOf(b.map(x=>numV(x.hr)/60))):''; const a=b.map(x=>x._a).filter(v=>v!=null); day.afterAvg = need&&a.length?one(meanOf(a)):''; day.runs.forEach(x=>{ delete x._a; }); });
-  const o2all = dayO2.length ? Math.round(meanOf(dayO2)*100)/100 : null;
+  const o2all = meanOf(dayO2);
   f.before = allB.length?one(meanOf(allB)):''; f.o2 = o2all==null ? '' : one(meanOf(dayO2)); f.after = need&&allA.length ? one(meanOf(allA)) : '';
   f.needO2=need; f.o2Items=lo.items; f.o2All=lo.all; f.o2avg=o2all;
   return f;
@@ -4550,7 +4551,7 @@ function flowBoxHtml(r,p){
   const f=computeFlow(r,p); const need=f.needO2; const miss = need && !f.after; const multi=f.days.length>1;
   const row=(d,run,i)=>`<tr><td class="muted">${i+1}</td>
       <td><select data-day="${d}" data-run="${i}" data-rk="kind" class="fb-kind"><option value="">종류</option>${FLOW_KINDS.map(k=>`<option ${run.kind===k?'selected':''}>${k}</option>`).join('')}</select></td>
-      <td><input data-day="${d}" data-run="${i}" data-rk="hr" value="${esc(run.hr||'')}" inputmode="decimal" placeholder="Sm³/hr"></td>
+      <td><input data-day="${d}" data-run="${i}" data-rk="hr" value="${esc(hrShow(run.hr))}" title="${esc(run.hr||'')}" inputmode="decimal" placeholder="Sm³/hr"></td>
       <td class="fb-min" data-min="${d}:${i}">${esc(run.before||'-')}</td>
       ${need?`<td><input data-day="${d}" data-run="${i}" data-rk="after" value="${esc(run.after||'')}" inputmode="decimal" class="${run.afterManual?'':'autoval'}" title="${run.afterManual?'직접 입력한 값':'자동 계산: 보정 전 × (21 − 그날 실측산소 평균) ÷ (21 − 표준산소)'}" placeholder="자동"></td>`:''}</tr>`;
   const dayHtml=(day,d)=>`<div class="fb-day">
