@@ -33,8 +33,8 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   let reps = []; for (let i = 0; i < 30; i++) { reps = await W(); if (reps.length === 1 && reps[0].items.length === 2 && reps[0].items.some(x => x[0] === '먼지' && x[1])) break; await p.waitForTimeout(1000); }
   ok(reps.length === 1 && reps[0].items.length === 2, '성적서 하나에 두 항목 (먼지 값 들어감)', reps);
   await p.evaluate(() => { const w = frames.report.contentWindow, id = Object.keys(w.__sgsTest.reports())[0]; w.__sgsTest.settings().issuePrefix = '견본-2026-'; });
-  let fno = ''; for (let i = 0; i < 60 && !fno; i++) { await p.waitForTimeout(700); fno = await p.evaluate(() => { const w = frames.report.contentWindow, x = Object.values(w.__sgsTest.reports())[0]; return x && x.folderNo ? w.__sgsTest.suggestIssueNo(x.id) : ''; }); }
-  ok(/-01$/.test(fno), '성적서 번호 제안이 측정 폴더 번호를 따름 (폴더 「01. …」 → …-01)', fno);
+  let fno = ''; for (let i = 0; i < 60 && !fno; i++) { await p.waitForTimeout(700); fno = await p.evaluate(() => { const w = frames.report.contentWindow, x = Object.values(w.__sgsTest.reports())[0]; return x && !x.folderNo ? w.__sgsTest.suggestIssueNo(x.id) : ''; }); }
+  ok(/-01$/.test(fno), '번호 없는 측정(「채취 …」 폴더)의 성적서 번호 제안은 첫 번호 (…-01)', fno);
   await p.click('#repEd').catch(() => {}); const B = await (await p.waitForSelector('iframe[title="성적서"]', { state: 'attached' })).contentFrame();
   await B.waitForSelector('#btnSplit', { timeout: 30000 }); await B.fill('#f-issueNo', '견본-2026-0007'); await B.dispatchEvent('#f-issueNo', 'input');
   await B.click('#btnSplit'); await B.waitForSelector('#splitDlg[open]');
@@ -56,7 +56,7 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   await B.evaluate(async () => { const T = window.__sgsTest, r = Object.values(T.reports()).find(x => x.splitPart === 1); await T.toggleIssued(r.id); });
   const xl = async () => p.evaluate(async () => { const out = []; const walk = async (d, path) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, [...path, n]); else if (/^시험성적서\(.*\)\.xlsx$/.test(n)) out.push([...path, n].join('/') + ':' + (await h.getFile()).size); } }; await walk(await navigator.storage.getDirectory(), []); return out; });
   let xs = []; for (let i = 0; i < 60 && !xs.length; i++) { xs = await xl(); if (!xs.length) await p.waitForTimeout(500); }
-  ok(xs.length === 1 && /^2026\/\d+\. 견본산업\(주\) #1\/성적서\/시험성적서\(견본-2026-0007-1\)\.xlsx:\d{4,}$/.test(xs[0]), '발급한 성적서 엑셀이 측정의 「성적서」 폴더에 자동으로 들어감', xs);
+  ok(xs.length === 1 && /^2026\/(?:\d+\.|채취 [\d. ]+) ?견본산업\(주\) #1\/성적서\/시험성적서\(견본-2026-0007-1\)\.xlsx:\d{4,}$/.test(xs[0]), '발급한 성적서 엑셀이 측정의 「성적서」 폴더에 자동으로 들어감', xs);
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`rep_split: 시험 통과 ${pass}/${pass + fail}`);
   await b.close(); srv.close(); process.exit(fail ? 1 : 0);

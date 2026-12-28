@@ -106,7 +106,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.evaluate(() => { location.hash = '#site=' + encodeURIComponent('견본산업(주)'); });
   // ⑥
   await p.waitForSelector('.rounds [data-files="0"]'); await p.click('.rounds [data-files="0"]');
-  await p.waitForFunction(() => /\d+\. 견본산업\(주\)/.test(document.querySelector('#fwPath').innerText) && [...document.querySelectorAll('#fw .fw-it, #fw .fw-row')].some(e => /시험기록부/.test(e.innerText)));
+  await p.waitForFunction(() => /채취 (전|[\d. ]+) ?견본산업\(주\)/.test(document.querySelector('#fwPath').innerText) && [...document.querySelectorAll('#fw .fw-it, #fw .fw-row')].some(e => /시험기록부/.test(e.innerText)));
   chk(true, '회차 「파일」 → 파인더가 그 측정 폴더에서 열림 (탐색기와 같은 폴더)');
   if (await p.evaluate(() => !document.querySelector('#fw').classList.contains('dock'))) await p.click('#fwX');
   // ⑦

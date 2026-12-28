@@ -19,7 +19,7 @@ exports.start = async (opt = {}) => {
   T.rep = async (p) => { let f = null; for (let i = 0; i < 120 && !f; i++) { for (const x of p.frames()) { if (x !== p.mainFrame() && await x.evaluate(() => typeof window.__inboxState === 'function' && window.__inboxState().ready).catch(() => false)) f = x; } if (!f) await p.waitForTimeout(500); } return f; };
   // 서버(OPFS) 실제 폴더 나무: 깊이 제한
   T.tree = async (p, depth = 3) => p.evaluate(async (depth) => { const out = []; const walk = async (d, pre, lv) => { const es = []; for await (const [n, x] of d.entries()) es.push([n, x]); es.sort((a, b) => a[0] < b[0] ? -1 : 1); for (const [n, x] of es) { if (/^_/.test(n) && lv === 0) continue; out.push(pre + n + (x.kind === 'directory' ? '/' : '')); if (x.kind === 'directory' && lv < depth && !/^_/.test(n)) await walk(x, pre + n + '/', lv + 1); } }; await walk(await navigator.storage.getDirectory(), '', 0); return out; }, depth);
-  T.dirs = async (p) => (await T.tree(p, 1)).filter(x => /^\d{4}\/\d+\. [^/]*\/$/.test(x)).map(x => x.split('/')[1]);
+  T.dirs = async (p) => (await T.tree(p, 1)).filter(x => /^\d{4}\/(?:\d+\. |채취 )[^/]*\/$/.test(x)).map(x => x.split('/')[1]);
   T.idle = async (f, ms = 20000) => { const t0 = Date.now(); await f.waitForTimeout(300); while (Date.now() - t0 < ms) { const s = await f.evaluate(() => ({ b: SHV.busy, p: SHV.pending })).catch(() => ({})); if (!s.b && !s.p) { await f.waitForTimeout(400); const s2 = await f.evaluate(() => ({ b: SHV.busy, p: SHV.pending })); if (!s2.b && !s2.p) return true; } await f.waitForTimeout(300); } return false; };
   // 허가증 → 배출구 고르기 → 기본정보 → 만들기
   T.make = async (p, f, { P, stacks = ['#1', '#2'], repno = { '#1': 'MAMO-2026-37' }, sample } = {}) => {

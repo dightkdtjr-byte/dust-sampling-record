@@ -1502,7 +1502,7 @@ function repnoEx() {
     (async () => { let n = 0; try { const h = await LVShare.ready(false), ms = h && h.measures ? await h.measures() : null;
         if (ms) { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), q = c => RD && typeof rdFoldPath === 'function' ? rdFoldPath(c) : null, at = c => { const p = q(c); return p && p.length === 4 ? ms.find(i => i.round === p[1] && nk(i.site) === nk(p[0]) && nk(i.stack) === nk(p[3])) : null; };
           const me = RD && RD.cur ? at(RD.cur) : null, mx = Math.max(0, ...ms.filter(i => i.y === y).map(i => +i.no || 0));
-          n = me && me.y === y ? +me.no || 0 : mx + 1 + (RD && RD.cur ? RD.stacks.slice(0, RD.stacks.indexOf(RD.cur)).filter(c => !at(c)).length : 0); } } catch (e) {}
+          n = me && me.y === y && +me.no ? +me.no : mx + 1 + (RD && RD.cur ? RD.stacks.slice(0, RD.stacks.indexOf(RD.cur)).filter(c => !+(at(c) || {}).no).length : 0); } } catch (e) {}
       REPNO_EX.busy = false; REPNO_EX.at = Date.now(); if (REPNO_EX.key !== key) return; REPNO_EX.n = n; REPNO_EX.y = y;
       const ex = repnoEx(), b = document.querySelector('[data-repno-ex]'), el = $('#ip-repno'); if (b && b.dataset.repnoEx !== ex) { b.dataset.repnoEx = ex; b.textContent = ex + ' 넣기'; } if (el && el.placeholder !== ex) el.placeholder = ex; })(); }
   return `MAMO-${y}-${String(REPNO_EX.n || 1).padStart(2, '0')}`;
@@ -3862,7 +3862,7 @@ async function rdMakeFolders() {   // 기본정보 저장: 고른 배출구마�
         if (Array.isArray(op) && op.length === 4 && op[0] === q0[0] && op[3] === q0[3] && op[1] !== q0[1] && h.moveRound) {   // 채취일을 고친 뒤 다시 만들기: 새 폴더를 만들지 않고 있던 폴더의 회차만 바꿈
           const o1 = await LVShare.readJSON(h, [...op, LVShare.P], '측정.json'); if (o1 && o1.id === sh.id && await h.moveRound(q0[0], op[1], q0[1], q0[3])) { sh.path = q0; if (code === RD.cur) shKeep(); else rdSave(); } }
         if (h.own) await h.own(q0[0], q0[1], q0[3], RD.id);
-        for (const k of ['채취기록부', '시험기록부', '성적서']) { const q = LVShare.jobPath(round, site, code, k, round); if (no && h.wantNo) h.wantNo(q[0], q[1], q[3], no); await LVShare.sub(h, q, true); if (no && h.setNo && k === '성적서') { try { await h.setNo(q[0], q[1], q[3], no); } catch (e) {} } } n++; } catch (e) {} }
+        for (const k of ['채취기록부', '시험기록부', '성적서']) { const q = LVShare.jobPath(round, site, code, k, round); if (no && h.wantNo) h.wantNo(q[0], q[1], q[3], no); else if (h.wantDay) h.wantDay(q[0], q[1], q[3], rdRealDay(code)); await LVShare.sub(h, q, true); if (no && h.setNo && k === '성적서') { try { await h.setNo(q[0], q[1], q[3], no); } catch (e) {} } } n++; } catch (e) {} }
     // 배출구마다 시험기록부 안에 항목 폴더(「01. 먼지」)를 만듦
     let files = 0;   // files = 항목 폴더 수
     for (const code of RD.stacks) { try { await rdUse(code); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); if (SHV.msg === 'dup' && SHV.dup && !dupAt) dupAt = code; files += Object.keys(SHV.saved || {}).filter(k => !/^(채취|로우):/.test(k)).length; rdStash(); } catch (e) {} }
@@ -4749,7 +4749,7 @@ async function shAutoRun() {
   const kp = k => LVShare.kindPath(path, k), last = p => p[p.length - 1];
   const h = await LVShare.ready(false); if (!h) { await shRefresh(); return; }
   const P = LVShare.P, key = path.join('/'), who = shWho(), cur0 = RD && RD.cur, msg0 = SHV.msg || {}, held = [], unread = [], aside = []; let oldMine = false, oldLeft = 0;
-  SHV.busy = true; SHV.msg = null; SHV.dup = null; SHV.err = null; SHV.held = null; SHV.noBusy = 0; shPaint();
+  SHV.busy = true; SHV.msg = null; SHV.dup = null; SHV.err = null; SHV.held = null; SHV.noBusy = 0; SHV.dayBusy = false; shPaint();
   try {
     const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...path, P], '편집중.json'));
     if (lk && SHV.lockOk !== key) { SHV.msg = { lock: lk }; if (!msg0.lock) toast(`${shBy(lk.who)} 이 측정을 열어 자동 저장이 멈췄습니다`, { label: '그래도 저장', fn: shForce }); return; }
@@ -4774,7 +4774,7 @@ async function shAutoRun() {
     if (old) { const o = moved ? null : o0; if (o && o.id && o.id !== SHV.id && !confirm(`공유 폴더에 「${path.join(' › ')}」 측정이 이미 있습니다 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } if (!moved) SHV.saved = {}; }
     if (path.length === 4) { let no = shRepNo();   // 새로 만들 폴더의 번호: 기본정보의 성적서 번호 끝 숫자, 없으면 옮기기 전 폴더 번호
       if (!no && old && !moved && old.length === 4 && h.measures) { try { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), m = (await h.measures()).find(i => i.round === old[1] && nk(i.site) === nk(old[0]) && nk(i.stack) === nk(old[3])); if (m && m.y === path[1].slice(0, 4)) no = +m.no || 0; } catch (e) {} }
-      if (no && h.wantNo) h.wantNo(path[0], path[1], path[3], no);
+      if (no && h.wantNo) h.wantNo(path[0], path[1], path[3], no); else if (h.wantDay && RD && RD.cur) h.wantDay(path[0], path[1], path[3], rdRealDay(RD.cur));
       if (RD && h.own) { try { await h.own(path[0], path[1], path[3], RD.id); } catch (e) {} } }
     await LVShare.siteDirs(h, path[0], H.round);
     const ck = kp('채취기록부'), names = new Set(), E0 = entry, full = f => isStarted(f) || Object.keys(entry.quick || {}).some(k => k.startsWith(f + '|'));
@@ -4825,9 +4825,10 @@ async function shAutoRun() {
     SHV.path = path; SHV.at = Date.now(); if (held.length) SHV.held = held; shKeep();
     if (RD && RD.cur === cur0 && RD.jobs[cur0]) { rdStash(); rdSave(); }   // 저장한 자리를 바로 남김 (홈의 삭제·성적서 올리기가 이 자리를 봄)
     if (!rdNoBusy()) { const no = shRepNo(); try { if (no && h.setNo && path.length === 4 && shNoDone[key] !== no) { const it = await h.setNo(path[0], path[1], path[3], no); shNoDone[key] = no; SHV.sameNo = it && h.sameNo ? await h.sameNo(it) : []; if (SHV.sameNo.length) toast(`${no}번 측정 폴더가 또 있습니다: ${SHV.sameNo.join(', ')}`); } } catch (e) { if (e && e.name === 'Busy') { SHV.noBusy = no; if (RD && RD.cur === cur0 && cur0) shNoWait[key] = { code: cur0, q: path, no: String(info.repno || '').trim(), at: info.repnoAt || '' }; } } }   // 기본정보의 번호를 고쳤으면 폴더 번호도
+    if (!SHV.noBusy) SHV.dayBusy = await rdNameDays(h);
   } catch (e) { console.error(e); SHV.err = String(e && e.message || e); }
   finally { SHV.busy = false; shPaint(); clearTimeout(shAutoRun.rt);
-    if (SHV.err || SHV.held || SHV.noBusy) shAutoRun.rt = setTimeout(() => { if (!SHV.busy && !SHV.pending && (SHV.err || SHV.held || SHV.noBusy)) shAutoRun(); }, Math.min(120000, 20000 * (shAutoRun.n = (shAutoRun.n || 0) + 1)));   // 엑셀로 열어 둔 기록부·잠깐 끊긴 폴더: 닫히면 저절로 다시 저장
+    if (SHV.err || SHV.held || SHV.noBusy || SHV.dayBusy) shAutoRun.rt = setTimeout(() => { if (!SHV.busy && !SHV.pending && (SHV.err || SHV.held || SHV.noBusy || SHV.dayBusy)) shAutoRun(); }, Math.min(120000, 20000 * (shAutoRun.n = (shAutoRun.n || 0) + 1)));   // 엑셀로 열어 둔 기록부·잠깐 끊긴 폴더: 닫히면 저절로 다시 저장
     else shAutoRun.n = 0;
     if (SHV.again) { SHV.again = false; shAuto(500); }
     if (SHV.msg === 'dup' && SHV.dup) setTimeout(shDupGo, 0);
@@ -4915,6 +4916,14 @@ function rdSetDates(skipCode, skipF) {   // 이번 회차에 실제로 정해진
   for (const c of RD.stacks) withJob(c, () => { for (const f of FILE_LIST.filter(isStarted)) { const w = entry.wb[f]; if (w.date && !(c === skipCode && f === skipF)) ds.add(w.date); for (const s of Object.values(entry.samp[f] || {})) if (s.date && s.date.v) ds.add(s.date.v); }
     const d = isoDate(info.sample || ''); if (d && RD.autoDay !== info.sample) ds.add(d); });
   return [...ds].filter(d => dateOk(d)).sort();
+}
+function rdRealDay(code) {   // 이 배출구의 채취일(첫날). 값을 하나도 안 넣었고 날짜도 저절로 넣은 오늘이면 빈 값(채취 전)
+  return withJob(code, () => { const a = isoDate(info.sample || ''), ds = jobDates().map(isoDate).filter(d => d && dateOk(d)).sort(); return ds.find(d => d !== a || hasVals() || RD.autoDay !== info.sample || Object.values(entry.samp || {}).some(o => Object.values(o || {}).some(s => s && s.date && s.date.v === d))) || ''; }); }
+async function rdNameDays(h) {   // 성적서 번호가 없는 측정의 폴더 앞머리를 채취일로. 못 바꾼 폴더가 있으면 true
+  let busy = false; if (!RD || !h.nameDay || rdNoBusy()) return busy;
+  for (const c of RD.stacks) { const sh = c === RD.cur ? SHV : (RD.jobs[c] || {}).sh, q = sh && sh.path; if (!Array.isArray(q) || q.length !== 4 || withJob(c, shRepNo)) continue;
+    try { await h.nameDay(q[0], q[1], q[3], rdRealDay(c), withJob(c, () => !String(info.repno || '').trim() && !!info.repnoAt)); } catch (e) { if (e && e.name === 'Busy') busy = true; else console.warn(e); } }
+  return busy;
 }
 function rdFoldPath(code) {   // 배출구 폴더 (사업장·배출구가 없으면 null)
   if (!RD || !window.LVShare) return null; const round = rdRoundDate();

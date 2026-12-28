@@ -83,9 +83,10 @@
   // ── 서버의 실제 폴더 배치 ↔ 프로그램이 쓰는 경로 (v3.0) ──
   //   프로그램 경로(그대로):  사업장\「채취일 회차」\종류\배출구\…        사업장\허가증\…
   //   서버의 실제 폴더:       연도\「번호. 사업장 배출구」\{채취기록부·시험기록부·성적서}\…     허가증\연도\사업장\…
-  //   배출구 하나 = 측정 폴더 하나. 번호는 그 해에 만든 차례(1, 2, 3 …). 폴더 이름은 사람이 바꿔도 됨(안의 _프로그램용\폴더.json 으로 알아봄)
+  //   배출구 하나 = 측정 폴더 하나. 번호는 기본정보의 성적서 번호 끝 숫자. 번호가 없으면 「채취 26. 12. 28. 사업장 배출구」, 채취일도 없으면 「채취 전 사업장 배출구」. 폴더 이름은 사람이 바꿔도 됨(안의 _프로그램용\폴더.json 으로 알아봄)
   //   회차에 딸린 프로그램 자료(회차.json·성적서 값)는 _프로그램용\회차\「사업장 회차」\ 에 둠. 그 밖의 사업장 자료는 기타\사업장\
   const IDX = '측정목록.json', MF = '폴더.json', MKINDS = ['채취기록부', '시험기록부', '성적서'];
+  const dayTag = d => { const m = String(d || '').match(/^\d{2}(\d{2})-(\d{2})-(\d{2})/); return m ? `채취 ${m[1]}. ${m[2]}. ${m[3]}.` : '채취 전'; }, DAYRE = /^채취 (?:전|\d{2}\. \d{2}\. \d{2}\.) /, NORE = /^\d+\. /;   // 번호가 없는 측정 폴더의 앞머리
   const PK = k => k === '로우데이터' ? ['시험기록부', '로우데이터'] : [k];
   const VR = new WeakMap();
   const V = h => { if (!h || h.__lv) return h; let v = VR.get(h); if (!v) VR.set(h, v = vroot(h)); return v; };
@@ -103,7 +104,7 @@
     const saveIdx = async () => { try { await wjson([P], IDX, { v: 1, items: X.items || [] }); } catch (e) {} };
     async function scan() {   // 연도 폴더를 훑어 목록을 다시 만듦
       const items = [];
-      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const dir of await names([y])) { const m = await rjson([y, dir, P], MF); if (m && m.site) items.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: m.no }, m.rid ? { rid: m.rid } : {})); }
+      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const dir of await names([y])) { const m = await rjson([y, dir, P], MF); if (m && m.site) items.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: +m.no || +((dir.match(/^(\d+)\. /) || [])[1] || 0) }, m.rid ? { rid: m.rid } : {})); }
       X.items = items; X.at = X.full = Date.now(); await saveIdx(); return items;
     }
     async function items() {
@@ -119,25 +120,23 @@
     let mkq = Promise.resolve();
     const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
     async function find(site, round, stack, create) { const it = await find0(site, round, stack, false); return it || !create ? it : one(() => find0(site, round, stack, true)); }
-    const WANT = new Map(), TAG = new Map();
+    const WANT = new Map(), DAY = new Map(), TAG = new Map();
     async function find0(site, round, stack, create) {   // 측정 폴더 {y, dir, …} 또는 null
       let it = (await items()).find(same(site, round, stack));
       if (it && await has([it.y, it.dir])) return it;
       if (!it && !create) { if (Date.now() - (X.full || 0) < 15000) return null; return (await scan()).find(same(site, round, stack)) || null; }   // 다른 PC가 방금 만든 측정: 목록에 없으면 가끔 폴더를 다시 훑음
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
-      const y = round.slice(0, 4), wk = wkey(site, round, stack), want = WANT.get(wk), tag = TAG.get(wk); let no = want || Math.max(0, ...X.items.filter(i => i.y === y).map(i => +i.no || 0)) + 1; WANT.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호
-      const mkdir = async () => { const n2 = String(no).padStart(2, '0'); let dir = safe(`${n2}. ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${n2}. ${site} ${stack} (${k})`);
+      const y = round.slice(0, 4), wk = wkey(site, round, stack), want = WANT.get(wk), tag = TAG.get(wk), no = want || 0, head = no ? `${String(no).padStart(2, '0')}.` : dayTag(DAY.has(wk) ? DAY.get(wk) : round); WANT.delete(wk); DAY.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호, 없으면 채취일
+      const mkdir = async () => { let dir = safe(`${head} ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${head} ${site} ${stack} (${k})`);
         for (const k of MKINDS) await rsub([y, dir, k], true);
         const made = new Date().toISOString(); await wjson([y, dir, P], MF, Object.assign({ site, round, stack, no, made }, tag ? { rid: tag } : {})); return { dir, made }; };
-      let cur = await mkdir();
-      // 다른 PC가 같은 순간에 만들었는지 다시 확인: 같은 측정이면 먼저 만든 폴더를 쓰고, 번호만 겹치면 나중에 만든 쪽이 다음 번호로 옮김
+      const cur = await mkdir();
+      // 다른 PC가 같은 순간에 만들었는지 다시 확인: 같은 측정이면 먼저 만든 폴더를 씀
       const later = async o => { const m = (await rjson([o.y, o.dir, P], MF)) || {}, a = String(m.made || ''); return a === cur.made ? String(o.dir) > cur.dir : a > cur.made; };
       const drop = async () => { try { await (await rsub([y], false)).removeEntry(cur.dir, { recursive: true }); } catch (e) {} };
-      let all = await scan();
+      const all = await scan();
       for (const o of all.filter(i => i.dir !== cur.dir && same(site, round, stack)(i))) { if (!(await later(o))) { await drop(); await scan(); return (X.items || []).find(i => i.y === o.y && i.dir === o.dir) || o; } }
-      if (!want) { for (let t = 0; t < 3; t++) { const hit = []; for (const o of all.filter(i => i.y === y && i.dir !== cur.dir && +i.no === no)) if (!(await later(o))) hit.push(o);
-        if (!hit.length) break; await drop(); no = Math.max(0, ...all.filter(i => i.y === y && i.dir !== cur.dir).map(i => +i.no || 0)) + 1; cur = await mkdir(); all = await scan(); } }
       return (X.items || []).find(i => i.y === y && i.dir === cur.dir) || { y, dir: cur.dir, site, round, stack, no };
     }
     const base = (site, round) => [P, '회차', safe(site + ' ' + round)];
@@ -213,9 +212,12 @@
     root.setNo = (site, round, stack, n) => one(async () => { n = Math.floor(+n); if (!(n > 0 && n < 100000)) return null;
       const it = (await scan()).find(same(site, round, stack)); if (!it) return null; const n2 = String(n).padStart(2, '0'), cur = (String(it.dir).match(/^(\d+)\. /) || [])[1];
       if (+it.no === n && (cur === undefined || +cur === n)) return it;
-      const old = [it.y, it.dir], m0 = (await rjson([...old, P], MF)) || {}, m1 = Object.assign({}, m0, { site, round, stack, no: n, made: m0.made || new Date().toISOString() }), id = wkey(site, round, stack);
+      const m0 = (await rjson([it.y, it.dir, P], MF)) || {}, m1 = Object.assign({}, m0, { site, round, stack, no: n, made: m0.made || new Date().toISOString() });
+      return moveDir(it, `${n2}.`, m0, m1); });
+    // 폴더 앞머리(번호·채취일)만 바꿈. 사람이 바꾼 뒷이름은 남김
+    const moveDir = async (it, head, m0, m1) => { const { site, round, stack } = it, old = [it.y, it.dir], id = wkey(site, round, stack);
       const part = async d => { const v = await rjson([it.y, d, P], MV); return !!v && v.id === id && !(await rjson([it.y, d, P], MF)); };   // 앞서 옮기다 끊긴 이 측정의 폴더면 이어서 씀
-      let dir = cur !== undefined ? String(it.dir).replace(/^\d+\. /, n2 + '. ') : safe(`${n2}. ${site} ${stack}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]) && !(await part(dir)); k++) dir = `${d0} (${k})`;
+      const bn = `${site} ${stack}`, rest = [NORE, DAYRE].some(r => r.test(it.dir)) ? String(it.dir).replace(NORE, '').replace(DAYRE, '') : bn; let dir = safe(`${head} ${rest.startsWith(bn) && /^ \(\d+\)$/.test(rest.slice(bn.length)) ? bn : rest}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]) && !(await part(dir)); k++) dir = `${d0} (${k})`;
       if (dir === it.dir) { await wjson([...old, P], MF, m1); await scan(); return (X.items || []).find(same(site, round, stack)) || null; }
       // 파일을 모두 복사 → 새 폴더에 표식(폴더.json) → 옛 표식을 지움 → 옛 폴더를 지움. 어디서 끊겨도 표식이 있는 폴더는 온전함
       const to = [it.y, dir]; let full = false;
@@ -223,8 +225,14 @@
       catch (e) {   // 엑셀로 열어 둔 파일이 있어 옛 폴더를 못 지움: 이미 지워진 파일은 되돌려 놓고 새 폴더를 거둠 (폴더가 둘이 되지 않게)
         try { if (full) { await cpNew(await rsub(to, false), await rsub(old, true)); await wjson([...old, P], MF, m0); await rmf([...old, P], MV).catch(() => {}); } await rmf([...to, P], MF); await (await rsub([it.y], false)).removeEntry(dir, { recursive: true }); } catch (e2) {}
         await scan(); throw nerr('Busy'); }
-      await rmf([...to, P], MV).catch(() => {}); await scan(); return (X.items || []).find(same(site, round, stack)) || null; });
-    root.sameNo = async it => it ? (await items()).filter(i => i.y === it.y && i.dir !== it.dir && +i.no === +it.no).map(i => i.dir) : [];   // 번호가 같은 다른 측정 폴더
+      await rmf([...to, P], MV).catch(() => {}); await scan(); return (X.items || []).find(same(site, round, stack)) || null; };
+    // 번호가 없는 측정 폴더: 앞머리를 채취일로 맞춤 (clear = 기본정보에서 번호를 지움: 번호 폴더도 채취일로). 다른 PC가 연 측정은 그대로 둠
+    root.nameDay = (site, round, stack, day, clear) => one(async () => { const it = (await items()).find(same(site, round, stack)); if (!it) return null; const head = dayTag(day);
+      if (NORE.test(it.dir) ? !clear : !DAYRE.test(it.dir) || String(it.dir).startsWith(head + ' ')) return it;
+      if (!(await has([it.y, it.dir])) || lockedBy(await rjson([it.y, it.dir, '시험기록부', P], '편집중.json'))) return null;
+      const m0 = (await rjson([it.y, it.dir, P], MF)) || {}; return moveDir(it, head, m0, Object.assign({}, m0, { site: it.site, round, stack: it.stack, no: 0, made: m0.made || new Date().toISOString() })); });
+    root.wantDay = (site, round, stack, day) => { DAY.set(wkey(site, round, stack), day || ''); };
+    root.sameNo = async it => it && +it.no ? (await items()).filter(i => i.y === it.y && i.dir !== it.dir && +i.no === +it.no).map(i => i.dir) : [];   // 번호가 같은 다른 측정 폴더
     // 성적서 번호를 나중에 정하거나 바꿈: 열지 않은 측정의 기본정보·성적서(발급 전)·폴더 번호를 함께. 다른 PC가 열어 둔 측정·발급완료한 성적서는 그대로 둠
     root.putNo = async (site, round, stack, no, o) => { o = o || {}; no = String(no || '').trim().slice(0, 60); const it = await find(site, round, stack, false); if (!it || !no) return null;
       const mp = [it.y, it.dir, '시험기록부', P], j = await rjson(mp, '측정.json'); if (!j || !j.info || (o.id && j.id !== o.id)) return null;
@@ -389,7 +397,7 @@
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
       'LABVAULT 공유 폴더 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
-      '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호는 그해 측정 순서)',
+      '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호 = 시험성적서 번호 끝 숫자. 번호가 없으면 「채취 26. 12. 28. 사업장 배출구」)',
       '      채취기록부\\   스택파일럿 시료채취기록부 엑셀',
       '      시험기록부\\   시험기록부 엑셀 (「받기」로 받아 넣는 곳) · 로우데이터',
       '      성적서\\       발급한 성적서',
