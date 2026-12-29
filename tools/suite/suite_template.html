@@ -188,17 +188,18 @@
   body.inner.cal .doc { max-width:none; height:100%; padding:22px 28px 24px; } body.cal .sheetbox { height:100%; } body.cal #home { overflow:hidden; }
   .cal { height:100%; display:flex; flex-direction:column; gap:16px; min-height:0; }
   .cal-h { display:flex; align-items:center; gap:6px; } .cal-h h1 { margin:0 14px 0 0; font-size:24px; font-weight:700; letter-spacing:-.02em; min-width:148px; } .cal-h .grow { flex:1; } .cal-h .btn[aria-label] { min-width:36px; padding:0; justify-content:center; font-size:17px; }
+  .cal-l { margin-left:10px; font-size:13px; color:var(--soft); } .cal-off { display:flex; align-items:center; gap:12px; margin:0 0 14px; font-size:14px; } body.cal .sheetbox { display:flex; flex-direction:column; } body.cal #lv { flex:1; min-height:0; display:flex; flex-direction:column; } body.cal .cal { flex:1; }
   .cal-k { display:flex; align-items:center; font-size:12.5px; color:var(--soft); white-space:nowrap; } .cal-k i { width:3px; height:13px; margin:0 6px 0 16px; background:var(--acc); } .cal-k i.d { background:#7a7770; } .cal-k i.w { background:var(--warn); } .cal-k i.b { background:var(--bad); }
   .cal-b { flex:1; display:flex; gap:28px; min-height:0; } .cal-g { flex:1; min-width:0; display:flex; flex-direction:column; }
   .cal-w { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); font-size:12.5px; color:var(--soft); } .cal-w span { padding:0 8px 8px; } .cal-w span:first-child { color:var(--bad); }
-  .cal-d { flex:1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(var(--r),minmax(92px,1fr)); border-top:1px solid var(--line); overflow-y:auto; }
-  .cal-c { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:3px; min-width:0; padding:7px 6px 6px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; font:inherit; text-align:left; color:var(--ink); cursor:pointer; overflow:hidden; }
+  .cal-d { flex:1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(var(--r),minmax(max-content,1fr)); border-top:1px solid var(--line); overflow-y:auto; }
+  .cal-c { min-height:92px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:3px; min-width:0; padding:7px 6px 6px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; font:inherit; text-align:left; color:var(--ink); cursor:pointer; overflow:hidden; }
   .cal-c:hover { background:#fafaf8; } .cal-c[aria-pressed="true"] { background:#eef4fd; } .cal-c:focus-visible { outline:2px solid var(--acc); outline-offset:-2px; }
   .cal-n { display:flex; align-items:center; gap:6px; min-height:22px; padding-left:2px; } .cal-n b { font-size:13.5px; font-weight:500; font-variant-numeric:tabular-nums; } .cal-n small { font-size:11.5px; color:var(--bad); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .cal-c.off .cal-n b { color:var(--bad); } .cal-c.sat .cal-n b { color:var(--soft); } .cal-c.out .cal-n, .cal-c.out .cal-e { opacity:.4; } .cal-c.now .cal-n b { min-width:22px; padding:0 4px; line-height:22px; border-radius:4px; background:var(--acc); color:#fff; text-align:center; font-weight:700; margin-left:-2px; }
   .cal-e { display:block; flex:none; padding:0 4px 0 7px; font-size:12.5px; line-height:20px; letter-spacing:-.02em; border-left:3px solid var(--acc); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cal-e i { font-style:normal; color:var(--soft); margin-right:5px; font-size:11.5px; }
   .cal-e.d { border-left-color:#7a7770; font-weight:600; } .cal-e.d i { font-weight:500; } .cal-e.warn { border-left-color:var(--warn); color:#95500f; } .cal-e.bad { border-left-color:var(--bad); color:#b3322d; } .cal-e.warn i, .cal-e.bad i { color:inherit; } .cal-e.done { border-left-color:var(--line-2); color:var(--soft); font-weight:400; }
-  .cal-e.two { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; white-space:normal; overflow-wrap:anywhere; line-height:18px; }
+  .cal-e.two { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; white-space:normal; word-break:keep-all; overflow-wrap:break-word; line-height:18px; }
   .cal-m { font-size:12px; color:var(--soft); padding-left:10px; }
   .cal-p { flex:none; width:300px; overflow-y:auto; padding-left:28px; border-left:1px solid var(--line); } .cal-p h2 { margin:0 0 4px; font-size:17px; font-weight:700; } .cal-p h2 small { margin-left:8px; font-size:13px; font-weight:500; color:var(--bad); }
   .cal-p h3 { display:flex; justify-content:space-between; margin:22px 0 4px; font-size:12.5px; font-weight:500; color:var(--soft); } .cal-p h3 u { text-decoration:none; } .cal-0 { margin:10px 0 0; color:var(--soft); font-size:13.5px; }
@@ -515,7 +516,7 @@ window.addEventListener('hashchange', show);
 window.addEventListener('resize', () => { if (document.body.classList.contains('rep') && frames.report) repFit(frames.report.contentWindow); });
 document.addEventListener('click', e => {
   if (e.target.closest('[data-side-home]')) { if (innerWidth <= 760) { document.body.classList.toggle('sideon'); return; } const off = document.body.classList.contains('sideoff'); try { localStorage.setItem('lv-side-home', off ? 'show' : 'hide'); } catch (x) {} document.body.classList.remove('sideon'); sideApply(); if (FW.pv) setTimeout(fwPvFit, 200); return; }   // 첫 화면 왼쪽 위 단추: 왼쪽 칸 접기·펴기 (PC마다 기억)
-  if (e.target.closest('[data-side-pin]')) { const off = document.body.classList.contains('sideoff'); try { localStorage.setItem('lv-side', off ? 'show' : 'hide'); } catch (x) {} document.body.classList.remove('sideon'); sideApply(); return; }
+  if (e.target.closest('[data-side-pin]')) { const off = document.body.classList.contains('sideoff'); try { localStorage.setItem(/^(home|cal)$/.test(where().v) ? 'lv-side-home' : 'lv-side', off ? 'show' : 'hide'); } catch (x) {} document.body.classList.remove('sideon'); sideApply(); return; }
   if (e.target.closest('[data-side]')) { document.body.classList.toggle('sideon'); return; }
   if (document.body.classList.contains('sideon') && !e.target.closest('.side')) document.body.classList.remove('sideon');
   { const mo = e.target.closest('[data-side-more]'); if (mo) { const o = readLS(OPENK, {}); o.more = !$('#sideMore').classList.contains('open'); writeLS(OPENK, o); paintSide(); if (o.more) $('#sideMore').scrollIntoView({ block: 'end' }); return; } }
@@ -575,7 +576,7 @@ function rdDay(r) {   // 화면에 보이는 측정 날짜: 배출구마다 넣�
   const ds = Object.values(r.jobs || {}).map(j => String((j && j.info && j.info.sample) || '')).filter(d => /^2\d{3}-\d{2}-\d{2}$/.test(d)).sort(); return ds[0] || rdDate(r);
 }
 // 채취일: 이틀 넘으면 「첫날 ~ 끝날」, 아직 정하지 않았으면 「채취 전」 (폴더 이름과 같게)
-const entDays = (i, e) => { const ds = new Set([i && i.sample]); for (const f of ((e && e.job) || {}).files || []) { ds.add(f.day); for (const x of f.idays || []) ds.add(x && x[0]); } for (const w of Object.values((e && e.wb) || {})) if (w) ds.add(w.date); return [...ds].filter(d => /^2\d{3}-\d{2}-\d{2}$/.test(String(d || ''))).sort(); };
+const entDays = (i, e) => { const ds = new Set([i && i.sample]); for (const f of ((e && e.job) || {}).files || []) { ds.add(f.day); for (const x of f.idays || []) ds.add(x && x[0]); } for (const w of Object.values((e && e.wb) || {})) if (w) { ds.add(w.date); for (const x of Array.isArray(w.days) ? w.days : []) ds.add(x); } return [...ds].filter(d => /^2\d{3}-\d{2}-\d{2}$/.test(String(d || ''))).sort(); };
 const entNone = (i, e) => !(i && i.dayHand) && !(((e && e.job) || {}).files || []).length && !Object.keys((e && e.quick) || {}).length && !Object.values((e && e.wb) || {}).some(w => w && w.on);
 const dayText = ds => !ds.length ? '' : ds.length > 1 ? `${kdate(ds[0])} ~ ${kdate(ds[ds.length - 1])}` : kdate(ds[0]);
 const rdNot = r => !!(r && r.autoDay) && Object.values(r.jobs || {}).every(j => j && j.info && j.info.sample === r.autoDay && entNone(j.info, j.entry));
@@ -770,17 +771,21 @@ const METAK = 'lv-meta-v1'; let metaSig = '';   // 읽어 둔 상태를 이 PC�
 function metaKeep() { const keep = {}, ks = new Set((FW.ms || []).map(i => i.y + '/' + i.dir)); for (const [k, v] of Object.entries(FW.meta || {})) if (ks.has(k)) keep[k] = v; const s = JSON.stringify(keep); if (s === metaSig || s.length > 1500000) return; metaSig = s; try { localStorage.setItem(METAK, s); } catch (e) {} }
 async function fwMetaLoad(R, seq) {
   const ys = FW.path[0] ? [FW.path[0]] : fwYears(); if (!ys.length) return; let ch = false, seen = 0;
-  for (const m of (FW.ms || []).filter(i => ys.includes(i.y)).sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1)) { if (ch && ++seen % 8 === 0 && seq === fwSeq) { fwPaint(); ch = false; } if (seq !== fwSeq) return; const k = m.y + '/' + m.dir, o = FW.meta[k]; const near = FW.path[0] === m.y && FW.path[1] === m.dir || FW.dsel === m.dir || FW.xp.has(JSON.stringify([m.y, m.dir])); if (o && Date.now() - o.t < (near ? 30000 : o.issued ? 1200000 : FW.metaGap || 120000)) continue; const tm = Date.now();
-    const j = await LVShare.readJSON(R, [m.y, m.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); let issued = false, issuedAt = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
+  for (const m of (FW.ms || []).filter(i => ys.includes(i.y)).sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1)) { if (ch && ++seen % 8 === 0 && seq === fwSeq) { fwPaint(); ch = false; } if (seq !== fwSeq) return; const k = m.y + '/' + m.dir, o = FW.meta[k]; const near = FW.path[0] === m.y && FW.path[1] === m.dir || FW.dsel === m.dir || FW.xp.has(JSON.stringify([m.y, m.dir])); if (o && Date.now() - o.t < (near ? 30000 : o.issued ? 1200000 : FW.metaGap || 120000)) continue; if (await fwMetaRead(R, m)) ch = true; }
+  metaKeep();
+  if (ch && seq === fwSeq) { fwPaint(); if (where().v === 'site') homeRedraw(); }
+  if (seq === fwSeq && where().v === 'cal') { calPaint(); calLoad(); }
+}
+async function fwMetaRead(R, m) {   // 바뀌었으면 true
+    const tm = Date.now(), k = m.y + '/' + m.dir, o = FW.meta[k], j = await LVShare.readJSON(R, [m.y, m.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); if (!j && o && o.saved) { o.t = Date.now(); return false; }   // 잠깐 못 읽은 것이면 읽어 둔 값을 그대로 둠
+    let issued = false, issuedAt = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
     try { const hit = async x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; const t = x.mod || (x.handle ? await x.handle.getFile().then(f => f.lastModified).catch(() => 0) : 0); if (t > issuedAt) issuedAt = t; } };
       for (const e of await LVShare.list(R, [m.y, m.dir, '성적서'])) { if (/^_/.test(e.name)) continue; if (e.kind === 'file') await hit(e); else for (const q of await LVShare.list(R, [m.y, m.dir, '성적서', e.name])) await hit(q); } } catch (e) {}
     const info = (j && j.info) || {}, en = (j && j.entry) || {}, wb = en.wb || {}, tpl = Array.isArray(info.files) ? info.files : [];
     const qk = Object.keys(en.quick && typeof en.quick === 'object' ? en.quick : {}).filter(k => !k.endsWith('|o2') && String((en.quick[k] || {}).v ?? '').trim() !== '');   // 값 칸에 바로 넣은 결과도 값이 있는 것으로 침
     const n = { t: Date.now(), info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, days: entDays(info, en), none: entNone(info, en) }, sig = x => JSON.stringify([x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt]);
-    if (!o || sig(o) !== sig(n)) ch = true; FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8)); }   // 드라이브가 느리면 덜 자주
-  metaKeep();
-  if (ch && seq === fwSeq) { fwPaint(); if (where().v === 'site') homeRedraw(); }
-  if (seq === fwSeq && where().v === 'cal') { calPaint(); calLoad(); }
+    FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8));   // 드라이브가 느리면 덜 자주
+    return !o || sig(o) !== sig(n);
 }
 const fwLate = (a, b) => (+b.no || 1e9) - (+a.no || 1e9) || (a.round < b.round ? 1 : a.round > b.round ? -1 : 0);   // 나중 측정부터: 번호가 아직 없는 측정 먼저, 그다음 큰 번호부터
 const fwMs = p => p && p.length >= 2 ? (FW.ms || []).find(i => i.y === p[0] && i.dir === p[1]) || null : null;   // 이 폴더가 속한 측정
@@ -798,13 +803,13 @@ const rdAllIss = R => !!(R && R.stacks.length && ISS && ISS.rid === R.id && R.st
 function fwIssued(m, M) { const R = RD();
   if (R && m && m.rid && m.rid === R.id && ISS && ISS.rid === R.id) { const c = R.stacks.find(c => ckey(c) === ckey(m.stack)), v = c && ISS.by[c]; if (v) return v.all ? 2 : v.at ? 1 : 0; }
   if (!M || !M.issued) return 0; const k = ckey(m.site + m.stack), d = M.info && M.info.sample;
-  return (SCHED || []).some(x => ckey(x.name) === k && (!d || !x.sample || x.sample === d)) ? 1 : 2; }
+  return (SCHED || []).some(x => x.round && m.rid ? x.round === m.rid && ckey(x.stack) === ckey(m.stack) : ckey(x.name) === k && (!d || !x.sample || x.sample === d)) ? 1 : 2; }
 function fwIssuedDay(m, M) { const R = RD(); if (R && m && m.rid === R.id && ISS && ISS.rid === R.id) { const c = R.stacks.find(c => ckey(c) === ckey(m.stack)), v = c && ISS.by[c]; if (v && v.at) return mday(v.at); } return M && M.issuedAt ? mday(M.issuedAt) : ''; }
 const fwStateText = (m, M) => { const i = fwIssued(m, M); return i ? [i === 2 ? '발급완료' : '일부 발급', fwIssuedDay(m, M)].filter(Boolean).join(' ') : fwStepText(fwStep(m, M)); };
 // 첫 화면 날짜 꼴 하나: 올해는 「12월 26일」, 다른 해는 「2025년 12월 26일」 · 시각이 필요하면 뒤에 21:44
 const mday = (t, hm) => { if (!t) return ''; const d = typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) ? new Date(t + 'T00:00:00') : new Date(t); if (!Number.isFinite(d.getTime())) return ''; const p = n => String(n).padStart(2, '0');
   return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}.` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
-function fwDue(m, M) { if (!SCHED || !m) return null; const k = ckey(m.site + m.stack), xs = SCHED.filter(x => x.deadline && ckey(x.name) === k), d = M && M.info && M.info.sample; return xs.find(x => d && x.sample === d) || (xs.length === 1 ? xs[0] : null); }   // 이 측정의 성적서 발급 기한
+function fwDue(m, M) { if (!SCHED || !m) return null; const k = ckey(m.site + m.stack), d = M && M.info && M.info.sample, xs = SCHED.filter(x => x.deadline && (x.round && m.rid ? x.round === m.rid && ckey(x.stack) === ckey(m.stack) : ckey(x.name) === k && (!d || !x.sample || x.sample === d))).sort((a, b) => a.deadline < b.deadline ? -1 : 1); return xs.find(x => d && x.sample === d) || xs[0] || null; }   // 이 측정의 성적서 발급 기한
 const fwDd = x => x ? `<u class="dd${x.left < 0 ? ' bad' : x.left <= 2 ? ' warn' : ''}">${dday(x.left)}</u>` : '';
 const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : ''; };
 const fwDay = t => mday(t);
@@ -1369,7 +1374,7 @@ async function dlDo(k) {
   try { await (k === 'stack' ? w.downloadAll(b, w.permitFiles()) : w.downloadAll(b)); } catch (e) { toast('내려받지 못했습니다'); }
 }
 document.addEventListener('click', e => {
-  { const sc = e.target.closest('[data-sched]'); if (sc) { const id = sc.dataset.sched, x0 = (SCHED || []).find(s => s.id === id), k0 = x0 ? (FW.ms || []).filter(i => ckey(i.site + i.stack) === ckey(x0.name) && (!x0.sample || roundDate(i.round) === x0.sample)) : []; if (k0.length === 1) { inLabform(w => w.shOpenPath([k0[0].site, k0[0].round, '시험기록부', k0[0].stack])); return; } location.hash = '#rep=reports'; setTimeout(() => winOf('report', repReady).then(w => { try { w && w.__lvOpenReport(id); } catch (err) {} }), 500); return; } }
+  { const sc = e.target.closest('[data-sched]'); if (sc) { const id = sc.dataset.sched, x0 = (SCHED || []).find(s => s.id === id), k0 = x0 ? (FW.ms || []).filter(i => x0.round && i.rid ? x0.round === i.rid && ckey(x0.stack) === ckey(i.stack) : ckey(i.site + i.stack) === ckey(x0.name) && (!x0.sample || roundDate(i.round) === x0.sample)) : []; if (k0.length === 1) { inLabform(w => w.shOpenPath([k0[0].site, k0[0].round, '시험기록부', k0[0].stack])); return; } location.hash = '#rep=reports'; setTimeout(() => winOf('report', repReady).then(w => { try { w && w.__lvOpenReport(id); } catch (err) {} }), 500); return; } }
   const d = e.target.closest('[data-dl]'); if (d) { $('#dlMenu').hidden ? dlOpen(d) : dlClose(); return; }
   const k = e.target.closest('[data-dlk]'); if (k) { dlDo(k.dataset.dlk); return; }
   if (!e.target.closest('#dlMenu')) dlClose();
@@ -1382,10 +1387,10 @@ function sideApply() {   // 왼쪽 칸: 첫 화면에서는 보임(왼쪽 위 �
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { dlClose(); document.body.classList.remove('sideon'); } });
 
 // ── 서버: K:\협업 문서함\LABVAULT 하나. 처음 한 번 고르면 다음부터 저절로 (브라우저가 허락을 물으면 첫 누름에)
-const VS = { st: 'none', name: '', wrong: '' };
+const VS = { st: 'none', name: '', wrong: '', seen: false };
 async function vaultState() {
   if (!window.LVShare) { VS.st = 'nosupport'; return VS; }
-  try { const s = await LVShare.state(); VS.st = s.st; VS.name = s.dir ? s.dir.name : ''; VS.wrong = s.wrong || ''; } catch (e) { VS.st = 'bad'; }
+  try { const s = await LVShare.state(); VS.st = s.st; VS.name = s.dir ? s.dir.name : ''; VS.wrong = s.wrong || ''; } catch (e) { VS.st = 'bad'; } VS.seen = true;
   return VS;
 }
 const VTXT = { ok: ['ok', '연결됨'], prompt: ['warn', '폴더 다시 연결'], bad: ['bad', '폴더를 읽을 수 없음'], login: ['bad', '브리티 로그인 필요'], none: ['warn', '폴더 연결'], nosupport: ['', 'Edge·Chrome에서만 저장됨'] };
@@ -1562,25 +1567,31 @@ function paintSide() {
 }
 
 // ── 달력: 채취일과 성적서 발급기한을 한 달씩 (공유 폴더의 모든 측정 + 이 PC의 성적서)
-const CAL = { day: '', due: readLS('lv-cal-due-v1', {}), hol: null, busy: false };
+const CAL = { day: '', due: readLS('lv-cal-due-v2', {}), hol: null, hk: '', loc: null, fail: {}, failT: 0, busy: false, wait: false };
 const calIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const calLeft = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(calIso(new Date()) + 'T00:00:00')) / 864e5);
 const calMon = () => where().mon || calIso(new Date()).slice(0, 7), WD = '일월화수목금토';
 const calMade = rid => { const n = /^R[0-9a-z]{8,9}$/.test(rid || '') ? parseInt(rid.slice(1), 36) : NaN; return n > 0 ? calIso(new Date(n)) : ''; };   // 측정을 만든 날 (회차 번호에 들어 있음)
 const calNoDay = (m, M) => /^채취 전/.test(m.dir) || !!(M && M.none && !/^채취 \d/.test(m.dir) && M.info && (!M.info.sample || M.info.sample === calMade(m.rid)));   // 채취일이 아직 정해지지 않음: 번호만 있는 폴더에서 날짜가 만든 날 그대로(임시)이고 넣은 값이 없음
 const calDays = (m, M) => calNoDay(m, M) ? [] : M && M.days && M.days.length ? M.days : [roundDate(m.round)].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+const CALWIN = () => { const mon = calMon(), now = calIso(new Date()); return { from: calIso(new Date(Date.parse(mon + '-01') - 75 * 864e5)), end: mon + '-31', yr: calIso(new Date(Date.now() - 365 * 864e5)), now }; };
+// 측정의 성적서: 회차와 배출구로 맞춤. 시험기록부 없이 성적서만 만든 것은 이름과 채취일이 모두 같을 때만
+const repOf = (x, m, days) => x.round ? x.round === m.rid && ckey(x.stack) === ckey(m.stack) : !!x.sample && days.includes(x.sample) && ckey(x.name) === ckey(m.site + m.stack);
 function calList() {   // [{ site, stack, days, due, done, key }]
   const out = [], used = new Set();
-  for (const m of FW.ms || []) { const M = fwMeta(m), k = m.y + '/' + m.dir, days = calDays(m, M), iss = fwIssued(m, M), s = fwDue(m, M), c = CAL.due[k]; if (s) used.add(s.id);
-    out.push({ key: k, site: m.site, stack: m.stack, days, none: calNoDay(m, M), done: iss === 2, step: fwStateText(m, M), due: !days.length ? '' : iss !== 2 && s ? s.deadline : (c && c.d) || '' }); }
-  for (const x of SCHED || []) if (!used.has(x.id) && (x.sample || x.deadline) && !out.some(o => o.due === x.deadline && ckey(o.site + o.stack) === ckey(x.name))) out.push({ id: x.id, site: x.name || '이름 없음', stack: '', days: x.sample ? [x.sample] : [], due: x.deadline || '', done: false, step: x.no || '성적서 번호 없음' });
+  for (const m of FW.ms || []) { const M = fwMeta(m), k = m.y + '/' + m.dir, days = calDays(m, M), iss = fwIssued(m, M), c0 = CAL.due[k], c = c0 && (!CAL.hk || c0.h === CAL.hk) ? c0 : null, R = new Map();
+    for (const x of (c && c.reps) || []) R.set(x.id, x);
+    for (const x of CAL.loc || []) if (repOf(x, m, days)) { used.add(x.id); const o = R.get(x.id); if (!o || String(o.at || '') <= String(x.at || '')) R.set(x.id, { id: x.id, d: x.deadline, iss: x.issued, at: x.at }); }   // 이 PC의 성적서와 공유 폴더의 성적서 중 나중에 고친 것
+    const rs = [...R.values()], open = rs.filter(x => !x.iss), done = rs.length ? !open.length : iss === 2, ds = (rs.length ? (open.length ? open : rs).map(x => x.d) : [(c && c.d) || '']).filter(Boolean).sort();
+    out.push({ key: k, site: m.site, stack: m.stack, days, none: calNoDay(m, M), done, step: !done && iss === 2 ? '일부 발급' : fwStateText(m, M), due: !days.length ? '' : (done ? ds[ds.length - 1] : ds[0]) || '' }); }
+  for (const x of CAL.loc || []) if (!x.issued && !used.has(x.id) && (x.sample || x.deadline)) out.push({ id: x.id, site: x.name || '이름 없음', stack: '', days: x.sample ? [x.sample] : [], due: x.deadline || '', done: false, step: x.no || '성적서 번호 없음' });
   return out;
 }
 const calTone = o => { if (o.done) return ' done'; const n = calLeft(o.due); return n < 0 ? ' bad' : n <= 2 ? ' warn' : ''; };
 const calShort = s => String(s).replace(/\s*(?:\(주\)|㈜|주식회사)\s*/g, ' ').trim() || String(s);   // 좁은 칸에서는 (주)를 빼고 배출구 번호까지
 const calByStack = (a, b) => String(a.stack).localeCompare(String(b.stack), 'ko', { numeric: true });
 const calDd = o => o.done ? '발급완료' : dday(calLeft(o.due));
-function calHtml() {
+function calHtml(wait) {
   const mon = calMon(), [y, mm] = mon.split('-').map(Number), today = calIso(new Date()), H = CAL.hol || { list: [], names: {} }, all = calList(), by = {};
   if (!CAL.day || CAL.day.slice(0, 7) !== mon) CAL.day = today.slice(0, 7) === mon ? today : mon + '-01';
   const put = (d, kind, o) => { (by[d] = by[d] || []).push({ kind, o }); };
@@ -1595,40 +1606,59 @@ function calHtml() {
   const rows = (os, f) => { const g = new Map(); for (const o of os) { const [sub, dd, tone] = f(o), k = o.id || [o.site, sub, dd].join('|'); (g.get(k) || g.set(k, { sub, dd, tone, os: [] }).get(k)).os.push(o); }   // 같은 사업장, 같은 내용이면 배출구만 나란히
     return [...g.values()].map(({ sub, dd, tone, os }) => `<div class="cal-r"><div><button type="button" class="cal-s" ${at1(os[0])}>${esc(os[0].site)}</button>${os[0].stack ? `<span class="cal-t">${os.sort(calByStack).map(o => `<button type="button" ${at1(o)}>${esc(o.stack)}</button>`).join('')}</span>` : ''}<small>${esc(sub)}</small></div>${dd ? `<em class="${tone.trim()}">${esc(dd)}</em>` : ''}</div>`); };
   const at = by[CAL.day] || [], S = at.filter(x => x.kind === 's'), D = at.filter(x => x.kind === 'd'), cd = new Date(CAL.day + 'T00:00:00');
-  const wait = all.filter(o => o.due && !o.done).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0), late = wait.filter(o => o.due < today), next = wait.filter(o => o.due >= today), nod = all.filter(o => o.none && !o.done), sec = (t, h, c) => h ? `<h3>${t}${c ? `<u>${c}</u>` : ''}</h3>${h}` : '';
-  return `<div class="cal"><div class="cal-h"><h1>${y}년 ${mm}월</h1><button type="button" class="btn" data-cal-go="-1" aria-label="앞 달">‹</button><button type="button" class="btn" data-cal-go="0">오늘</button><button type="button" class="btn" data-cal-go="1" aria-label="다음 달">›</button><span class="grow"></span><span class="cal-k"><i class="s"></i>채취일<i class="d"></i>발급기한<i class="w"></i>이틀 이내<i class="b"></i>기한 지남</span></div>
+  const left = all.filter(o => o.due && !o.done).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0), late = left.filter(o => o.due < today), next = left.filter(o => o.due >= today), nod = all.filter(o => o.none && !o.done), sec = (t, h, c) => h ? `<h3>${t}${c ? `<u>${c}</u>` : ''}</h3>${h}` : '';
+  return `<div class="cal"><div class="cal-h"><h1>${y}년 ${mm}월</h1><button type="button" class="btn" data-cal-go="-1" aria-label="앞 달">‹</button><button type="button" class="btn" data-cal-go="0">오늘</button><button type="button" class="btn" data-cal-go="1" aria-label="다음 달">›</button>${wait || CAL.wait ? '<span class="cal-l">읽는 중</span>' : ''}<span class="grow"></span><span class="cal-k"><i class="s"></i>채취일<i class="d"></i>발급기한<i class="w"></i>이틀 이내<i class="b"></i>기한 지남</span></div>
     <div class="cal-b"><div class="cal-g"><div class="cal-w">${[...WD].map(w => `<span>${w}</span>`).join('')}</div><div class="cal-d" style="--r:${n / 7}">${cells}</div></div>
     <aside class="cal-p"><h2>${kdate(CAL.day)} (${WD[cd.getDay()]})${H.list.includes(CAL.day) && H.names[CAL.day] ? `<small>${esc(H.names[CAL.day])}</small>` : ''}</h2>
-      ${D.length || S.length ? sec('발급기한', rows(D.map(x => x.o), o => [o.step, calDd(o), calTone(o)]).join('')) + sec('채취', rows(S.map(x => x.o), o => [o.done ? o.step : o.due ? '발급기한 ' + kdate(o.due) : o.step, '', '']).join('')) : '<p class="cal-0">채취와 발급기한 없음</p>'}
+      ${D.length || S.length ? sec('발급기한', rows(D.map(x => x.o), o => [o.step, calDd(o), calTone(o)]).join('')) + sec('채취', rows(S.map(x => x.o), o => [o.done ? o.step : o.due ? '발급기한 ' + kdate(o.due) : o.step, '', '']).join('')) : `<p class="cal-0">${wait ? '읽는 중' : '채취와 발급기한 없음'}</p>`}
       ${sec('기한 지남', rows(late, o => [kdate(o.due), calDd(o), calTone(o)]).slice(0, 8).join(''), late.length)}${sec('다가오는 발급기한', rows(next, o => [kdate(o.due), calDd(o), calTone(o)]).slice(0, 8).join(''), next.length)}${sec('채취일이 정해지지 않은 측정', rows(nod, o => [o.step, '', '']).slice(0, 5).join(''), nod.length)}</aside></div></div>`;
 }
-function calPaint() { if (where().v !== 'cal') return; const box = $('#lv'), h = VS.st === 'ok' || (SCHED || []).length ? calHtml() : `<p class="empty">공유 폴더에 연결해야 보입니다</p>`; if (box.__cal === h && box.querySelector('.cal')) return; const sc = box.querySelector('.cal-p'), top = sc ? sc.scrollTop : 0, a = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.calDay; box.innerHTML = h; box.__cal = h;
-  const p = box.querySelector('.cal-p'); if (p) p.scrollTop = top; if (a) { const b = box.querySelector(`[data-cal-day="${a}"]`); if (b) b.focus({ preventScroll: true }); } }
-async function calLoad() {   // 다른 PC의 측정과 발급완료한 측정의 기한: 저장된 성적서로, 성적서가 아직 없으면 허가증 항목과 채취일로 계산
-  if (CAL.busy || where().v !== 'cal') return; CAL.busy = true;
-  try { const w = await winOf('report', repReady); if (!w || typeof w.__lvDue !== 'function') return; CAL.hol = w.__lvHolidays(); await schedLoad(); calPaint();
-    const h = await LVShare.ready(false).catch(() => null); if (!h || VS.st !== 'ok') return; const end = calMon() + '-31', from = calIso(new Date(Date.parse(calMon() + '-01') - 75 * 864e5)), rs = new Map(), HK = JSON.stringify(CAL.hol.list).length + '|' + CAL.hol.key;
-    for (const m of FW.ms || []) { const M = fwMeta(m), k = m.y + '/' + m.dir, days = calDays(m, M); if (!M || !days.length || days[0] > end || days[days.length - 1] < from) continue;
-      const iss = fwIssued(m, M) === 2, sig = JSON.stringify([days, M.info.receipt || '', M.info.hour || '', M.tpl, iss, HK]), c = CAL.due[k]; if (c && c.s === sig && Date.now() - c.t < (iss ? 864e5 : 600000)) continue;
-      const rk = m.site + '/' + m.round; (rs.get(rk) || rs.set(rk, []).get(rk)).push({ m, M, k, days, sig, iss }); }
-    await LVShare.pool([...rs.values()], 3, async g => { if (where().v !== 'cal') return; const { site, round } = g[0].m, dir = [site, round, '성적서', LVShare.P], reps = [];
-      const [rj, ls] = await Promise.all([LVShare.readJSON(h, [site, round, LVShare.P], '회차.json'), LVShare.list(h, dir)]);
-      for (const e of ls) if (e.kind === 'file' && /^성적서_.*\.json$/.test(e.name)) { const j = await LVShare.readJSON(h, dir, e.name); if (j && j.report) reps.push(j.report); }
-      for (const x of g) { const mine = reps.filter(r => ckey(r.stackCode) === ckey(x.m.stack)), st = (((rj && rj.permit) || {}).stacks || []).find(s => ckey(s.code) === ckey(x.m.stack)), it = ((st && st.items) || []).filter(i => !i.skip).map(i => i.masterId || '');
-        const open = mine.filter(r => !r.issued), use = open.length ? open : mine, ds = use.length ? use.map(r => w.__lvDue({ report: r })).filter(Boolean).sort() : [w.__lvDue({ days: x.days, receipt: x.M.info.receipt || '', hour: x.M.info.hour ?? '', items: it })].filter(Boolean);
-        CAL.due[x.k] = { t: Date.now(), s: x.sig, d: (open.length ? ds[0] : ds[ds.length - 1]) || '' }; }
-      calPaint(); });
-    { const ks = new Set((FW.ms || []).map(m => m.y + '/' + m.dir)); for (const k of Object.keys(CAL.due)) if (!ks.has(k)) delete CAL.due[k]; } writeLS('lv-cal-due-v1', CAL.due); calPaint();
-  } catch (e) { console.warn(e); } finally { CAL.busy = false; }
+const calKeyOf = el => { const d = el && el.dataset; if (!d) return ''; for (const [k, a] of [['calDay', 'data-cal-day'], ['calGo', 'data-cal-go'], ['calM', 'data-cal-m'], ['sched', 'data-sched']]) if (d[k] !== undefined) return `[${a}="${CSS.escape(d[k])}"]`; return ''; };
+function calPaint() {
+  if (where().v !== 'cal') return; const box = $('#lv'), on = VS.st === 'ok', wait = !VS.seen || on && !FW.ms;
+  const h = (on || wait ? '' : `<p class="cal-off">${(CAL.loc || []).length ? '공유 폴더에 연결되지 않아 이 PC의 성적서만 보입니다' : '공유 폴더에 연결되지 않았습니다'}${VS.st === 'nosupport' ? '' : ' <button type="button" class="btn" data-vault>폴더 연결</button>'}</p>`) + calHtml(wait);
+  if (box.__cal === h && box.querySelector('.cal')) return; const mon = calMon(), same = box.__mon === mon, A = document.activeElement, key = A && box.contains(A) ? calKeyOf(A) : '', nth = key ? [...box.querySelectorAll(key)].indexOf(A) : 0, tops = ['.cal-p', '.cal-d'].map(q => { const x = box.querySelector(q); return x ? x.scrollTop : 0; });
+  box.innerHTML = h; box.__cal = h; box.__mon = mon; const [p, d] = ['.cal-p', '.cal-d'].map(q => box.querySelector(q)); if (p) p.scrollTop = tops[0]; if (d && same) d.scrollTop = tops[1];
+  if (key) { const l = box.querySelectorAll(key), b = l[nth] || l[0]; if (b) b.focus({ preventScroll: true }); }
+}
+async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저장된 성적서로, 성적서가 아직 없으면 허가증 항목과 채취일로 계산
+  if (where().v !== 'cal') return; if (CAL.busy) { CAL.again = true; return; } CAL.busy = true; CAL.again = false; const mon0 = calMon(), t0 = Date.now();
+  try { const w = await winOf('report', repReady); if (!w || typeof w.__lvDue !== 'function') return; CAL.hol = w.__lvHolidays(); const HK = CAL.hk = CAL.hol.key; await schedLoad(); calPaint();
+    const h = await LVShare.ready(false).catch(() => null); if (!h || VS.st !== 'ok' || !FW.ms) return; const raw = LVShare.raw(h), W = CALWIN(), go = () => where().v === 'cal' && calMon() === mon0;
+    const near = m => { const d = roundDate(m.round), M = fwMeta(m), l = M && M.days && M.days.length ? M.days : [d]; return l[0] <= W.end && l[l.length - 1] >= W.from; };
+    const want = (FW.ms || []).filter(m => { const M = fwMeta(m); return near(m) || (M ? !M.issued || (CAL.due[m.y + '/' + m.dir] || {}).open : roundDate(m.round) >= W.yr); }).sort((a, b) => near(b) - near(a) || (a.round < b.round ? 1 : -1));   // 보는 달 둘레 먼저, 그다음 아직 발급하지 않은 측정
+    const old = want.filter(m => { const o = fwMeta(m); return !o || Date.now() - o.t > (o.issued ? 1200000 : FW.metaGap || 120000); }), miss = m => { const c = CAL.due[m.y + '/' + m.dir]; return !fwMeta(m) || !calNoDay(m, fwMeta(m)) && !(c && c.h === HK); };
+    const dues = async () => { const rs = new Map();
+      for (const m of want) { const M = fwMeta(m), k = m.y + '/' + m.dir; if (!M) continue; const days = calDays(m, M); if (!days.length) continue;
+        const iss = fwIssued(m, M) === 2, sig = JSON.stringify([days, M.info.receipt || '', M.info.hour || '', M.tpl, iss]), c = CAL.due[k]; if (c && c.s === sig && c.h === HK && Date.now() - c.t < (iss && !c.open ? 864e5 : 600000) || CAL.fail[k] === sig && Date.now() - CAL.failT < 50000) continue;
+        const rk = m.site + '/' + m.round; (rs.get(rk) || rs.set(rk, []).get(rk)).push({ m, M, k, days, sig }); }
+      await LVShare.pool([...rs.values()], 3, async g => { if (!go()) return; const { site, round } = g[0].m, dir = [site, round, '성적서', LVShare.P], by = {}, gone = {}; let bad = false;
+        const rj = await LVShare.readJSON(h, [site, round, LVShare.P], '회차.json').catch(() => null), ls = []; try { for await (const [name, x] of (await LVShare.sub(h, dir, false)).entries()) if (x.kind === 'file') ls.push(name); } catch (e) { if (!e || e.name !== 'NotFoundError') bad = true; }
+        for (const n of ls) { if (/^삭제_.*\.json$/.test(n)) { const j = await LVShare.readJSON(h, dir, n).catch(() => null); if (j && j.id) gone[j.id] = String(j.at || ''); continue; } if (!/^성적서_.*\.json$/.test(n)) continue;
+          const j = await LVShare.readJSON(h, dir, n).catch(() => null), r = j && j.report; if (!r) { bad = true; continue; } if (!by[r.id] || String(by[r.id].updatedAt || '') < String(r.updatedAt || '')) by[r.id] = r; }
+        for (const x of g) { const mine = Object.values(by).filter(r => (!r.labRound || r.labRound === x.m.rid) && ckey(r.stackCode) === ckey(x.m.stack) && !(gone[r.id] && gone[r.id] >= String(r.updatedAt || '')));
+          if (bad || !rj && !mine.length) { CAL.fail[x.k] = x.sig; CAL.failT = Date.now(); continue; }   // 못 읽은 것은 저장하지 않고 다음에 다시
+          const st = (((rj && rj.permit) || {}).stacks || []).find(s => ckey(s.code) === ckey(x.m.stack)), it = ((st && st.items) || []).filter(i => i && !i.skip).map(i => ({ id: i.masterId || '', name: i.name || i.rawName || '' })), reps = mine.map(r => ({ id: r.id, d: w.__lvDue({ report: r }), iss: !!r.issued, at: String(r.updatedAt || '') }));
+          CAL.due[x.k] = { t: Date.now(), s: x.sig, h: HK, reps, open: reps.some(r => !r.iss), d: reps.length || !it.length ? '' : w.__lvDue({ days: x.days, receipt: x.M.info.receipt || '', hour: x.M.info.hour ?? '', items: it }) }; }
+        calPaint(); }); };
+    CAL.wait = want.some(miss); calPaint(); await dues(); let n = 0;
+    await LVShare.pool(old, 3, async m => { if (!go()) return; await fwMetaRead(raw, m); if (++n % 12 === 0) calPaint(); });
+    if (n) { metaKeep(); await dues(); }
+    if ((FW.ms || []).length) { const ks = new Set(FW.ms.map(m => m.y + '/' + m.dir)); for (const k of Object.keys(CAL.due)) if (!ks.has(k)) delete CAL.due[k]; } writeLS('lv-cal-due-v2', CAL.due);
+  } catch (e) { console.warn(e); } finally { CAL.busy = CAL.wait = false; CAL.took = Date.now() - t0; calPaint(); if (CAL.again || where().v === 'cal' && calMon() !== mon0) { CAL.again = false; setTimeout(calLoad, 0); } }
+}
+async function calTick() {   // 켜 두는 동안: 측정 목록이 바뀌었을 때만 폴더를 다시 읽음 (드라이브가 느리면 덜 자주)
+  if (where().v !== 'cal' || document.hidden || VS.st !== 'ok' || CAL.busy || CAL.tick || !FW.ms || Date.now() < (CAL.next || 0)) return; CAL.tick = true; const t = Date.now();
+  try { const h = await LVShare.ready(false), l = h && h.measures ? await h.measures() : null; if (l && l.length && JSON.stringify(l) !== JSON.stringify(FW.ms)) await fwLoad(); await calLoad(); } catch (e) {} finally { CAL.tick = false; CAL.next = Date.now() + Math.max(55000, (Date.now() - t) * 8); }
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-cal]')) { location.hash = '#cal'; return; }
+  if (e.target.closest('[data-cal]')) { CAL.day = ''; location.hash = '#cal'; return; }
   const g = e.target.closest('[data-cal-go]'); if (g) { const n = +g.dataset.calGo, [y, m] = calMon().split('-').map(Number), d = n ? new Date(y, m - 1 + n, 1) : new Date(); if (!n) CAL.day = ''; history.replaceState(history.state, '', '#cal=' + calIso(d).slice(0, 7)); calPaint(); calLoad(); return; }
-  const c = e.target.closest('[data-cal-day]'); if (c) { CAL.day = c.dataset.calDay; if (CAL.day.slice(0, 7) !== calMon()) { history.replaceState(history.state, '', '#cal=' + CAL.day.slice(0, 7)); calLoad(); } calPaint(); const b = document.querySelector(`[data-cal-day="${CAL.day}"]`); if (b) b.focus({ preventScroll: true }); return; }
+  const c = e.target.closest('[data-cal-day]'); if (c) { c.focus({ preventScroll: true }); CAL.day = c.dataset.calDay; if (CAL.day.slice(0, 7) !== calMon()) { history.replaceState(history.state, '', '#cal=' + CAL.day.slice(0, 7)); calLoad(); } calPaint(); const b = document.querySelector(`[data-cal-day="${CAL.day}"]`); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } return; }
   const r = e.target.closest('[data-cal-m]'); if (r) { const m = (FW.ms || []).find(i => i.y + '/' + i.dir === r.dataset.calM); if (m) fwSide([m.y, m.dir]); }
 });
-document.addEventListener('keydown', e => { const c = e.target.closest && e.target.closest('[data-cal-day]'), n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!c || !n) return; e.preventDefault(); const d = new Date(c.dataset.calDay + 'T00:00:00'); d.setDate(d.getDate() + n); const k = calIso(d); let b = document.querySelector(`[data-cal-day="${k}"]`); if (b) b.click(); else { CAL.day = k; history.replaceState(history.state, '', '#cal=' + k.slice(0, 7)); calPaint(); b = document.querySelector(`[data-cal-day="${k}"]`); if (b) b.focus(); calLoad(); } });
-setInterval(() => { if (where().v === 'cal' && !document.hidden && VS.st === 'ok') fwLoad().then(calLoad).catch(() => {}); }, 60000);
+document.addEventListener('keydown', e => { const c = e.target.closest && e.target.closest('[data-cal-day]'), n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!c || !n || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); const d = new Date(c.dataset.calDay + 'T00:00:00'); d.setDate(d.getDate() + n); const k = calIso(d); let b = document.querySelector(`[data-cal-day="${k}"]`); if (b) b.click(); else { CAL.day = k; history.replaceState(history.state, '', '#cal=' + k.slice(0, 7)); calPaint(); b = document.querySelector(`[data-cal-day="${k}"]`); if (b) b.focus(); calLoad(); } });
+setInterval(calTick, 15000);
 
 // ── 홈 · 사업장 문서
 let SITES = null, homeSeq = 0;
@@ -1649,7 +1679,7 @@ async function drawHome(r, quiet) {
   const box = $('#lv');
   if (r.v === 'home') {   // 첫 화면 = 파일 브라우저 (#fw 가 붙음). 이미 붙어 있으면 다시 만들지 않음 (미리보기·스크롤을 지키려고)
     if (my !== homeSeq) return; if (!$('#fwDock')) { fwUndock(); box.innerHTML = '<div id="fwDock"></div>'; } fwDock(); paintSide(); bkPaint(); setTimeout(schedLoad, 400); return; }
-  if (r.v === 'cal') { if (my !== homeSeq) return; fwUndock(); calPaint(); paintSide(); if (!FW.ms) await fwLoad().catch(() => {}); calPaint(); calLoad(); return; }
+  if (r.v === 'cal') { if (my !== homeSeq) return; fwUndock(); FW.q = ''; $('#fwQ').value = ''; calPaint(); paintSide(); if (!FW.ms) await fwLoad().catch(() => {}); calPaint(); calLoad(); return; }
   fwUndock(); if (!quiet || !SITES) box.innerHTML = r.v === 'site' ? siteHtml(r.site) : setHtml();
   SITES = await scan().catch(() => null); if (my !== homeSeq) return;
   fwUndock(); box.innerHTML = r.v === 'site' ? siteHtml(r.site) : setHtml(); fwDock(); paintSide(); bkPaint();
@@ -1658,7 +1688,7 @@ async function drawHome(r, quiet) {
 let SCHED = null, schedBusy = false, ISS = null;   // ISS: 이 PC에서 하던 측정의 배출구별 발급 상태 { rid, by: { 배출구: { all, at } } }
 async function schedLoad() {   // 홈: 발급 전 성적서의 채취일·발급기한 (성적서 화면을 뒤에서 불러 물어봄)
   if (schedBusy) return; schedBusy = true;
-  try { const w = await winOf('report', repReady); if (w && typeof w.__lvSchedule === 'function') { const v = w.__lvSchedule(), k = JSON.stringify(v); const R = RD(); let iss = null;
+  try { const w = await winOf('report', repReady); if (w && typeof w.__lvSchedule === 'function') { const v = w.__lvSchedule(), k = JSON.stringify(v); if (typeof w.__lvCal === 'function') { const l = w.__lvCal(); if (JSON.stringify(l) !== JSON.stringify(CAL.loc)) { CAL.loc = l; calPaint(); } } const R = RD(); let iss = null;
       if (R && typeof w.__lvIssued === 'function' && typeof w.__lvIssuedAt === 'function') { iss = { rid: R.id, by: {} }; for (const c of R.stacks) iss.by[c] = { all: w.__lvIssued(R.id, c) === true, at: w.__lvIssuedAt(R.id, c) || '' }; }
       if (k !== JSON.stringify(SCHED) || JSON.stringify(iss) !== JSON.stringify(ISS)) { SCHED = v; ISS = iss; paintSide(); if (where().v === 'home') fwPaint(); else if (where().v === 'site') homeRedraw(); else calPaint(); } } } catch (e) {}
   schedBusy = false;
