@@ -553,6 +553,9 @@ function lvSaveNow() { try { const w = lfWin(); if (w && w.__lvSaveNow) w.__lvSa
 // 프로그램을 닫기 전 (LABVAULT.exe 가 부름): 시험기록부 값과 고치던 성적서를 끝까지 저장
 window.lvFlush = async () => { const jobs = []; try { const w = lfWin(); if (w && w.__lvFlush) jobs.push(w.__lvFlush()); } catch (e) {} try { const w = frames.report && frames.report.contentWindow; if (w && w.__lvLeave) jobs.push(w.__lvLeave()); } catch (e) {} await Promise.all(jobs.map(j => Promise.resolve(j).catch(() => {}))); return true; };
 const SAVE = { t: '', bad: false, tip: '' };   // 시험기록부 화면이 알려 준 저장 상태
+// 시험기록부 화면이 측정을 저장함 · 성적서 엑셀을 넣거나 치움: 그 측정의 「상태」를 다시 읽음 (홈을 보고 있으면 바로)
+window.lvWrote = (p, old) => { const m = (FW.ms || []).find(i => i.site === p[0] && i.round === p[1] && ckey(i.stack) === ckey(p[3])), home = where().v === 'home' && FW.open; if (!m || old) { FW.nos = null; if (home) setTimeout(() => fwLoad(), 0); return; }
+  const k = m.y + '/' + m.dir, o = FW.meta[k]; if (o) o.t = 0; clearTimeout(lvWrote.t); lvWrote.t = setTimeout(async () => { if (!(where().v === 'home' && FW.open) && !$('#swM')) return; const hv = await LVShare.ready(false).catch(() => null); if (hv && await fwMetaRead(LVShare.raw(hv), m)) { fwPaint(); swPaint(); metaKeep(); } }, 200); };
 window.lvSaved = s => { SAVE.t = s.t; SAVE.bad = !!s.bad; SAVE.tip = s.tip || ''; savePaint(); };
 function savePaint() { const el = $('#autoSt'); if (!el) return; const on = VS.st === 'ok', w = on && where().v === 'work' && SAVE.t; el.textContent = !on ? '' : w ? SAVE.t : '자동 저장'; el.dataset.st = w && SAVE.bad ? 'bad' : ''; el.title = w ? SAVE.tip : on && AUTO.at ? `마지막 폴더 확인 ${AUTO.at}` : ''; }
 const homeKey = e => { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'Home') { e.preventDefault(); lvHome(); } }; document.addEventListener('keydown', homeKey);
@@ -594,7 +597,8 @@ async function curDelete() {   // 진행 중인 측정 삭제: 이 PC의 진행 
   toast(pd ? '측정과 허가증을 삭제했습니다' : n ? `측정을 삭제했습니다 (측정 폴더 ${n}개)` : '측정을 삭제했습니다'); try { fwLoad(); } catch (e) {} if (where().v === 'home') homeRedraw(); else location.hash = '';
 }
 let rdS = null, rdV = null;   // 열어 둔 측정은 저장된 글이 바뀌었을 때만 다시 풂 (이 화면은 읽기만 함)
-const RD = () => { let s = null; try { s = localStorage.getItem(RSTORE); } catch (e) {} if (s !== rdS) { rdS = s; rdV = readLS(RSTORE, null); if (!rdV || !Array.isArray(rdV.stacks)) rdV = null; } return rdV; };
+const RD = () => { let s = null; try { s = localStorage.getItem(RSTORE); } catch (e) {} if (s !== rdS) { rdS = s; rdV = readLS(RSTORE, null); if (!rdV || !Array.isArray(rdV.stacks)) rdV = null; }
+  if (rdV) try { const w = frames.labform && frames.labform.contentWindow, L = w && w.__lvRD && w.__lvRD(); if (L && L.id !== rdV.id && Array.isArray(L.stacks)) return L; } catch (e) {} return rdV; };   // 창을 둘 띄웠으면 이 창에서 연 측정
 function rdPath(r) { for (const c of [r.cur, ...r.stacks]) { const p = r.jobs && r.jobs[c] && r.jobs[c].sh && r.jobs[c].sh.path; if (Array.isArray(p) && /^\d{4}-\d{2}-\d{2} 회차$/.test(p[1] || '')) return p.slice(0, 2); } return null; }
 function rdDate(r) {
   const p = rdPath(r); if (p) return p[1].slice(0, 10);   // 서버 회차 폴더 이름
@@ -799,6 +803,7 @@ async function fwTick() {
     if (!ch.length) return; if (ch.some(p => p.length < 2) && hv.rescan) await hv.rescan(); if (seq !== fwSeq) return;
     for (const p of ch) if (p.length > 1) delete FW.meta[p[0] + '/' + p[1]]; FW.nos = null; await fwLoad(); if (ch.some(p => p.length < 2)) { watch(); homeRedraw(); }
   } catch (e) {} finally { fwTick.busy = false; fwTick.at = Date.now() + Math.min(30000, (Date.now() - t0) * 5); } }   // 폴더가 느리면 덜 자주
+setInterval(async () => { if (!FW.open || FW.err || VS.st !== 'ok' || document.hidden || where().v !== 'home' || FW.q || FW.hits) return; const hv = await LVShare.ready(false).catch(() => null); if (hv) fwMetaLoad(LVShare.raw(hv), fwSeq); }, 60000);   // 켜 두는 동안: 다른 PC가 저장한 것도 (읽은 지 오래된 줄만)
 setInterval(fwTick, 3000); addEventListener('focus', () => { fwTick.at = 0; fwTick(); }); document.addEventListener('visibilitychange', () => { fwTick.at = 0; fwTick(); });
 function fwFileNow() {   // 미리 보던 파일이 지워졌으면 미리보기를 닫고, 내용이 바뀌었으면 새 내용으로
   const f = FW.file; if (!f || FW.hits) return; const k = fwAt().join('/'), c = FW.cols.find(c => c.path.join('/') === k), xs = c ? c.items : FW.kids[JSON.stringify(fwAt())]; if (!xs) return;
@@ -1146,7 +1151,7 @@ const fwPmFile = site => (fwPm[pmKey(site)] || {}).f || null;   // 아직 읽지
 function fwPidx(c, day) { let k = -1; (c.periods || []).forEach((q, i) => { if (q && q.start && q.start <= String(day || '').slice(0, 7) && (k < 0 || q.start >= c.periods[k].start)) k = i; }); return Math.max(0, k); }   // 그 날 쓰는 기준 시기
 const fwUnit = u => esc(String(u || '').replace(/m\^?3/g, 'm³').replace(/\bSm3\b/g, 'Sm³'));
 function fwLimits(c, st, day) { const k = fwPidx(c, day), xs = (st.items || []).filter(i => !i.skip && (i.name || i.rawName)); return xs.length ? `<table class="fp-lim"><thead><tr><th>물질</th><th>허가배출기준</th></tr></thead><tbody>${xs.map(i => { const v = String((i.limits || [])[k] ?? (i.limits || [])[0] ?? '').trim(); return `<tr><td>${esc(i.name || i.rawName)}${i.tms && c.tmsv === 2 ? '<u>TMS</u>' : ''}</td><td>${v ? `${esc(v)}${i.unit && /\d/.test(v) ? ` <i>${fwUnit(i.unit)}</i>` : ''}` : '<i>없음</i>'}</td></tr>`; }).join('')}</tbody></table>` : ''; }
-document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('[data-pm-file]'), x = b && fwPmFile(b.dataset.pmFile); if (!x) return; const f = await x.handle.getFile().catch(() => null); if (f) await inLabform(w => w.readPermit(asFiles(w, [f]))); else toast('파일을 읽지 못했습니다'); });
+document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('[data-pm-file]'), x = b && fwPmFile(b.dataset.pmFile); if (!x) return; const f = await x.handle.getFile().catch(() => null); if (f) await inLabform(w => w.readPermit(asFiles(w, [f]), { fresh: true })); else toast('파일을 읽지 못했습니다'); });
 function fwSiteHtml(site, y) {
   const c = fwPermit(site), ms = (FW.ms || []).filter(i => pmKey(i.site) === pmKey(site) && (!y || i.y === y)).sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1), today = new Date().toLocaleDateString('sv-SE'), no = c && String(c.permitNo || '').replace(/^\s*제\s*|\s*호\s*$/g, '');
   return `<div class="fp-sum"><div class="fp-ic">${FWI.fo}</div><h3>${esc(site)}</h3><p class="fp-kind">사업장</p>
@@ -1379,10 +1384,10 @@ function fwGuess(R, hint) {   // 파일에 적힌 것 → 측정. { m, sure }
   const ms = FW.ms || [], tail = R.kind === 'form' ? kk(R.target) : '';
   const siteOk = i => { const s = kk(i.site); return !!s && (tail ? tail.startsWith(s) : !!kk(R.site) && (kk(R.site) === s || kk(R.site).includes(s) || s.includes(kk(R.site)))); };
   const stOk = i => { const s = kk(i.stack); return !!s && (tail ? tail.endsWith(s) && (tail === s || tail === kk(i.site) + s) : kk(R.stack) === s); };
-  const day = i => { const d = roundDate(i.round); return R.dates.length ? Math.min(...R.dates.map(x => Math.abs(Date.parse(x) - Date.parse(d)) / 864e5)) : null; };
+  const day = i => { const d = roundDate(i.round), M = fwMeta(i); if (M ? M.none : /^(분석|채취) 전 /.test(i.dir)) return null; return R.dates.length ? Math.min(...R.dates.map(x => Math.abs(Date.parse(x) - Date.parse(d)) / 864e5)) : null; };
   if (hint) { const bad = (tail || R.stack) && !stOk(hint) && ms.some(i => i !== hint && stOk(i)), far = day(hint) !== null && day(hint) > 6, other = (tail || R.site) && !siteOk(hint) && ms.some(siteOk); return { m: hint, sure: !bad && !far && !other, bad: bad || other }; }
   const c = ms.filter(i => siteOk(i) && stOk(i)), same = c.filter(i => day(i) === 0); if (same.length === 1) return { m: same[0], sure: true };
-  const near = c.filter(i => day(i) === null || day(i) <= 6).sort((a, b) => (day(a) || 0) - (day(b) || 0) || (a.round < b.round ? 1 : -1)); if (near.length) return { m: near[0], sure: near.length === 1 && day(near[0]) !== null };
+  const near = c.filter(i => day(i) === null || day(i) <= 6).sort((a, b) => (day(a) || 0) - (day(b) || 0) || (a.round < b.round ? 1 : -1)); if (near.length) return { m: near[0], sure: near.length === 1 && R.dates.length > 0 };
   const w = ms.filter(i => (siteOk(i) || stOk(i)) && day(i) === 0); return { m: w.length === 1 ? w[0] : null, sure: false };
 }
 const fwMsName = m => `${fwNm(m.dir)} (${mday(roundDate(m.round))})`;
@@ -1556,13 +1561,13 @@ async function repSync() {
     for (const k of Object.keys(local)) { const L = local[k], S = server[k]; if (S ? older(S.report, L) : split(L)) continue; if (!S || older(L, S.report) || String(L.updatedAt || '') > String(S.report.updatedAt || '')) await LVShare.write(h, dir, `성적서_${L.stackCode || '배출구'}${L.splitPart ? '-' + L.splitPart : ''}.json`, JSON.stringify({ app: '성적서', saved: new Date().toISOString(), who: LVShare.who(), report: L, permit: (st.permits || {})[L.permitId] || null })); }
     if (typeof w.__lvXlsx === 'function') for (const L of Object.values(local)) {   // 발급한 성적서 엑셀 → 그 측정의 「성적서」 폴더 (고치면 다시 넣음)
       if (!L.issued && L.stackCode && L.xlsxGone) { const gk = L.id + '|' + (L.xlsxGoneAt || ''), done = readLS(XLGK, []);
-        if (!done.includes(gk)) { delete XLS[L.id]; await LVShare.remove(h, [...p, '성적서', L.stackCode], L.xlsxGone).catch(() => {}); if (XLN[L.id] && XLN[L.id] !== L.xlsxGone) await LVShare.remove(h, [...p, '성적서', L.stackCode], XLN[L.id]).catch(() => {}); delete XLN[L.id]; writeLS(XLGK, [...readLS(XLGK, []), gk].slice(-300)); } }   // 발급을 취소하면 넣어 둔 엑셀을 치움 (프로그램이 넣은 이름만)
+        if (!done.includes(gk)) { delete XLS[L.id]; await LVShare.remove(h, [...p, '성적서', L.stackCode], L.xlsxGone).catch(() => {}); if (XLN[L.id] && XLN[L.id] !== L.xlsxGone) await LVShare.remove(h, [...p, '성적서', L.stackCode], XLN[L.id]).catch(() => {}); delete XLN[L.id]; lvWrote([p[0], p[1], '', L.stackCode]); writeLS(XLGK, [...readLS(XLGK, []), gk].slice(-300)); } }   // 발급을 취소하면 넣어 둔 엑셀을 치움 (프로그램이 넣은 이름만)
       if (!L.issued || !L.stackCode || XLS[L.id] === L.updatedAt) continue; XLS[L.id] = L.updatedAt;
-      try { const x = await w.__lvXlsx(L.id); if (x) { const d = [...p, '성적서', L.stackCode]; for (const e of await LVShare.list(h, d).catch(() => [])) if (e.kind === 'file' && /^시험성적서\(.*\)\.xlsx$/.test(e.name) && e.name !== x.name && XLN[L.id] === e.name) await LVShare.remove(h, d, e.name).catch(() => {}); await LVShare.write(h, d, x.name, x.blob); XLN[L.id] = x.name; } } catch (e) { delete XLS[L.id]; } }
+      try { const x = await w.__lvXlsx(L.id); if (x) { const d = [...p, '성적서', L.stackCode]; for (const e of await LVShare.list(h, d).catch(() => [])) if (e.kind === 'file' && /^시험성적서\(.*\)\.xlsx$/.test(e.name) && e.name !== x.name && XLN[L.id] === e.name) await LVShare.remove(h, d, e.name).catch(() => {}); await LVShare.write(h, d, x.name, x.blob); XLN[L.id] = x.name; lvWrote([p[0], p[1], '', L.stackCode]); } } catch (e) { delete XLS[L.id]; } }
     if (got) { toast(`다른 PC에서 수정한 성적서 ${got}건을 반영했습니다`); if (document.body.classList.contains('rep')) repFit(w); }
   } catch (e) {} finally { repSyncBusy = false; }
 }
-let repSyncAt = 0; setInterval(async () => { if (document.hidden || Date.now() < repSyncAt || repSyncBusy || !(where().v === 'work' || where().v === 'rep')) return; const t = Date.now(); await repSync(); repSyncAt = Date.now() + Math.min(20000, (Date.now() - t) * 6); }, 3000);
+let repSyncAt = 0, repSeen = 0; setInterval(async () => { if (where().v === 'work' || where().v === 'rep') repSeen = Date.now(); if (document.hidden || Date.now() < repSyncAt || repSyncBusy || Date.now() - repSeen > 60000) return;   /* 홈으로 나온 뒤에도 1분은 돌아 방금 저장·발급한 것을 마저 씀 */ const t = Date.now(); await repSync(); repSyncAt = Date.now() + Math.min(20000, (Date.now() - t) * 6); }, 3000);
 let repBusy = false;
 setInterval(() => { if (where().v === 'work') repAuto(false); }, 1500);
 async function repAuto(force) {
@@ -1777,7 +1782,7 @@ document.addEventListener('click', async e => {
   const x = AUTO.permits[+(b.dataset.autoPermit ?? b.dataset.autoSkip)]; if (!x) return;
   const go = b.dataset.autoPermit != null; let f = null; if (go) { if (x.busy) return; x.busy = true; f = await LVShare.whole(x.f).catch(() => null); x.busy = false; if (!f) { toast('파일을 읽지 못했습니다'); return; } }   // 읽은 뒤에만 본 것으로 적음
   const seen = readLS(SEEN, {}); seen[x.key] = Date.now(); writeLS(SEEN, seen); AUTO.permits = AUTO.permits.filter(y => y.key !== x.key);
-  if (go) { await inLabform(w => w.readPermit(asFiles(w, [f]))); } else homeRedraw();
+  if (go) { await inLabform(w => w.readPermit(asFiles(w, [f]), { fresh: true })); } else homeRedraw();
 });
 
 // ── 왼쪽 칸: 진행 중인 측정(이 PC에서 하던 측정 · 발급 전 성적서의 기한) · 폴더 나무(연도 › 사업장) · 메뉴
@@ -2041,7 +2046,7 @@ async function takeFiles(list) {
   const fs = [...list]; if (!fs.length) return;
   const pm = fs.filter(isPermit), xl = fs.filter(isXL), other = fs.filter(f => !isPermit(f) && !isXL(f));
   if (other.length) toast('넣을 수 없는 파일: ' + other.map(f => f.name).join(', '));
-  if (pm.length) { await inLabform(w => w.readPermit(asFiles(w, pm))); }
+  if (pm.length) { await inLabform(w => w.readPermit(asFiles(w, pm), { fresh: true })); }
   if (xl.length && where().v !== 'work' && VS.st === 'ok' && (FW.ms || []).length) { await fwAuto(xl, []); return; }
   if (xl.length) { await inLabform(w => (RD() && RD().stacks.length ? w.rdSpFiles : w.spOpen)(asFiles(w, xl))); }
 }

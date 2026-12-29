@@ -22,6 +22,8 @@ for r, dd in ((13, D), (14, D2), (15, D2)): s.cell(r, 3, dd)
 wb.save(d + '/e.xlsx')
 # f: 황화수소를 이틀 채취 (둘째 날 기록부)
 log(d + '/f.xlsx', '가람산업(주)', '#1', D2, 19, ('황화수소',))
+# g: 가람산업(주) #2, 값이 모두 읽히는 기록부
+log(d + '/g.xlsx', '가람산업(주)', '#2', D, 21, ('황화수소', '암모니아-1(BA)', '암모니아-2(H2O2)'))
 wb = Workbook(); wb.active['A1'] = '회의'; wb.save(d + '/memo.xlsx')`;
 const fs = require('fs'), os = require('os'), path = require('path'); const { execFileSync } = require('child_process');
 exports.make = day => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvat-')); execFileSync('python3', ['-I', '-c', PY, dir, day]); return n => fs.readFileSync(path.join(dir, n)).toString('base64'); };
