@@ -27,6 +27,7 @@
     async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
   class NetDir { constructor(path, name) { this.kind = 'directory'; this.path = path; this.name = name || path[path.length - 1] || HOME_NAME; }
     async _stat(name) { try { return (await (await ncall('stat', [...this.path, name])).json()).kind; } catch (e) { if (e.name === 'NotFoundError') return ''; throw e; } }
+    async at(parts) { if (!parts.length) return this; const q = [...this.path, ...parts], k = (await (await ncall('stat', q)).json()).kind; if (k !== 'directory') throw nerr('TypeMismatchError'); return new NetDir(q); }   // 깊은 폴더도 한 번에
     async getDirectoryHandle(name, o) { const k = await this._stat(name); if (k === 'file') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('mkdir', [...this.path, name], { method: 'POST' }); } return new NetDir([...this.path, name]); }
     async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', body: new Uint8Array(0) }); } return new NetFile([...this.path, name]); }
     async removeEntry(name, o) { await ncall('rm', [...this.path, name], { method: 'DELETE', q: o && o.recursive ? '&r=1' : '' }); }
@@ -93,24 +94,34 @@
   const raw = h => (h && h.__raw) || h;
   // 이 PC의 기본 프로그램으로 열기 (도우미가 있을 때만 됨). parts = 실제 경로
   async function osOpen(h, parts) { if (!NET || !(raw(h) instanceof NetDir)) return false; try { await ncall('open', parts, { method: 'POST' }); return true; } catch (e) { return false; } }
+  // 폴더 이름 목록은 잠깐(KEEP) 기억함: 공유 드라이브는 한 번 읽는 데도 오래 걸림. 프로그램이 폴더를 만들거나 지우면 모든 화면이 바로 새로 읽음(FSG 를 바꿈)
+  const FSG = 'lv-fs-gen', KEEP = 10000; let fsMem = '0';
+  const fsGen = () => { try { return localStorage.getItem(FSG) || '0'; } catch (e) { return fsMem; } };
+  const fsTouch = () => { const g = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); fsMem = g; try { localStorage.setItem(FSG, g); } catch (e) {} MADE.clear(); return g; };
+  const MADE = new Set();   // 이미 있는 것을 아는 폴더 (저장할 때마다 목록을 버리지 않게)
+  const made = parts => { const k = parts.join('/'); if (MADE.has(k)) return; fsTouch(); if (MADE.size > 2000) MADE.clear(); MADE.add(k); };
+  const pool = async (xs, n, fn) => { const out = new Array(xs.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) { const k = i++; out[k] = await fn(xs[k], k); } })); return out; };
   function vroot(R) {
-    const X = { items: null, at: 0 };
+    const X = { items: null, at: 0, g: '', p: null }, NM = new Map();
     const nf = () => nerr('NotFoundError'), C = o => !!(o && o.create);
-    const rsub = async (parts, create) => { let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); return d; };
+    const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); if (create) made(parts); return d; };
     const rjson = async (parts, name) => { try { return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
     const wjson = async (parts, name, v) => { const w = await (await (await rsub(parts, true)).getFileHandle(name, { create: true })).createWritable(); await w.write(JSON.stringify(v, null, 1)); await w.close(); };
     const has = async parts => { try { await rsub(parts, false); return true; } catch (e) { return false; } };
-    const names = async parts => { const o = []; try { for await (const [n, x] of (await rsub(parts, false)).entries()) if (x.kind === 'directory') o.push(n); } catch (e) {} return o; };
-    const saveIdx = async () => { try { await wjson([P], IDX, { v: 1, items: X.items || [] }); } catch (e) {} };
+    const names = async (parts, fresh) => { const k = parts.join('/'), g = fsGen(), o = NM.get(k); if (!fresh && o && o.g === g && Date.now() - o.t < KEEP) return (await o.p).slice();
+      const me = { g, t: Date.now(), p: (async () => { const xs = []; try { for await (const [n, x] of (await rsub(parts, false)).entries()) if (x.kind === 'directory') xs.push(n); } catch (e) { if (!e || e.name !== 'NotFoundError') NM.delete(k); } return xs; })() }; NM.set(k, me); return (await me.p).slice(); };
+    const inDir = async (parts, n) => (await names(parts)).includes(n);
+    const saveIdx = async () => { const s = JSON.stringify(X.items || []); if (s !== X.sig) { X.sig = s; fsTouch(); } X.g = fsGen(); try { await wjson([P], IDX, { v: 1, items: X.items || [] }); } catch (e) {} };
     async function scan() {   // 연도 폴더를 훑어 목록을 다시 만듦
-      const items = [];
-      for (const y of (await names([])).filter(n => /^\d{4}$/.test(n))) for (const dir of await names([y])) { const m = await rjson([y, dir, P], MF); if (m && m.site) items.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: +m.no || +((dir.match(/^(\d+)\. /) || [])[1] || 0) }, m.rid ? { rid: m.rid } : {})); }
+      const items = []; NM.clear();
+      for (const y of (await names([], true)).filter(n => /^\d{4}$/.test(n))) { const ds = await names([y], true), ms = await pool(ds, 6, dir => rjson([y, dir, P], MF)); for (let i = 0; i < ds.length; i++) { const dir = ds[i], m = ms[i]; if (m && m.site) items.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: +m.no || +((dir.match(/^(\d+)\. /) || [])[1] || 0) }, m.rid ? { rid: m.rid } : {})); } }
       X.items = items; X.at = X.full = Date.now(); await saveIdx(); return items;
     }
     async function items() {
-      if (X.items && Date.now() - X.at < 4000) return X.items;
-      const j = await rjson([P], IDX); if (j && Array.isArray(j.items)) { X.items = j.items; X.at = Date.now(); return X.items; }
-      return scan();
+      const g = fsGen(); if (X.items && X.g === g && Date.now() - X.at < KEEP) return X.items;
+      if (X.p && X.pg === g) return X.p; X.pg = g;
+      const p = X.p = (async () => { const j = await rjson([P], IDX); if (j && Array.isArray(j.items)) { X.items = j.items; X.sig = JSON.stringify(j.items); X.at = Date.now(); X.g = g; return X.items; } return scan(); })();
+      try { return await p; } finally { if (X.p === p) X.p = null; }
     }
     // 같은 측정인지: 「㈜」와 「(주)」, 전각·반각, 띄어쓰기 차이는 같은 이름으로 봄 (이름 표기만 달라 폴더가 둘 생기던 것을 막음)
     const nk = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
@@ -119,11 +130,11 @@
     // 만들기는 한 번에 하나씩 (자동 저장·폴더 읽기·다른 창이 같은 측정 폴더를 동시에 만들어 둘이 되지 않게)
     let mkq = Promise.resolve();
     const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
-    async function find(site, round, stack, create) { const it = await find0(site, round, stack, false); return it || !create ? it : one(() => find0(site, round, stack, true)); }
+    async function find(site, round, stack, create) { const it = await find0(site, round, stack, false, create); return it || !create ? it : one(() => find0(site, round, stack, true)); }
     const WANT = new Map(), DAY = new Map(), TAG = new Map();
-    async function find0(site, round, stack, create) {   // 측정 폴더 {y, dir, …} 또는 null
+    async function find0(site, round, stack, create, sure) {   // 측정 폴더 {y, dir, …} 또는 null
       let it = (await items()).find(same(site, round, stack));
-      if (it && await has([it.y, it.dir])) return it;
+      if (it && await (create || sure ? has([it.y, it.dir]) : inDir([it.y], it.dir))) return it;   // 쓸 때는 폴더가 정말 있는지 꼭 봄
       if (!it && !create) { if (Date.now() - (X.full || 0) < 15000) return null; return (await scan()).find(same(site, round, stack)) || null; }   // 다른 PC가 방금 만든 측정: 목록에 없으면 가끔 폴더를 다시 훑음
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
       if (it || !create) return it || null;
@@ -142,10 +153,11 @@
     const base = (site, round) => [P, '회차', safe(site + ' ' + round)];
     async function permit(site, create) {   // 허가증\연도\사업장
       const ys = (await names([])).filter(n => /^\d{4}$/.test(n)).sort().reverse();   // 연도\허가증\사업장 (가장 최근 연도 것)
-      for (const y of ys) if (await has([y, '허가증', site])) return [y, '허가증', site];
+      for (const y of ys) if (await (create ? has([y, '허가증', site]) : inDir([y, '허가증'], site))) return [y, '허가증', site];
       return create ? [String(new Date().getFullYear()), '허가증', site] : null;
     }
-    const mk = (name, o) => Object.assign({ kind: 'directory', name, __lv: true, __raw: null,
+    const mk = (name, o) => { if (o.removeEntry) { const rm = o.removeEntry; o.removeEntry = async function (n, q) { try { return await rm.call(this, n, q); } finally { fsTouch(); } }; } return mk0(name, o); };
+    const mk0 = (name, o) => Object.assign({ kind: 'directory', name, __lv: true, __raw: null,
       async queryPermission(a) { return R.queryPermission ? R.queryPermission(a) : 'granted'; }, async requestPermission(a) { return R.requestPermission ? R.requestPermission(a) : 'granted'; },
       async isSameEntry(o2) { return o2 === this; }, async * values() { for await (const [, h] of this.entries()) yield h; }, async * keys() { for await (const [n] of this.entries()) yield n; } }, o);
     const kindDir = (site, round, kind) => mk(kind, {
@@ -332,7 +344,7 @@
   const safe = s => { let t = String(s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
     if (t.length > 80) { const e = (t.match(/\.[A-Za-z0-9]{1,5}$/) || [''])[0]; t = t.slice(0, 80 - e.length).replace(/[. ]+$/, '') + e; }   // 길면 자르되 확장자는 남김
     return t || '_'; };
-  async function sub(h, parts, create = true) { let d = h; for (const p of parts) d = await d.getDirectoryHandle(safe(p), { create }); return d; }
+  async function sub(h, parts, create = true) { if (h instanceof NetDir && !create) return h.at(parts.map(safe)); let d = h; for (const p of parts) d = await d.getDirectoryHandle(safe(p), { create }); if (create && !(h && h.__lv) && parts.length) made(parts.map(safe)); return d; }
   async function write(h, parts, name, data) {   // data: string | Blob | Uint8Array
     const d = await sub(h, parts, true), f = await d.getFileHandle(safe(name), { create: true }), w = await f.createWritable();
     await w.write(data instanceof Blob || typeof data === 'string' ? data : new Blob([data])); await w.close();
@@ -618,5 +630,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
