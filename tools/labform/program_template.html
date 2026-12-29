@@ -3908,11 +3908,23 @@ function rdFromPermit(P, asked, fresh) {   // 허가증을 읽으면: 같은 사
   if (P.stacks.length === 1 && !RD.stacks.length) rdToggle(P.stacks[0].code);
   rdSave(); return true;
 }
-async function lvUsePermit(raw) {   // LABVAULT 처음 화면 「이 허가증으로 새 측정」 (사업장\허가증\_프로그램용\허가증.json)
+async function lvUsePermit(raw, prev) {   // prev: 그 사업장의 가장 최근 측정에서 고른 것 { stacks, permit, client, manager, tester }
+    // LABVAULT 처음 화면 「이 허가증으로 새 측정」 (사업장\허가증\_프로그램용\허가증.json)
   const c = cleanPermit(raw); if (!c) { toast('허가증 값을 읽지 못했습니다'); return false; }
   await quickSettle();   // 앞 측정의 마지막 값을 먼저 저장 (저장이 도는 중에 비우면 그 값이 없어짐)
   if (!rdPermitAsk(c, true)) { render(); return false; }
-  pm.permit = c; pm.state = 'ready'; pm.stack = ''; savePermit(); savePick(); pmSrcOff(); pmView.sel = ''; pmSrc.dir = true; const r = rdFromPermit(c, true, true); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {} location.hash = ''; render(); return r;
+  pm.permit = c; pm.state = 'ready'; pm.stack = ''; savePermit(); savePick(); pmSrcOff(); pmView.sel = ''; pmSrc.dir = true; const r = rdFromPermit(c, true, true); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {}
+  if (r && prev && RD && !(RD.stacks.length > (c.stacks.length === 1 ? 1 : 0))) await rdLikePrev(prev);
+  location.hash = ''; render(); return r;
+}
+// 같은 사업장을 다시 측정: 지난번과 같은 배출구를 고르고 제외한 항목·의뢰기관·담당도 같게. 값·날짜·성적서 번호·의뢰문서는 비워 둠
+async function rdLikePrev(prev) {
+  const nm = it => rdCodeKey(it.name || it.rawName || ''), id = RD.id, P0 = prev.permit && Array.isArray(prev.permit.stacks) ? prev.permit.stacks : [];
+  for (const S of pm.permit.stacks) { const o = P0.find(x => rdCodeKey(x.code) === rdCodeKey(S.code)); if (o) for (const it of S.items) if ((o.items || []).some(x => x && x.skip && nm(x) && nm(x) === nm(it))) it.skip = true; } savePermit();
+  for (const k of ['client', 'manager', 'tester']) if (typeof prev[k] === 'string' && prev[k].trim()) info[k] = cut(prev[k].trim(), 100); info = cleanInfo(info); _saveInfo();
+  const want = pm.permit.stacks.filter(S => (prev.stacks || []).some(c => rdCodeKey(c) === rdCodeKey(S.code))).map(S => S.code), got = [];
+  for (const c of want) { if (!RD || RD.id !== id) return; if (!RD.stacks.includes(c)) rdToggle(c); for (let i = 0; i < 40 && !RD.cur; i++) await new Promise(r => setTimeout(r, 25)); if (RD.jobs[c]) { const J = RD.jobs[c]; if (J.info) for (const k of ['client', 'manager', 'tester']) J.info[k] = info[k]; got.push(c); } }
+  if (got.length) { rdStash(); rdSave(); toast(`지난 측정과 같은 배출구를 골랐습니다: ${got.join(', ')}`); }
 }
 function rdToggle(code) {
   if (!RD) return; setTimeout(() => { if (typeof rdFolderScan === 'function') rdFolderScan(); }, 1500);
@@ -3974,6 +3986,9 @@ function rdState(code) {   // 세 단계: 시료채취기록부 · 시험기록�
   const left = items.filter(x => !x.none && !x.done).map(x => x.res.length === 1 && /·/.test(plain(x.name)) && x.res[0].label ? plain(chem(x.res[0].label)) : plain(x.name));
   return { items, n, done, any, files, sent: s, inRep, left, cls: inRep && n && done === n ? 'done' : (any || files) ? 'now' : '' };
 }
+// 홈·다른 측정에 보일 결과 수: { n: 항목 수, done: [결과가 있는 기록부], left: [남은 항목 이름] }. 채취기록부만 넣은 항목·실측산소가 빠진 먼지는 결과가 없는 것
+function rdProg() { try { if (!RD || !RD.cur) return null; const s = rdState(RD.cur); return { n: s.n, done: s.items.filter(x => !x.none && x.done).map(x => x.f), left: s.left.slice(0, 40).map(x => cut(x, 40)) }; } catch (e) { return null; } }
+if (!window.__lvRead) setInterval(() => { if (!RD || !SHV.at || !SHV.path || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || SHV.err || SHV.held || fsBusy || shAllBusy || SHV.prog === undefined || document.documentElement.inert || rdIssued(RD.cur) !== false) return; if (JSON.stringify(rdProg()) !== SHV.prog) shAuto(200); }, 2500);   // 저장한 뒤에 계산이 끝나 결과 수가 달라졌으면 한 번 더
 function rdStage(st, label, val, act) {
   return `<div class="rv-stg ${st}"><span class="rv-nd">${st === 'done' ? RVI(RV.check) : ''}</span><div class="rv-st"><div class="rv-sl">${label}</div><div class="rv-sv">${val}</div></div>${act ? `<div class="rv-sa">${act}</div>` : ''}</div>`;
 }
@@ -5048,8 +5063,8 @@ async function shAutoRun() {
     for (const x of SP_KEEP) { if (x.of && cur0 && !x.of.includes(cur0)) continue; const k = '채취:' + x.name; if (SHV.saved[k] !== x.bytes.length) { await LVShare.write(h, ck, x.name, x.bytes); SHV.saved[k] = x.bytes.length; fsOwn(ck, x.name, x.bytes); } }
     if ((RD && RD.cur) !== cur0) return;   // 저장하는 사이 배출구가 바뀜: 이 폴더에 다른 배출구 값을 쓰지 않음
     { const t = await LVShare.readText(h, path, '측정정보.txt'); if (t && /^\uFEFF?사업장/.test(t) && /저장한 사람/.test(t)) await LVShare.remove(h, path, '측정정보.txt'); }   // 예전 판이 만들던 파일
-    const savedAt = new Date().toISOString();
-    await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, round: RD ? RD.id : '', saved: savedAt, who, head: H, info, entry, files: SHV.saved, seen: fsSeenOf(path) }, null, 1));
+    const savedAt = new Date().toISOString(), prog = rdProg(); SHV.prog = JSON.stringify(prog);
+    await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, round: RD ? RD.id : '', saved: savedAt, who, head: H, info, entry, prog: prog || undefined, files: SHV.saved, seen: fsSeenOf(path) }, null, 1));
     SHV.seen = savedAt; SHV.newerOk = null; try { if (!window.__lvRead && !window.__lvWorker && parent !== window && parent.lvWrote) parent.lvWrote(path, old); } catch (e) {}   // 홈의 「상태」가 바로 바뀌게
     const first = !SHV.path || old || !SHV.at;
     await LVShare.write(h, [...path, P], '편집중.json', LVShare.lockOf(shMe()));
@@ -5527,6 +5542,7 @@ async function shOpenJobAt(j) {
   const h = await shDir(true); if (!h) return;
   { const c = !window.__lvRead && !window.__lvWorker && RD && j.path.length === 4 && RD.stacks.find(c => c !== RD.cur && (((RD.jobs[c] || {}).sh || {}).path || []).join('/') === j.path.join('/')); if (c) { await rdUse(c); rdOpenStep(c); closeModal(); location.hash = ''; render(); rdAtStack(c); return; } }   // 같은 측정의 다른 배출구: 묻지 않고 그 배출구로
   await quickSettle();   // 지금 측정의 마지막 값을 먼저 저장 (돌고 있는 저장도 끝난 뒤에)
+  if (!window.__lvRead && !window.__lvWorker && RD && RD.cur && SHV.path && SHV.seen && !SHV.err && !SHV.msg && !SHV.held && j.path.join('/') === SHV.path.join('/')) { const d0 = await LVShare.readJSON(h, [...j.path, LVShare.P], '측정.json').catch(() => null); if (d0 && d0.id === SHV.id && d0.saved === SHV.seen) { closeModal(); if (/^#(qaqc|std)$/.test(location.hash)) location.hash = ''; return; } }   // 이미 열려 있고 그 사이에 바뀐 것이 없음: 보던 화면 그대로
   const lk = LVShare.lockedBy(await LVShare.readJSON(h, [...j.path, LVShare.P], '편집중.json'));
   if (lk && !confirm(`${shBy(lk.who)} ${shAgo(lk.at)} 이 측정을 열었습니다. 같이 고치면 나중에 저장한 쪽만 남습니다. 그래도 열까요?`)) return;
   if (hasVals() && (SHV.err || SHV.msg) && !(SHV.path && SHV.path.join('/') === j.path.join('/')) && !confirm('지금 측정에 저장하지 못한 값이 있습니다. 그래도 다른 측정을 열까요?')) return;
