@@ -1161,24 +1161,22 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 
 /* 기록부 창이 열리고 닫힐 때의 움직임 */
 @keyframes spWindowIn { from { opacity: 0; transform: translateY(18px) scale(0.985); } to { opacity: 1; transform: none; } }
-@keyframes spWindowOut { to { opacity: 0; transform: translateY(12px) scale(0.985); } }
 @keyframes spOpeningBar { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
-.sp-popup-leave #root > * { animation: spWindowOut 0.2s ease-in forwards; }
 /* 첫 화면: 제목이 떠오른다 → 제목이 머리글 자리로 올라가며 바탕이 걷힌다 → 기록부가 위에서부터 차례로 나타난다 */
-@keyframes spSplashMark { from { opacity: 0; transform: translateY(14px) scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes spSplashMark { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes spSplashFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes spSplashBg { to { opacity: 0; } }
 @keyframes spSplashLift { 0% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(calc(-50vh + 5.4rem)) scale(0.7); opacity: 0; } }
 @keyframes spSplashDrop { to { opacity: 0; transform: translateY(8px); } }
-@keyframes spRise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes spRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .sp-opening-under { min-height: 100vh; background: #2a3944; }
 .sp-opening { --ox: 50%; --oy: 50%; position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; background: #2a3944; }
 .sp-opening.is-leaving { background: transparent; }
 /* 누른 자리에서부터 밝은 바탕이 둥글게 펼쳐진다 */
 @keyframes spSplashOpen { from { clip-path: circle(0 at var(--ox) var(--oy)); } to { clip-path: circle(150vmax at var(--ox) var(--oy)); } }
-.sp-opening::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #f1f4f2 55%, #e6ece9 100%); animation: spSplashOpen 0.6s cubic-bezier(0.3, 0, 0.2, 1) both; }
+.sp-opening::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #f1f4f2 55%, #e6ece9 100%); animation: spSplashOpen 0.75s cubic-bezier(0.4, 0, 0.2, 1) both; }
 .sp-opening-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.sp-opening-mark { will-change: transform; height: 6rem; width: auto; max-width: 86vw; user-select: none; animation: spSplashMark 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.18s both; }
+.sp-opening-mark { will-change: transform; height: 6rem; width: auto; max-width: 86vw; user-select: none; animation: spSplashMark 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }
 .sp-opening-bar { width: 200px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(42, 57, 68, 0.12); animation: spSplashFade 0.4s ease-out 0.45s both; }
 .sp-opening-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: #c4523a; animation: spOpeningBar 0.9s ease-in-out infinite; }
 .sp-opening-text { margin: 0; font-size: 13px; color: #66747c; animation: spSplashFade 0.4s ease-out 0.55s both; }
@@ -1187,7 +1185,7 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 .sp-opening.is-leaving .sp-opening-mark { animation: none; }
 .sp-opening.is-fading .sp-opening-mark { animation: spSplashLift 0.6s cubic-bezier(0.5, 0, 0.2, 1) forwards; }
 .sp-opening.is-leaving .sp-opening-bar, .sp-opening.is-leaving .sp-opening-text { animation: spSplashDrop 0.2s ease-in forwards; }
-.sp-popup-enter .ds-page > * { animation: spRise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.sp-popup-enter .ds-page > * { animation: spRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .sp-popup-enter .ds-page > *:nth-child(1) { animation-name: spSplashFade; animation-duration: 0.3s; animation-delay: 0.2s; }
 /* 제목이 지나가는 자리의 작은 글씨는 제목이 자리를 잡은 뒤에 나타난다 */
 .sp-popup-enter .ds-sheet-title { animation: spSplashFade 0.3s ease-out 0.6s backwards; }
@@ -1195,7 +1193,7 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 .sp-popup-enter .ds-page > *:nth-child(3) { animation-delay: 0.5s; }
 .sp-popup-enter .ds-page > *:nth-child(4) { animation-delay: 0.58s; }
 .sp-popup-enter .ds-page > *:nth-child(n+5) { animation-delay: 0.66s; }
-@media (prefers-reduced-motion: reduce) { .sp-popup-leave #root > *, .sp-opening *, .sp-opening::before, .sp-popup-enter .ds-page > *, .sp-popup-enter .ds-sheet-title { animation: none !important; } .sp-opening.is-leaving { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-opening *, .sp-opening::before, .sp-popup-enter .ds-page > *, .sp-popup-enter .ds-sheet-title { animation: none !important; } .sp-opening.is-leaving { display: none; } }
 @media print { .sp-opening { display: none; } .sp-popup-enter .ds-page > * { animation: none; } }
 
 /* 저장·추출이 끝난 단추에 잠깐 뜨는 체크 표시 */
@@ -1222,10 +1220,10 @@ div[class*="inset-0"][class*="z-[9999]"] > * { animation: spModalIn 0.2s ease-ou
 @media print { button.sp-btn-done::after { display: none; } details[open] > summary ~ * { animation: none; } }
 
 /* 첫 화면(로그인·기록부 고르기): 로그인하면 사용자 칸, 기록부 카드, 저장 목록이 차례로 떠오른다 */
-@keyframes spCardIn { from { opacity: 0; transform: translateY(22px) scale(0.96); } to { opacity: 1; transform: none; } }
-.sp-menu .sp-panel { animation: spRise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes spCardIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+.sp-menu .sp-panel { animation: spRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .sp-menu .sp-panel.mt-7 { animation-delay: 0.42s; }
-.sp-menu .sp-card { animation: spCardIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.sp-menu .sp-card { animation: spCardIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .sp-menu .sp-card:nth-child(1) { animation-delay: 0.08s; }
 .sp-menu .sp-card:nth-child(2) { animation-delay: 0.14s; }
 .sp-menu .sp-card:nth-child(3) { animation-delay: 0.2s; }
@@ -1234,3 +1232,20 @@ div[class*="inset-0"][class*="z-[9999]"] > * { animation: spModalIn 0.2s ease-ou
 .sp-menu .sp-card:nth-child(n+6) { animation-delay: 0.38s; }
 @media (prefers-reduced-motion: reduce) { .sp-menu .sp-panel, .sp-menu .sp-card { animation: none; } }
 @media print { .sp-menu .sp-panel, .sp-menu .sp-card { animation: none; } }
+
+/* 창이 닫힐 때: 화면이 한 점으로 둥글게 모여 들며 사라지고 어두운 바탕만 남는다 */
+@keyframes spCloseClip { from { clip-path: circle(150vmax at var(--cx, 50%) var(--cy, 50%)); opacity: 1; } 85% { opacity: 1; } to { clip-path: circle(0 at var(--cx, 50%) var(--cy, 50%)); opacity: 0.6; } }
+html.sp-closing, html.sp-closing body { background: #2a3944 !important; }
+html.sp-closing #root { animation: spCloseClip 0.45s cubic-bezier(0.55, 0, 0.45, 1) forwards; pointer-events: none; }
+html.sp-closing body > *:not(#root) { opacity: 0; transition: opacity 0.12s ease-out; }
+/* 전반: 단추·카드·입력 칸의 색과 테두리가 뚝뚝 바뀌지 않고 부드럽게 바뀐다 */
+.ds-page button, .ds-page input, .ds-page select, .ds-page textarea, .ds-page summary, .sp-menu button, .sp-menu input, .sp-menu select, .sp-ask button {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+.ds-page button:not(:disabled):active, .sp-menu button:not(:disabled):active, .sp-ask button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  html.sp-closing #root { animation: none; }
+  .ds-page button, .ds-page input, .ds-page select, .ds-page textarea, .ds-page summary, .sp-menu button, .sp-menu input, .sp-menu select, .sp-ask button { transition: none; }
+  .ds-page button:active, .sp-menu button:active, .sp-ask button:active { transform: none; }
+}
+@media print { html.sp-closing #root { animation: none; } }
