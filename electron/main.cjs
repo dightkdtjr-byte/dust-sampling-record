@@ -2,6 +2,8 @@ const { app, BrowserWindow, Menu, protocol, net, shell, ipcMain, session, dialog
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
+const os = require('node:os');
+const { spawn, execFile } = require('node:child_process');
 
 const APP_SCHEME = 'app';
 const DIST_DIR = path.join(__dirname, '..', 'dist');
@@ -371,6 +373,134 @@ ipcMain.handle('desktop:fetch-local-weather', async (event, dongCode) => {
 });
 
 // 화면 안의 "창 닫기" 버튼: 창의 close 이벤트를 거치게 해서 저장 확인이 뜨도록 한다
+// ── 업데이트 창의 "지금 업데이트": 새 exe를 직접 받아 지금 exe와 바꾸고 다시 켠다 (윈도우 휴대용 exe에서만) ──
+const UPDATE_SOURCES = [
+  'https://github.com/dightkdtjr-byte/dust-sampling-record/releases/download/',
+  'https://api.github.com/repos/dightkdtjr-byte/dust-sampling-record/actions/artifacts/',
+];
+// 주소에서 파일로 받는다. 다른 서버로 넘겨질 때는(깃허브가 실제 파일 서버로 넘긴다) 토큰을 보내지 않는다
+function downloadTo(url, dest, { headers = {}, onProgress } = {}, hops = 0) {
+  return new Promise((resolve, reject) => {
+    let redirected = false;
+    const request = net.request({ url, redirect: 'manual' });
+    Object.entries(headers).forEach(([name, value]) => request.setHeader(name, value));
+    request.on('redirect', (statusCode, method, redirectUrl) => {
+      redirected = true;
+      request.abort();
+      if (hops > 5) { reject(new Error('주소가 너무 여러 번 바뀝니다')); return; }
+      const sameHost = new URL(redirectUrl).host === new URL(url).host;
+      downloadTo(redirectUrl, dest, { headers: sameHost ? headers : {}, onProgress }, hops + 1).then(resolve, reject);
+    });
+    request.on('response', (response) => {
+      if (response.statusCode !== 200) {
+        reject(Object.assign(new Error(`HTTP ${response.statusCode}`), { status: response.statusCode }));
+        return;
+      }
+      const total = Number(response.headers['content-length']) || 0;
+      let got = 0;
+      const file = fs.createWriteStream(dest);
+      file.on('error', reject);
+      response.on('data', (chunk) => { got += chunk.length; file.write(chunk); if (onProgress) onProgress(got, total); });
+      response.on('end', () => file.end(() => resolve(got)));
+      response.on('error', reject);
+    });
+    request.on('error', (error) => { if (!redirected) reject(error); });
+    request.end();
+  });
+}
+// 프로그램이 꺼진 뒤 exe를 바꾸고 다시 켜는 스크립트. 경로는 환경 변수로 넘긴다 (한글 경로가 깨지지 않게).
+// 바꾸지 못하면 예전 exe를 그대로 다시 켠다. 예전 exe는 "….old"로 하나 남겨 둔다
+const UPDATE_SWAP_SCRIPT = [
+  '@echo off',
+  'set /a n=0',
+  ':waitpid',
+  'set /a n+=1',
+  'if %n% gtr 30 goto swap',
+  'tasklist /fi "PID eq %SP_PID%" 2>nul | find " %SP_PID% " >nul',
+  'if not errorlevel 1 ( ping -n 2 127.0.0.1 >nul & goto waitpid )',
+  'set /a n=0',
+  ':swap',
+  'set /a n+=1',
+  'if %n% gtr 40 goto launch',
+  'ping -n 2 127.0.0.1 >nul',
+  'move /y "%SP_EXE%" "%SP_OLD%" >nul 2>&1',
+  'if errorlevel 1 goto swap',
+  'move /y "%SP_NEW%" "%SP_EXE%" >nul 2>&1',
+  'if errorlevel 1 move /y "%SP_OLD%" "%SP_EXE%" >nul 2>&1',
+  ':launch',
+  'start "" "%SP_EXE%"',
+  '',
+].join('\r\n');
+const isWindowsExe = (file) => {
+  try {
+    const fd = fs.openSync(file, 'r');
+    const head = Buffer.alloc(2);
+    fs.readSync(fd, head, 0, 2, 0);
+    fs.closeSync(fd);
+    return head.toString('latin1') === 'MZ' && fs.statSync(file).size > 30 * 1024 * 1024;
+  } catch (error) { return false; }
+};
+const selfUpdateTarget = () => (process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE || '') : '');
+let selfUpdateBusy = false;
+ipcMain.handle('desktop:can-self-update', () => Boolean(selfUpdateTarget()));
+ipcMain.handle('desktop:self-update', async (event, options) => {
+  const exe = selfUpdateTarget();
+  if (!exe) return { ok: false, reason: 'unsupported' };
+  if (selfUpdateBusy) return { ok: false, reason: 'busy' };
+  const url = String((options && options.url) || '');
+  if (!UPDATE_SOURCES.some((prefix) => url.startsWith(prefix))) return { ok: false, reason: 'failed', message: '받는 주소가 올바르지 않습니다' };
+  // 적고 있는 기록부가 날아가지 않게, 다른 창이 열려 있으면 하지 않는다
+  const sender = BrowserWindow.fromWebContents(event.sender);
+  if (BrowserWindow.getAllWindows().some((win) => !win.isDestroyed() && win !== sender)) return { ok: false, reason: 'windows-open' };
+  selfUpdateBusy = true;
+  const fresh = `${exe}.new`;
+  let work = '';
+  try {
+    fs.accessSync(path.dirname(exe), fs.constants.W_OK);
+    work = fs.mkdtempSync(path.join(os.tmpdir(), 'stackpilot-update-'));
+    let lastSent = 0;
+    const onProgress = (got, total) => {
+      if (Date.now() - lastSent < 200 || event.sender.isDestroyed()) return;
+      lastSent = Date.now();
+      event.sender.send('desktop:self-update-progress', { got, total });
+    };
+    const token = String((options && options.token) || '').trim();
+    if (options && options.zip) {
+      // 개인용: 깃허브에 로그인해야 받을 수 있는 묶음(zip) → 토큰으로 받아 푼 뒤 안의 exe를 꺼낸다
+      const zip = path.join(work, 'update.zip');
+      const out = path.join(work, 'out');
+      await downloadTo(url, zip, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'StackPilot' }, onProgress });
+      await new Promise((resolve, reject) => {
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Expand-Archive -LiteralPath $env:SP_ZIP -DestinationPath $env:SP_OUT -Force'],
+          { env: { ...process.env, SP_ZIP: zip, SP_OUT: out }, windowsHide: true }, (error) => (error ? reject(error) : resolve()));
+      });
+      const found = fs.readdirSync(out).find((name) => /\.exe$/i.test(name));
+      if (!found) throw new Error('받은 묶음 안에 exe가 없습니다');
+      fs.copyFileSync(path.join(out, found), fresh);
+    } else {
+      await downloadTo(url, fresh, { headers: { 'User-Agent': 'StackPilot' }, onProgress });
+    }
+    if (!isWindowsExe(fresh)) throw new Error('받은 파일이 올바른 프로그램 파일이 아닙니다');
+    const script = path.join(work, 'swap.cmd');
+    fs.writeFileSync(script, UPDATE_SWAP_SCRIPT, 'ascii');
+    const child = spawn('cmd.exe', ['/c', script], {
+      detached: true, stdio: 'ignore', windowsHide: true,
+      env: { ...process.env, SP_PID: String(process.pid), SP_EXE: exe, SP_NEW: fresh, SP_OLD: `${exe}.old` },
+    });
+    child.unref();
+    try { await session.defaultSession.flushStorageData(); } catch (error) { /* 무시 */ }
+    setTimeout(() => app.exit(0), 300);
+    return { ok: true };
+  } catch (error) {
+    try { fs.rmSync(fresh, { force: true }); } catch (cleanupError) { /* 무시 */ }
+    const status = error && error.status;
+    if (status === 401 || status === 403 || status === 404) return { ok: false, reason: 'auth', message: `HTTP ${status}` };
+    return { ok: false, reason: 'failed', message: String((error && error.message) || error) };
+  } finally {
+    selfUpdateBusy = false;
+  }
+});
+
 ipcMain.on('desktop:close-window', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) win.close();
