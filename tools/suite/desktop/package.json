@@ -1,0 +1,9 @@
+{
+  "name": "labvault",
+  "productName": "LABVAULT",
+  "version": "3.0.0",
+  "private": true,
+  "description": "LABVAULT",
+  "author": "LABVAULT",
+  "main": "main.cjs"
+}
