@@ -1,0 +1,53 @@
+# 중금속 양식: ① 계산과정 17행 「희석배수」가 농도 식에 이어져 있지 않던 것을 이음 ② 물질 시트의 「정량한계(mg/Sm³)」 단위를 아랫줄로
+#   ES 01400.2d 식 3: C = (a − b) × V / Vs, a = 분석용 시료용액의 금속 농도. 7.2.2.2 로 분석용 시료용액을 희석해 쟀으면 a = 기기 값 × 희석배수 (현장바탕 b 는 그대로)
+#   희석배수가 비면 1. "2배"·"x2" 같은 글자도 숫자로 (form_fixes.dilf). 다른 기록부는 원래 희석배수가 곱해져 있음
+import io, re, zipfile
+from form_fixes import dilf
+
+COLS = dict(zip('CDEFGHI', ['구리화합물', '납화합물', '아연화합물', '크로뮴화합물', '니켈화합물', '카드뮴화합물', '베릴륨화합물']))
+USED = 47      # 계산과정의 인쇄 안 되는 자리: 계산에 쓴 배수
+esc = lambda s: s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+txt = lambda s: f't="inlineStr"><is><t xml:space="preserve">{esc(s)}</t></is></c>'
+
+
+def fix(name, data, log=None):
+    if '중금속' not in name: return data
+    zi = zipfile.ZipFile(io.BytesIO(data)); parts = {i.filename: zi.read(i.filename) for i in zi.infolist()}; T = lambda p: parts[p].decode('utf8')
+    wb, rel = T('xl/workbook.xml'), re.findall(r'<Relationship [^>]*>', T('xl/_rels/workbook.xml.rels'))
+    def path(sh):
+        rid = re.search(r'<sheet [^>]*name="' + sh + r'"[^>]*r:id="([^"]+)"', wb).group(1)
+        return 'xl/' + re.search(r'Target="(?:/xl/)?([^"]+)"', next(t for t in rel if f'Id="{rid}"' in t)).group(1)
+    p = path('계산과정'); x = T(p)
+    if f'<row r="{USED}"' in x: return data   # 이미 고침
+    n = 0
+    for c in COLS:
+        for r in (25, 27):
+            m = re.search(rf'<c r="{c}{r}"[^>]*><f>([^<]*)</f>', x); f, k = re.subn(rf'\({c}\$14-{c}\$9\)', f'({c}$14*{c}${USED}-{c}$9)', m.group(1)); assert k, (c, r)
+            assert len(f) < 8000; x = x[:m.start(1)] + f + x[m.end(1):]; n += k
+    row = f'<row r="{USED}"><c r="A{USED}" ' + txt('계산에 쓴 희석배수 (17행이 비면 1)') + ''.join(f'<c r="{c}{USED}"><f>{esc(dilf(c + "$17"))}</f></c>' for c in COLS) + '</row>'
+    x = x.replace('</sheetData>', row + '</sheetData>', 1); x = re.sub(r'(<dimension ref="A1:[A-Z]+)46"', rf'\g<1>{USED}"', x); parts[p] = x.encode('utf8')
+    for c, sh in COLS.items():
+        p = path(sh); x = T(p)
+        def dil(m):      # 시료용액 농도 a: 식의 a 와 같게 희석배수까지 곱한 값 (빈칸·알림 글은 그대로)
+            v = m.group(2); return f'{m.group(1)}IF(ISNUMBER({v}),{v}*계산과정!{c}${USED},{v}){m.group(3)}'
+        for r in (22, 23, 24):
+            x, k = re.subn(rf'(<c r="D{r}"[^>]*><f>)(계산과정!{c}{r - 11})(</f>)', dil, x); assert k == 1, (sh, r)
+        x = re.sub(rf'(<c r="E22"[^>]*><f>[^<]*)IFERROR\(계산과정!{c}14,', r'\1IFERROR(AVERAGE(D22:D24),', x); assert re.search(r'<c r="E22"[^>]*><f>[^<]*AVERAGE\(D22:D24\)', x), sh   # 카드뮴·베릴륨은 계산과정 14행을 바로 봄 → 다른 금속과 같게
+        for ref, a, b in (('L15', '정량한계', '(mg/Sm³)'), ('H15', '방법바탕시료', '(mg/Sm³)')):
+            x, k = re.subn(rf'<c r="{ref}"( s="\d+")[^>]*>.*?</c>', lambda m: f'<c r="{ref}"{m.group(1)} ' + txt(a + '\n' + b), x, count=1, flags=re.S); assert k == 1, (sh, ref)
+        parts[p] = x.encode('utf8')
+    if log is not None: log.append(f'{name}: 희석배수를 농도 식에 이음 ({n}곳), 정량한계 단위를 아랫줄로 (7장)')
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zo:
+        for i in zi.infolist(): zo.writestr(i, parts[i.filename], zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def entry(E):
+    """프로그램 입력칸: 금속마다 희석배수 칸 (다른 기록부의 희석배수 칸과 같은 꼴)"""
+    k = 0
+    for f, e in E.items():
+        if '중금속' not in f or any(x['c'].endswith('!C17') for x in e['fields']): continue
+        rows = {r['tab']: r['row'] for r in e['results']}
+        for c, sh in COLS.items(): e['fields'].append({'c': f'계산과정!{c}17', 'g': 'ana', 'k': 'dil', 'u': '', 'lab': '희석배수', 'pol': 'constant', 'rows': [rows[sh]]}); k += 1
+    return k
