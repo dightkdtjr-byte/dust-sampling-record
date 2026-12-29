@@ -991,7 +991,9 @@ const mday = (t, hm) => { if (!t) return ''; const d = typeof t === 'string' && 
   return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}.` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
 // 이 측정의 성적서인가: 회차(폴더에 적힌 것 또는 마지막에 저장한 것)와 배출구가 같거나, 이름과 채취일이 같음 (같은 날 따로 만든 측정은 회차 번호가 서로 다를 수 있음)
 const repOf = (x, m, M, days) => !!x.round && (x.round === m.rid || !!M && x.round === M.round) && ckey(x.stack) === ckey(m.stack) || !!x.sample && ckey(x.name) === ckey(m.site + m.stack) && (days || [(M && M.info && M.info.sample) || roundDate(m.round)]).includes(x.sample);
-function fwDue(m, M) { if (!SCHED || !m) return null; return SCHED.filter(x => x.deadline && repOf(x, m, M)).sort((a, b) => a.deadline < b.deadline ? -1 : 1)[0] || null; }   // 이 측정의 성적서 발급 기한
+function fwDue(m, M) { if (!SCHED || !m) return null; const x = SCHED.filter(x => x.deadline && repOf(x, m, M)).sort((a, b) => a.deadline < b.deadline ? -1 : 1)[0]; if (x) return x;   // 이 측정의 성적서 발급 기한
+  if (!M || !M.info || fwIssued(m, M)) return null; const c = CAL.due[m.y + '/' + m.dir], days = c && c.h === CAL.hk ? calDays(m, M) : []; if (!days.length || c.s !== calSig(days, M, false)) return null;   // 아직 성적서가 없으면 달력이 채취일로 셈해 둔 기한 (그 뒤 바뀐 것이 없을 때만)
+  const d = (c.reps && c.reps.length ? c.reps.filter(r => !r.iss).map(r => r.d) : [c.d]).filter(Boolean).sort()[0]; return d ? { deadline: d, left: calLeft(d) } : null; }
 const fwDd = x => x ? `<u class="dd${x.left < 0 ? ' bad' : x.left <= 2 ? ' warn' : ''}">${dday(x.left)}</u>` : '';
 const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : ''; };
 const fwDay = t => mday(t);
@@ -1861,6 +1863,7 @@ const calJob = m => { const R = calRd(), c = R && m.rid && m.rid === R.id ? R.st
 const calSure = (m, M) => { const j = calJob(m), sd = j ? entSpDays(j.entry) : M && (M.sd || (M.sp ? [1] : [])), i = j ? j.info : M && M.info; return !!(sd && sd.length || i && i.dayHand || M && M.issued || j && fwIssued(m, M)); };   // sd 가 없는 것은 전에 읽어 둔 값: 파일 수(sp)로
 const calAll = (m, M) => { const j = calJob(m), ds = j ? entDays(j.info, j.entry) : M && M.days; return ds && ds.length ? ds : [roundDate(m.round)].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)); };   // 적혀 있는 날 (확정 전 것도)
 const calNoDay = (m, M) => !!(M || calJob(m)) && !calSure(m, M);   // 읽어 보니 아직 확정 전 (아직 못 읽은 측정은 어느 쪽에도 넣지 않음)
+const calSig = (days, M, iss) => JSON.stringify([days, M.info.receipt || '', M.info.hour || '', M.tpl, iss]);
 const calDays = (m, M) => calSure(m, M) ? calAll(m, M) : [];
 const CALWIN = () => { const mon = calMon(), now = calIso(new Date()); return { from: calIso(new Date(Date.parse(mon + '-01') - 75 * 864e5)), end: mon + '-31', yr: calIso(new Date(Date.now() - 365 * 864e5)), now }; };
 function calLocOf(m, M) {   // 이 측정의 것일 수 있는 이 PC의 성적서만 고름 (회차·배출구와 이름으로 묶어 둠). 측정마다 모든 성적서를 견주면 그릴 때마다 0.1초씩 걸림
@@ -1938,7 +1941,7 @@ async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저
     const metas = async list => { let k = 0; await LVShare.pool(list.filter(old), 8, async m => { if (!go() || !old(m)) return; k++; if (await fwMetaRead(raw, m)) calSoon(); }); return k; };
     const dues = async list => { const HK = CAL.hk, rs = new Map();
       for (const m of list) { const M = fwMeta(m), k = key(m); if (!M) continue; const days = calDays(m, M); if (!days.length) continue;
-        const iss = fwIssued(m, M) === 2, sig = JSON.stringify([days, M.info.receipt || '', M.info.hour || '', M.tpl, iss]), c = CAL.due[k]; if (c && c.s === sig && c.h === HK && Date.now() - c.t < (iss && !c.open ? 864e5 : 600000) || CAL.fail[k] === sig && Date.now() - CAL.failT < 50000) continue;
+        const iss = fwIssued(m, M) === 2, sig = calSig(days, M, iss), c = CAL.due[k]; if (c && c.s === sig && c.h === HK && Date.now() - c.t < (iss && !c.open ? 864e5 : 600000) || CAL.fail[k] === sig && Date.now() - CAL.failT < 50000) continue;
         const rk = m.site + '/' + m.round; (rs.get(rk) || rs.set(rk, []).get(rk)).push({ m, M, k, days, sig }); }
       await LVShare.pool([...rs.values()], 6, async g => { if (!go()) return; const { site, round } = g[0].m, by = {}, gone = {}; let bad = false, rj = null, B = null;
         try { const bp = await LVShare.phys(h, [site, round]); B = await dirIn(bp.slice(0, -1), bp[bp.length - 1]); } catch (e) { if (!e || e.name !== 'NotFoundError') bad = true; }   // 회차 자리(실제 폴더)를 한 번만 찾고, 회차.json 과 성적서들을 함께 읽음

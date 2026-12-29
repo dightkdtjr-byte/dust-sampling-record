@@ -3581,7 +3581,8 @@ function lockEdit(){ const r=state.cur, on=!!(r && r.issued), box=$('#v-edit .ed
 { const box=$('#v-edit .editor'); let q=0; if(box) new MutationObserver(()=>{ if(!q && state.cur && state.cur.issued){ q=1; queueMicrotask(()=>{ q=0; lockEdit(); }); } }).observe(box,{childList:true,subtree:true}); }
 // 발급한 뒤: 다음 배출구로, 다 발급했으면 홈으로 (LABVAULT)
 function nextPaint(){ const b=$('#btnNext'), r=state.cur; if(!b) return; let t=''; try{ if(r && r.issued && r.labRound && window.parent!==window && window.parent.__lvNext) t=window.parent.__lvNext(r.labRound, r.stackCode)||''; }catch(e){} b.hidden=!t; b.textContent=t; }
-$('#btnNext').addEventListener('click',()=>{ const r=state.cur; try{ window.parent.__lvNext(r.labRound, r.stackCode, true); }catch(e){} });
+$('#btnNext').addEventListener('click',()=>{ const r=state.cur; if(Date.now()-(nextPaint.at||0)<800) return;   // 「발급완료」를 두 번 누른 두 번째 누름
+  try{ window.parent.__lvNext(r.labRound, r.stackCode, true); }catch(e){} });
 function renderEditor(){
   const r = state.cur; if(!r) return;
   if(r.issueNo) setEditTitle(r.issueNo); else setEditTitle(suggestIssueNo(r.id), true);
@@ -4263,7 +4264,7 @@ $('#btnFillReqDate').addEventListener('click',(e)=>{ e.preventDefault(); const i
 $('#f-requestDate').addEventListener('dblclick',()=>fillSuggest($('#f-requestDate')));
 $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#'+b.dataset.copyval); const raw=(inp.value.trim()||(inp.type==='date'?inp.dataset.suggest:inp.placeholder)||'').trim(); const v = inp.type==='date' && raw ? SGS.fmtDateDots(raw) : raw; if(v) copyText(v); else toast('복사할 값이 없습니다'); }));
 ['f-issueNo','f-requestNo'].forEach(id=>{ const inp=$('#'+id); inp.addEventListener('keydown',(e)=>{ if((e.key==='Tab'&&!e.shiftKey)||e.key==='ArrowRight'){ if(fillSuggest(inp)){ if(id==='f-issueNo' && e.key==='Tab' && state.cur) state.cur.sugNo=inp.value; if(e.key==='ArrowRight') e.preventDefault(); } } }); inp.addEventListener('dblclick',()=>fillSuggest(inp)); });
-$('#btnIssue').addEventListener('click', async(e)=>{ const r=state.cur, b=e.currentTarget; if(!r || b.dataset.busy || e.detail>1) return; b.dataset.busy='1'; try{ if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; await toggleIssued(state.cur); }finally{ delete b.dataset.busy; } });
+$('#btnIssue').addEventListener('click', async(e)=>{ const r=state.cur, b=e.currentTarget; if(!r || b.dataset.busy || e.detail>1) return; if(Date.now()-(nextPaint.at||0)<800) return; b.dataset.busy='1'; try{ if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; await toggleIssued(state.cur); nextPaint.at=Date.now(); }finally{ delete b.dataset.busy; } });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
 $('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; delete c.sugNo; delete c.lvIssue; delete c.lvAt; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
 // ── 일부 먼저 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
