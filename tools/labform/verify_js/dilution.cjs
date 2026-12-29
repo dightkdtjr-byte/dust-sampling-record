@@ -14,7 +14,7 @@ const H = require('./_flow.cjs');
         const V = { CS2: ['시험기록부-이황화탄소', { BJ21: '정상', D32: 0.1, D33: 0.1, D34: 0.1, D35: 3200, D36: 3200, D37: 3200 }], 이황화메틸: ['시험기록부-이황화메틸', { BJ21: '정상', E32: 0.1, E33: 0.1, E34: 0.1, E35: 32, E36: 32, E37: 32 }], 브로민: ['계산과정', { C36: 0, C37: 0, C38: 0, B8: 0.01, B9: 0.01, B10: 0.01, B11: 3, B12: 3, B13: 3 }],
           중금속: ['계산과정', Object.fromEntries([...'CDEFGHI'].flatMap(c => [[c + 6, 0.01], [c + 7, 0.01], [c + 8, 0.01], [c + 11, 3], [c + 12, 3], [c + 13, 3]]))] }, key = Object.keys(V).find(k => n.includes(k));
         if (key) for (const [c, v] of Object.entries(V[key][1])) await put(V[key][0], c, v);
-        for (const x of E.fields) if (x.k === 'dil') { const inj = /주입량/.test(x.lab); for (const [sh, c] of cells(x.c)) await put(sh, c, inj ? 200 / d : d); }
+        for (const x of E.fields) if (x.k === 'dil') { const inj = x.inj; for (const [sh, c] of cells(x.c)) await put(sh, c, inj ? 200 / d : d); }
           else if (x.g === 'ana' && x.k === 'x') { const L = cells(x.c); for (let i = 0; i < L.length; i++) await put(L[i][0], L[i][1], /분취|주입/.test(x.lab) ? 20 : /바탕|공시험/.test(x.lab) ? 0.1 : 2 + i / 50); }
         if (/VOCs/.test(n)) for (const s of [...new Set(E.results.map(r => r.tab))]) for (const r of [53, 56, 59]) for (let k = 0; k < 3; k++) await put(s, 'L' + (r + k), 4);
         await LabRecalc.recalcWorkbookCaches(z, { compat: 'excel', write: true, today: new Date() }); const B = await readBook(await z.generateAsync({ type: 'uint8array' })), at = c => { const i = c.lastIndexOf('!'), t = B.sheets[c.slice(0, i)].get(c.slice(i + 1)); return t ? t.v : null; };
@@ -23,6 +23,22 @@ const H = require('./_flow.cjs');
     const seen = r.filter(x => typeof x[1] === 'number' && x[1] > 0), t = n.replace(/^시험기록부_|\.xls[xm]$/g, '');
     R.chk(seen.length > 0 && seen.every(x => { const q = x[2] / x[1]; return q > 1.9 && q < 2.4; }), `${t}: 희석배수 2배 → 결과 약 2배`, r);
   }
+  // 화면에서 시료 첫 칸에만 10 → 나머지 반복이 따라가 결과 10배 (예전: (10+1+1)/3 = 4배) · 내려받은 엑셀을 다시 올려도 같음
+  for (const n of names) { const t = n.replace(/^시험기록부_|\.xls[xm]$/g, '');
+    const c = await f.evaluate(n => { newJob(true); info.site = '가람산업(주)'; info.sample = '2026-12-10'; location.hash = '#f=' + encodeURIComponent(n) + '&t=in'; return unitsOf(n).filter(u => u.fld.k === 'dil' && !leadOf(u) && !/바탕/.test(u.lab)).map(u => u.c); }, n);
+    await f.waitForFunction(n => { const b = document.querySelector('.entry'); return b && b.dataset.entryF === n && b.querySelector('.ein'); }, n); for (const k of c) await f.locator(`[data-ec="${k}"]`).fill('10');
+    const r = await f.evaluate(async n => { const E = ENTRY[n], sp = c => { const i = c.lastIndexOf('!'); return [c.slice(0, i), c.slice(i + 1)]; }, col = k => { let s = ''; while (k) { s = String.fromCharCode(65 + (k - 1) % 26) + s; k = Math.floor((k - 1) / 26); } return s; };
+      const V = { CS2: ['시험기록부-이황화탄소', { BJ21: '정상', D32: 0, D33: 0, D34: 0, D35: 3200, D36: 3300, D37: 3400 }], 이황화메틸: ['시험기록부-이황화메틸', { BJ21: '정상', E32: 0, E33: 0, E34: 0, E35: 32, E36: 33, E37: 34 }], 브로민: ['계산과정', { C36: 0, C37: 0, C38: 0, B8: 0, B9: 0, B10: 0, B11: 3, B12: 4, B13: 5 }],
+        중금속: ['계산과정', Object.fromEntries([...'CDEFGHI'].flatMap(c => [[c + 6, 0], [c + 7, 0], [c + 8, 0], [c + 11, 3], [c + 12, 4], [c + 13, 5]]))] }, key = Object.keys(V).find(k => n.includes(k)), W = entryWrites(n).filter(w => unitAt(n, w[0] + '!' + w[1]).fld.k === 'dil');
+      const run = async list => { const z = await JSZip.loadAsync(b64u8(FILES[n])), put = async (sh, c, v) => { const q = await sheetPath(z, sh); z.file(q, setCell(await z.file(q).async('string'), c, v)); };
+        for (const u of unitsOf(n)) if (u.fld.g === 'ana' && !u.rec && ['x', 'blank'].includes(u.fld.k)) await put(...sp(u.c), /분취|주입|시료용액의 양/.test(u.fld.lab) ? 20 : u.fld.k === 'blank' || /바탕|공시험/.test(u.lab) ? 0 : 3 + u.i / 4);
+        if (key) for (const [c, v] of Object.entries(V[key][1])) await put(V[key][0], c, v); if (/VOCs/.test(n)) for (const s of new Set(E.results.map(r => sp(r.calc)[0]))) { await put(s, 'BJ21', '정상'); for (let r = 51; r <= 61; r++) await put(s, 'L' + r, r < 53 ? 0 : 4000 + r); }
+        await applyEntry(z, n, list); const k = E.results.map(q => { const [s, c] = sp(q.calc); return `'${s}'!${c}`; }), v = (await LabRecalc.computeCells(z, { cells: k, compat: 'excel', write: false, today: new Date() })).values; return Object.values(v); };
+      const a = await run(W.map(w => [w[0], w[1], isInj(unitAt(n, w[0] + '!' + w[1])) ? 200 : 1, false])), b = await run(W), bytes = await buildFile(n), R = await formRead(n, bytes), was = JSON.stringify(W); newJob(true); if (R.ok) for (const [c, v] of R.vals) entSet(n, c, v, 't'); const back = JSON.stringify(entryWrites(n).filter(w => unitAt(n, w[0] + '!' + w[1]).fld.k === 'dil'));
+      return { q: b.map((v, i) => v / a[i]), a, same: was === back, was, back }; }, n);
+    R.chk(r.q.length > 0 && r.q.every(q => q > 9.6 && q < 10.4), `${t}: 시료 첫 칸에만 10 → 결과 10배`, r); R.chk(r.same, `${t}: 받은 엑셀을 다시 올려도 희석배수가 같음`, r); }
+  const v = await f.evaluate(() => { const n = FILE_LIST.find(x => /VOCs/.test(x)), z = FILE_LIST.find(x => /사이안/.test(x)); newJob(true); entSet(n, 'Benzene!M53', '10배'); const a = unitVal(n, unitAt(n, 'Benzene!M59')).v; entSet(z, '계산과정!C6', '10배'); entSet(z, '계산과정!C8', '1'); const am = issuesOf(z).filter(x => /희석배수/.test(x.chk.msg || '')).map(x => x.u.c); const bad = FILE_LIST.filter(f => (ENTRY[f].record || []).some(d => /^(희석배수|주입량)/.test(d.lab))); return { a, c7: unitVal(z, unitAt(z, '계산과정!C7')).v, am, bad }; });
+  R.chk(Number(v.a) === 20 && Number(v.c7) === 10, '「10배」로 써도 됨, 나머지 칸이 따라감', v); R.chk(v.am.join() === '계산과정!C8', '반복 시료의 희석배수가 서로 다르면 알림', v); R.chk(!v.bad.length, '결과에 안 이어진 희석배수 칸 없음', v.bad);
   // 중금속: 프로그램 입력칸으로 넣은 희석배수
   const m = await f.evaluate(async () => { const n = Object.keys(ENTRY).find(x => /중금속/.test(x)), F = ENTRY[n].fields.filter(x => x.k === 'dil'); const z = await JSZip.loadAsync(Uint8Array.from(atob(FILES[n]), c => c.charCodeAt(0)));
     await applyEntry(z, n, [['계산과정', 'F17', '5배', true]]); await LabRecalc.recalcWorkbookCaches(z, { compat: 'excel', write: true, today: new Date() }); const B = await readBook(await z.generateAsync({ type: 'uint8array' })), g = (s, c) => { const t = B.sheets[s].get(c); return t ? t.v : null; };

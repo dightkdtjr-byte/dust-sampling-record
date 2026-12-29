@@ -314,7 +314,7 @@
   .ef-top { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:0 0 10px; font-size:13.5px; }
   .ef-date { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-weight:700; }
   .ef-date input { min-height:44px; padding:4px 10px; border:1px solid var(--line-2); border-radius:8px; background:#fff; }
-  .efs { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px 14px; }
+  .efs { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px 14px; } .eblk:not(.inj-all) .ef-ld { display:none; }
   .ef { min-width:0; }
   .ef > label { display:block; font-size:12.5px; font-weight:700; color:var(--ink-2); margin-bottom:3px; }
   .ef .eu { font-weight:500; color:var(--soft); }
@@ -3085,6 +3085,13 @@ function unitNames(f, out) {
     u.lab = r ? `${r} ${base}` : u.lab === u.fld.lab ? base : base + u.lab.slice(u.fld.lab.length); }
 }
 const unitAt = (f, c) => unitsOf(f).find(u => u.c === c);
+// 희석배수: 반복 시료의 둘째·셋째 칸은 첫 칸을 따라감 (첫 칸에만 10을 넣으면 평균에서 4배가 되던 것). 양식의 수식과 같은 규칙 (dil_link.py)
+const leadOf = u => u.fld.lead || (u.fld.fol && u.i % u.fld.fol ? cellsOf(u.fld.c)[u.i - u.i % u.fld.fol] : null);
+const isInj = u => !!u.fld.inj, injOf = (u, v) => { const p = typeof v === 'number' ? { n: v } : parseNum(v); return p.n > 0 ? clean12(u.fld.inj / p.n) : v; };   // VOCs: 엑셀 칸은 주입량, 화면은 희석배수 = 200 ÷ 주입량 (바꾸는 식이 양쪽 같음)
+const dilNum = t => { const m = /^(?:[x×*]\s*)?(\d+(?:\.\d+)?)\s*(?:배(?:\s*희석)?)?$/i.exec(String(t).trim()); return m ? m[1] : t; };
+function dilText(u, t) {   // 「10배」·「x10」 → 10, 주입량 칸에 배수로 적으면 주입량으로
+  if (u.fld.k !== 'dil') return t; const m = /^(?:([x×*])\s*)?(\d+(?:\.\d+)?)\s*(배(?:\s*희석)?)?$/i.exec(String(t).trim()); if (!m || !(m[1] || m[3]) || !(+m[2] > 0)) return t; return isInj(u) ? String(injOf(u, m[2])) : m[2];
+}
 const sampNo = f => { for (const s of Object.values(entry.samp[f] || {})) if (s.no && s.no.v !== undefined && String(s.no.v).trim()) return String(s.no.v).trim(); return ''; };
 function nameVal(f, u) {   // 이름 규칙 칸 (먼지 prefix, 수은·암모니아 parts): 시료번호에서. 시료번호가 없으면 빈칸 (양식 예시 이름이 남지 않게)
   const N = ENTRY[f] && ENTRY[f].names; if (!N) return null;
@@ -3104,6 +3111,7 @@ function unitVal(f, u) {   // 돌려줌 { v, s, src } s: t 입력 · g 제안 ·
   if (w && w.gone[c]) return { v: '', s: '' };
   const nr = nameVal(f, u); if (nr) return nr;
   if (u.fld.g === 'samp' && !/:/.test(u.fld.c)) { const rec = (entry.samp[f] || {})[u.fld.slot || 'main'] || null, v = spValue(u.fld, rec); if (v !== null) return { v, s: 'sp', src: rec[K2SAMP[u.fld.k]] }; }
+  const ld = leadOf(u); if (ld) return { v: unitVal(f, unitAt(f, ld)).v, s: 'tpl', ld };
   if (u.fld.pol === 'constant' || u.fld.pol === 'batch') { const q = qaCell(f, c), t = q !== null ? q : tplVal(f, c); return { v: t ?? '', s: 'tpl' }; }
   return { v: '', s: '' };
 }
@@ -3142,7 +3150,8 @@ function entryHash(f) {   // 이 기록부 계산에 들어가는 것 전부의 
   const W = (isLive(f) ? entryWrites(f) : spOnly(f) ? spWrites(f) : []).map(x => JSON.stringify(LAY[f] ? [x[0], layMove(f, x[0] + '!' + x[1], -1).split('!').pop(), ...x.slice(2)] : x)).sort();   // 한 줄 내린 칸은 예전 번호로 (양식 배치만 바뀐 것은 값이 바뀐 것이 아님)
   const RW = isLive(f) ? Object.entries((entry.wb[f] || {}).raw || {}).map(([s, m]) => s + ':' + m.h).sort() : [];
   const QK = Object.entries(entry.quick || {}).filter(([k]) => k.startsWith(f + '|')).map(([k, q]) => k + '=' + q.v).sort();
-  return fnvs(JSON.stringify([W, RW, QK, stdWrites(f), qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
+  const LD = isLive(f) ? unitsOf(f).filter(u => leadOf(u) && ((entry.wb[f] || {}).vals || {})[leadOf(u)] && unitVal(f, u).ld).map(u => u.c) : [];   // 첫 칸을 따라가는 칸: 예전 계산(4배)을 다시 쓰지 않게
+  return (LD.length ? 'd' : '') + fnvs(JSON.stringify([W, RW, QK, stdWrites(f), qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
 }
 // 허가배출기준: 기본정보 값, 없으면 양식 값 (tpl: true)
 function permitOf(r) {
@@ -3164,7 +3173,7 @@ function checkUnit(f, u, val) {
   const p = blank ? { blank: true } : typeof val === 'number' ? { n: val } : parseNum(val);
   if (p.bad && u.fld.g === 'qc' && /^[-－–]$/.test(String(val).trim())) return { lv: '' };   // 정도관리 칸의 「-」: 원문에 검출한계가 없음 (먼지·총탄화수소·SOx·NOx·CO)
   if (p.bad) return { lv: 'red', msg: '숫자만' };
-  if (u.fld.pol === 'constant' || u.fld.pol === 'batch') return blank ? { lv: '' } : k === 'dil' && !/주입량/.test(u.fld.lab) && p.n < 1 ? { lv: 'red', msg: '1 이상이어야 함 (10배 희석이면 10)' } : ['dil', 'volmL'].includes(k) && p.n <= 0 ? { lv: 'red', msg: '0보다 커야 함' } : { lv: '' };
+  if (u.fld.pol === 'constant' || u.fld.pol === 'batch') return blank ? { lv: '' } : k === 'dil' && p.n > 0 && (isInj(u) ? injOf(u, p.n) : p.n) < 1 ? { lv: 'red', msg: '1 이상이어야 함 (10배 희석이면 10)' } : ['dil', 'volmL'].includes(k) && p.n <= 0 ? { lv: 'red', msg: '0보다 커야 함' } : { lv: '' };
   if (blank) {
     if (u.rec) return { lv: '' };
     if (u.fld.zero) return { lv: 'red', msg: '빈칸이면 0으로 계산됨' };
@@ -3189,6 +3198,7 @@ function issuesOf(f) {   // 칸마다 { u, r (unitVal), chk } + 짝 검사 (채�
   const filled = x => x.r.v !== '' && x.r.v !== null && x.r.v !== undefined;
   for (const x of L) if (x.chk.lv === 'need' && REQ_ANY_K.includes(x.u.fld.k) && x.u.fld.grid && L.some(y => y.u.fld === x.u.fld && filled(y))) x.chk = { lv: '' };
   const T = ENTRY[f] && ENTRY[f].table, nv = x => { if (!x) return null; const v = x.r.v; return typeof v === 'number' ? v : parseNum(v).n ?? null; };
+  for (const x of L) { const ld = leadOf(x.u); if (!ld || x.chk.lv || x.r.ld) continue; const a = by.get(ld), p = v => typeof v === 'number' ? v : parseNum(v).n; if (a && p(a.r.v) !== p(x.r.v)) x.chk = { lv: 'amber', msg: `첫 칸의 희석배수(${fmtV(isInj(x.u) ? injOf(x.u, a.r.v) : p(a.r.v) ?? '')})와 다름` }; }
   if (T) T.cols.forEach((col, ci) => { const prev = T.cols[ci - 1]; if (!prev || !/후/.test(col.lab) || !/전/.test(prev.lab) || prev.grp !== col.grp) return;
     col.cells.forEach((c, i) => { const a = by.get(prev.cells[i]), b = by.get(c), x = nv(a), y = nv(b); if (b && x !== null && y !== null && y < x && !b.chk.lv) b.chk = { lv: 'amber', msg: '채취 후가 채취 전보다 작음' }; }); });
   for (const fld of (ENTRY[f] && ENTRY[f].fields) || []) {
@@ -3265,6 +3275,7 @@ function badgeOf(f, u, r) {
   if (r.s === 'g') return '<span class="ebadge">제안</span>';
   if (r.s === 'l') return '<span class="ebadge">지난 값</span>';
   if (r.s === 'x') return '<span class="ebadge">엑셀</span>';
+  if (r.ld && ((entry.wb[f] || {}).vals || {})[r.ld]) return '<span class="ebadge">첫 칸과 같음</span>';
   if (r.s === 'tpl') return '<span class="ebadge">양식 값</span>';
   if (r.s === 'rule') return '<span class="ebadge">시료번호에서</span>';
   return '';
@@ -3279,16 +3290,18 @@ function sugAll(f, iss, apply) {   // 빈 칸의 첫 제안 (제안이 2개 이�
   for (const x of iss) { if (x.r.v !== '' || x.u.fld.g !== 'samp' || x.u.rec) continue; const S = (((entry.sug[f] || {})[x.u.fld.slot || 'main'] || {})[K2SAMP[x.u.fld.k]] || []).filter(s => !s.bad); if (!S.length) continue; n++; if (apply) entSet(f, x.u.c, String(S[0].v), 'g'); }
   return n;
 }
+const shownOf = x => isInj(x.u) ? shownVal(Object.assign({}, x.r, { v: injOf(x.u, x.r.v) })) : shownVal(x.r);
 function shownVal(r) { return r.v === null || r.v === undefined ? '' : typeof r.v === 'number' ? fmtV(r.v) : String(r.v); }
 const LV_CLASS = { red: 'e-red', need: 'e-need', amber: 'e-amber' };
 function msgOf(x) { return x.chk.lv ? `<span class="emsg-t">${esc(x.chk.msg)}</span>${x.chk.fix === 'div1000' ? ' <button type="button" class="linkbtn tall" data-ent-fix="' + esc(x.u.c) + '">÷1000</button>' : ''}` : ''; }
 function inputOf(f, x, idx, aria) {
   const num = x.u.fld.g !== 'name';
-  return `<input id="e-${idx}" class="ein" data-ec="${esc(x.u.c)}" ${num ? 'inputmode="decimal"' : ''} autocomplete="off" spellcheck="false" value="${esc(shownVal(x.r))}" ${aria ? `aria-label="${esc(aria)}"` : ''}>`;
+  return `<input id="e-${idx}" class="ein" data-ec="${esc(x.u.c)}" ${num ? 'inputmode="decimal"' : ''} autocomplete="off" spellcheck="false" value="${esc(shownOf(x))}" ${aria ? `aria-label="${esc(aria)}"` : ''}>`;
 }
 function fieldRow(f, x, idx) {
   const u = x.u, unit = u.fld.k === 'volM3' ? 'm³' : unitTxt(u.fld.u);
-  return `<div class="ef ${LV_CLASS[x.chk.lv] || ''}" data-u="${esc(u.c)}"><label for="e-${idx}">${chem(u.lab)}${unit ? ` <span class="eu">(${chem(unit)})</span>` : ''}</label>
+  const R1 = u.fld.k === 'dil' && (u.fld.rows || []).length === 1 && ENTRY[f].results.length > 1 && !/암모니아/.test(f) ? rowOf(f, u.fld.rows[0]) : null, nm = R1 ? itemLabel(R1, cur(R1)) + ' ' : '', lab = isInj(u) && !u.fld.lead ? u.lab.replace(/ 1$/, '') : u.lab;   // 물질마다 있는 희석배수 칸: 물질 이름을 붙임
+  return `<div class="ef ${LV_CLASS[x.chk.lv] || ''}${isInj(u) && x.r.ld ? ' ef-ld' : ''}" data-u="${esc(u.c)}"><label for="e-${idx}">${chem(nm + lab)}${unit ? ` <span class="eu">(${chem(unit)})</span>` : ''}</label>
     <div class="ein-w">${inputOf(f, x, idx)}<span class="ebadges">${badgeOf(f, u, x.r)}</span></div><div class="emsg">${msgOf(x)}</div><div class="echips">${chipsOf(f, u, x.r)}</div></div>`;
 }
 function tableHtml(f, T, iss, idxOf) {
@@ -3313,7 +3326,7 @@ function renderEntry(f) {
   const rows = (pred) => iss.filter(x => !inT.has(x.u.c) && pred(x)).map(x => fieldRow(f, x, idxOf(x.u.c))).join('');
   const w = entry.wb[f] || {}, s = (entry.samp[f] || {}).main || {}, no = sampNo(f), date = w.date || (s.date && s.date.v) || '';
   const dateAmber = date && info.sample && date !== info.sample;
-  const samp = rows(x => x.u.fld.g === 'samp' && !x.u.rec), ana = rows(x => x.u.fld.g === 'ana'), names = rows(x => x.u.fld.g === 'name'), qc = rows(x => x.u.fld.g === 'qc' || (x.u.fld.pol === 'batch' && x.u.fld.g !== 'qc' && x.u.fld.g !== 'ana')), rec = rows(x => x.u.rec);
+  const samp = rows(x => x.u.fld.g === 'samp' && !x.u.rec), ana = rows(x => x.u.fld.g === 'ana' && !x.u.rec), names = rows(x => x.u.fld.g === 'name'), qc = rows(x => x.u.fld.g === 'qc' || (x.u.fld.pol === 'batch' && x.u.fld.g !== 'qc' && x.u.fld.g !== 'ana')), rec = rows(x => x.u.rec);
   const nameOpen = iss.some(x => x.u.fld.g === 'name' && x.r.s === 'rule');
   const tbl = T ? tableHtml(f, T, iss, idxOf) : '';
   queueMicrotask(entFresh);
@@ -3325,7 +3338,7 @@ function renderEntry(f) {
         ${stdO2Warn(f).map(t => `<p class="ent-warn">${esc(t)}</p>`).join('')}
         <div class="ef-top"><span class="eno">시료번호 <b>${no ? esc(no) : '—'}</b></span><label class="ef-date ${dateAmber ? 'e-amber' : ''}">채취일 <input type="date" id="entDate" value="${esc(date || (RD ? whenDay(f) : ''))}">${dateAmber ? '<span class="emsg-t">기본정보 채취일과 다름</span>' : ''}</label></div>
         <div class="efs">${samp}</div>${T && T.where === 'samp' ? tbl : ''}${sugAll(f, iss) > 1 ? '<div class="sp-acts-in"><button type="button" class="btn tall" id="entSugAll">제안 모두 쓰기</button></div>' : ''}</section>
-      ${ana || (T && T.where !== 'samp') ? `<section class="panel eblk"><h2>분석</h2>${T && T.where !== 'samp' ? tbl : ''}<div class="efs">${ana}</div></section>` : ''}
+      ${ana || (T && T.where !== 'samp') ? `<section class="panel eblk"><h2>분석</h2>${T && T.where !== 'samp' ? tbl : ''}<div class="efs">${ana}</div>${iss.some(x => isInj(x.u) && x.r.ld) ? '<div class="sp-acts-in"><button type="button" class="btn tall" id="entInj">주입마다 희석배수 따로 넣기</button></div>' : ''}</section>` : ''}
       ${rawHtml(f)}
       ${names ? `<details class="panel eblk" ${nameOpen ? 'open' : ''}><summary>시료 이름</summary><div class="efs">${names}</div></details>` : ''}
       ${qc ? `<details class="panel eblk"><summary>정도관리</summary><p class="hint">양식 값을 그대로 씁니다. 여기서 바꾼 값은 이 기록부에만 들어갑니다.</p><div class="efs">${qc}</div></details>` : ''}
@@ -3353,6 +3366,7 @@ function paintFields(f) {   // 입력 중: 칸 값은 두고 표시(빨강·필�
   for (const x of issuesOf(f)) {
     const el = box.querySelector(`[data-u="${CSS.escape(x.u.c)}"]`); if (!el) continue;
     el.classList.remove('e-red', 'e-need', 'e-amber'); if (LV_CLASS[x.chk.lv]) el.classList.add(LV_CLASS[x.chk.lv]);
+    if (x.r.ld) { const i = el.querySelector('.ein'), v = shownOf(x); if (i && i !== document.activeElement && i.value !== v) i.value = v; }   // 첫 칸을 따라 바뀜
     const m = el.querySelector('.emsg'); if (m && m.innerHTML !== msgOf(x)) m.innerHTML = msgOf(x);
     const b = el.querySelector('.ebadges'), bh = badgeOf(f, x.u, x.r); if (b && b.innerHTML !== bh) b.innerHTML = bh;
     const c = el.querySelector('.echips'), ch = chipsOf(f, x.u, x.r); if (c && c.innerHTML !== ch) c.innerHTML = ch;
@@ -3385,7 +3399,7 @@ function resultsHtml(f, c) {
 function paintResults(f, c) { const el = $('#entRes'); if (el && route() === f && routeIn()) el.innerHTML = resultsHtml(f, c); }
 let calcT = null;
 function scheduleCalc(f, ms) {
-  clearTimeout(calcT); if (ENTRY[f].heavy) return;   // 무거운 기록부: 「결과 계산」 단추로만 (v2.8 Worker 전까지)
+  clearTimeout(calcT); if (ENTRY[f].heavy) { if (calcOf(f)) return; ms = Math.max(ms, 900); paintResults(f, null); }   // 무거운 기록부(0.3~2초)는 치는 동안 기다렸다가 한 번. 옛 결과를 남겨 두지 않음
   calcT = setTimeout(async () => { const c = await calcNow(f); if (c) paintResults(f, c); }, ms);
 }
 function measO2(f, row) {   // 기록부가 쓴 실측산소 (여럿이면 모두 같을 때만)
@@ -3398,7 +3412,7 @@ function measO2s(f, row) {   // 기록부가 쓴 실측산소 모두 (회차별)
 }
 function entSet(f, c, text, s) {   // 칸 하나 값 바꿈 (s: t 입력 · g 제안)
   const w = wbOf(f), u = unitAt(f, c); if (!u) return;
-  const t = String(text ?? '');
+  const t = dilText(u, String(text ?? ''));
   if (t.trim() === '') { delete w.vals[c]; delete w.gone[c]; const r = unitVal(f, u); if (r.s === 'sp' || r.s === 'rule') w.gone[c] = 1; }
   else { w.vals[c] = { v: t.length > 40 ? t.slice(0, 41) : t, s: s || 't' }; delete w.gone[c]; }   // 40자 넘으면 41자로 두어 빨강 「숫자 확인」 (저장할 때 40자로 줄임)
   w.on = true; w.at = new Date().toISOString(); ensureJob(); saveEntry();
@@ -3407,7 +3421,7 @@ function entSet(f, c, text, s) {   // 칸 하나 값 바꿈 (s: t 입력 · g �
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || e.isComposing) return;
   const f = route(); if (!f || !routeIn()) return;
-  if (t.dataset.ec) { entSet(f, t.dataset.ec, t.value); paintFields(f); scheduleCalc(f, 500); return; }
+  if (t.dataset.ec) { const eu = unitAt(f, t.dataset.ec), typed = eu && isInj(eu) ? String(injOf(eu, dilNum(t.value))) : t.value; entSet(f, t.dataset.ec, typed); paintFields(f); scheduleCalc(f, 500); return; }
   if (t.id === 'entDate') { const w = wbOf(f); w.date = dateOk(t.value) ? t.value : null; w.on = true; ensureJob(); saveEntry(); scheduleCalc(f, 300); }
 });
 document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.ec && route() && routeIn()) scheduleCalc(route(), 0); });
@@ -3453,7 +3467,7 @@ document.addEventListener('keydown', e => {   // Enter: 다음 칸 (읽는 순�
   const nx = all[i + 1]; if (nx) { nx.focus(); try { nx.select(); } catch (x) {} } else { t.blur(); }
 });
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('#entSp, #entSugAll, [data-ent-sug], [data-ent-fix], [data-ent-src], [data-ent-go], [data-entry], [data-send], #entClear, #entCalc, #btnSend, #btnJobZip, #btnNewJob, #sendGo, #sendCancel, #sendForce, #sendBack, #njGo, #njCancel');
+  const t = e.target.closest && e.target.closest('#entSp, #entSugAll, [data-ent-sug], [data-ent-fix], [data-ent-src], [data-ent-go], [data-entry], [data-send], #entClear, #entCalc, #entInj, #btnSend, #btnJobZip, #btnNewJob, #sendGo, #sendCancel, #sendForce, #sendBack, #njGo, #njCancel');
   if (!t) return;
   const f = route();
   if (t.dataset.entSug !== undefined && f) { const u = unitAt(f, t.dataset.entSug), s = (((entry.sug[f] || {})[u.fld.slot || 'main'] || {})[K2SAMP[u.fld.k]] || [])[+t.dataset.n]; if (!s) return; entSet(f, u.c, String(s.v), 'g'); renderEntry(f); scheduleCalc(f, 0); return; }
@@ -3464,6 +3478,7 @@ document.addEventListener('click', e => {
   if (t.dataset.entry !== undefined) { location.hash = '#f=' + encodeURIComponent(t.dataset.entry) + '&t=in'; return; }
   if (t.dataset.send !== undefined || t.id === 'btnSend') { openSend(); return; }
   if (t.id === 'entSp' && f) { const i = $('#entSpFile'); if (i) i.click(); return; }
+  if (t.id === 'entInj') { t.closest('.eblk').classList.add('inj-all'); t.closest('.sp-acts-in').remove(); return; }
   if (t.id === 'entCalc' && f) { (async () => { t.disabled = true; t.textContent = '계산 중'; const c = await calcNow(f); if (c) paintResults(f, c); })(); return; }
   if (t.id === 'entClear' && f) { if (!confirm('이 기록부에 넣은 값을 모두 지울까요? 기기 자료도 지워집니다.')) return; clearWorkbook(f); render(); toast('지웠습니다'); return; }
   if (t.id === 'btnJobZip') { downloadAll(t, FILE_LIST.filter(isStarted)); return; }
@@ -3722,6 +3737,8 @@ async function formRead(name, buf) {   // → { ok, f, vals, raws, date, target,
   for (const u of unitsOf(f)) {
     const i = u.c.lastIndexOf('!'), y = B.sheets[u.c.slice(0, i)].get(u.c.slice(i + 1)), t = tplVal(f, u.c);
     const v = !y || y.t === 'e' || y.t === 'b' ? '' : typeof y.v === 'number' ? String(clean12(y.v)) : String(y.v).trim();
+    const ld = leadOf(u); if (ld) {   // 첫 칸을 따라가는 칸: 파일의 첫 칸과 다를 때만 값으로 (예전 양식은 세 칸이 따로라 1이 남아 있음)
+      const j = ld.lastIndexOf('!'), a = B.sheets[ld.slice(0, j)].get(ld.slice(j + 1)), n = s => { const p = parseNum(dilText(u, String(s ?? ''))); return p.n ?? (isInj(u) ? null : 1); }, x0 = n(a && a.v), x1 = n(v); if (x1 !== null && x1 !== x0) out.vals.push([u.c, String(x1)]); continue; }
     const isT = v !== '' && t !== null && t !== undefined && formTxt(typeof t === 'number' ? clean12(t) : t) === formTxt(v);
     if (u.fld.g === 'qc' && t === '-' && /^검출한계/.test(u.lab) && v === (/SOx/.test(f) ? '5' : /총탄화수소/.test(f) ? '3' : '')) continue;   // 예전 양식에 적혀 있던 검출한계(5·3 ppm): 사람이 넣은 값이 아님
     if (u.fld.pol === 'constant' || u.fld.pol === 'batch' || u.fld.g === 'name') { if (v !== '' && !isT) out.vals.push([u.c, v]); else if (v === '' && u.fld.g === 'name') out.vals.push([u.c, '']); continue; }

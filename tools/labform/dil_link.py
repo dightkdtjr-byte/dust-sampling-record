@@ -3,6 +3,8 @@
 #   ② 황화수소·사이안화수소·암모니아: 인쇄 표의 시료 질량(부피)이 희석배수를 이미 곱한 값인데 옆에 희석배수가 또 있어 안 곱한 것처럼 보임 → 곱하기 전 값 (평균·결과는 그대로: 질량 × 희석배수의 평균 = 평균 질량)
 #   ③ 인쇄 표의 희석배수(계산과정을 보여 주는 칸)에 값을 덮어쓰면 결과에 안 들어감 → 엑셀이 막고 넣을 자리를 알림. 넣는 칸은 1 이상 숫자만 (1:10 은 엑셀이 시각 0.0486 으로 바꿈)
 #   ④ 염화수소·브로민·플루오린: 「시료 용액의 최종 부피 V」 칸을 고쳐도 식에는 100 이 박혀 있던 것 → 칸을 씀 (비면 100)
+#   ⑤ 반복 시료 세 칸 가운데 첫 칸에만 넣으면 평균에서 4배((10+1+1)/3)만 되던 것 → 둘째·셋째 칸은 첫 칸을 따라감 (시료마다 다르면 그 칸에 숫자를 덮어씀)
+#   ⑥ VOCs: 희석배수는 200 ÷ 주입량. 첫 주입량을 나머지가 따라가고, 희석배수 칸에 직접 쓰면 넣을 자리를 알림
 import re
 from form_fixes import dilf
 from xmlbook import Book, formula, validate
@@ -18,10 +20,30 @@ SHOW = {'염화수소': [('시험기록부', 'E21:E23')], '브로민': [('시험
         '암모니아': [('시험기록부 (H2O2)', 'E21:E26'), ('시험기록부(BA)', 'E21:E26'), ('시험기록부 (전체)', 'E21:E32')]}
 SIDE = {'CS2': ('시험기록부-이황화탄소', 'W'), '이황화메틸': ('시험기록부-이황화메틸', 'T')}
 MASS = {'황화수소': [('시험기록부', 21, 23, 'D')], '사이안화수소': [('시험기록부', 21, 23, 'E')], '암모니아': [('시험기록부 (H2O2)', 21, 26, 'E'), ('시험기록부 (전체)', 21, 32, 'E')]}
+GROUP = 3      # 반복 세 번: 첫 칸을 나머지가 따라감
+FOLLOW = [k for k in INPUT if k != '중금속']
+VOCS = ('type="decimal" operator="between"', '0.000001', '200', '주입량', '0보다 크고 200 이하인 숫자(mL)를 넣습니다. 10배로 희석했으면 20')
+VOCS_SHOW = OFF('희석배수는 200 ÷ 주입량으로 계산됩니다. 10배로 희석했으면 아래 표의 주입량(M53)에 20을 넣으세요.')
 VOL = ('염화수소', '브로민', '플루오린')
 
 
+def follow(x, cells):   # cells 의 첫 칸을 나머지가 따라감
+    for c in cells[1:]: x = formula(x, c, lambda f: f'IF({cells[0]}="","",{cells[0]})')
+    return x
+
+
+def vocs(name, data, log):
+    b = Book(data); n = 0
+    for sh, _ in b.order:
+        x = b.get(sh)
+        if '<dataValidations' in x or not re.search(r'<c r="N53"[^>]*><f>200/M53</f>', x): continue
+        b.put(sh, validate(follow(x, rng('M', 53, 61)), [('M51:M61', *VOCS), ('N51:N61 E32:F34', *VOCS_SHOW)])); n += 1
+    if n and log is not None: log.append(f'{name}: 주입량(희석배수) 첫 칸을 나머지가 따라감 ({n}장)')
+    return b.save() if n else data
+
+
 def fix(name, data, log=None):
+    if re.match('시험기록부_VOCs', name): return vocs(name, data, log)
     k = next((k for k in INPUT if re.match(rf'시험기록부_{k}', name)), None)
     if not k: return data
     b = Book(data)
@@ -37,6 +59,11 @@ def fix(name, data, log=None):
                 m = re.fullmatch(r'계산과정!([A-Z])(\d+)', f); assert m, (k, sh, r, f); return f'IF(ISNUMBER({f}),{f}/{dilf("계산과정!C" + m.group(2))},{f})'
             x = formula(x, f'D{r}', before)
         b.put(sh, x)
+    if k in FOLLOW:
+        for sh, sq in INPUT[k]:
+            c, r1, r2 = re.fullmatch(r'([A-Z]+)(\d+):[A-Z]+(\d+)', sq).groups(); x = b.get(sh)
+            for r in range(int(r1), int(r2) + 1, GROUP): x = follow(x, rng(c, r, r + GROUP - 1))
+            b.put(sh, x)
     if k in VOL:
         v = lambda c: f'*IF(N({c})>0,{c},100))/'
         for sh, cells, a, d in (('계산과정', ('O3', 'P3'), '*100)/N3', v('$G$3') + 'N3'), ('시험기록부', ('J21',), '*100)/I21', v('H21') + 'I21')):
@@ -59,6 +86,15 @@ def entry(E):
     """프로그램 입력칸: 시료 용액의 최종 부피 V (엑셀에서 고친 값을 읽고 프로그램에서도 고칠 수 있게)"""
     n = 0
     for f, e in E.items():
+        e['record'] = [d for d in e.get('record', []) if not re.match(r'희석배수|주입량', d['lab'])]   # 결과에 안 이어진 희석배수·주입량 칸: 진짜 칸과 섞여 거기에 넣으면 값이 그대로였음
+        for d in e['fields']:   # 첫 칸을 따라가는 칸 (화면·엑셀 읽기가 같은 규칙): fol = 묶음 크기, lead = 다른 칸을 따라감
+            if d['k'] != 'dil' or '중금속' in f: continue
+            if 'VOCs' in f:
+                sh, c = d['c'].rsplit('!', 1); d['inj'] = 200; d['u'] = ''; d['lab'] = re.sub(r'^주입량', '희석배수', d['lab'])   # 엑셀 칸은 주입량, 화면에는 희석배수(200 ÷ 주입량)로 보이고 넣음
+                if c != 'M53': d['lead'] = sh + '!M53'
+                continue
+            d['fol'] = GROUP; d['lab'] = re.sub(r'\s*fx?$', '', d['lab'])
+            if any(q in f for q in SIDE): d['lab'] = ('현장바탕 ' if d['c'].endswith('G32:G34') else '시료 ') + d['lab']   # 이름이 같아 바탕 칸에 넣기 쉽던 것
         c = '계산과정!C16' if '중금속' in f else '계산과정!G3' if any(k in f for k in VOL) else None
         if c and not any(x['c'] == c for x in e['fields']): e['fields'].append({'c': c, 'g': 'ana', 'k': 'volmL', 'u': 'mL', 'lab': '시료 용액의 최종 부피 V', 'pol': 'constant'}); n += 1
     return n
