@@ -22,6 +22,14 @@ contextBridge.exposeInMainWorld('stackpilotDesktop', {
   // 여러 건을 한 번에 추출: 저장할 폴더를 한 번만 묻는다 (고른 폴더 경로, 취소하면 빈 글자). 끝나면 알린다
   beginExportBatch: (count) => ipcRenderer.invoke('desktop:begin-export-batch', Number(count) || 1),
   endExportBatch: () => ipcRenderer.send('desktop:end-export-batch'),
+  // 업데이트 창의 "지금 업데이트": 할 수 있는지(윈도우 휴대용 exe), 새 exe 받아 바꾸기, 받는 중 진행 알림
+  canSelfUpdate: () => ipcRenderer.invoke('desktop:can-self-update'),
+  selfUpdate: (options) => ipcRenderer.invoke('desktop:self-update', options || {}),
+  onSelfUpdateProgress: (callback) => {
+    const listener = (event, progress) => callback(progress);
+    ipcRenderer.on('desktop:self-update-progress', listener);
+    return () => ipcRenderer.removeListener('desktop:self-update-progress', listener);
+  },
   // 기상청 장소 검색과 동네 현재 날씨
   searchPlaces: (query) => ipcRenderer.invoke('desktop:search-places', String(query || '')),
   fetchLocalWeather: (dongCode) => ipcRenderer.invoke('desktop:fetch-local-weather', String(dongCode || '')),
