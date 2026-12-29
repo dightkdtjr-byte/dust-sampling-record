@@ -400,7 +400,6 @@
   <div id="fwBody"><div id="fwMain"></div><aside id="fwPv" aria-label="미리보기"></aside></div><div id="fwFoot"></div><span id="fwGrip" class="fw-fo" aria-hidden="true"></span>
 </section>
 <div class="menu" id="dlMenu" role="menu" hidden></div>
-__APPS__
 <script>/*__WORDMARK__*/</script>
 <script>/*__SHARE__*/</script>
 <script>
@@ -457,21 +456,27 @@ const PLAIN_REPORT = '.solo,.appinfo>div:nth-child(2){display:none !important}:r
   + ' table.list th{font-weight:500 !important;color:#6b6a65 !important;background:none !important} .empty{border:0 !important;color:#9b9a97 !important} .panel.tablewrap:has(> #reportTable){padding:0 !important} #reportTable th{padding:8px 10px !important;border-bottom:1px solid #e6e5df !important} #reportTable td{padding:5px 10px !important;border-bottom-color:#e6e5df !important} #reportTable th:first-child,#reportTable td:first-child{padding-left:16px !important} #reportTable th:last-child,#reportTable td:last-child{padding-right:16px !important} #reportTable th:nth-child(5){text-align:right !important} #reportTable td:first-child b{font-weight:600 !important;color:#1f1f1d !important}'
   + ' @media (max-width:760px){main{padding:16px 14px 64px !important}}';
 const frames = {};
+// 두 프로그램의 글은 이 파일 맨 끝에 있음: 첫 화면을 먼저 띄우고 뒤이어 읽음. LABVAULT.exe 는 따로 받아 더 빨리 뜸 (desktop/main.cjs 의 page)
+async function appBytes(id) {
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  const el = document.getElementById('app-' + id); if (!el) return null;
+  if (el.dataset.src) { for (let i = 0; ; i++) try { const r = await fetch(el.dataset.src); if (!r.ok) throw new Error(r.status); return new Uint8Array(await r.arrayBuffer()); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 400)); } }
+  const bin = atob(el.textContent.trim()), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes;
+}
 function frameOf(id) {
   if (frames[id]) return frames[id];
-  const src = document.getElementById('app-' + id); if (!src) return null;
+  if (!(APPS.find(a => a.id === id) || {}).ready) return null;
   if (document.body.classList.contains('app')) $('#loading').classList.add('on');
-  const bin = atob(src.textContent.trim()); const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const f = document.createElement('iframe'); f.className = 'frame'; f.dataset.app = id; f.title = (APPS.find(a => a.id === id) || {}).title || id;
   f.addEventListener('load', () => {
+    if (!f.srcdoc) return;   // 글을 넣기 전의 빈 틀
     $('#loading').classList.remove('on');
     try { f.contentWindow.addEventListener('keydown', homeKey, true); } catch (e) {}
     try { f.contentWindow.addEventListener('click', e => { dlClose(); if (VS.st === 'prompt' && e.isTrusted) vaultFix(); }, true); } catch (e) {}   // 틀 안 첫 누름에도 서버 허락
     try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN + (id === 'report' ? PLAIN_REPORT : ''); f.contentDocument.head.appendChild(s); } catch (e) {}
   });
-  f.srcdoc = new TextDecoder('utf-8').decode(bytes);
   $('.main').appendChild(f); frames[id] = f;
+  appBytes(id).then(b => { if (!b) throw new Error('없음'); f.srcdoc = new TextDecoder('utf-8').decode(b); }).catch(e => { console.warn(e); $('#loading').classList.remove('on'); toast('프로그램을 읽지 못했습니다. 새로고침하세요'); });
   return f;
 }
 async function winOf(id, ok, ms = 60000) {
@@ -1758,8 +1763,7 @@ let workF = null, workT = 0;
 function workOff() { if (workF) { workF.remove(); workF = null; } }
 let workSrc = null;
 // 뒤에서 읽는 창의 글: 양식 엑셀(13 MB)은 한 벌만 두고 같이 쓰고, 허가증 글자 인식 자료는 뺌. 푸는 일도 일꾼(Worker)이 함 → 창을 띄울 때 화면이 멈추지 않게
-function workCut(b64) {   // → { t: 창의 글, f: 양식 자료 글 }  (일꾼에도 이 함수 글을 그대로 보냄)
-  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+function workCut(u8) {   // → { t: 창의 글, f: 양식 자료 글 }  (일꾼에도 이 함수 글을 그대로 보냄)
   let t = new TextDecoder('utf-8').decode(u8), f = '';
   const a = t.indexOf('\nconst FILES = {'), z = a < 0 ? -1 : t.indexOf('\n', a + 1);
   if (z > 0) { f = t.slice(a + 15, z).replace(/;\s*$/, ''); t = t.slice(0, a) + '\nconst FILES = parent.__lvForms;' + t.slice(z); }
@@ -1767,9 +1771,9 @@ function workCut(b64) {   // → { t: 창의 글, f: 양식 자료 글 }  (일�
   return { t, f };
 }
 async function workHtml() {
-  if (workSrc) return workSrc; const src = document.getElementById('app-labform'); if (!src) return null; const b64 = src.textContent.trim();
+  if (workSrc) return workSrc; const u8 = await appBytes('labform').catch(() => null); if (!u8) return null;
   const r = await new Promise(ok => { let w, tm; const end = v => { clearTimeout(tm); try { w && w.terminate(); } catch (e) {} ok(v); };
-    try { const url = URL.createObjectURL(new Blob([workCut.toString() + '\nself.onmessage=e=>{try{postMessage(workCut(e.data));}catch(x){postMessage(null);}};'], { type: 'text/javascript' })); w = new Worker(url); tm = setTimeout(() => end(null), 30000); w.onmessage = e => { URL.revokeObjectURL(url); end(e.data); }; w.onerror = () => end(null); w.postMessage(b64); } catch (e) { end(null); } }) || workCut(b64);
+    try { const url = URL.createObjectURL(new Blob([workCut.toString() + '\nself.onmessage=e=>{try{postMessage(workCut(e.data));}catch(x){postMessage(null);}};'], { type: 'text/javascript' })); w = new Worker(url); tm = setTimeout(() => end(null), 30000); w.onmessage = e => { URL.revokeObjectURL(url); end(e.data); }; w.onerror = () => end(null); w.postMessage(u8); } catch (e) { end(null); } }) || workCut(u8);
   if (r.f) { let F = null; try { F = frames.labform && frames.labform.contentWindow.eval('FILES'); } catch (e) {} window.__lvForms = F || JSON.parse(r.f); }
   return workSrc = r.t;
 }
@@ -2174,5 +2178,6 @@ if (window.LVShare && LVShare.auto) LVShare.auto().then(async ok => { if (!ok) r
 setInterval(async () => { const before = VS.st; await vaultState(); paintVault(); if (before !== VS.st && !document.body.classList.contains('app')) homeRedraw(); }, 20000);
 setInterval(() => watch(true), 8000); addEventListener('focus', () => { AUTO.per = AUTO.next = 0; NEWS.next = 0; NEWS.t = {}; }); setTimeout(watch, 1500);
 </script>
+__APPS__
 </body>
 </html>
