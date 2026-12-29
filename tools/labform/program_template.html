@@ -2922,14 +2922,22 @@ async function tidyBook(zip) {
 async function cleanForm(zip, f) {
   const E = ENTRY[f]; if (!E || !E.on) return; const deep = isDeep(f), meta = (entry.wb[f] || {}).raw || {}, W = entryWrites(f), quick = quickFiles().includes(f), xml = {}, load = async sh => { if (!(sh in xml)) { const p = await sheetPath(zip, sh); xml[sh] = p ? { p, x: await zip.file(p).async('string') } : null; } return xml[sh]; };
   const o2 = quick && E.results.length ? quickO2(f, E.results[0].row).v : '';
-  if (!deep) for (const [sh, ref, v, text] of W) { const s = await load(sh); if (s) s.x = setCell(s.x, ref, v, text); }
+  const CODE = /^(NH3|Hg|ALD|PN|CN|HCN|H2S|Cl|F|Br|M|As|CS2|DMDS|VOCs|PAHs)$/, TC = await loadTpl(f), codeAt = (sh, ref) => { const t = TC.sheets[sh] && TC.sheets[sh].get(ref); return !!t && typeof t.v === 'string' && CODE.test(t.v.trim()); };   // 시료번호의 항목 기호는 양식 글자
+  if (!deep) for (const [sh, ref, v, text] of W) { if (v === '' && codeAt(sh, ref)) continue; const s = await load(sh); if (s) s.x = setCell(s.x, ref, v, text); }
   if (o2 !== '') for (const u of unitsOf(f)) if (u.fld.req === 'o2') { const i = u.c.lastIndexOf('!'), s = await load(u.c.slice(0, i)); if (s) s.x = setCell(s.x, u.c.slice(i + 1), Number(o2)); }
-  const raws = rawSlots(f).filter(R => !meta[R.slot]); for (const R of raws) { const s = await load(R.sheet); if (s) s.x = putGrid(s.x, R, []); }
+  const raws = rawSlots(f).filter(R => !meta[R.slot]); const TP = raws.length ? await loadTpl(f) : null, frame = {};
+  for (const R of raws) { const s = await load(R.sheet), t = TP.sheets[R.sheet]; if (s) s.x = putGrid(s.x, { ...R, mode: 'region' }, frame[R.slot] = t ? rawFrame(rawGrab(t, R)) : []); }   // 양식은 남기고 예시 자료만 비움
+  for (const p of raws.length ? Object.keys(zip.files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)) : []) {   // 「붙인 자료가 있는가」를 보는 식: 남긴 양식 글자는 자료로 치지 않음
+    const h = Object.values(xml).find(s => s && s.p === p); let x = h ? h.x : await zip.file(p).async('string'); const x0 = x;
+    for (const R of raws) { const n = (frame[R.slot] || []).flat().filter(v => v !== '').length, own = xml[R.sheet] && xml[R.sheet].p === p, a = rawRange(R).split(':').map(splitRef), q = xmlEsc(`'${R.sheet.replace(/'/g, "''")}'!`); if (!n) continue;
+      x = x.replace(/COUNTA\(((?:'[^'<]+'!|[^\s'<!()&;,=]+!)?)\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)\)(=0|&gt;0)/g, (m, sh, c1, r1, c2, r2, op) => (sh ? sh === q || sh === q.replace(/'/g, '') : own) && colNo(c1) === a[0][1] && +r1 === a[0][0] && +r2 >= a[1][0] - 60 && colNo(c2) >= a[1][1] - 1 ? m.slice(0, -op.length) + (op === '=0' ? '&lt;=' : '&gt;') + n : m); }
+    if (x !== x0) { if (h) h.x = x; else zip.file(p, x); }
+  }
   for (const p of Object.keys(zip.files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k))) { const h = Object.values(xml).find(s => s && s.p === p), x = h ? h.x : await zip.file(p).async('string'), y = x.replace(/<f>((?:(?:'[^'<]+'|[^\s'<!()&;,]+)!)?\$?[A-Z]{1,3}\$?\d+)&amp;("-[^"<]{0,12}"|&quot;-[^&<]{0,12}&quot;)<\/f>/g, (m, a, b) => `<f>IF(${a}="","",${a}&amp;${b})</f>`); if (y !== x) { if (h) h.x = y; else zip.file(p, y); } }   // 시료번호가 없으면 시료명도 빈칸 (「-1」이 되지 않게)
   if (!deep) { const Q = c => { const i = c.lastIndexOf('!'); return `'${c.slice(0, i).replace(/'/g, "''")}'!${c.slice(i + 1)}`; }, empty = new Set(W.filter(w => w[2] === '').map(w => w[0] + '!' + w[1]));
     for (const x of E.results) { const q = quick ? quickEval(f, x.row) : null, i = x.display.lastIndexOf('!'), s = await load(x.display.slice(0, i)), ref = x.display.slice(i + 1); if (!s) continue; const t = q && ['ok', 'over', 'nd'].includes(q.st) ? q.text : '';
-      const us = unitsOf(f).filter(u => !u.rec && u.fld.g === 'ana' && empty.has(u.c) && unitRows(f, u).some(r => r.row === x.row)).slice(0, 24).map(u => Q(u.c)), own1 = raws.filter(R => R.sheet === shOf(x.calc)), rr = (own1.length ? own1 : raws).slice(0, 4).map(R => R.mode === 'sheet' ? Q(`${R.sheet}!A1:H60`) : Q(`${R.sheet}!${rawRange(R)}`)), refs = [...us, ...rr];
-      const re = new RegExp(`<c r="${ref}"(\\s[^>]*?)?>((?:(?!<c[\\s>])[\\s\\S])*?)</c>`), m = s.x.match(re), fm = m && /<f>([\s\S]*?)<\/f>/.exec(m[2]); if (fm && refs.length) { const st = (m[1] || '').match(/\ss="\d+"/); s.x = s.x.replace(re, () => `<c r="${ref}"${st ? st[0] : ''} t="str"><f>IF(COUNTA(${xmlEsc(refs.join(','))})=0,"${xmlEsc(t.replace(/"/g, '""'))}",${fm[1]})</f></c>`); } else if (t) s.x = setCell(s.x, ref, t, true); } }
+      const us = unitsOf(f).filter(u => !u.rec && u.fld.g === 'ana' && empty.has(u.c) && unitRows(f, u).some(r => r.row === x.row)).slice(0, 24).map(u => Q(u.c)), own1 = raws.filter(R => R.sheet === shOf(x.calc)), rr = (own1.length ? own1 : raws).slice(0, 4).map(R => R.mode === 'sheet' ? Q(`${R.sheet}!A1:H60`) : Q(`${R.sheet}!${rawRange(R)}`)), refs = [...us, ...rr], kept = (own1.length ? own1 : raws).slice(0, 4).reduce((n, R) => n + (frame[R.slot] || []).slice(0, R.mode === 'sheet' ? 60 : R.max[0]).reduce((m, r) => m + r.slice(0, R.mode === 'sheet' ? 8 : R.max[1]).filter(v => v !== '').length, 0), 0);
+      const re = new RegExp(`<c r="${ref}"(\\s[^>]*?)?>((?:(?!<c[\\s>])[\\s\\S])*?)</c>`), m = s.x.match(re), fm = m && /<f>([\s\S]*?)<\/f>/.exec(m[2]); if (fm && refs.length) { const st = (m[1] || '').match(/\ss="\d+"/); s.x = s.x.replace(re, () => `<c r="${ref}"${st ? st[0] : ''} t="str"><f>IF(COUNTA(${xmlEsc(refs.join(','))})&lt;=${kept},"${xmlEsc(t.replace(/"/g, '""'))}",${fm[1]})</f></c>`); } else if (t) s.x = setCell(s.x, ref, t, true); } }
   for (const s of Object.values(xml)) if (s) zip.file(s.p, s.x);
   const sel = info.sel[f]; if (E.sel && sel && sel.length) { const on = r => sel.includes(String(r.row)), keep = new Set(E.results.filter(on).flatMap(r => [shOf(r.display), shOf(r.calc)])), hide = new Set(E.results.filter(r => !on(r)).flatMap(r => [shOf(r.display), shOf(r.calc)]).filter(n => !keep.has(n)));   // 재지 않는 물질의 시트는 숨김
     if (hide.size && keep.size) { let wb = await zip.file('xl/workbook.xml').async('string'); wb = wb.replace(/<sheet\b[^>]*>/g, t => { const n = xattr(t, 'name'); return hide.has(n) && !/\bstate=/.test(t) ? t.replace(/<sheet\b/, '<sheet state="hidden"') : t; }); zip.file('xl/workbook.xml', wb); } }
@@ -3505,6 +3513,22 @@ async function applyRaw(zip, f) {
     zip.file(p, putGrid(await zip.file(p).async('string'), R, d.grid));
   }
 }
+// 로우데이터 시트의 양식만: 제목·머리글·구역 이름·표준물질 이름은 그대로 두고, 예시 측정의 숫자·시각·시료 이름·파일 이름은 비움
+const RAW_STD = /^(mix[_ -]?)?(std|cal|calib|calibration|standard|blank|bk|mbs|mb|qc|re[_ -]?std|re[_ -]?qc|as|fb)([_ .\-]|\d|$)/i;
+function rawFrame(grid) {
+  let head = false; const T = v => typeof v === 'string' ? v.trim() : '', num = v => typeof v === 'number' || /^(n\.?a\.?|n\/a|[+-]?\d[\d.,:/\- ]*([eE][+-]?\d+)?( ?[AP]M)?)$/i.test(T(v));
+  return rawTrim(grid.map(row => { const tx = row.filter(v => T(v) && !num(v)).length, nn = row.filter(num).length;
+    if (/^<.*>$/.test(row.map(T).filter(Boolean)[0] || '')) { head = false; return row.map(v => typeof v === 'number' ? '' : v); }
+    if (row.some(v => /^(sample id|name|injection name|data|no\.?)$/i.test(T(v))) && tx >= 3) { head = true; return row.map(v => typeof v === 'number' ? '' : v); }   // 머리글 줄
+    if (row.some(v => /^(cor\. coef:?|calibration curves)$/i.test(T(v)))) head = false;   // 다음 원소의 검정곡선 표
+    if (!head) return row.map((v, j) => { const t = T(v); if (typeof v === 'number') return ''; if (!t) return v; const m = /^((?:[A-Za-z][A-Za-z ]*Time|S\/N)\s*:)\s*\S/.exec(t); if (m) return m[1];   // 파일 정보: 이름표만
+      let k = j - 1; while (k >= 0 && !T(row[k])) k--; const lab = k >= 0 ? T(row[k]) : ''; if (/^quantitation ion:$/i.test(lab)) return v; if (num(v)) return ''; return k < 0 || /:$/.test(t) || /^(component:$|equ:)/i.test(lab) || /^equ:/i.test(t) || /^(ppm|ppb|mg\/L|ug\/mL)/i.test(t) || !row.some(x => /:$/.test(T(x))) && !/\d/.test(t) ? v : ''; });
+    if (!nn) return row.map(v => /#|^\d{4}[-_]/.test(T(v)) || /[\\/]\w+[\\/]/.test(T(v)) ? '' : v);   // 머리글 아래 단위·물질 줄
+    let named = false; return row.map(v => { const t = T(v); if (!t || num(v)) return typeof v === 'string' && !t ? v : ''; if (/^(cal|sample|qc|blank|r)$/i.test(t)) return v; if (!named) { named = true; return RAW_STD.test(t) && !/#/.test(t) ? v : ''; } return ''; });   // 자료 줄: 표준물질 이름·종류만
+  }));
+}
+const rawBare = g => { const c = g.map(r => r.map(v => typeof v === 'string' ? v.trim() : v)); return JSON.stringify(rawTrim(c)) === JSON.stringify(rawTrim(rawFrame(g).map(r => r.map(v => typeof v === 'string' ? v.trim() : v)))); };   // 양식만 있고 넣은 자료가 없음
+function rawGrab(X, R) { const [a, b] = (R.mode === 'sheet' ? `A1:${colName(R.max[1])}${R.max[0]}` : rawRange(R)).split(':').map(splitRef), g = []; for (let r = a[0]; r <= b[0]; r++) { const row = []; for (let c = a[1]; c <= b[1]; c++) { const x = X.row(r).get(c); row.push(!x || x.t === 'e' ? '' : rawCell(x.v)); } g.push(row); } return rawTrim(g); }
 function rawMissing(f) { const meta = (entry.wb[f] || {}).raw || {}; return rawSlots(f).filter(R => meta[R.slot] && !RAWG[`${f}|${R.slot}`]); }
 function rawRange(R) { const c0 = colNo(R.anchor), r0 = Number(R.anchor.match(/\d+$/)[0]); return `${R.anchor}:${colName(c0 + R.max[1] - 1)}${r0 + R.max[0] - 1}`; }
 function rawHtml(f) {
@@ -3623,9 +3647,7 @@ async function formRead(name, buf) {   // → { ok, f, vals, raws, date, target,
   out.raws = [];
   for (const R of rawSlots(f)) {
     const S = B.sheets[R.sheet], TS = T.sheets[R.sheet]; if (!S || !TS) continue;
-    const [a, b] = (R.mode === 'sheet' ? `A1:${colName(R.max[1])}${R.max[0]}` : rawRange(R)).split(':').map(splitRef);
-    const grab = X => { const g = []; for (let r = a[0]; r <= b[0]; r++) { const row = []; for (let c = a[1]; c <= b[1]; c++) { const x = X.row(r).get(c); row.push(!x || x.t === 'e' ? '' : rawCell(x.v)); } g.push(row); } return rawTrim(g); };
-    const g = grab(S); if (g.length && JSON.stringify(g) !== JSON.stringify(grab(TS))) out.raws.push({ slot: R.slot, grid: g });
+    const g = rawGrab(S, R); if (g.length && JSON.stringify(g) !== JSON.stringify(rawGrab(TS, R)) && !rawBare(g)) out.raws.push({ slot: R.slot, grid: g });
   }
   const M = INFO[f]; out.date = null; out.ana = null; out.target = '';
   if (M) for (const [sh, c] of Object.entries(M.sheets || {})) { const S = B.sheets[sh]; if (!S) continue;

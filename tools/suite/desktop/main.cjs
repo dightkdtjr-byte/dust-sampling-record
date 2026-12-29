@@ -1,0 +1,93 @@
+// LABVAULT.exe: LABVAULT.html 을 창 하나로 열고, 공유 폴더(K:\협업 문서함\LABVAULT)를 직접 읽고 씀.
+//   폴더를 고르는 창이 없음. 설정과 작업 중인 값은 %APPDATA%\LABVAULT 에 남아 exe 를 새 파일로 바꿔도 그대로임.
+//   PC의 포트를 열지 않고(http://localhost 요청을 프로그램 안에서 받음) 인터넷으로는 아무것도 보내지 않음.
+const { app, BrowserWindow, Menu, protocol, session, shell, ipcMain, dialog, Notification } = require('electron');
+const path = require('node:path'), fs = require('node:fs'), crypto = require('node:crypto');
+const PAGE = path.join(__dirname, 'LABVAULT.html'), HOME = 'http://localhost/', KEY = crypto.randomBytes(32).toString('hex');
+const SHARE = path.join('협업 문서함', 'LABVAULT'), TEST = process.env.LV_TEST_ROOT || '';
+const NO_OPEN = /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|hta|cpl|reg|jar|pif|url|dll|sys)$/i;
+app.setName('LABVAULT'); if (process.env.LV_TEST_DATA) app.setPath('userData', process.env.LV_TEST_DATA);
+if (!app.requestSingleInstanceLock()) app.quit();
+
+// ── 공유 폴더 찾기: K: 먼저, 없으면 다른 드라이브 글자. 찾은 곳은 기억하지 않아도 됨(매번 바로 찾음)
+const isDir = async p => { try { return (await fs.promises.stat(p)).isDirectory(); } catch (e) { return false; } };
+const drives = () => (TEST ? [TEST] : ['K', ...'DEFGHIJLMNOPQRSTUVWXYZ'].map(c => c + ':\\'));
+let root = '';
+async function findRoot() {
+  if (root && await isDir(root)) return root;
+  root = ''; for (const d of drives()) { const p = path.join(d, SHARE); if (await isDir(p)) { root = p; break; } }
+  return root;
+}
+const pathOf = p => {   // 공유 폴더 밖으로는 못 나감
+  const parts = String(p || '').split('/').filter(Boolean);
+  return parts.some(x => x === '.' || x === '..' || /[\\:*?"<>|]/.test(x)) ? null : path.join(root, ...parts);
+};
+const res = (code, body, type, more) => new Response(body ?? null, { status: code, headers: { 'Cache-Control': 'no-store', ...(type ? { 'Content-Type': type } : {}), ...more } });
+const json = o => res(200, JSON.stringify(o), 'application/json; charset=utf-8');
+async function answer(q) {
+  const u = new URL(q.url), fp = fs.promises; if (u.host !== 'localhost') return res(403);
+  if (u.pathname === '/' || u.pathname === '/LABVAULT.html') return res(200, await fp.readFile(PAGE), 'text/html; charset=utf-8');
+  if (!u.pathname.startsWith('/__lv/')) return res(404);
+  if (q.headers.get('x-lv-key') !== KEY) return res(403);
+  const op = u.pathname.slice(6), m = q.method; if (op === 'ping') return json({ ok: true, name: 'LABVAULT' });
+  if (!(await findRoot())) return res(op === 'stat' || op === 'list' ? 500 : 503, '공유 폴더가 보이지 않습니다');   // 드라이브 로그인 전: 아무것도 만들지 않음
+  const f = pathOf(u.searchParams.get('p')); if (f === null) return res(400);
+  try {
+    const st = await fp.stat(f).catch(e => { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null; throw e; });
+    if (op === 'stat') return st ? json({ kind: st.isDirectory() ? 'directory' : 'file' }) : res(404);
+    if (op === 'list') return st && st.isDirectory() ? json((await fp.readdir(f, { withFileTypes: true })).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }))) : res(404);
+    if (op === 'mkdir' && m === 'POST') { await fp.mkdir(f, { recursive: true }); return json({ ok: true }); }
+    if (op === 'file' && m === 'GET') return st && st.isFile() ? res(200, await fp.readFile(f), 'application/octet-stream', { 'X-LV-Mtime': String(Math.floor(st.mtimeMs)) }) : res(404);
+    if (op === 'file' && m === 'PUT') { const b = Buffer.from(await q.arrayBuffer()); await fp.mkdir(path.dirname(f), { recursive: true }); await fp.writeFile(f, b); return json({ ok: true }); }
+    if (op === 'open' && m === 'POST') { if (!st) return res(404); if (NO_OPEN.test(f)) return res(403); const bad = TEST ? '' : await shell.openPath(f); return bad ? res(500, bad) : json({ ok: true }); }
+    if (op === 'rm' && m === 'DELETE') { if (f === root || path.relative(root, f) === '') return res(400); if (st) { if (!st.isDirectory()) await fp.unlink(f); else if (u.searchParams.get('r') === '1') await fp.rm(f, { recursive: true, force: true }); else await fp.rmdir(f); } return json({ ok: true }); }
+    return res(404);
+  } catch (e) { return res(500, String(e && e.message)); }
+}
+
+// ── 이름을 묻는 작은 창 (exe 에는 prompt() 가 없음)
+ipcMain.on('lv-prompt', (ev, text, value) => {
+  const own = BrowserWindow.fromWebContents(ev.sender); let out = null;
+  const w = new BrowserWindow({ parent: own || undefined, modal: true, width: 420, height: 190, useContentSize: true, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title: 'LABVAULT', show: false, webPreferences: { preload: path.join(__dirname, 'ask.cjs'), sandbox: true, contextIsolation: true } });
+  const got = (e, v) => { if (e.sender === w.webContents) { out = v; w.close(); } };
+  ipcMain.on('lv-answer', got);
+  w.webContents.on('did-finish-load', () => { w.webContents.send('lv-ask', String(text ?? ''), String(value ?? '')); w.show(); });
+  w.on('closed', () => { ipcMain.removeListener('lv-answer', got); ev.returnValue = out; if (own && !own.isDestroyed()) own.focus(); });
+  w.loadFile(path.join(__dirname, 'ask.html'));
+});
+
+let win = null;
+const prefs = { preload: path.join(__dirname, 'preload.cjs'), nodeIntegrationInSubFrames: true, contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true, spellcheck: false, backgroundThrottling: false };
+function wire(w) {
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^(blob:http:\/\/localhost\/|about:blank)/.test(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 900, autoHideMenuBar: true, title: 'LABVAULT', webPreferences: prefs } };
+    if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' };
+  });
+  w.webContents.on('did-create-window', c => wire(c));
+  w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(HOME) && !/^(blob:|about:)/.test(url)) e.preventDefault(); });
+  w.webContents.on('will-prevent-unload', e => { if (dialog.showMessageBoxSync(w, { type: 'question', title: 'LABVAULT', message: '저장하지 않은 내용이 있습니다.', buttons: ['나가기', '취소'], defaultId: 1, cancelId: 1, noLink: true }) === 0) e.preventDefault(); });
+  w.on('app-command', (e, c) => { const h = w.webContents.navigationHistory; if (c === 'browser-backward' && h.canGoBack()) h.goBack(); if (c === 'browser-forward' && h.canGoForward()) h.goForward(); });
+}
+async function offerFolder() {   // 「협업 문서함」은 있는데 LABVAULT 폴더만 아직 없을 때(맨 처음 쓰는 회사): 물어보고 만듦
+  if (await findRoot()) return; const at = path.join(drives()[0], '협업 문서함'); if (!(await isDir(at))) return;
+  const r = await dialog.showMessageBox(win, { type: 'question', title: 'LABVAULT', message: '공유 폴더에 LABVAULT 폴더가 없습니다. 만들까요?', detail: path.join(at, 'LABVAULT'), buttons: ['만들기', '취소'], defaultId: 1, cancelId: 1, noLink: true });
+  if (r.response === 0) { try { await fs.promises.mkdir(path.join(at, 'LABVAULT')); win.reload(); } catch (e) { dialog.showErrorBox('LABVAULT', '폴더를 만들지 못했습니다.\n' + e.message); } }
+}
+function waitFolder() {   // 드라이브 로그인 전에 켰으면: 폴더가 보이는 대로 저절로 연결
+  const t = setInterval(async () => { if (!win || win.isDestroyed()) return clearInterval(t); if (await findRoot()) { clearInterval(t); win.webContents.executeJavaScript('window.dispatchEvent(new Event("lv-folder"))').catch(() => {}); } }, 3000);
+}
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('window-all-closed', () => app.quit());
+app.whenReady().then(async () => {
+  const ses = session.defaultSession; protocol.handle('http', answer);
+  ses.webRequest.onBeforeRequest({ urls: ['https://*/*', 'ws://*/*', 'wss://*/*', 'ftp://*/*'] }, (d, cb) => { console.log('막음', d.url); cb({ cancel: true }); });
+  ses.setPermissionRequestHandler((wc, p, cb) => cb(/^(clipboard-|fullscreen)/.test(p)));
+  ses.on('will-download', (e, it) => {   // 「받기」: 묻지 않고 다운로드 폴더에. 같은 이름이 있으면 (1), (2)
+    const dir = process.env.LV_TEST_DL || app.getPath('downloads'), n = path.parse(it.getFilename()); let to = path.join(dir, n.base); for (let i = 1; fs.existsSync(to); i++) to = path.join(dir, `${n.name} (${i})${n.ext}`);
+    it.setSavePath(to); it.once('done', (x, s) => { if (!Notification.isSupported()) return; const t = new Notification({ title: s === 'completed' ? '다운로드 폴더에 받았습니다' : '받지 못했습니다', body: path.basename(to), silent: true }); if (s === 'completed') t.on('click', () => shell.showItemInFolder(to)); t.show(); });
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '보기', submenu: [{ role: 'reload', label: '새로고침', accelerator: 'F5' }, { role: 'reload', label: '새로고침 (Ctrl+R)', accelerator: 'CmdOrCtrl+R' }, { role: 'zoomIn', label: '크게', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut', label: '작게' }, { role: 'resetZoom', label: '원래 크기' }, { role: 'togglefullscreen', label: '전체 화면' }] }, { label: '편집', role: 'editMenu' }]));
+  win = new BrowserWindow({ width: 1500, height: 940, minWidth: 900, minHeight: 600, title: 'LABVAULT', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true, backgroundColor: '#ffffff', show: false, webPreferences: prefs });
+  wire(win); win.once('ready-to-show', () => { if (!TEST) win.maximize(); win.show(); }); win.on('closed', () => { win = null; });
+  const there = await findRoot(); await win.loadURL(HOME + '?k=' + KEY); if (!there) { await offerFolder(); if (win && !(await findRoot())) waitFolder(); }
+});
