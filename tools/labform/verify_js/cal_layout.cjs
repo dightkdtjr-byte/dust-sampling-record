@@ -51,5 +51,7 @@ if (require.main === module) (async () => { const T = await H.start(), R = H.rep
   const side = await p.evaluate(() => document.querySelector('.cal-p').innerText); R.chk(side.includes(CORP) && side.includes(LONG), '오른쪽 목록: 누른 날의 업체명 전체', side.slice(0, 200).replace(/\s+/g, ' '));
   const css = await p.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('#lv .cal, #lv .cal *')) { const s = getComputedStyle(e); if (parseFloat(s.borderTopLeftRadius) > 8 || s.boxShadow !== 'none' || /gradient/.test(s.backgroundImage) || (s.backdropFilter && s.backdropFilter !== 'none')) bad.push([e.tagName, e.className, s.borderTopLeftRadius, s.boxShadow, s.backgroundImage.slice(0, 30)].join(' ')); } return bad; });
   R.chk(!css.length, '둥근 모서리 8px 이하 · 그림자·그러데이션 없음', css.slice(0, 5));
+  const pin = await p.evaluate(() => { const a = document.querySelector('.sidepin'), r = a.getBoundingClientRect(), hit = [...document.querySelectorAll('.side .si, .side .ws, .side .sh, .side .srvline')].filter(e => { const t = document.createRange(); t.selectNodeContents(e); const q = t.getBoundingClientRect(); return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(e => e.innerText); return [r.width > 0, r.bottom <= innerHeight, hit]; });
+  R.chk(pin[0] && pin[1] && !pin[2].length, '왼쪽 칸의 「숨기기」가 다른 글자와 겹치지 않음', pin);
   R.chk(!T.errs.length, '화면 오류 없음', T.errs);
 } catch (e) { console.log('ERR 끝까지 돌지 못함', String(e.stack || e).slice(0, 700)); } R.done(); await T.close(); })();

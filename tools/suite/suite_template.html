@@ -336,7 +336,7 @@
   .set-g { border:0; border-radius:0; margin-top:40px; overflow:visible; background:none; } .set-g h2 { padding:0 0 10px; font-size:15px; font-weight:700; color:var(--ink); background:none; border-bottom:1px solid var(--line); }
   .set-r { padding:16px 0; } .set-t b { font-size:15px; } .set-c input[type=text] { height:38px; border-color:#d9d8d2; font-size:14px; }
   body.inner .btn { min-height:34px; padding:0 14px; border-color:transparent; background:#f1f1ee; font-size:13.5px; font-weight:600; } body.inner .btn:hover { background:#e8e7e2; } body.inner .btn.fill { background:var(--acc); color:#fff; } body.inner .btn.hm-del { background:#fff; border-color:#f1c9c4; }
-  .sidepin { top:80px; right:20px; padding:4px 8px; border-radius:6px; font-size:12.5px; color:var(--soft); }
+  .sidepin { top:auto; bottom:49px; right:20px; padding:4px 8px; border-radius:6px; font-size:12.5px; color:var(--soft); }
 </style>
 </head>
 <body>
@@ -797,7 +797,8 @@ async function fwFind(h, path, q, depth, out, seq) {   // 지금 폴더 아래�
 }
 let fwSeq = 0;
 const fwNone = e => !!e && /^(NotFoundError|TypeMismatchError)$/.test(e.name);   // 정말 없는 폴더 (드라이브가 잠깐 대답하지 않은 것과 가름)
-function fwLost() { const n = fwLoad.lost = (fwLoad.lost || 0) + 1; fwFresh(false); fwPaint(); paintSide(); clearTimeout(fwLost.t); fwLost.t = setTimeout(() => { if (FW.open && !fwNoSave.busy) fwLoad(); }, Math.min(15000, 1000 * n)); }
+function fwLost() { if (FW.hits && FW.hq !== FW.q.trim().toLowerCase()) FW.hits = null;   // 앞서 찾은 것을 새 검색의 결과처럼 보이지 않게
+  const n = fwLoad.lost = (fwLoad.lost || 0) + 1; fwFresh(false); fwPaint(); paintSide(); clearTimeout(fwLost.t); fwLost.t = setTimeout(() => { if (FW.open && !fwNoSave.busy) fwLoad(); }, Math.min(15000, 1000 * n)); }
 async function fwLoad() {
   const seq = ++fwSeq; fwNow();   // 드라이브가 답하기 전에: 기록 · 제목·경로 · 읽어 둔 목록
   const hv = VS.st === 'ok' && window.LVShare ? await LVShare.ready(false).catch(() => null) : null, h = hv ? LVShare.raw(hv) : null;   // 공유 폴더의 실제 폴더 그대로 (연도 › 「번호 사업장 배출구」)
@@ -817,9 +818,10 @@ async function fwLoad() {
     FW.path = FW.path.slice(0, -1); }   // 지워진 폴더면 위로
   const top = fwSort([], await top0); if (seq !== fwSeq) return; if (fwList.top) { fwLost(); return; }   // 맨 위도 대답하지 않음: 빈 목록으로 바꾸지 않고 보던 것을 그대로 둠
   const psP = Promise.all(top.filter(d => d.kind !== 'file' && /^\d{4}$/.test(d.name)).map(async d => [d.name, (await fwList(h, [d.name, '허가증'], soft)).filter(x => x.kind === 'directory').map(x => x.name)]));   // 허가증만 넣어 둔 사업장 (왼쪽 칸에만 쓰임: 목록은 기다리지 않고 그림)
-  if (q) { const f0 = fwFind.lost || 0, hits = await fwFind(h, FW.path, q, 4, [], seq); if (seq !== fwSeq) return; if ((fwFind.lost || 0) !== f0 && ((fwLoad.lost || 0) < 3 || !hits.length)) { fwLost(); return; }   // 못 읽은 폴더가 있으면 「없습니다」라고 하지 않고 다시 찾음
+  if (q) { const f0 = fwFind.lost || 0, hits = await fwFind(h, FW.path, q, 4, [], seq); if (seq !== fwSeq) return; FW.part = (fwFind.lost || 0) !== f0; if (FW.part && (fwLoad.lost || 0) < 3) { fwLost(); return; }   // 못 읽은 폴더가 있으면 「없습니다」라고 하지 않고 다시 찾음
+    if (FW.part && !hits.length) { clearTimeout(fwLost.t); fwLost.t = setTimeout(() => { if (FW.open && FW.q && FW.part) fwLoad(); }, 5000); }
     for (const m of FW.ms || []) { const M = FW.meta && FW.meta[m.y + '/' + m.dir], no = String((M && M.info && M.info.repno) || '').toLowerCase(); if (no.includes(q) && (!FW.path.length || FW.path[0] === String(m.y)) && FW.path.length < 2 && !hits.some(x => x.name === m.dir && x.at.join('/') === String(m.y))) hits.unshift({ name: m.dir, kind: 'directory', at: [String(m.y)] }); }   // 성적서 번호로도 찾음
-    if (seq !== fwSeq) return; const M = x => x.kind !== 'file' && fwMs([...x.at, x.name]); hits.sort((a, b) => { const m = M(a), n = M(b); return m && n ? (a.at[0] === b.at[0] ? fwLate(m, n) : a.at[0] < b.at[0] ? 1 : -1) : !!n - !!m; }); FW.hits = hits; }
+    if (seq !== fwSeq) return; const M = x => x.kind !== 'file' && fwMs([...x.at, x.name]); hits.sort((a, b) => { const m = M(a), n = M(b); return m && n ? (a.at[0] === b.at[0] ? fwLate(m, n) : a.at[0] < b.at[0] ? 1 : -1) : !!n - !!m; }); FW.hits = hits; FW.hq = q; }
   else { FW.hits = null; const i0 = FW.view === 'cols' ? 0 : FW.path.length, kids = {}, at = FW.path.join('/');   // 칸마다·펼친 줄마다 차례로 기다리지 않고 함께 읽음
     const xp = (FW.view === 'list' ? [...FW.xp] : []).filter(k => { const p = JSON.parse(k), on = p.length > FW.path.length && p.slice(0, FW.path.length).join('/') === at; if (!on && FW.kids[k]) kids[k] = FW.kids[k]; return on; });   // 지금 목록에 보이지 않는 펼친 줄은 읽지 않음 (읽어 둔 것은 그대로)
     const [cols] = await Promise.all([Promise.all(Array.from({ length: FW.path.length - i0 + 1 }, async (_, j) => { const p = FW.path.slice(0, i0 + j); return { path: p, items: p.length ? fwSort(p, curP && p.join('/') === p0.join('/') ? await curP : await fwList(h, p, soft)) : FW.view === 'cols' ? top : await fwHome(h, top, soft) }; })),
@@ -843,7 +845,7 @@ async function fwLoad() {
 const OLDN = new Set(); let lastHand = Date.now(); for (const k of ['pointerdown', 'keydown', 'wheel', 'dragover']) window.addEventListener(k, () => { lastHand = Date.now(); }, { capture: true, passive: true });
 async function oldNames() {
   if (oldNames.on || VS.st !== 'ok' || !(FW.ms || []).some(i => /^채취 전 /.test(i.dir) && !OLDN.has(i.y + '/' + i.dir))) return; oldNames.on = true;
-  try { for (;;) { if (document.hidden || where().v !== 'home' || $('#fwMenu') || fwNoSave.busy) break; if (Date.now() - lastHand < 10000 || document.querySelector('dialog[open]') || FW.noEd || FW.putting) { await new Promise(r => setTimeout(r, 2000)); continue; } const h = await LVShare.ready(false); if (!h || !h.oldName) break; const R = RD(), x = await h.oldName(R && R.id, OLDN); if (!x) break; if (x.to && x.to !== x.from) { FW.nos = null; await fwLoad(); } if (!x.left) break; await new Promise(r => setTimeout(r, 1500)); } } catch (e) { console.warn(e); }
+  try { for (;;) { if (document.hidden || where().v !== 'home' || $('#fwMenu') || fwNoSave.busy) break; if (Date.now() - lastHand < 10000 || document.querySelector('dialog[open]') || document.querySelector('#fwPv [data-no-in]') || FW.putting || fwBusy.n || NEWS.busy) { await new Promise(r => setTimeout(r, 2000)); continue; } const h = await LVShare.ready(false); if (!h || !h.oldName) break; const R = RD(), x = await h.oldName(R && R.id, OLDN); if (!x) break; if (x.to && x.to !== x.from) { FW.nos = null; await fwLoad(); } if (!x.left) break; await new Promise(r => setTimeout(r, 1500)); } } catch (e) { console.warn(e); }
   oldNames.on = false; }
 // ── 브라우저의 뒤로·앞으로: 측정에서는 전 탭, 폴더 화면에서는 전 폴더로 (주소는 그대로 두고 자리만 기억)
 const NAV = { back: false, n: (history.state && history.state.n) || 0 };
@@ -883,7 +885,8 @@ function fwTo(i, k) {   // 기록의 i 자리로 (i < 0 이면 기록에 없는 
 window.addEventListener('hashchange', () => { if (history.state) return; const on = !!NAV.e && !!FW.hx[FW.hi] && FW.hx[FW.hi].e === NAV.e; FW.hx.forEach((x, i) => { if (!on || i > FW.hi) x.e = x.pv = null; }); navPut({}, false); });   // 새로 생긴 기록(다른 화면으로 감): 그 뒤에 있던 폴더 기록은 브라우저에서 없어졌으므로 잊음
 window.addEventListener('popstate', async e => { const c = e.state; if (!c) return; if (c.s && !RD() && where().v === 'work') { history.replaceState(null, '', location.pathname + location.search); show(); return; } NAV.n = c.n; NAV.e = c.e || null;
   if (c.s) { const R = RD(); if (where().v !== 'work' || !R || R.id !== c.r) return; const w = await winOf('labform', x => typeof x.rdSetStep === 'function', 20000); if (!w || history.state !== c && (history.state || {}).s !== c.s) return; NAV.back = true; try { w.rdSetStep(c.s); } catch (x) {} NAV.back = false; paintBar(); return; }
-  if (c.fw && where().v === 'home') { let i = c.e ? FW.hx.findIndex(x => x.e === c.e) : -1; if (i < 0) i = [FW.hi, FW.hi - 1, FW.hi + 1].find(j => j >= 0 && FW.hist[j] === c.fw) ?? -1; fwTo(i, c.fw); } });   // 기록의 어느 자리인지 표로 찾음 (없으면 지금·앞·뒤 자리의 폴더와 견줌)
+  if (c.fw && where().v === 'home') { let i = c.e ? FW.hx.findIndex(x => x.e === c.e) : -1; if (i < 0) i = [FW.hi, FW.hi - 1, FW.hi + 1].find(j => j >= 0 && FW.hist[j] === c.fw) ?? -1; else if (FW.hist[i] !== c.fw) { navPut(Object.assign({}, c, { fw: FW.hist[i] }), false); fwTo(i, FW.hist[i]); return; }   // 그 사이에 이름이 바뀐 폴더
+    fwTo(i, c.fw); } });   // 기록의 어느 자리인지 표로 찾음 (없으면 지금·앞·뒤 자리의 폴더와 견줌)
 function fwRenamed(a, b) {   // 폴더 이름이 바뀜: 뒤로·앞으로 기록의 옛 이름을 새 이름으로 (뒤로 갔을 때 없어진 폴더로 가지 않게)
   const x = JSON.stringify(a).slice(0, -1), hit = k => k === x + ']' || k.startsWith(x + ','), c = history.state, was = FW.hist[FW.hi]; FW.hist = FW.hist.map(k => { const [p, s] = JSON.parse(k); return hit(JSON.stringify(p)) ? JSON.stringify([[...b, ...p.slice(a.length)], s]) : k; });
   if (c && c.fw && c.fw === was && FW.hist[FW.hi] !== was) navPut(Object.assign({}, c, { fw: FW.hist[FW.hi] }), false); for (const o of [FW.lc, FW.kids]) for (const k of Object.keys(o || {})) if (hit(k)) delete o[k]; }
@@ -994,7 +997,7 @@ function fwPaint() {
   document.querySelectorAll('#fw [data-fw-view]').forEach(b => b.classList.toggle('on', b.dataset.fwView === FW.view)); $('#fwSort').value = FW.sort; $('#fwSort').options[0].textContent = !FW.path.length && FW.view !== 'cols' && (FW.ms || []).length ? '최근 번호순' : '가나다순'; $('#fwAdd').hidden = !dock; $('#fwSize').value = FW.size;
   const main = $('#fwMain'), key = JSON.stringify([FW.path, FW.view, FW.q, FW.site]), top = main.firstElementChild && main.__k === key ? main.firstElementChild.scrollTop : 0; let html = '', n = 0;
   if (FW.err) html = dock ? fwHero() : `<div class="fw-empty">${esc(FW.err)}${VS.st !== 'ok' && VS.st !== 'nosupport' ? ' <button type="button" class="btn fill" data-vault>폴더 연결</button>' : ''}</div>`;
-  else if (FW.hits) { n = FW.hits.length; html = n ? `<div class="fw-list">${FW.hits.map(it => `<div class="fw-row hit ${it.kind === 'file' ? fwKind(it.name) : 'd'}${FW.file && it.kind === 'file' && FW.file === it ? ' on' : ''}" data-fw-p="${esc(JSON.stringify([...it.at, it.name]))}" data-fw-k="${it.kind}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span class="n">${esc(fwNm(it.name))}</span><span class="w">${esc(it.at.join(' › '))}</span><span class="t">${fwDay(it.mod)}</span></div>`).join('')}</div>` : '<div class="fw-empty">찾는 이름이 없습니다</div>'; }
+  else if (FW.hits) { n = FW.hits.length; html = n ? `<div class="fw-list">${FW.hits.map(it => `<div class="fw-row hit ${it.kind === 'file' ? fwKind(it.name) : 'd'}${FW.file && it.kind === 'file' && FW.file === it ? ' on' : ''}" data-fw-p="${esc(JSON.stringify([...it.at, it.name]))}" data-fw-k="${it.kind}">${it.kind === 'file' ? FWI.doc : FWI.fo}<span class="n">${esc(fwNm(it.name))}</span><span class="w">${esc(it.at.join(' › '))}</span><span class="t">${fwDay(it.mod)}</span></div>`).join('')}</div>` : `<div class="fw-empty">${FW.part ? '읽지 못한 폴더가 있어 다시 찾는 중' : '찾는 이름이 없습니다'}</div>`; }
   else if (FW.view === 'cols') { n = (FW.cols[FW.cols.length - 1] || { items: [] }).items.length;
     html = `<div class="fw-cols">${FW.cols.map((c, i) => `<div class="fw-col">${c.items.length ? c.items.map(it => fwItem(c.path, it, it.name === FW.path[i] ? ' par' + (i === FW.path.length - 1 && !FW.file ? ' cur' : '') : (FW.file && FW.file.name === it.name && i === FW.path.length ? ' on' : ''))).join('') : c.wait ? '<div class="fw-none fw-wait">읽는 중</div>' : '<div class="fw-none">비어 있음</div>'}</div>`).join('')}</div>`; }
   else { const c = FW.cols[FW.cols.length - 1] || { path: FW.path, items: [] }, items = fwShown(c); n = items.length;
@@ -1266,7 +1269,7 @@ async function fwDo(act, t) {
         await par.removeEntry(t.name, isDir ? { recursive: true } : undefined); }
       if (isDir) fwRenamed([...t.path, t.name], [...t.path, n]);
       if (isDir && FW.path.slice(0, t.path.length + 1).join('/') === [...t.path, t.name].join('/')) FW.path = [...t.path, n, ...FW.path.slice(t.path.length + 1)];
-      toast(`이름을 「${n}」로 바꿨습니다`); await fwAfter(); if (FW.view !== 'cols') fwShow(JSON.stringify([...t.path, n])); } catch (e) { toast('이름을 바꾸지 못했습니다'); } }
+      toast(`이름을 「${n}」로 바꿨습니다`); await fwAfter(); if (FW.view !== 'cols') fwShow(JSON.stringify([...t.path, n])); } catch (e) { toast('이름을 바꾸지 못했습니다. 엑셀로 열려 있으면 닫으세요'); } }
 }
 // 줄을 고르기만 함 (폴더를 펼치거나 들어가지 않음). 파일은 누른 것과 같음
 function fwPick(row) { const p = JSON.parse(row.dataset.fwP); if (row.classList.contains('on')) return; if (row.dataset.fwK !== 'directory') { row.click(); FW.clk = null; return; } FW.at = p.slice(0, -1); FW.dsel = p[p.length - 1]; FW.file = null; fwPaint(); }
@@ -1335,9 +1338,11 @@ async function fwToggle(p, only) {   // 줄 펼치기·접기 · only = 첫 화�
 // ── 놓은 파일을 알아보고 제자리에: 허가증(PDF·사진) = 새 측정 · 엑셀 = 열어 보고 시료채취기록부·시험기록부와 사업장·배출구·채취일로 측정을 찾아 그 폴더에 넣고 엶
 //   하나로 정해지지 않은 파일이 있을 때만 넣을 곳을 물음. 측정 폴더 밖의 다른 폴더(기타 등)에 놓은 것과 알아보지 못한 파일은 놓은 폴더에 그대로 둠
 async function fwNowM(hv, m) { if (hv.rescan) await hv.rescan(); const ms = hv.measures ? await hv.measures() : [], S = i => ckey(i.stack) === ckey(m.stack); return ms.find(i => i.y === m.y && i.dir === m.dir) || (m.rid && ms.find(i => i.rid === m.rid && S(i))) || ms.find(i => pmKey(i.site) === pmKey(m.site) && i.round === m.round && S(i)) || null; }   // 그 측정의 지금 폴더
-async function fwNowAt(hv, path, m) {   // 쓰기 바로 앞: 그 사이에 이름이 바뀐 측정이면 지금 폴더로, 없어진 폴더면 null (없는 폴더를 새로 만들어 넣지 않게)
-  if (path.length < 2) return path; const e = await LVShare.sub(LVShare.raw(hv), path.slice(0, 2), false).then(() => null, x => x); if (!e) return path; if (!fwNone(e) || !m) return null;
+async function fwNowAt(hv, path, m, again) {   // 쓰기 바로 앞: 그 사이에 이름이 바뀐 측정이면 지금 폴더로, 없어진 폴더면 null (없는 폴더를 새로 만들어 넣지 않게)
+  if (path.length < 2) return path; const e = await LVShare.sub(LVShare.raw(hv), path.slice(0, 2), false).then(() => null, x => x); if (!e) return path; if (!fwNone(e) && !again) { await new Promise(r => setTimeout(r, 400)); return fwNowAt(hv, path, m, true); } if (!fwNone(e) || !m) return null;
   const n = await fwNowM(hv, m).catch(() => null); return n ? [n.y, n.dir, ...path.slice(2)] : null; }
+const fwBusy = { n: 0 }, fwHold = fn => async (...a) => { fwBusy.n++; try { return await fn(...a); } finally { fwBusy.n--; } };   // 파일을 넣는 동안에는 폴더 이름을 바꾸지 않음
+fwTake = fwHold(fwTake); fwPlace = fwHold(fwPlace); fwDrop = fwHold(fwDrop);
 function fwPut(p) {   // 줄의 「파일 넣기」: 고르는 동안 목록이 다시 그려져도 남는 파일 칸 하나를 씀
   let i = $('#fwPutFile'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'fwPutFile'; i.multiple = true; i.hidden = true; i.addEventListener('cancel', () => { FW.putting = false; }); document.body.appendChild(i); } FW.putAt = p; FW.putM = fwMs(p); FW.putting = true; i.click(); }
 async function fwTake(files, path, m0) {
@@ -1382,7 +1387,7 @@ function fwAsk(known, odd) {
 }
 async function fwPlace(xs) {   // 정해진 자리에 넣고 읽음. 시험기록부는 그 항목 폴더(「01. 먼지」)에: 번호는 앞 항목을 빼면 당겨지므로 이름으로 찾음
   const hv = await LVShare.ready(true).catch(() => null); if (!hv) { toast('공유 폴더에 연결해야 넣을 수 있습니다'); return; } const h = LVShare.raw(hv), put = [], key = s => LVShare.safe(s).normalize('NFC').toLowerCase();
-  { const all = xs.length; for (const x of xs) { const q = await fwNowAt(hv, [x.m.y, x.m.dir], x.m); if (!q) x.m = null; else if (q[1] !== x.m.dir) x.m = Object.assign({}, x.m, { y: q[0], dir: q[1] }); } xs = xs.filter(x => x.m); if (xs.length < all) toast('측정 폴더를 찾지 못해 넣지 않았습니다'); if (!xs.length) { FW.nos = null; fwLoad(); return; } }
+  let lost = 0; { const all = xs.length; for (const x of xs) { const q = await fwNowAt(hv, [x.m.y, x.m.dir], x.m); if (!q) x.m = null; else if (q[1] !== x.m.dir) x.m = Object.assign({}, x.m, { y: q[0], dir: q[1] }); } xs = xs.filter(x => x.m); lost = all - xs.length; if (lost) toast('측정 폴더를 찾지 못해 넣지 않았습니다'); if (!xs.length) { FW.nos = null; fwLoad(); return; } }
   for (const x of xs) { const base = [x.m.y, x.m.dir, x.R.kind === 'form' ? '시험기록부' : '채취기록부']; let at = base, dup = false;
     if (x.R.kind === 'form') { const d = (await LVShare.list(h, base).catch(() => [])).find(e => e.kind !== 'file' && /^\d{2}\./.test(e.name) && key(e.name.replace(/^[\d.~,]+\s+/, '')) === key(x.R.item)); if (d) at = [...base, d.name]; }
     dup = (await LVShare.list(h, at).catch(() => [])).some(e => e.kind === 'file' && key(e.name) === key(x.f.name));
@@ -1392,7 +1397,7 @@ async function fwPlace(xs) {   // 정해진 자리에 넣고 읽음. 시험기�
   const ok = []; for (const p of put) { try { await LVShare.write(h, p.at, p.x.f.name, p.x.f); ok.push(p); } catch (e) {} }
   if (!ok.length) { toast('넣지 못했습니다'); return; } const dirs = [...new Set(ok.map(p => p.x.m.y + '/' + p.x.m.dir))], n = k => ok.filter(p => p.x.R.kind === k).length;
   for (const d of dirs) delete FW.meta[d]; const say = [n('sp') ? `시료채취기록부 ${n('sp')}개` : '', n('form') ? `시험기록부 ${n('form')}개` : ''].filter(Boolean).join(', ');
-  toast(`${dirs.length === 1 ? '「' + ok[0].x.m.dir + '」에 ' : ''}${say} 넣음${ok.length < put.length ? `, ${put.length - ok.length}개는 넣지 못함` : ''}`); FW.nos = null;
+  toast(`${dirs.length === 1 ? '「' + ok[0].x.m.dir + '」에 ' : ''}${say} 넣음${ok.length < put.length || lost ? `, ${put.length - ok.length + lost}개는 넣지 못함` : ''}`); FW.nos = null;
   await fwLoad(); newsLook([...new Set(ok.map(p => p.x.m))]);
 }
 async function fwDrop(files, path) {
@@ -1402,7 +1407,7 @@ async function fwDrop(files, path) {
   { let had = []; try { had = (await LVShare.list(LVShare.raw(h), path)).filter(x => x.kind === 'file').map(x => x.name.normalize('NFC').toLowerCase()); } catch (e) {}   // 같은 이름이 있으면 덮기 전에 한 번만 물음
     const dup = [...files].map(f => LVShare.safe(f.name)).filter(x => had.includes(x.normalize('NFC').toLowerCase()));
     if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
-  let n = 0; for (const f of files) { try { await LVShare.write(LVShare.raw(h), path, f.name, f); n++; } catch (e) {} }
+  let n = 0; const m1 = fwMs(path); for (const f of files) { try { const q = await fwNowAt(h, path, m1); if (!q) continue; path = q; await LVShare.write(LVShare.raw(h), path, f.name, f); n++; } catch (e) {} }
   toast(n ? `「${path[path.length - 1]}」 폴더에 ${n}개를 넣었습니다` : '넣지 못했습니다'); FW.nos = null; await fwLoad(); if (n) fwGot(path); if (n) { const m = fwMs(path); if (m) newsLook([m]); else watch(); homeRedraw(); }
 }
 document.addEventListener('click', e => {

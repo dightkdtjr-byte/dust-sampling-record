@@ -109,6 +109,7 @@
     const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); if (create) made(parts); return d; };
     const rjson = async (parts, name) => { try { return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
     const wjson = async (parts, name, v) => { const w = await (await (await rsub(parts, true)).getFileHandle(name, { create: true })).createWritable(); await w.write(JSON.stringify(v, null, 1)); await w.close(); };
+    const there = async parts => { try { await rsub(parts, false); return true; } catch (e) { if (e && /^(NotFoundError|TypeMismatchError)$/.test(e.name)) return false; throw e; } };   // 있나 · 없나. 드라이브가 대답하지 않으면 던짐 (모르는 것을 없다고 하지 않음)
     const has = async parts => { try { await rsub(parts, false); return true; } catch (e) { return false; } };
     const names = async (parts, fresh) => { const k = parts.join('/'), g = fsGen(), o = NM.get(k); if (!fresh && o && o.g === g && Date.now() - o.t < KEEP) return (await o.p).slice();
       const me = { g, t: Date.now(), p: (async () => { const xs = []; try { for await (const [n, x] of (await rsub(parts, false)).entries()) if (x.kind === 'directory') xs.push(n); } catch (e) { if (!e || e.name !== 'NotFoundError') NM.delete(k); } return xs; })() }; NM.set(k, me); return (await me.p).slice(); };
@@ -237,12 +238,13 @@
     // 폴더 앞머리(번호·채취일)만 바꿈. 사람이 바꾼 뒷이름은 남김
     const moveDir = async (it, head, m0, m1) => { const { site, round, stack } = it, old = [it.y, it.dir], id = wkey(site, round, stack);
       const part = async d => { const v = await rjson([it.y, d, P], MV); if (!v || v.id !== id || await rjson([it.y, d, P], MF)) return false; if (v.dev && v.dev !== dev() && Date.now() - (v.at || 0) < 30 * 60e3) throw nerr('Busy'); return true; };   // 앞서 옮기다 끊긴 이 측정의 폴더면 이어서 씀 (다른 PC가 지금 옮기고 있으면 손대지 않음)
-      const bn = `${site} ${stack}`, rest = [NORE, DAYRE].some(r => r.test(it.dir)) ? String(it.dir).replace(NORE, '').replace(DAYRE, '') : bn; let dir = safe(`${head} ${rest.startsWith(bn) && /^ \(\d+\)$/.test(rest.slice(bn.length)) ? bn : rest}`); const d0 = dir; for (let k = 2; dir !== it.dir && await has([it.y, dir]) && !(await part(dir)); k++) dir = `${d0} (${k})`;
+      const bn = `${site} ${stack}`, rest = [NORE, DAYRE].some(r => r.test(it.dir)) ? String(it.dir).replace(NORE, '').replace(DAYRE, '') : bn; let dir = safe(`${head} ${rest.startsWith(bn) && /^ \(\d+\)$/.test(rest.slice(bn.length)) ? bn : rest}`); const d0 = dir; const at = d => there([it.y, d]).catch(() => { throw nerr('Busy'); }); for (let k = 2; dir !== it.dir && await at(dir) && !(await part(dir)); k++) dir = `${d0} (${k})`;
       if (dir === it.dir) { await wjson([...old, P], MF, m1); await scan(); return (X.items || []).find(same(site, round, stack)) || null; }
       // 먼저 이름만 바꿔 봄: 복사하지 않으므로 빠르고, 두 PC가 같이 해도 폴더가 없어지지 않음. 안 되면(엑셀로 열어 둠 · 브라우저로 고른 폴더) 아래의 복사로
-      if (R instanceof NetDir && !(await has([it.y, dir]))) { let ok = false; try { await (await rsub([it.y], false)).rename(it.dir, dir); ok = true; } catch (e) { let there = true; try { await rsub(old, false); } catch (x) { there = false; } if (!there) { await scan(); throw nerr('Busy'); } }
-        if (ok) { for (let k = 0; k < 3; k++) { try { await wjson([it.y, dir, P], MF, m1); break; } catch (e) { await new Promise(r => setTimeout(r, 300)); } } await scan(); return (X.items || []).find(i => i.y === it.y && i.dir === dir) || null; } }
+      if (R instanceof NetDir && !(await at(dir))) { let ok = false; try { await (await rsub([it.y], false)).rename(it.dir, dir); ok = true; } catch (e) { let there = true; try { await rsub(old, false); } catch (x) { there = false; } if (!there) { await scan(); throw nerr('Busy'); } }
+        if (ok) { for (let k = 0; ; k++) { try { await wjson([it.y, dir, P], MF, m1); break; } catch (e) { if (k === 2) { await scan(); throw nerr('Busy'); } await new Promise(r => setTimeout(r, 300)); } } await scan(); return (X.items || []).find(i => i.y === it.y && i.dir === dir) || null; } }
       // 파일을 모두 복사 → 새 폴더에 표식(폴더.json) → 옛 표식을 지움 → 옛 폴더를 지움. 어디서 끊겨도 표식이 있는 폴더는 온전함
+      if (await at(dir) && !(await part(dir))) throw nerr('Busy');   // 그 사이에 다른 측정이 그 이름을 씀: 덮어쓰지 않음
       const to = [it.y, dir], tok = Math.random().toString(36).slice(2) + Date.now().toString(36), ours = async () => { const v = await rjson([...to, P], MV); return !!v && v.tok === tok; }; let full = false;
       try { await wjson([...to, P], MV, { id, dev: dev(), tok, at: Date.now() }); await cpTree(await rsub(old, false), await rsub(to, true), 1); if (!(await ours())) throw nerr('Busy'); full = true; await wjson([...to, P], MF, m1); await rmf([...old, P], MF); await sweep(await rsub(old, false), await rsub(to, true), true); await (await rsub([it.y], false)).removeEntry(it.dir); }
       catch (e) {   // 엑셀로 열어 둔 파일이 있어 옛 폴더를 못 지움: 이미 지워진 파일은 되돌려 놓고 새 폴더를 거둠 (폴더가 둘이 되지 않게)
@@ -252,7 +254,7 @@
       await rmf([...to, P], MV).catch(() => {}); await scan(); return (X.items || []).find(same(site, round, stack)) || null; };
     // 번호가 없는 측정 폴더: 앞머리를 채취일로 맞춤 (clear = 기본정보에서 번호를 지움: 번호 폴더도 채취일로). 다른 PC가 연 측정은 그대로 둠
     root.nameDay = (site, round, stack, day, clear) => one(async () => { const it = (await items()).find(same(site, round, stack)); if (!it) return null; const head = dayTag(day);
-      if (NORE.test(it.dir) ? !clear : !DAYRE.test(it.dir) || String(it.dir).startsWith(head + ' ')) return it;
+      if (NORE.test(it.dir) ? !clear : !DAYRE.test(it.dir) || String(it.dir).startsWith(head + ' ') && !(clear && +it.no)) return it;
       if (!(await has([it.y, it.dir])) || lockedBy(await rjson([it.y, it.dir, '시험기록부', P], '편집중.json'))) return null;
       const m0 = (await rjson([it.y, it.dir, P], MF)) || {}; return moveDir(it, head, m0, Object.assign({}, m0, { site: it.site, round, stack: it.stack, no: 0, made: m0.made || new Date().toISOString() })); });
     // 예전 판이 만든 「채취 전 …」 폴더를 「분석 전 …」으로 (한 번에 열 개까지). 복사하지 않고 이름만 바꿈: 두 PC가 같이 해도 한쪽만 되고 파일은 그대로. 다른 PC가 연 측정과 엑셀로 열어 둔 폴더는 다음에. skip = 지금 하고 있는 측정의 표식
@@ -372,8 +374,8 @@
     const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) {}
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
-  // 이름만 바꿈 → true · 그 길이 없거나 안 됨 → false (부르는 쪽이 복사로). 옛 이름이 이미 없으면 던짐
-  async function rename(h, parts, name, to) { const d = await sub(h, parts, false); if (!(d instanceof NetDir)) return false; try { await d.rename(name, to); fsTouch(); return true; } catch (e) { if (!(await d._stat(name))) throw nerr('NotFoundError'); return false; } }
+  // 이름만 바꿈 → true · 그 길이 없음 → false (부르는 쪽이 복사로). 엑셀로 열려 있거나 옛 이름이 이미 없으면 던짐 (복사하다 만 폴더가 둘 남지 않게)
+  async function rename(h, parts, name, to) { const d = await sub(h, parts, false); if (!(d instanceof NetDir)) return false; try { await d.rename(name, to); fsTouch(); return true; } catch (e) { if (e.name === 'NotFoundError' && await d._stat(name)) return false; throw e; } }
   async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false), o = recursive ? { recursive: true } : undefined; if (safe(name) !== name) { try { await d.removeEntry(name, o); return true; } catch (e) { if (!gone(e)) throw e; } } await d.removeEntry(safe(name), o); return true; } catch (e) { return false; } }
   // 사업장 폴더 하나에 그 사업장 자료 전부. 측정 회차(v2.7, 2~3일 한 번 나감) = 사업장 안 「첫 채취일 회차」 폴더 하나
   //   사업장\2026-12-14 회차\시험기록부\#1\(완성 엑셀·측정정보.txt·_프로그램용)  …\채취기록부\#1\(스택파일럿 원본)  …\로우데이터\#1\(기기 자료 CSV)  …\성적서\
