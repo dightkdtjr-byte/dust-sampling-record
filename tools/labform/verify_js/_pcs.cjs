@@ -12,11 +12,12 @@ function startServer(root) {
     const fp = path.join(root, ...rel); const J = o => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
     try {
       if (op === 'ping') return J({ ok: true });
-      if (op === 'stat') { if (!fs.existsSync(fp)) { r.writeHead(404); return r.end(); } return J({ kind: fs.statSync(fp).isDirectory() ? 'directory' : 'file' }); }
-      if (op === 'list') { if (!fs.existsSync(fp)) { r.writeHead(404); return r.end(); } return J(fs.readdirSync(fp).map(n => ({ name: n, kind: fs.statSync(path.join(fp, n)).isDirectory() ? 'directory' : 'file' }))); }
+      if (op === 'stat') { if (!fs.existsSync(fp)) { r.writeHead(404); return r.end(); } const s = fs.statSync(fp); return J(s.isDirectory() ? { kind: 'directory' } : { kind: 'file', mod: Math.floor(s.mtimeMs), size: s.size }); }
+      if (op === 'list') { if (!fs.existsSync(fp)) { r.writeHead(404); return r.end(); } return J(fs.readdirSync(fp).map(n => { const s = fs.statSync(path.join(fp, n)); return s.isDirectory() ? { name: n, kind: 'directory' } : u.searchParams.get('i') === '1' ? { name: n, kind: 'file', mod: Math.floor(s.mtimeMs), size: s.size } : { name: n, kind: 'file' }; })); }
       if (op === 'mkdir') { fs.mkdirSync(fp, { recursive: true }); return J({ ok: true }); }
+      if (op === 'mv') { const to = path.join(path.dirname(fp), u.searchParams.get('t')); if (!fs.existsSync(fp)) { r.writeHead(404); return r.end(); } if (fs.existsSync(to)) { r.writeHead(409); return r.end(); } fs.renameSync(fp, to); return J({ ok: true }); }
       if (op === 'rm') { if (fs.existsSync(fp)) fs.rmSync(fp, { recursive: true }); return J({ ok: true }); }
-      if (op === 'file' && q.method === 'GET') { if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { r.writeHead(404); return r.end(); } const st = fs.statSync(fp); r.writeHead(200, { 'X-LV-Mtime': String(Math.round(st.mtimeMs)) }); return r.end(fs.readFileSync(fp)); }
+      if (op === 'file' && q.method === 'GET') { if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { r.writeHead(404); return r.end(); } const st = fs.statSync(fp); r.writeHead(200, { 'X-LV-Mtime': String(Math.floor(st.mtimeMs)) }); return r.end(fs.readFileSync(fp)); }
       if (op === 'file' && q.method === 'PUT') { const ch = []; q.on('data', d => ch.push(d)); q.on('end', () => { fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp, Buffer.concat(ch)); J({ ok: true }); }); return; }
       if (op === 'open') return J({ ok: true });
       r.writeHead(400); r.end();

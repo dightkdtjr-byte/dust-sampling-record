@@ -45,6 +45,8 @@ async function answer(q) {
     if (op === 'file' && m === 'GET') return st && st.isFile() ? res(200, await fp.readFile(f), 'application/octet-stream', { 'X-LV-Mtime': String(Math.floor(st.mtimeMs)) }) : res(404);
     if (op === 'file' && m === 'PUT') { const b = Buffer.from(await q.arrayBuffer()); await fp.mkdir(path.dirname(f), { recursive: true }); await fp.writeFile(f, b); return json({ ok: true }); }
     if (op === 'open' && m === 'POST') { if (!st) return res(404); if (NO_OPEN.test(f)) return res(403); const bad = TEST ? '' : await shell.openPath(f); return bad ? res(500, bad) : json({ ok: true }); }
+    if (op === 'mv' && m === 'POST') { const t = u.searchParams.get('t') || ''; if (!t || /[\\/:*?"<>|]/.test(t) || t === '.' || t === '..' || f === root || path.relative(root, f) === '') return res(400); if (!st) return res(404); const to = path.join(path.dirname(f), t);   // 같은 자리에서 이름만 바꿈
+      if (await fp.stat(to).then(() => true, e => e.code !== 'ENOENT')) return res(409); try { await fp.rename(f, to); } catch (e) { if (e.code === 'ENOENT') return res(404); throw e; } return json({ ok: true }); }
     if (op === 'rm' && m === 'DELETE') { if (f === root || path.relative(root, f) === '') return res(400); if (st) { if (!st.isDirectory()) await fp.unlink(f); else if (u.searchParams.get('r') === '1') await fp.rm(f, { recursive: true, force: true }); else await fp.rmdir(f); } return json({ ok: true }); }
     return res(404);
   } catch (e) { return res(500, String(e && e.message)); }

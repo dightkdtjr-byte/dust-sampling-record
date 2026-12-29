@@ -1,4 +1,4 @@
-// 예전에 만든 「채취 전 사업장 배출구」 폴더(공유 폴더에 이미 있는 것): 화면에는 바로 「분석 전 …」으로 나오고, 손을 놓은 사이 폴더 이름도 바뀜(파일 그대로, 둘로 늘지 않음).
+// 예전에 만든 「채취 전 사업장 배출구」 폴더(공유 폴더에 이미 있는 것): 화면에는 바로 「분석 전 …」으로 나오고, 저장할 때 폴더 이름도 바뀜(파일 그대로, 둘로 늘지 않음).
 // 채취일·성적서 번호를 넣으면 「채취 26. 12. 20. …」·「37. …」로 바뀜. 넣어 둔 파일은 그대로
 //   node word_old.cjs <LABVAULT.html>
 const H = require('./_flow.cjs');
@@ -30,10 +30,8 @@ const H = require('./_flow.cjs');
   let pv = await pick(shown(all[1])); R.chk(/배출구 #2/.test(pv) && pv.includes('채취일 ' + NEW) && /이어서 하기/.test(pv), '3. 이 PC에서 하던 예전 폴더: 미리보기의 채취일 칸은 「분석 전」, 「이어서 하기」', pv.slice(0, 160));
   pv = await pick(shown(B1)); R.chk(pv.includes('사업장 ' + B) && pv.includes('채취일 ' + NEW), '4. 다른 PC가 만든 예전 폴더: 미리보기의 채취일 칸은 「분석 전」', pv.slice(0, 160));
   const L = await p.evaluate(() => calList().map(o => [o.site, o.stack, o.none, o.days.length])); R.chk(L.length === 3 && L.every(o => o[2] === true && o[3] === 0), '5. 달력: 예전 폴더도 채취일이 아직 없는 측정으로 봄(날짜 칸에 넣지 않음)', L);
-  // 손을 놓은 사이: 하고 있지 않은 예전 폴더의 이름이 바뀜 (하고 있는 측정은 저장할 때)
-  const sc = await p.evaluate(() => { const l = document.querySelector('#fwMain').firstElementChild; lastHand = 0; oldNames(); return l.scrollTop; }); for (let i = 0; i < 60; i++) { d = await dirs(); if (d.includes(shown(B1)) && !d.includes(B1)) break; await p.waitForTimeout(500); } await p.waitForTimeout(1500); d = await dirs();
-  R.chk(d.length === 3 && d.includes(shown(B1)) && d.includes(all[0]) && d.includes(all[1]) && await memo(shown(B1)) === '메모 #1', '5-1. 손을 놓은 사이 다른 측정의 예전 폴더 이름이 「분석 전 …」으로 (파일 그대로, 하고 있는 측정은 그대로)', d);
-  pv = await p.evaluate(() => (document.querySelector('#fwPv h3') || {}).textContent || ''); R.chk(pv === shown(B1), '5-2. 고른 줄도 그대로 따라감', [pv, sc]); await pick(shown(B1));
+  // 폴더를 직접 고른 브라우저에서는 이름만 바꾸는 길이 없음: 복사로 옮기지 않고 그대로 둠 (실행 파일에서 바뀌는 것은 names_two.cjs · desktop.cjs)
+  await p.evaluate(async () => { lastHand = 0; await oldNames(); }); await p.waitForTimeout(800); d = await dirs(); R.chk(d.join('|') === all.join('|'), '5-1. 손을 놓은 사이에 폴더를 복사로 옮기지 않음 (화면에는 「분석 전 …」)', d); await pick(shown(B1));
   // 다른 PC가 만든 예전 폴더에 첫 화면에서 성적서 번호를 넣음
   await p.waitForSelector('#fwPv [data-no-ed]', { timeout: 20000 }); await p.click('#fwPv [data-no-ed]'); await p.keyboard.type('63', { delay: 40 }); await p.keyboard.press('Enter');
   for (let i = 0; i < 80; i++) { d = await dirs(); if (d.some(n => /^63\. /.test(n))) break; await p.waitForTimeout(500); } await p.waitForTimeout(800); d = await dirs();
