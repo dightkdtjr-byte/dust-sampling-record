@@ -1364,6 +1364,7 @@ function paintVault() {
   document.querySelectorAll('.srvline[data-vault]').forEach(d => { d.className = 'srvline ' + t[0]; d.querySelector('.vt').textContent = t[1]; });
   $('#autoSt').textContent = VS.st === 'ok' ? '자동 저장' : ''; $('#autoSt').title = VS.st === 'ok' && AUTO.at ? `마지막 폴더 확인 ${AUTO.at}` : '';
 }
+addEventListener('lv-folder', () => { if (VS.st !== 'ok') vaultFix(); });   // LABVAULT.exe: 드라이브에 로그인해 폴더가 보이면 저절로 연결
 async function vaultFix() {   // 누른 그 순간에만 브라우저 창을 띄울 수 있음
   try {
     if (VS.st === 'prompt') await LVShare.ready(true);

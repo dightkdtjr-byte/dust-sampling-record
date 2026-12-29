@@ -22,13 +22,13 @@
   async function ncall(op, path, opt) { const r = await fetch(NET.base + op + '?p=' + encodeURIComponent(path.join('/')) + ((opt && opt.q) || ''), { method: (opt && opt.method) || 'GET', body: opt && opt.body, headers: { 'X-LV-Key': NET.key }, cache: 'no-store' }); if (r.status === 404) throw nerr('NotFoundError'); if (!r.ok) throw nerr('NotAllowedError', '도우미 응답 ' + r.status); return r; }
   class NetFile { constructor(path) { this.kind = 'file'; this.path = path; this.name = path[path.length - 1]; }
     async getFile() { const r = await ncall('file', this.path); return new File([await r.blob()], this.name, { lastModified: Number(r.headers.get('X-LV-Mtime')) || Date.now() }); }
-    async createWritable() { const parts = [], path = this.path; return { write: async d => { parts.push(d); }, close: async () => { await ncall('file', path, { method: 'PUT', body: new Blob(parts) }); } }; }
+    async createWritable() { const parts = [], path = this.path; return { write: async d => { parts.push(d); }, close: async () => { await ncall('file', path, { method: 'PUT', body: await new Blob(parts).arrayBuffer() }); } }; }
     async isSameEntry(o) { return !!o && o.kind === 'file' && o.path && o.path.join('/') === this.path.join('/'); }
     async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
   class NetDir { constructor(path, name) { this.kind = 'directory'; this.path = path; this.name = name || path[path.length - 1] || HOME_NAME; }
     async _stat(name) { try { return (await (await ncall('stat', [...this.path, name])).json()).kind; } catch (e) { if (e.name === 'NotFoundError') return ''; throw e; } }
     async getDirectoryHandle(name, o) { const k = await this._stat(name); if (k === 'file') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('mkdir', [...this.path, name], { method: 'POST' }); } return new NetDir([...this.path, name]); }
-    async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', body: new Blob([]) }); } return new NetFile([...this.path, name]); }
+    async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', body: new Uint8Array(0) }); } return new NetFile([...this.path, name]); }
     async removeEntry(name, o) { await ncall('rm', [...this.path, name], { method: 'DELETE', q: o && o.recursive ? '&r=1' : '' }); }
     async * entries() { const xs = await (await ncall('list', this.path)).json(); for (const x of xs) yield [x.name, x.kind === 'directory' ? new NetDir([...this.path, x.name]) : new NetFile([...this.path, x.name])]; }
     async * values() { for await (const [, h] of this.entries()) yield h; }
@@ -67,7 +67,7 @@
     if (!ok) try { navigator.clipboard.writeText(HOME_PATH).catch(() => {}); } catch (e) {} }
   async function pick0() {   // 단추 누를 때만 (브라우저 규칙)
     try { localStorage.removeItem(SEEN); } catch (e) {}   // 사람이 직접 「연결」을 누르면 지금 보이는 폴더를 그대로 씀
-    copyHome(); let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
+    if (!NET) copyHome(); let n = await netDir(); if (!n && !window.__lvTestDir) n = await pairNet(); if (n) { await readme(n); return n; }
     let h = window.__lvTestDir ? await window.__lvTestDir() : await window.showDirectoryPicker({ id: 'labvault-share', mode: 'readwrite', startIn: (await getDir0()) || 'documents' });
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
