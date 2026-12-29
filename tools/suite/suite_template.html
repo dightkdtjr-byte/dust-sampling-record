@@ -760,7 +760,7 @@ async function fwEnts(R, path) {   // 이름순 [{ name, kind, handle }] (날짜
   const d = await fwDir(R, path), xs = [];
   try { for await (const [name, x] of d.infos ? d.infos() : d.entries()) { if (/^[_.~]/.test(name)) continue; xs.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); if (x.kind !== 'file') FWH.set([...path, name].join('/'), Promise.resolve(x)); } } catch (e) { FWH.delete(path.join('/')); throw e; }
   return xs.sort((a, b) => a.name.localeCompare(b.name, 'ko')); }
-const fwMods = xs => LVShare.pool(xs.filter(x => x.kind === 'file' && x.mod === undefined), 6, async x => { try { const f = await x.handle.getFile(); x.mod = f.lastModified; x.size = f.size; } catch (e) {} });   // 파일의 날짜·크기: 여섯씩 함께
+const fwMods = xs => LVShare.pool(xs.filter(x => x.kind === 'file' && x.mod === undefined), 6, async x => { try { const f = await LVShare.peek(x.handle); x.mod = f.lastModified; x.size = f.size; } catch (e) {} });   // 파일의 날짜·크기: 여섯씩 함께
 async function fwList(h, path, soft) {   // soft = 방금(4초 안) 읽은 목록이 있으면 그것을 씀
   h = await fwRoot(h); const k = path.join('/'), c = FWL.get(k); if (soft && c && c.h === h && Date.now() - c.t < 4000) { FW.ls[k] = c.sig; return c.xs.map(x => Object.assign({}, x)); }
   let out = [], ok = true; try { out = await fwEnts(h, path); } catch (e) { ok = false; if (!fwNone(e)) fwList.lost = (fwList.lost || 0) + 1; } await fwMods(out);
@@ -908,7 +908,7 @@ function fwSeen() {   // 지금 목록에서 보이는 측정 폴더 (연도/폴
 async function fwMetaRead(R, m) {   // 바뀌었으면 true
     const tm = Date.now(), k = m.y + '/' + m.dir, o = FW.meta[k], jp = fwDir(R, [m.y, m.dir, '시험기록부', LVShare.P]).then(d => LVShare.readJSON(d, [], '측정.json')).catch(() => null), rp = fwDir(R, [m.y, m.dir, '성적서']).then(d => LVShare.list(d, [])).catch(() => []), j = await jp; if (!j && o && o.saved) { o.t = Date.now(); return false; }   // 잠깐 못 읽은 것이면 읽어 둔 값을 그대로 둠
     let issued = false, issuedAt = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
-    try { const hit = async x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; const t = x.mod || (x.handle ? await x.handle.getFile().then(f => f.lastModified).catch(() => 0) : 0); if (t > issuedAt) issuedAt = t; } };
+    try { const hit = async x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; const t = x.mod || (x.handle ? await LVShare.peek(x.handle).then(f => f.lastModified).catch(() => 0) : 0); if (t > issuedAt) issuedAt = t; } };
       for (const e of await rp) { if (/^_/.test(e.name)) continue; if (e.kind === 'file') await hit(e); else for (const q of await LVShare.list(e.handle, [])) await hit(q); } } catch (e) {}
     const info = (j && j.info) || {}, en = (j && j.entry) || {}, wb = en.wb || {}, tpl = Array.isArray(info.files) ? info.files : [];
     const qk = Object.keys(en.quick && typeof en.quick === 'object' ? en.quick : {}).filter(k => !k.endsWith('|o2') && String((en.quick[k] || {}).v ?? '').trim() !== '');   // 값 칸에 바로 넣은 결과도 값이 있는 것으로 침
@@ -1608,9 +1608,9 @@ const AUTO = { at: '', permits: [], busy: false };
 const isXL = f => /\.(xlsx|xlsm|xls)$/i.test(f.name), isPermit = f => /\.pdf$/i.test(f.name) || /^image\//.test(f.type || '') || /\.(png|jpe?g|bmp|gif|webp|tiff?|heic)$/i.test(f.name);
 const fkey = (path, f) => [...path, f.name].join('/') + '|' + f.size + '|' + f.lastModified;
 async function filesIn(h, path, deep) {
-  const out = []; for (const it of await LVShare.list(h, path).catch(() => [])) {
+  const out = []; for (const it of await LVShare.list(h, path).catch(() => [])) {   // f = 이름·날짜·크기 (내용은 쓸 때 LVShare.whole 로)
     if (/^[_.~]/.test(it.name)) continue;
-    if (it.kind === 'file') { try { const f = await it.handle.getFile(); f.__lvFrom = [...path, it.name]; out.push({ path, f }); } catch (e) {} }
+    if (it.kind === 'file') { try { const f = await LVShare.peek(it.handle); f.__lvFrom = [...path, it.name]; out.push({ path, f }); } catch (e) {} }
     else if (deep && it.kind === 'directory') out.push(...await filesIn(h, [...path, it.name], false));
   }
   return out;
@@ -1649,10 +1649,10 @@ async function newsOf(h, m) {   // 이 측정 폴더의 새 엑셀 [{ k: 프로�
   const done = readLS(NDONE, {}), sk = s => String(s).normalize('NFC'), tail = {}, out = [], ask = []; for (const [k, v] of Object.entries(j.seen || {})) { const q = k.split('/'); if (ckey(q[3]) === ckey(m.stack)) tail[sk([q[2], ...q.slice(4)].join('/'))] = v; }
   let mk = false; const look = async (dir, deep) => { for (const e of await LVShare.list(h, [m.y, m.dir, ...dir]).catch(() => [])) {
     if (/^[_.~]/.test(e.name)) continue; if (e.kind !== 'file') { if (deep && /^\d{2}\./.test(e.name)) await look([...dir, e.name], false); continue; }
-    if (!/\.(xlsx|xlsm)$/i.test(e.name)) continue; let f; try { f = await e.handle.getFile(); } catch (x) { continue; }
+    if (!/\.(xlsx|xlsm)$/i.test(e.name)) continue; let f; try { f = await LVShare.peek(e.handle); } catch (x) { continue; }
     const rel = sk([...dir, e.name].join('/')), k = m.y + '/' + m.dir + '/' + rel, tag = f.lastModified + ':' + f.size, was = String(done[k] || ''), sig = tail[rel];
     if (was.startsWith(tag + '|') && !(was.endsWith('?') && sig)) { if (was.endsWith('?')) ask.push(rel); continue; }
-    if (sig && +String(sig).split('|')[0].split(':')[1] === f.size && String(sig).startsWith(fnv8(new Uint8Array(await f.arrayBuffer())) + '|')) { done[k] = tag + '|ok'; mk = true; continue; }
+    if (sig && +String(sig).split('|')[0].split(':')[1] === f.size && String(sig).startsWith(fnv8(new Uint8Array(await (await LVShare.whole(f)).arrayBuffer())) + '|')) { done[k] = tag + '|ok'; mk = true; continue; }
     out.push({ k, tag, rel }); } };
   await look(['채취기록부'], true); await look(['시험기록부'], true); if (mk) writeLS(NDONE, Object.assign(readLS(NDONE, {}), done)); return { out, ask: ask.length ? ask : null };
 }
@@ -1736,7 +1736,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-auto-permit], [data-auto-skip]'); if (!b) return;
   const x = AUTO.permits[+(b.dataset.autoPermit ?? b.dataset.autoSkip)]; if (!x) return;
   const seen = readLS(SEEN, {}); seen[x.key] = Date.now(); writeLS(SEEN, seen); AUTO.permits = AUTO.permits.filter(y => y !== x);
-  if (b.dataset.autoPermit != null) { await inLabform(w => w.readPermit(asFiles(w, [x.f]))); } else homeRedraw();
+  if (b.dataset.autoPermit != null) { const f = await LVShare.whole(x.f).catch(() => null); if (!f) { toast('파일을 읽지 못했습니다'); return; } await inLabform(w => w.readPermit(asFiles(w, [f]))); } else homeRedraw();
 });
 
 // ── 왼쪽 칸: 진행 중인 측정(이 PC에서 하던 측정 · 발급 전 성적서의 기한) · 폴더 나무(연도 › 사업장) · 메뉴

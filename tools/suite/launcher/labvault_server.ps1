@@ -78,7 +78,7 @@ while ($l.IsListening) {
     $op = $path.Substring(6); $f = PathOf (Q $rq 'p')
     if ($null -eq $f) { Send $c 400 $null $null; continue }
     if ($op -eq 'ping') { Json $c @{ ok = $true; name = 'LABVAULT' }; continue }
-    if ($op -eq 'stat') { if (Test-Path -LiteralPath $f -PathType Container) { Json $c @{ kind = 'directory' } } elseif (Test-Path -LiteralPath $f -PathType Leaf) { Json $c @{ kind = 'file' } } else { Send $c 404 $null $null }; continue }
+    if ($op -eq 'stat') { if (Test-Path -LiteralPath $f -PathType Container) { Json $c @{ kind = 'directory' } } elseif (Test-Path -LiteralPath $f -PathType Leaf) { $e = Get-Item -LiteralPath $f -Force; Json $c @{ kind = 'file'; size = [long]$e.Length; mod = [long][math]::Floor(($e.LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds) } } else { Send $c 404 $null $null }; continue }
     if ($op -eq 'list') {
       if (-not (Test-Path -LiteralPath $f -PathType Container)) { Send $c 404 $null $null; continue }
       $out = New-Object System.Collections.ArrayList

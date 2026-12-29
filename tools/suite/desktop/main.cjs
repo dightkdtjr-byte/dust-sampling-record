@@ -37,7 +37,7 @@ async function answer(q) {
   try {
     const st = await fp.stat(f).catch(e => { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null; throw e; });
     if (!st && near && !(await findRoot())) return off();
-    if (op === 'stat') return st ? json({ kind: st.isDirectory() ? 'directory' : 'file' }) : res(404);
+    if (op === 'stat') return st ? json(st.isDirectory() ? { kind: 'directory' } : { kind: 'file', mod: Math.floor(st.mtimeMs), size: st.size }) : res(404);
     if (op === 'list') { if (!st || !st.isDirectory()) return res(404); const xs = (await fp.readdir(f, { withFileTypes: true })).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }));
       if (u.searchParams.get('i') === '1') { const q = xs.filter(x => x.kind === 'file'); await Promise.all(Array.from({ length: Math.min(16, q.length) }, async () => { for (let x; (x = q.pop());) { try { const s = await fp.stat(path.join(f, x.name)); x.mod = Math.floor(s.mtimeMs); x.size = s.size; } catch (e) {} } })); }   // 날짜·크기: 파일을 열지 않고 알려 줌
       return json(xs); }

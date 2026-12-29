@@ -5317,10 +5317,11 @@ async function rdFolderScan() {
       for (const x of await LVShare.list(h, dir)) {
         if (x.kind === 'directory' && code0 && depth < 1 && /^\d{2}\./.test(x.name)) { await take([...dir, x.name], code0, depth + 1); continue; }   // 항목 폴더 「01. 먼지」 안
         if (x.kind !== 'file' || !/\.(xlsx|xlsm)$/i.test(x.name) || /^~\$/.test(x.name)) continue;
-        const key = [...dir, x.name].join('/'); let file; try { file = await x.handle.getFile(); } catch (e) { continue; }
+        const key = [...dir, x.name].join('/'); let file; try { file = await LVShare.peek(x.handle); } catch (e) { continue; }
         const stamp = file.lastModified + ':' + file.size, was = String(FSEEN[key] || ''); let sg = '';
         const put = (st, why) => { if (why) FWHY[key] = why; else delete FWHY[key]; FSEEN[key] = stamp + '|' + st; if (sg) FSIG[key] = sg + '|' + st; };
         if (was.startsWith(stamp + '|') && (FSIG[key] || !/\|(own|read)$/.test(was))) continue;
+        try { file = await LVShare.whole(file); } catch (e) { continue; } if (fsStamp(file) !== stamp) continue;   // 그 사이에 또 저장됨: 다음에
         const bytes = new Uint8Array(await file.arrayBuffer()); sg = fsSig(bytes); const known = String(FSIG[key] || '');
         if (was.startsWith(stamp + '|')) { FSIG[key] = sg + '|' + was.split('|')[1]; continue; }   // 예전 판이 남긴 표시: 내용 지문만 보탬
         if (known.startsWith(sg + '|')) { put(known.split('|')[1]); continue; }   // 내용이 프로그램이 쓴 그대로이거나 이미 읽은 그대로 (다른 PC가 읽은 것 포함): 화면에서 고친 값을 옛 파일이 되돌리지 않게

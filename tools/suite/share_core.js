@@ -360,8 +360,11 @@
   }
   async function readText(h, parts, name) { try { const d = await sub(h, parts, false); return await (await (await d.getFileHandle(safe(name))).getFile()).text(); } catch (e) { return null; } }
   async function readJSON(h, parts, name) { const t = await readText(h, parts, name); if (t == null) return null; try { return JSON.parse(t); } catch (e) { return null; } }
+  // 파일의 날짜·크기만 (내용은 받지 않음): { name, lastModified, size }. 내용이 있어야 하면 whole 로 받음
+  async function peek(x) { if (x instanceof NetFile) { if (!x.mod) { const j = await (await ncall('stat', x.path)).json(); if (j.mod) { x.mod = j.mod; x.size = j.size; } } if (x.mod) return { name: x.name, lastModified: x.mod, size: x.size, peek: x }; } return x.getFile(); }
+  const whole = async f => (f && f.peek ? f.peek.getFile() : f);
   async function list(h, parts) {   // [{name, kind, handle}] (없으면 [])
-    const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.entries()) out.push({ name, kind: x.kind, handle: x }); } catch (e) {}
+    const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) {}
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
   async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false), o = recursive ? { recursive: true } : undefined; if (safe(name) !== name) { try { await d.removeEntry(name, o); return true; } catch (e) { if (!gone(e)) throw e; } } await d.removeEntry(safe(name), o); return true; } catch (e) { return false; } }
@@ -539,7 +542,7 @@
     if (h) {
       let raw = []; try { raw = await list(h, S.path); } catch (e) {}
       items = raw.filter(x => !HIDE(x.name) && (x.kind === 'directory' || x.kind === 'file'));
-      await Promise.all(items.map(async it => { if (it.kind === 'file') try { const f = await it.handle.getFile(); it.size = f.size; it.mod = f.lastModified; } catch (e) {} }));
+      await Promise.all(items.map(async it => { if (it.kind === 'file') try { const f = await peek(it.handle); it.size = f.size; it.mod = f.lastModified; } catch (e) {} }));
       if (jobList(S.path)) await Promise.all(items.map(async it => { if (it.kind === 'directory') { const m = await readJSON(h, [...S.path, it.name, P], '측정.json'); it.meta = m; it.lock = lockedBy(await readJSON(h, [...S.path, it.name, P], '편집중.json')); } }));
       items.sort((a, b) => ord(S, a, b));
     }
@@ -639,5 +642,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, remove, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, peek, whole, remove, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
