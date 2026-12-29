@@ -1597,7 +1597,7 @@ const calHol = (H, d) => !CAL.hol || d.getDay() % 6 === 0 ? '' : H.list.includes
   : CAL.add === CAL.day ? `<div class="cal-o"><input type="text" data-hol-n="${CAL.day}" maxlength="40" placeholder="휴일 이름" aria-label="휴일 이름"><button type="button" class="btn" data-hol-ok="${CAL.day}">추가</button><button type="button" class="btn" data-hol-no="${CAL.day}">취소</button></div>`
   : `<div class="cal-o"><button type="button" class="btn" data-hol-add="${CAL.day}">휴일 추가</button></div>`;
 async function calHolSet(d, name) {   // 발급기한과 시험기록부 엑셀의 시험기한 식, 다른 PC까지 같은 목록
-  if (CAL.holBusy) return; CAL.holBusy = true; try { const w = await winOf('report', repReady); if (!w || !w.__lvHolSet || !await w.__lvHolSet(d, name)) return; CAL.add = CAL.nm = ''; CAL.hol = w.__lvHolidays(); CAL.hk = CAL.hol.key; calPaint(); toast(`${kdate(d)} ${name === null ? '휴일에서 뺐습니다' : '휴일로 추가했습니다'}`); await calLoad(); } finally { CAL.holBusy = false; }
+  if (CAL.holBusy) return; CAL.holBusy = true; try { const w = await winOf('report', repReady); if (!w || !w.__lvHolSet || !await w.__lvHolSet(d, name)) return; CAL.add = CAL.nm = ''; CAL.hol = w.__lvHolidays(); CAL.hk = CAL.hol.key; calPaint(); toast(`${kdate(d)} ${name === null ? '휴일에서 뺐습니다' : '휴일로 추가했습니다'}`); } finally { CAL.holBusy = false; } calLoad();   // 기한을 다시 읽는 동안에도 단추가 눌림
 }
 function calHtml(wait) {
   const mon = calMon(), [y, mm] = mon.split('-').map(Number), today = calIso(new Date()), H = CAL.hol || { list: [], names: {} }, all = calList(), by = {};
