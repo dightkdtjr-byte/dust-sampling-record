@@ -312,12 +312,18 @@ let spLastClickAt = null;
 if (typeof window !== 'undefined') {
   window.__stackpilotPlayClose = () => new Promise((resolve) => {
     try {
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { resolve(); return; }
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
+        resolve();
+        return;
+      }
       const root = document.documentElement;
       const recent = spLastClickAt && Date.now() - spLastClickAt.t < 1500;
       root.style.setProperty('--cx', recent ? `${spLastClickAt.x}px` : '50%');
       root.style.setProperty('--cy', recent ? `${spLastClickAt.y}px` : '50%');
       root.classList.add('sp-closing');
+      // 닫기로 정해졌으므로(저장했거나, 저장하지 않기로 했거나) 임시본은 지운다. 임시본은 이 길을 거치지 않고 꺼졌을 때만 남는다
+      try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
       window.setTimeout(resolve, 460);
     } catch (error) { resolve(); }
   });
@@ -2843,6 +2849,7 @@ const STORAGE_KEYS = {
   skyTheme: 'dust-sampling.sky-theme.v1',
   cloudSyncPrefix: 'dust-sampling.cloud-sync.v1.',
   samplingLogDraftPrefix: 'dust-sampling.samplinglog-draft.v1.',
+  sheetDraftPrefix: 'dust-sampling.sheet-draft.v1.',
   sheetContext: 'dust-sampling.sheet-context.v1',
   pendingReport: 'dust-sampling.pending-report.v1',
   samplingLogOpen: 'dust-sampling.samplinglog-open.v1',
@@ -2979,6 +2986,10 @@ const OPENED_SAMPLING_LOG_LOADED = IS_POPUP_WINDOW && (() => {
 // 이 창이 켜지는 순간에 다른 통합시료채취기록부 창이 이미 떠 있었는지 (이 창이 잠금을 잡기 전에 물어 둔다)
 const SAMPLING_LOG_OTHER_WINDOW_AT_START = (OPENED_SAMPLING_LOG_FRESH || OPENED_SAMPLING_LOG_LOADED) ? isSamplingLogWindowOpen().catch(() => false) : Promise.resolve(false);
 
+// 기록부(먼지·금속·수은·PAHs·유량)를 적는 동안 자동으로 남겨 두는 임시본. 저장하지 않은 채 프로그램이 꺼져도 다시 열 때 이어 쓸 수 있다
+const getSheetDraftStorageKey = (userId, sheetId) => (
+  `${STORAGE_KEYS.sheetDraftPrefix}${encodeURIComponent(String(userId || '').trim().toLowerCase())}.${sheetId}`
+);
 const getSamplingLogDraftStorageKey = (userId) => (
   `${STORAGE_KEYS.samplingLogDraftPrefix}${encodeURIComponent(String(userId || '').trim().toLowerCase())}`
 );
@@ -4408,6 +4419,8 @@ export default function App() {
   const csvImportInputRef = useRef(null);
   const [menuCheckedReportKeys, setMenuCheckedReportKeys] = useState([]);
   const [expandedReportGroups, setExpandedReportGroups] = useState([]);
+  // 저장 목록에서 찾을 말 (사업장명·배출구·날짜·기록부 이름)
+  const [reportSearch, setReportSearch] = useState('');
   const [sheetCheckedReportKeys, setSheetCheckedReportKeys] = useState([]);
   const [recommendations, setRecommendations] = useState(null);
   const [presetHistory, setPresetHistory] = useState(readPresetHistory);
@@ -4964,7 +4977,47 @@ export default function App() {
 
     return 'dust';
   };
-  const profileCombinedReports = savedData.map((report) => {
+  // 저장 목록 찾기: 띄어 쓴 말이 모두 들어 있는 기록만 남긴다. 띄어쓰기·대소문자는 가리지 않고,
+  // 날짜는 2026-11-20, 26. 11. 20., 11.20 어느 쪽으로 적어도 찾는다
+  const reportSearchWords = reportSearch.toLowerCase().split(/\s+/).filter(Boolean);
+  const reportMatchesSearch = (report) => {
+    if (!reportSearchWords.length) return true;
+    const sheetId = resolveReportSheetId(report);
+    const title = SHEET_MENU.find((item) => item.id === sheetId)?.title || report.sheetTitle || '';
+    const texts = [title, SHEET_SHORT_LABELS[sheetId] || ''];
+    const collect = (source) => Object.values(source || {}).forEach((value) => {
+      if ((typeof value === 'string' || typeof value === 'number') && String(value).length <= 80) texts.push(String(value));
+    });
+    collect(report);
+    if (report.samplingLog && typeof report.samplingLog === 'object') {
+      collect(report.samplingLog);
+      collect(report.samplingLog.header);
+    }
+    [report.date, report.savedAt && String(report.savedAt).slice(0, 10)].filter(Boolean).forEach((day) => { texts.push(dotDate(String(day))); });
+    const haystack = texts.join('|').toLowerCase().replace(/\s+/g, '');
+    return reportSearchWords.every((word) => haystack.includes(word));
+  };
+  const savedDataShown = reportSearchWords.length ? savedData.filter(reportMatchesSearch) : savedData;
+  const renderReportSearch = (total, shown) => (
+    <div className="flex flex-wrap items-center gap-2 mb-3">
+      <input
+        type="search"
+        name="report-search"
+        value={reportSearch}
+        onChange={(event) => setReportSearch(event.target.value)}
+        placeholder="사업장명·배출구·날짜로 찾기 (예: 견본산업 11.20)"
+        className="flex-1 min-w-[14rem] px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-800"
+      />
+      {reportSearchWords.length > 0 && (
+        <>
+          <span className="text-[11px] font-bold text-slate-600" data-report-search-count>{shown}건 찾음 / 전체 {total}건</span>
+          <button type="button" onClick={() => setReportSearch('')} className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 font-bold text-[11px]">찾기 지우기</button>
+        </>
+      )}
+    </div>
+  );
+  const profileCombinedReportsAll = savedData.length;
+  const profileCombinedReports = savedDataShown.map((report) => {
     const sheetId = resolveReportSheetId(report);
     const sheetMeta = SHEET_MENU.find(item => item.id === sheetId);
     return {
@@ -5092,7 +5145,8 @@ export default function App() {
   const isAllMenuReportsChecked =
     menuSelectableReportKeys.length > 0 && menuCheckedReportKeysValid.length === menuSelectableReportKeys.length;
   const profileSheetCounts = SHEET_MENU.reduce((acc, item) => {
-    acc[item.id] = profileCombinedReports.filter(report => report._sheetId === item.id).length;
+    // 카드의 저장 건수는 찾는 말과 상관없이 전체를 센다
+    acc[item.id] = savedData.filter((report) => resolveReportSheetId(report) === item.id).length;
     return acc;
   }, {});
   const savedFitCount = savedData.filter(item => item.isokineticStatus === '적합').length;
@@ -5104,7 +5158,8 @@ export default function App() {
     if (nums.length === 0) return '-';
     return (nums.reduce((acc, cur) => acc + cur, 0) / nums.length).toFixed(2);
   })();
-  const sheetSelectableReportKeys = savedData.map(getReportKey).filter(Boolean);
+  // 찾는 중에는 보이는 기록만 고를 수 있다 (안 보이는 기록이 같이 지워지거나 추출되지 않게)
+  const sheetSelectableReportKeys = savedDataShown.map(getReportKey).filter(Boolean);
   const sheetSelectableReportKeySet = new Set(sheetSelectableReportKeys);
   const sheetCheckedReportKeysValid = sheetCheckedReportKeys.filter((key) => sheetSelectableReportKeySet.has(key));
   const sheetCheckedReportKeySet = new Set(sheetCheckedReportKeysValid);
@@ -6647,6 +6702,7 @@ export default function App() {
     }
 
     unsavedRef.current = false;
+    discardSheetDraft();
     const targetTitle = SHEET_MENU.find(item => item.id === targetSheet)?.title || report.sheetTitle || '기록부';
     if (!silent) alert(`${targetTitle} 리포트를 불러왔습니다.`);
   };
@@ -7844,6 +7900,7 @@ export default function App() {
       await persistReportsEncrypted(activeUser, nextReports);
       setActiveUserReports(nextReports);
       unsavedRef.current = false;
+      discardSheetDraft();
       if (!silent) {
         const volumeStatus = getTargetVolumeStatus();
         const volumeNote = volumeStatus && !volumeStatus.reached ? `\n\n※ ${volumeStatus.text}. (표준상태 환산 기준)` : '';
@@ -10893,9 +10950,75 @@ export default function App() {
       ? handleSaveSamplingLog({ silent: true })
       : handleSave(null, { silent: true }));
   });
+  // ── 자동 임시 저장 (통합시료채취기록부는 따로 임시본을 둔다) ──
+  const sheetDraftKey = activeUser && isUserUnlocked && selectedSheet && selectedSheet !== 'samplinglog'
+    ? getSheetDraftStorageKey(activeUser, selectedSheet) : '';
+  const sheetDraftKeyRef = useRef('');
+  sheetDraftKeyRef.current = sheetDraftKey;
+  const sheetDraftAskedRef = useRef('');
+  const sheetDraftHoldRef = useRef(false);
+  const discardSheetDraft = () => {
+    try { if (sheetDraftKeyRef.current) localStorage.removeItem(sheetDraftKeyRef.current); } catch (error) { console.error(error); }
+  };
+  // 적는 대로 잠깐 뒤에 남긴다. 저장했거나 불러온 직후처럼 고친 것이 없을 때는 남기지 않는다
+  useEffect(() => {
+    if (!sheetDraftKey || !unsavedRef.current || sheetDraftHoldRef.current) return undefined;
+    const timer = window.setTimeout(() => {
+      if (!unsavedRef.current || sheetDraftHoldRef.current) return;
+      try {
+        localStorage.setItem(sheetDraftKey, JSON.stringify({ t: new Date().toISOString(), sheetId: selectedSheet, form: formData }));
+      } catch (error) { console.error('임시 저장 실패:', error); }
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [formData, sheetDraftKey]);
+  // 기록부를 열었을 때 남아 있는 임시본이 있으면 이어서 열지 묻는다 (저장본을 불러오며 연 창에서는 묻지 않는다)
+  useEffect(() => {
+    if (!sheetDraftKey || !isStorageHydrated || sheetDraftAskedRef.current === sheetDraftKey) return;
+    sheetDraftAskedRef.current = sheetDraftKey;
+    if (/[#&]load=/.test(window.location.hash)) return;
+    let draft = null;
+    try { draft = JSON.parse(localStorage.getItem(sheetDraftKey) || 'null'); } catch (error) { draft = null; }
+    if (!draft || !draft.form || typeof draft.form !== 'object') return;
+    sheetDraftHoldRef.current = true;
+    const form = draft.form;
+    const what = [form.company, form.location, form.date ? dotDate(form.date) : ''].map((v) => String(v || '').trim()).filter(Boolean).join(' · ') || '(사업장명·날짜를 적기 전)';
+    const key = sheetDraftKey;
+    const sheetId = selectedSheet;
+    window.setTimeout(async () => {
+      const answer = await spChoice({
+        title: '저장하지 않고 작성하던 내용이 있습니다',
+        lines: [what, `마지막으로 적은 때: ${formatSavedDateTime(draft.t)}`],
+        primary: '이어서 열기',
+        secondary: '지우고 새로 시작',
+      });
+      sheetDraftHoldRef.current = false;
+      if (answer === 'secondary') {
+        try { localStorage.removeItem(key); } catch (error) { console.error(error); }
+        return;
+      }
+      setFormData(() => {
+        const nextForm = { ...createInitialFormData() };
+        Object.keys(nextForm).forEach((field) => {
+          if (!Object.prototype.hasOwnProperty.call(form, field)) return;
+          if (field === 'gasMeters') {
+            const pointCount = Array.isArray(form.points) && form.points.length > 0 ? form.points.length : nextForm.points.length;
+            nextForm.gasMeters = normalizeGasMeterRows(form.gasMeters, pointCount);
+          } else {
+            nextForm[field] = form[field];
+          }
+        });
+        nextForm.impingers = normalizeImpingers(nextForm.impingers, getImpingerStageCount(sheetId));
+        return nextForm;
+      });
+      // 아직 저장한 것이 아니므로 "저장하지 않은 내용"으로 둔다
+      unsavedRef.current = true;
+    }, 1400);
+  }, [sheetDraftKey, isStorageHydrated]);
+  useEffect(() => { window.__stackpilotDiscardDraft = discardSheetDraft; });
   const startNewRecord = () => {
     if (unsavedRef.current && !window.confirm('저장하지 않은 내용이 있습니다.\n저장하지 않고 새 기록지를 열까요?')) return;
     unsavedRef.current = false;
+    discardSheetDraft();
     window.location.reload();
   };
 
@@ -12335,15 +12458,16 @@ export default function App() {
             <div className="sp-panel mt-7 p-5">
               <div className="flex items-baseline justify-between gap-2 mb-3">
                 <h3 className="sp-title text-base">저장한 기록</h3>
-                <span className="sp-kicker">모두 {profileCombinedReports.length}건</span>
+                <span className="sp-kicker">모두 {profileCombinedReportsAll}건</span>
               </div>
 
-              {profileCombinedReports.length === 0 ? (
+              {profileCombinedReportsAll === 0 ? (
                 <div className="sp-empty">
                   아직 저장한 기록이 없습니다. 위에서 기록부를 열어 작성한 뒤 저장하면 여기에 모입니다.
                 </div>
               ) : (
                 <div>
+                  {renderReportSearch(profileCombinedReportsAll, profileCombinedReports.length)}
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 rounded-lg border border-slate-200 bg-slate-50">
                     <p className="text-[11px] font-bold text-slate-700">
                       체크 선택: {menuCheckedReportKeysValid.length}건
@@ -12387,6 +12511,7 @@ export default function App() {
                     toggleCheck: toggleMenuReportCheck,
                     allChecked: isAllMenuReportsChecked,
                     toggleAll: toggleMenuAllReportChecks,
+                    emptyText: reportSearchWords.length ? '찾는 말에 맞는 기록이 없습니다.' : '저장된 리포트가 없습니다.',
                   })}
                 </div>
               )}
@@ -12911,13 +13036,14 @@ export default function App() {
               </div>
             </div>
             {/* 다른 기록부 창처럼 저장된 것을 모두 보여 준다 (통합시료채취기록부만이 아니라 먼지·금속·수은·PAHs·유량도) */}
+            {savedData.length > 0 && renderReportSearch(savedData.length, savedDataShown.length)}
             {renderReportGroupTable({
-              groups: groupSheetReportsForLog(savedData, resolveReportSheetId, null, { includeBlank: true }),
+              groups: groupSheetReportsForLog(savedDataShown, resolveReportSheetId, null, { includeBlank: true }),
               checkedSet: sheetCheckedReportKeySet,
               toggleCheck: toggleSheetReportCheck,
               allChecked: isAllSheetReportsChecked,
               toggleAll: toggleSheetAllReportChecks,
-              emptyText: '저장된 리포트가 없습니다.',
+              emptyText: reportSearchWords.length ? '찾는 말에 맞는 리포트가 없습니다.' : '저장된 리포트가 없습니다.',
             })}
           </div>
       </>
@@ -14818,14 +14944,15 @@ export default function App() {
             </>)}
           </div>
 
+          {savedData.length > 0 && renderReportSearch(savedData.length, savedDataShown.length)}
           {renderReportGroupTable({
-            groups: groupSheetReportsForLog(savedData, resolveReportSheetId, null, { includeBlank: true }),
+            groups: groupSheetReportsForLog(savedDataShown, resolveReportSheetId, null, { includeBlank: true }),
             checkedSet: sheetCheckedReportKeySet,
             toggleCheck: toggleSheetReportCheck,
             allChecked: isAllSheetReportsChecked,
             toggleAll: toggleSheetAllReportChecks,
             allowCopy: true,
-            emptyText: activeUser
+            emptyText: reportSearchWords.length ? '찾는 말에 맞는 리포트가 없습니다.' : activeUser
               ? (isUserUnlocked ? '현재 사용자의 저장 리포트가 없습니다.' : '로그인하면 저장 리포트가 표시됩니다.')
               : '로그인하거나 새 계정을 만들어주세요.',
           })}
