@@ -631,7 +631,7 @@ function paintBar() {
   $('#crumb').innerHTML = path.replace(SEP, ''); { const b = $('#swB'); b.hidden = w.v !== 'work' || !r || VS.st !== 'ok'; if (b.hidden) swClose(); }
   paintVault(); paintSide();
 }
-window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
+window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'cal') calSoon();   /* 채취기록부를 읽어 채취일이 정해지면 달력도 바로 */  if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
 
 // ── 「다른 측정」: 작업 화면에서 홈을 거치지 않고 다른 측정·성적서로. 성적서를 보던 중이면 (결과가 다 들어간) 다음 측정도 성적서로 엶
 const SW = { q: '', busy: false };
@@ -1746,14 +1746,14 @@ async function newsRead(m) {
     const w = await winOf('labform', lfReady); if (!w) return; const modal = () => w.document.querySelector('#modal.open'); if (modal()) { set('ask'); return; } set('read'); let left = N.out, S = {};
     for (let i = 0; i < 24 && left.length; i++) { await w.rdFolderScan(); if (modal()) break; await new Promise(x => setTimeout(x, 500)); try { S = nfcKeys(w.eval('FSEEN')); } catch (e) {} left = N.out.filter(x => !String(S[newsKey(m, x)] || '').startsWith(x.tag + '|') && S[newsKey(m, x)] !== 'own'); }
     if (modal()) { set('ask'); toast(`${fwNm(m.dir)}: 새 파일 확인 필요`); return; }
-    try { newsWhy(N.out, w.eval('FWHY'), m); } catch (e) {} newsMark(N.out, S, m); if (left.length) later(); else NEWS.bad[key] = 0; set(N.ask || N.out.some(x => /\|(wait|bad)$/.test(S[newsKey(m, x)] || '')) ? 'ask' : ''); NEWS.files[key] = [...(N.ask || []), ...N.out.filter(x => /\|(wait|bad)$/.test(S[newsKey(m, x)] || '')).map(x => x.rel)]; delete FW.meta[key]; if (FW.open) await fwLoad(); return; }
+    try { newsWhy(N.out, w.eval('FWHY'), m); } catch (e) {} newsMark(N.out, S, m); if (left.length) later(); else NEWS.bad[key] = 0; set(N.ask || N.out.some(x => /\|(wait|bad)$/.test(S[newsKey(m, x)] || '')) ? 'ask' : ''); NEWS.files[key] = [...(N.ask || []), ...N.out.filter(x => /\|(wait|bad)$/.test(S[newsKey(m, x)] || '')).map(x => x.rel)]; delete FW.meta[key]; if (FW.open) await fwLoad(); else if (where().v === 'cal') calLoad(); return; }
   for (const i of (FW.ms || []).filter(i => i.site === m.site && i.round === m.round)) if (LVShare.lockedBy(await LVShare.readJSON(h, [i.y, i.dir, '시험기록부', LVShare.P], '편집중.json').catch(() => null), LVShare.LIVE_MS)) { set('busy'); NEWS.wait[key] = Date.now() + 60000; return; }   // 다른 PC가 열어 둔 측정: 그 PC가 읽음
   set('read'); let r = null; const free = () => !(NEWS.hold === rk && Date.now() < NEWS.holdT) && !newsMine(m);
   try { const w = await workWin(); if (!free()) { set(''); return; } if (w) { NEWS.now = rk; r = await workRun(w.lvWork([m.site, m.round, '시험기록부', m.stack])); } } catch (e) { console.warn(e); } finally { NEWS.now = ''; }
   if (!r || !r.ok) { set(r && r.busy ? 'busy' : ''); later(); if (!(r && r.busy)) workOff(); return; }
   newsWhy(N.out, r.why, m); if (newsMark(N.out, nfcKeys(r.st), m).length) later(); else NEWS.bad[key] = 0; try { newsSend(JSON.parse(r.send || '[]')); } catch (e) { console.warn(e); }
   const again = await newsOf(h, m).catch(() => null), ask = r.ask || (again && again.ask); NEWS.files[key] = (again && again.ask) || []; set(ask ? 'ask' : '');
-  if (r.n || r.say.length) toast(`${fwNm(m.dir)}: ${r.say.filter(Boolean).slice(-1)[0] || `새 파일 ${r.n}개를 읽었습니다`}`); delete FW.meta[key]; if (FW.open) await fwLoad(); try { schedLoad(); } catch (e) {}
+  if (r.n || r.say.length) toast(`${fwNm(m.dir)}: ${r.say.filter(Boolean).slice(-1)[0] || `새 파일 ${r.n}개를 읽었습니다`}`); delete FW.meta[key]; if (FW.open) await fwLoad(); else if (where().v === 'cal') calLoad(); try { schedLoad(); } catch (e) {}
 }
 async function fwGet(p) {   // 항목 폴더의 「받기」: 그 시험기록부 엑셀을 내 PC로
   const m = fwMs(p), k = JSON.stringify(p); if (!m || FW.getting.has(k)) return; FW.getting.add(k); fwPaint(); let r = null;
