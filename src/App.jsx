@@ -307,14 +307,30 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
 // 방금 누른 단추에 체크 표시를 잠깐 띄운다 (저장·추출이 끝났음을 그 자리에서 보여 준다)
 let spLastButton = null;
 let spLastClickAt = null;
+// 움직임 끄기: 설정에서 끄면(또는 운영체제에서 움직임 줄이기를 켰으면) 모든 움직임 효과를 쓰지 않는다
+const SP_NO_MOTION_KEY = 'stackpilot:noMotion';
+const spApplyNoMotion = () => {
+  try { document.documentElement.classList.toggle('sp-no-motion', localStorage.getItem(SP_NO_MOTION_KEY) === '1'); } catch (error) { /* 무시 */ }
+};
+const spMotionOff = () => {
+  try {
+    if (document.documentElement.classList.contains('sp-no-motion')) return true;
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch (error) { return false; }
+};
+if (typeof window !== 'undefined') {
+  spApplyNoMotion();
+  // 첫 화면에서 바꾸면 열려 있는 기록부 창에도 바로 적용한다
+  window.addEventListener('storage', (event) => { if (event.key === SP_NO_MOTION_KEY) spApplyNoMotion(); });
+}
 // 창이 닫힐 때의 움직임: 화면이 한 점으로 둥글게 모여 들며 사라진다 ("창 닫기"를 눌렀으면 그 단추 쪽으로, 아니면 가운데로).
 // 데스크톱 앱에서는 메인 프로세스가 저장 확인을 마친 뒤 이것을 부르고, 끝나면 창을 닫는다 (electron/main.cjs)
 if (typeof window !== 'undefined') {
   window.__stackpilotPlayClose = () => new Promise((resolve) => {
     try {
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (spMotionOff()) {
         try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
-        resolve();
+        resolve('off');
         return;
       }
       const root = document.documentElement;
@@ -2310,7 +2326,7 @@ const renderSceneCrane = (pal) => (
 const renderSkylineSvg = ({ pal, scope, compact = false, season = 'summer' }) => {
   const id = (name) => `${scope}-sky-${name}`;
   const warm = season === 'spring' || season === 'summer';      // 개구리·새끼 오리가 나오는 철
-  const stillScene = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+  const stillScene = typeof window !== 'undefined' ? spMotionOff() : false;
   const G = SCENE_GROUND;
   const stackScale = compact ? 0.66 : 1;
   const night = Boolean(pal.light);
@@ -2919,6 +2935,7 @@ const spSplash = (() => {
   const remove = () => { if (state === 'gone') return; state = 'gone'; root.unmount(); host.remove(); };
   const leave = () => {
     if (state !== 'show') return;
+    if (spMotionOff()) { remove(); return; }
     state = 'leave';
     // 기록부를 처음 그리는 동안은 화면이 바빠 움직임이 뚝뚝 끊긴다. 화면이 한가해질 때까지(끊김 없이 0.3초쯤) 기다렸다가 걷는다
     const whenCalm = (run) => {
@@ -4413,6 +4430,14 @@ export default function App() {
   const [expandedReportGroups, setExpandedReportGroups] = useState([]);
   // 저장 목록에서 찾을 말 (사업장명·배출구·날짜·기록부 이름)
   const [reportSearch, setReportSearch] = useState('');
+  const [noMotion, setNoMotion] = useState(() => { try { return localStorage.getItem(SP_NO_MOTION_KEY) === '1'; } catch (error) { return false; } });
+  const toggleNoMotion = (off) => {
+    try { if (off) localStorage.setItem(SP_NO_MOTION_KEY, '1'); else localStorage.removeItem(SP_NO_MOTION_KEY); } catch (error) { console.error(error); }
+    spApplyNoMotion();
+    setNoMotion(off);
+  };
+  // 같은 사업장·배출구의 지난 기록에서 굴뚝 제원을 가져올지 묻는 띠를 닫은 사업장
+  const [specOfferClosed, setSpecOfferClosed] = useState('');
   const [sheetCheckedReportKeys, setSheetCheckedReportKeys] = useState([]);
   const [recommendations, setRecommendations] = useState(null);
   const [presetHistory, setPresetHistory] = useState(readPresetHistory);
@@ -11007,6 +11032,46 @@ export default function App() {
     }, 1400);
   }, [sheetDraftKey, isStorageHydrated]);
   useEffect(() => { window.__stackpilotDiscardDraft = discardSheetDraft; });
+  // 사업장명·배출구가 같은 지난 저장본(가장 최근 것)의 굴뚝 제원. 굴뚝 치수 칸이 아직 비어 있을 때만 가져올지 묻는다.
+  // 피토관 계수는 교정할 때마다 달라지므로 가져오지 않는다 (프리셋에서 고른다)
+  const STACK_SPEC_FIELDS = ['totalStackDepth', 'flangeLength', 'stackDiameter', 'stackShape', 'stackSide', 'stackOrientation', 'rectReduce', 'standardO2'];
+  const specOfferKey = `${normalizeSiteName(formData.company)}|${normalizeSiteName(formData.location)}`;
+  const specOffer = (() => {
+    if (!selectedSheet || selectedSheet === 'samplinglog') return null;
+    if (!String(formData.company || '').trim() || !String(formData.location || '').trim()) return null;
+    if (specOfferClosed === specOfferKey) return null;
+    const filled = (value) => String(value ?? '').trim() !== '';
+    if (filled(formData.totalStackDepth) || filled(formData.flangeLength) || filled(formData.stackDiameter)) return null;
+    const source = savedData.find((report) => resolveReportSheetId(report) !== 'samplinglog'
+      && `${normalizeSiteName(report.company)}|${normalizeSiteName(report.location)}` === specOfferKey
+      && (filled(report.totalStackDepth) || filled(report.stackDiameter)));
+    if (!source) return null;
+    const rect = source.stackShape === 'rect';
+    const parts = [
+      rect ? '사각' : '원형',
+      filled(source.totalStackDepth) ? `총 측정 깊이 ${source.totalStackDepth} m` : '',
+      filled(source.flangeLength) ? `플랜지 ${source.flangeLength} m` : '',
+      filled(source.stackDiameter) ? `${rect ? '깊이' : '내경'} ${source.stackDiameter} m` : '',
+      rect && filled(source.stackSide) ? `폭 ${source.stackSide} m` : '',
+      source.stackOrientation === 'horizontal' ? '수평' : '수직',
+      filled(source.standardO2) ? `표준산소 ${source.standardO2} %` : '',
+    ].filter(Boolean);
+    const sheetLabel = SHEET_SHORT_LABELS[resolveReportSheetId(source)] || '';
+    return { source, text: parts.join(' · '), from: [source.date ? dotDate(source.date) : '', sheetLabel].filter(Boolean).join(' ') };
+  })();
+  const applySpecOffer = () => {
+    if (!specOffer) return;
+    const source = specOffer.source;
+    setFormData((prev) => {
+      const next = { ...prev };
+      STACK_SPEC_FIELDS.forEach((field) => {
+        if (source[field] !== undefined && source[field] !== null && String(source[field]) !== '') next[field] = source[field];
+      });
+      return next;
+    });
+    unsavedRef.current = true;
+    spToast('지난 기록의 굴뚝 제원을 채웠습니다');
+  };
   const startNewRecord = () => {
     if (unsavedRef.current && !window.confirm('저장하지 않은 내용이 있습니다.\n저장하지 않고 새 기록지를 열까요?')) return;
     unsavedRef.current = false;
@@ -12360,6 +12425,14 @@ export default function App() {
                           </div>
                         )}
                         <div className="mt-3 p-3 rounded-lg border border-slate-200 bg-slate-50">
+                          <p className="text-xs font-black text-slate-800">움직임 효과</p>
+                          <p className="text-[11px] text-slate-600 mt-1">창이 열리고 닫힐 때의 움직임, 값이 바뀔 때의 반짝임, 배경의 동물 같은 효과를 모두 끕니다. 느린 컴퓨터에서 쓰거나 효과가 거슬릴 때 끄세요.</p>
+                          <label className="mt-2 flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                            <input type="checkbox" name="no-motion" checked={noMotion} onChange={(event) => toggleNoMotion(event.target.checked)} className="h-4 w-4" />
+                            움직임 끄기
+                          </label>
+                        </div>
+                        <div className="mt-3 p-3 rounded-lg border border-slate-200 bg-slate-50">
                           <p className="text-xs font-black text-slate-800">백업 파일</p>
                           <p className="text-[11px] text-slate-600 mt-1">기록과 장비 프리셋을 파일 하나로 저장합니다. 휴대폰에서는 '파일' 앱(iCloud Drive)에 저장해 두면, 사파리 데이터를 지워도 불러와서 되살릴 수 있습니다.</p>
                           <input ref={backupFileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={importBackupFile} />
@@ -13296,6 +13369,18 @@ export default function App() {
               <div><label className="block text-xs font-bold text-slate-600 mb-1">작성자</label>
                 <input type="text" name="sampler" value={formData.sampler} onChange={handleChange} placeholder="예: 오설록" className="w-full h-10 p-2 bg-emerald-50/50 border border-emerald-200 rounded focus:ring-2 focus:ring-emerald-500 outline-none transition-colors" /></div>
             </div>
+            {specOffer && (
+              <div data-spec-offer className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 md:flex-row md:items-center">
+                <p className="flex-1 text-xs text-slate-800">
+                  <span className="font-black">같은 사업장·배출구의 지난 기록({specOffer.from})에 굴뚝 제원이 있습니다.</span>{' '}
+                  {specOffer.text}
+                </p>
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" onClick={applySpecOffer} className="px-3 py-1.5 rounded border border-amber-500 bg-amber-500 text-white font-bold text-xs">제원 가져오기</button>
+                  <button type="button" onClick={() => setSpecOfferClosed(specOfferKey)} className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 font-bold text-xs">닫기</button>
+                </div>
+              </div>
+            )}
             <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 md:flex-row md:items-center">
               <label htmlFor="methodRev" className="shrink-0 text-xs font-bold text-slate-600">채취법 (먼지)</label>
               <select id="methodRev" name="methodRev" value={formData.methodRev || ''} onChange={handleChange} className="h-9 rounded border border-slate-300 bg-white px-2 text-sm md:w-72">
@@ -13382,8 +13467,8 @@ export default function App() {
                     {/* 측정점 그림: 엑셀의 측정점 그림(ShowPic)과 같은 그림 */}
                     <img
                       src={traverseSvgDataUrl(samplingPointsData.rect
-                        ? { kind: 'rect', n: samplingPointsData.perRadius, lines: samplingPointsData.lines, depth: parseFloat(formData.stackDiameter), side: samplingPointsData.side, reduce: samplingPointsData.reduceFactor, animate: true }
-                        : { kind: samplingPointsData.isCenterOnly ? 'center' : (formData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: samplingPointsData.perRadius, animate: true })}
+                        ? { kind: 'rect', n: samplingPointsData.perRadius, lines: samplingPointsData.lines, depth: parseFloat(formData.stackDiameter), side: samplingPointsData.side, reduce: samplingPointsData.reduceFactor, animate: !spMotionOff() }
+                        : { kind: samplingPointsData.isCenterOnly ? 'center' : (formData.stackOrientation === 'horizontal' ? 'horizontal' : 'vertical'), n: samplingPointsData.perRadius, animate: !spMotionOff() })}
                       width="240" height="240" alt="측정점 위치 그림"
                     />
                     <figcaption className="mt-1 text-[11px] text-slate-700 text-center leading-snug">

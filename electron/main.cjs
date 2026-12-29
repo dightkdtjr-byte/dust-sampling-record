@@ -157,13 +157,15 @@ function attachWindowBehaviors(win) {
       closePrompting = false;
       if (win.isDestroyed()) return;
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      let played = null;
       try {
-        await Promise.race([
+        played = await Promise.race([
           win.webContents.executeJavaScript('window.__stackpilotPlayClose ? window.__stackpilotPlayClose() : null', true),
           wait(800),
         ]);
       } catch (error) { /* 움직임 없이 닫는다 */ }
-      for (let i = 1; i <= 8 && !win.isDestroyed(); i += 1) {
+      // 설정에서 움직임을 껐으면('off') 흐려지는 효과 없이 바로 닫는다
+      for (let i = 1; played !== 'off' && i <= 8 && !win.isDestroyed(); i += 1) {
         try { win.setOpacity(1 - i / 8); } catch (error) { break; }
         await wait(15);
       }

@@ -1249,3 +1249,7 @@ html.sp-closing body > *:not(#root) { opacity: 0; transition: opacity 0.12s ease
   .ds-page button:active, .sp-menu button:active, .sp-ask button:active { transform: none; }
 }
 @media print { html.sp-closing #root { animation: none; } }
+
+/* 설정의 "움직임 끄기": 모든 움직임 효과를 쓰지 않는다 */
+html.sp-no-motion *, html.sp-no-motion *::before, html.sp-no-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html.sp-no-motion .sp-opening.is-leaving { display: none; }
