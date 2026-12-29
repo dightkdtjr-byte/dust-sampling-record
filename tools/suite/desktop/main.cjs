@@ -95,6 +95,10 @@ app.whenReady().then(async () => {
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '보기', submenu: [{ role: 'reload', label: '새로고침', accelerator: 'F5' }, { role: 'reload', label: '새로고침 (Ctrl+R)', accelerator: 'CmdOrCtrl+R' }, { role: 'zoomIn', label: '크게', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut', label: '작게' }, { role: 'resetZoom', label: '원래 크기' }, { role: 'togglefullscreen', label: '전체 화면' }] }, { label: '편집', role: 'editMenu' }]));
   win = new BrowserWindow({ width: 1500, height: 940, minWidth: 900, minHeight: 600, title: 'LABVAULT', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true, backgroundColor: '#ffffff', show: false, webPreferences: prefs });
+  let left = false; win.on('close', e => {   // 닫기: 막 넣은 값을 폴더에 다 쓴 뒤 닫음 (길어도 8초)
+    if (left || !win || win.webContents.isCrashed()) return; e.preventDefault(); left = true; const w = win;
+    Promise.race([w.webContents.executeJavaScript('window.lvFlush ? lvFlush() : true').catch(() => {}), new Promise(r => setTimeout(r, 8000))]).then(() => { if (!w.isDestroyed()) w.close(); setTimeout(() => { left = false; }, 1500); });
+  });
   wire(win); win.once('ready-to-show', () => { if (!TEST) win.maximize(); win.show(); }); win.on('closed', () => { win = null; });
   const there = await findRoot(); await win.loadURL(HOME + '?k=' + KEY); if (!there) { await offerFolder(); if (win && !(await findRoot())) waitFolder(); }
 });

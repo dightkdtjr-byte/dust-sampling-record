@@ -1071,7 +1071,7 @@ const CODE_SEP = ' · ';   // ES 번호 목록: 줄은 '· ' 뒤에서만 바�
 // 화면
 const view = { q: '', flt: 'all' };
 function route() { const m = location.hash.match(/^#f=(.+?)(?:&t=(?:in|pv))?$/); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return null; } }
-const QH = '[data-rd-q], [data-rd-ana], .panel.info [data-i], .pmc-ft button', qhKey = e => e.tagName === 'BUTTON' ? 'b' + e.dataset.rdStep : e.dataset.rdQ !== undefined ? 'q' + e.dataset.rdQ : e.dataset.rdAna !== undefined ? 'a' + e.dataset.rdAna : 'i' + (RD && RD.cur) + e.dataset.i;
+const QH = '[data-rd-q], [data-rd-ana], .panel.info [data-i], .pmc-ft button', qhKey = e => e.tagName === 'BUTTON' ? e.classList.contains('pri') ? 'bpri' : 'b' + e.dataset.rdStep : e.dataset.rdQ !== undefined ? 'q' + e.dataset.rdQ : e.dataset.rdAna !== undefined ? 'a' + e.dataset.rdAna : 'i' + (RD && RD.cur) + e.dataset.i;
 function qHold() {   // 화면을 다시 그려도 치던 글자와 커서를 그 칸에 그대로
   const a = document.activeElement; if (!a || !a.matches || !a.matches(QH)) return () => {}; const k = qhKey(a), v = a.value, d = a.tagName !== 'BUTTON' && v !== a.defaultValue && a.type !== 'date', was = a.dataset.was; let s = null; try { s = [a.selectionStart, a.selectionEnd]; } catch (e) {}
   return () => { if (a.isConnected && document.activeElement === a) return; const n = [...document.querySelectorAll(QH)].find(e => qhKey(e) === k); if (!n) return; if (d) { n.value = v; n.__held = v; } n.focus({ preventScroll: true }); if (was !== undefined) n.dataset.was = was; if (s && s[0] !== null) try { n.setSelectionRange(s[0], s[1]); } catch (e) {} }; }
@@ -1379,6 +1379,9 @@ function rdFocusStep(v) {   // 단계에 들어오면 다음에 칠 칸(없으�
 let rdStep = (() => { try { return sessionStorage.getItem(RSTEP) || 'in'; } catch (e) { return 'in'; } })();
 function rdSetStep(v) { const was = rdStep; if (was !== v && RD) try { if (window.parent !== window && window.parent.__lvStep) window.parent.__lvStep(was, v, RD.id); } catch (e) {}   // 뒤로 가기로 앞 탭에
   rdStep = v; try { sessionStorage.setItem(RSTEP, v); } catch (e) {} if (!route()) render(); window.scrollTo(0, 0); rdSlide(was, v); }
+// 값 넣는 화면의 다음 단추: 결과를 다 넣었으면 검증을 거치지 않고 성적서로 바로 (검증은 옆에)
+function rdNextBtn() { const full = c => { try { const s = rdState(c); return !!s.n && s.done === s.n; } catch (e) { return false; } }, ok = rdInShell() && full(RD.cur), all = ok && RD.stacks.every(full), b = (v, t, p) => `<button type="button" class="rv-b${p ? ' pri' : ''}" data-rd-step="${v}">${t}</button>`;
+  return all ? b('ck', '검증') + b('rep', '성적서', true) : ok ? b('rep', '성적서') + b('ck', '검증', true) : b('ck', '검증', true); }
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const RD_ORDER = ['pm', 'info', 'in', 'ck', 'rep'];
 function rdSlide(a, b) {   // 다음 단계는 오른쪽에서, 이전 단계는 왼쪽에서 들어옴 (단계 띠는 그대로)
@@ -3384,7 +3387,7 @@ document.addEventListener('paste', e => { const t = e.target; if (t.dataset && t
 document.addEventListener('keydown', e => {   // 최종값 칸: Enter·Tab 으로 다음 최종값 칸, Shift 를 같이 누르면 앞 칸
   const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || e.isComposing || (e.key !== 'Enter' && e.key !== 'Tab') || e.ctrlKey || e.altKey || e.metaKey) return;
   const all = [...document.querySelectorAll('[data-rd-q]')].filter(x => x.offsetParent !== null), nx = all[all.indexOf(t) + (e.shiftKey ? -1 : 1)];
-  if (nx) { e.preventDefault(); nx.focus(); nx.select(); } else if (e.key === 'Enter') { e.preventDefault(); t.blur(); const b = document.querySelector('.pmc-ft #rdStepNext, .pmc-ft [data-rd-step="ck"]'); if (b) b.focus({ preventScroll: true }); }
+  if (nx) { e.preventDefault(); nx.focus(); nx.select(); } else if (e.key === 'Enter') { e.preventDefault(); t.blur(); const b = document.querySelector('.pmc-ft .rv-b.pri'); if (b) b.focus({ preventScroll: true }); }
 });
 document.addEventListener('keydown', e => {   // 최종값 칸: Esc = 고치기 전 값, Ctrl+Z = 바로 앞에 저장한 값 하나
   const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || e.isComposing) return;
@@ -4077,7 +4080,7 @@ function roundHtml() {
       <div class="rd-chips rv-pick">${chips}</div>${P ? '' : '<label class="rv-b ghost">허가증 다시 읽기<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>'}</div>`}
     ${n ? `<div class="rv-fx"><div class="rv-fin" id="rdFin">${rdTreeHtml()}</div><div class="rv-list">${RD.stacks.map(rdStackHtml).join('')}</div></div>` : '<div class="rv-list"></div>'}
     <div class="shauto" id="shAutoSt" hidden></div>
-    ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="info">이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="ck">검증</button></div>' : ''}
+    ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="info">이전</button><span class="grow"></span>' + rdNextBtn() + '</div>' : ''}
     <input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden><input type="file" id="rdAttachFile" accept=".xlsx,.xlsm" hidden></section>`;
 }
 // 허가증에서 TMS로 읽은 물질·뺀 물질: 기본은 넣고(시험기록부가 뜸), 이번에 안 재는 물질만 「빼기」 (v2.8)
@@ -4167,11 +4170,21 @@ function rdQuickSet(k3, val) {   // 「코드|기록부|줄」 값 넣기 → �
     if (RD && code !== RD.cur) await rdUse(code);
     entry.quick = entry.quick || {}; { const o = (entry.quick[k] || {}).v || ''; if (o !== v) rdQuickSet.prev = [RD.id, k3, o]; } if (v === '') delete entry.quick[k]; else entry.quick[k] = { v };
     if (RD && !RD.made) RD.made = true;   // 값을 넣기 시작함: 공유 폴더에 저장
-    saveEntry(); rdStash(); rdSave(); for (const c in CALC) delete CALC[c];
+    saveEntry(); shAuto(1200); rdStash(); rdSave(); for (const c in CALC) delete CALC[c];   // 최종값은 다 친 뒤 1초쯤이면 폴더에 (검증을 누르지 않아도)
     try { autoSend(); } catch (e) { console.warn(e); }
     const rd = $('#round'); if (rd && !route()) { const y = window.scrollY, back = qHold(); rd.outerHTML = roundHtml(); window.scrollTo(0, y); if (typeof shPaint === 'function') shPaint(); back(); }
   }).catch(e => console.warn(e)).finally(() => { rdQuickSet.n--; }); }, 0);
 }
+// 칸을 벗어나지 않고 떠남(홈·새로고침·닫기): 치던 최종값을 그대로 넣음
+function rdQuickKeep(now) { const t = document.activeElement; if (!t || !t.dataset || t.dataset.rdQ === undefined || t.value === t.defaultValue || !RD) return;
+  if (!now) { t.blur(); return; }
+  const i = t.dataset.rdQ.indexOf('|'), code = t.dataset.rdQ.slice(0, i), k = t.dataset.rdQ.slice(i + 1), v = cut(t.value.trim(), 24), E = code === RD.cur ? entry : (RD.jobs[code] || {}).entry; if (!E) return;   // 창이 닫히는 중: 기다릴 수 없으므로 이 PC에 바로 적음
+  E.quick = E.quick || {}; if (v === '') delete E.quick[k]; else E.quick[k] = { v }; t.defaultValue = t.value; if (code === RD.cur) { _saveEntry(); rdStash(); } shPendSet(true); RD.made = true; rdSave(); }
+const PENDK = 'labform-pend-v1';   // 폴더에 아직 못 쓴 값이 있는 측정·배출구 (다음에 켰을 때 이어서 저장)
+function shPendSet(on) { try { if (on && RD && RD.cur) localStorage.setItem(PENDK, RD.id + '|' + RD.cur); else if (!on) localStorage.removeItem(PENDK); } catch (e) {} }
+window.__lvSaveNow = () => { rdQuickKeep(false); setTimeout(() => { if (SHV.pending) shAutoRun(); }, 60); };
+window.__lvFlush = () => { rdQuickKeep(false); return new Promise(r => setTimeout(r, 30)).then(quickSettle); };
+window.addEventListener('pagehide', () => { if (!window.__lvRead && !window.__lvWorker) rdQuickKeep(true); });
 async function quickSettle() { for (let i = 0; i < 400 && rdQuickSet.n > 0; i++) await new Promise(r => setTimeout(r, 50)); await shSettle(); }   // 막 넣은 결과까지 다 들어간 뒤 저장을 끝냄 (측정을 바꾸거나 닫기 전)
 document.addEventListener('change', e => {   // 인수 시간은 0~23, 성적서 번호는 끝이 숫자. 아니면 전 값으로
   const t = e.target; if (!t.dataset || !['hour', 'repno'].includes(t.dataset.i) || !t.closest('.panel.info')) return; const f = t.dataset.i, v = t.value.trim(), bad = f === 'hour' ? !hourOk(v) : !!v && !/\d$/.test(v); if (!bad) return;
@@ -4835,7 +4848,7 @@ function shHead() {
 let shTimer = 0;
 function shAuto(ms = 4000) {
   if (!window.LVShare || SHV.st === 'nosupport') return;
-  clearTimeout(shTimer); SHV.pending = true; shPaint();
+  clearTimeout(shTimer); SHV.pending = true; if (!window.__lvRead && !window.__lvWorker && hasVals()) shPendSet(true); shPaint();
   shTimer = setTimeout(() => shAutoRun(), ms);
 }
 // 측정의 기록부가 서버에 아직 없으면 올림 (값을 넣기 전에도 누구나 폴더에서 받아 쓸 수 있게). 측정마다 몇 번만 시도
@@ -5003,7 +5016,7 @@ async function shAutoRun() {
       if (oldLeft) toast(`옮기지 못한 파일이 있어 예전 폴더를 남겼습니다: ${old.join(' › ')}`);
       else if (oldMine) { for (const k of ['시험기록부', '채취기록부', '로우데이터']) { const q = LVShare.kindPath(old, k); if (q) await LVShare.remove(h, q.slice(0, -1), last(q), true); } for (const M of [FSEEN, FSIG]) for (const k of Object.keys(M)) { const q = k.split('/'); if (q[0] === old[0] && q[1] === old[1] && q[3] === old[3]) delete M[k]; } fsKeep(); }
     }
-    SHV.path = path; SHV.at = Date.now(); if (held.length) SHV.held = held; shKeep();
+    SHV.path = path; SHV.at = Date.now(); if (held.length) SHV.held = held; shKeep(); if (!SHV.pending && !SHV.again && RD && RD.cur === cur0) shPendSet(false);
     if (RD && RD.cur === cur0 && RD.jobs[cur0]) { rdStash(); rdSave(); }   // 저장한 자리를 바로 남김 (홈의 삭제·성적서 올리기가 이 자리를 봄)
     if (!rdNoBusy()) { const no = shRepNo(); try { if (no && h.setNo && path.length === 4 && shNoDone[key] !== no) { const it = await h.setNo(path[0], path[1], path[3], no); shNoDone[key] = no; SHV.sameNo = it && h.sameNo ? await h.sameNo(it) : []; if (SHV.sameNo.length) toast(`${no}번 측정 폴더가 또 있습니다: ${SHV.sameNo.join(', ')}`); } } catch (e) { if (e && e.name === 'Busy') { SHV.noBusy = no; if (RD && RD.cur === cur0 && cur0) shNoWait[key] = { code: cur0, q: path, no: String(info.repno || '').trim(), at: info.repnoAt || '' }; } } }   // 기본정보의 번호를 고쳤으면 폴더 번호도
     if (!SHV.noBusy) SHV.dayBusy = await rdNameDays(h);
@@ -5038,7 +5051,10 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (SHV.path) return [`공유 폴더: ${shPathTxt(SHV.path)}`, '<button class="btn sm tall" id="shShowJob">폴더 보기</button>'];
   return ['공유 폴더에 저장한 값이 없습니다', ''];
 }
-function shPaint() { const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || SHV.noBusy || (SHV.msg && (SHV.msg.lock || SHV.msg.newer || SHV.msg === 'gone' || (SHV.msg === 'dup' && SHV.dup)))));
+function shTell() {   // LABVAULT 위 막대의 저장 상태: 저장하는 중 · 저장됨 시각 · 멈춤
+  try { if (window.__lvRead || window.__lvWorker || parent === window || !parent.lvSaved) return; const s = shStatus(), stop = SHV.err || SHV.held || (SHV.msg && SHV.msg !== 'site'), v = hasVals();
+    parent.lvSaved(SHV.st !== 'ok' || !v ? { t: '' } : stop ? { t: '저장 멈춤', bad: true, tip: s ? s[0] : '' } : SHV.busy || SHV.pending ? { t: '저장하는 중' } : SHV.path && SHV.at ? { t: '저장됨 ' + new Date(SHV.at).toTimeString().slice(0, 5), tip: s ? s[0] : '' } : { t: '' }); } catch (e) {} }
+function shPaint() { shTell(); const s = shStatus(), stop = !!(s && !SHV.busy && (SHV.err || SHV.held || SHV.noBusy || (SHV.msg && (SHV.msg.lock || SHV.msg.newer || SHV.msg === 'gone' || (SHV.msg === 'dup' && SHV.dup)))));
   for (const el of [$('#shAutoSt'), $('#shStop')]) { if (!el) continue; const on = el.id === 'shStop' ? stop : !!s; el.hidden = !on;   // #shStop: 값 넣는 화면·검증·기본정보 단계에는 저장이 멈췄을 때만 보임
     if (on) el.innerHTML = `<span class="shdot" data-st="${SHV.err || SHV.held || (SHV.msg && SHV.msg !== 'site') || SHV.st !== 'ok' ? 'prompt' : 'ok'}"></span><span class="t">${esc(s[0])}</span>${s[1]}`; } }
 // 다른 창·탭으로 가면 기다리던 저장을 바로
@@ -5547,7 +5563,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'pmShared') { shPermitList(); return; }
   if (t.dataset.shpermit) { shPermitLoad(Number(t.dataset.shpermit)); return; }
 });
-shRefresh().then(() => { if (SHV.st !== 'nosupport' && !route()) render(); });
+shRefresh().then(() => { if (SHV.st !== 'nosupport' && !route()) render(); try { if (!window.__lvRead && !window.__lvWorker && RD && RD.cur && localStorage.getItem(PENDK) === RD.id + '|' + RD.cur) shAuto(800); } catch (e) {} });   // 지난번에 폴더에 다 못 쓰고 닫은 값
 // 자동 저장 걸기: 값(entry)·기본정보(info)를 저장할 때마다
 const _saveEntry = saveEntry, _saveInfo = saveInfo;
 saveEntry = function () { const r = _saveEntry(); shAuto(); rdTouch(); return r; };
