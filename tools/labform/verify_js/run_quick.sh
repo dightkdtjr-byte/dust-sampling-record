@@ -6,7 +6,7 @@ run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>
 runx(){ NODE_OPTIONS="--require $PWD/verify_js/_keepxl.cjs" run "$@"; }   # 폴더에 기록부 엑셀이 있는 상태로 (엑셀 맞추기·덮지 않기 시험)
 case "${1:-a}" in
  a) run ck_step "$H"; run file_no "$H"; run folder_read "$H"; run tms_skip "$H"; runx round_share "$H"; run quick "$H"; run permit_pages "$H" $T;;
- b) run round_report "$H" "$R"; run preview "$H" "$LV"; run report_page3 "$R"; run rep_days "$R"; run home_sched "$LV"; run lv_pane "$LV"; run qa_qc "$LV"; run std "$LV";;
+ b) run round_report "$H" "$R"; run preview "$H" "$LV"; run report_page3 "$R"; run rep_days "$R"; run home_sched "$LV"; run calendar "$LV"; run lv_pane "$LV"; run qa_qc "$LV"; run std "$LV";;
  c) run migrate "$LV"; run rep_split "$LV"; run rep_sync "$LV"; run fw_ops "$LV" $T/fw; run get_all "$LV" $T/ga;;
  d) for n in qa_owner qa_blank qa_merge; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;   # QA/QC: PC 여럿 (d·e) · 표준물질: 배출구 여럿·PC 여럿 (f)
  e) for n in qa_delete qa_typing qa_refresh; do runx $n "$(mktemp -d "$T/$n.XXXXXX")"; done;;
