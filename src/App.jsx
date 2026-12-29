@@ -310,13 +310,13 @@ let spLastClickAt = null;
 // 움직임 끄기: 설정에서 끄면(또는 운영체제에서 움직임 줄이기를 켰으면) 모든 움직임 효과를 쓰지 않는다
 const SP_NO_MOTION_KEY = 'stackpilot:noMotion';
 const spApplyNoMotion = () => {
-  try { document.documentElement.classList.toggle('sp-no-motion', localStorage.getItem(SP_NO_MOTION_KEY) === '1'); } catch (error) { /* 무시 */ }
+  try { document.documentElement.classList.toggle('sp-no-motion', localStorage.getItem(SP_NO_MOTION_KEY) === '1'); } catch { /* 무시 */ }
 };
 const spMotionOff = () => {
   try {
     if (document.documentElement.classList.contains('sp-no-motion')) return true;
     return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (error) { return false; }
+  } catch { return false; }
 };
 if (typeof window !== 'undefined') {
   spApplyNoMotion();
@@ -329,7 +329,7 @@ if (typeof window !== 'undefined') {
   window.__stackpilotPlayClose = () => new Promise((resolve) => {
     try {
       if (spMotionOff()) {
-        try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
+        try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch { /* 무시 */ }
         resolve('off');
         return;
       }
@@ -339,9 +339,9 @@ if (typeof window !== 'undefined') {
       root.style.setProperty('--cy', recent ? `${spLastClickAt.y}px` : '50%');
       root.classList.add('sp-closing');
       // 닫기로 정해졌으므로(저장했거나, 저장하지 않기로 했거나) 임시본은 지운다. 임시본은 이 길을 거치지 않고 꺼졌을 때만 남는다
-      try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
+      try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch { /* 무시 */ }
       window.setTimeout(resolve, 460);
-    } catch (error) { resolve(); }
+    } catch { resolve(); }
   });
 }
 if (typeof document !== 'undefined') {
@@ -350,7 +350,7 @@ if (typeof document !== 'undefined') {
     if (button && !button.closest('.sp-ask')) spLastButton = button;
     spLastClickAt = { x: event.clientX, y: event.clientY, t: Date.now() };
     // 방금 누른 자리(화면 좌표)를 적어 둔다: 이어서 뜨는 기록부 창이 그 자리에서부터 펼쳐진다
-    try { localStorage.setItem('stackpilot:lastClick', JSON.stringify({ x: event.screenX, y: event.screenY, t: Date.now() })); } catch (error) { /* 저장 공간을 못 쓰면 가운데서 펼친다 */ }
+    try { localStorage.setItem('stackpilot:lastClick', JSON.stringify({ x: event.screenX, y: event.screenY, t: Date.now() })); } catch { /* 저장 공간을 못 쓰면 가운데서 펼친다 */ }
   }, true);
 }
 const spButtonDone = () => {
@@ -370,7 +370,7 @@ const spToast = (message) => {
     el.textContent = `✓ ${message}`;
     document.body.appendChild(el);
     window.setTimeout(() => el.remove(), 2600);
-  } catch (error) { /* 알림 띠는 없어도 된다 */ }
+  } catch { /* 알림 띠는 없어도 된다 */ }
 };
 // 단추 두 개에 할 일을 그대로 적은 물음 창. 돌려주는 값: 'primary' | 'secondary' | null(닫음)
 // (브라우저의 확인/취소 창은 단추 글자를 바꿀 수 없어, 어느 쪽이 무슨 뜻인지 헷갈린다)
@@ -408,8 +408,8 @@ const spJumpToField = (name) => {
     el.classList.remove('sp-blink-ring');
     void el.offsetWidth;
     el.classList.add('sp-blink-ring');
-    window.setTimeout(() => { el.classList.remove('sp-blink-ring'); try { el.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } }, 1700);
-  } catch (error) { /* 무시 */ }
+    window.setTimeout(() => { el.classList.remove('sp-blink-ring'); try { el.focus({ preventScroll: true }); } catch { /* 무시 */ } }, 1700);
+  } catch { /* 무시 */ }
 };
 const traverseSvgDataUrl = (options) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildTraverseSvg(options))}`;
 // SVG 글을 PNG(바이트)로: 엑셀에 넣을 그림
@@ -1068,10 +1068,6 @@ const getSamplingLogStats = (log) => {
     return row && row.start && row.end;
   });
   return { requestedCount: countSpecies(requested, log), requestedRows: requested.length, filledCount: filled.length, speciesTotal: SAMPLING_LOG_SPECIES_TOTAL };
-};
-
-const SAMPLING_LOG_KIND_LABEL = {
-  particle: '입자 샘플러', gas: '가스 샘플러', analyzer: '가스분석기', thc: '총탄화수소측정기', box: '음압상자', plain: '-',
 };
 
 // 기본값을 새로 넣은 칸: 예전 임시본·저장본에 빈칸으로 남아 있으면 기본값으로 채운다 (직접 적은 값은 그대로)
@@ -2926,7 +2922,7 @@ const spSplash = (() => {
       host.style.setProperty('--ox', `${x}px`);
       host.style.setProperty('--oy', `${y}px`);
     }
-  } catch (error) { /* 가운데서 펼친다 */ }
+  } catch { /* 가운데서 펼친다 */ }
   document.body.appendChild(host);
   const root = createRoot(host);
   root.render(
@@ -3438,7 +3434,6 @@ const sanitizeSecureUsers = (value) => {
   return result;
 };
 
-const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{8,64}$/;
 const normalizeHintText = (value) => String(value || '').trim().toLowerCase();
 const ADMIN_USER_ID = 'dightkdtjr';
 const ADMIN_PASSWORD_SHA256 = 'd3a8457d2972ea9b7c9973753a47336eec669a2479d3286a39b622dc53659bdb';
@@ -4278,15 +4273,6 @@ export default function App() {
   const [isUserUnlocked, setIsUserUnlocked] = useState(false);
   const [loginUserId, setLoginUserId] = useState(BETA_USER_ID);
   const [loginPassword, setLoginPassword] = useState('');
-  const [newUserName, setNewUserName] = useState('');
-  const [newUserPassword, setNewUserPassword] = useState('');
-  const [newUserPasswordConfirm, setNewUserPasswordConfirm] = useState('');
-  const [newUserHintQuestion, setNewUserHintQuestion] = useState('');
-  const [newUserHintAnswer, setNewUserHintAnswer] = useState('');
-  const [recoverHintAnswer, setRecoverHintAnswer] = useState('');
-  const [recoveredUserIds, setRecoveredUserIds] = useState([]);
-  const [recoverHintUserId, setRecoverHintUserId] = useState('');
-  const [recoveredHintQuestion, setRecoveredHintQuestion] = useState('');
   const [profileAvatarUrl, setProfileAvatarUrl] = useState('');
   const [profileNickname, setProfileNickname] = useState('');
   const [authModal, setAuthModal] = useState('');
@@ -4438,7 +4424,7 @@ export default function App() {
   const [expandedReportGroups, setExpandedReportGroups] = useState([]);
   // 저장 목록에서 찾을 말 (사업장명·배출구·날짜·기록부 이름)
   const [reportSearch, setReportSearch] = useState('');
-  const [noMotion, setNoMotion] = useState(() => { try { return localStorage.getItem(SP_NO_MOTION_KEY) === '1'; } catch (error) { return false; } });
+  const [noMotion, setNoMotion] = useState(() => { try { return localStorage.getItem(SP_NO_MOTION_KEY) === '1'; } catch { return false; } });
   const toggleNoMotion = (off) => {
     try { if (off) localStorage.setItem(SP_NO_MOTION_KEY, '1'); else localStorage.removeItem(SP_NO_MOTION_KEY); } catch (error) { console.error(error); }
     spApplyNoMotion();
@@ -4570,7 +4556,6 @@ export default function App() {
         const rawSamplers = localStorage.getItem(STORAGE_KEYS.samplers);
         const rawPitotPresets = localStorage.getItem(STORAGE_KEYS.pitotPresets);
         const rawSecureUsers = localStorage.getItem(STORAGE_KEYS.secureUsers);
-        const rawLastLoginId = localStorage.getItem(STORAGE_KEYS.lastLoginId);
 
         if (rawNozzles) {
           const parsedNozzles = sanitizeNozzleSet(JSON.parse(rawNozzles));
@@ -4642,8 +4627,6 @@ export default function App() {
           setProfileAvatarUrl('');
           setProfileNickname('');
           setAuthModal('');
-          setRecoveredUserIds([]);
-          setRecoveredHintQuestion('');
         }
       } catch (error) {
         console.error('로컬 저장값 로딩 실패:', error);
@@ -5634,42 +5617,7 @@ export default function App() {
     return true;
   };
 
-  const handleFindUserIdsByHint = async () => {
-    const answer = recoverHintAnswer.trim();
-    if (!answer) {
-      alert('힌트 정답을 입력해주세요.');
-      return;
-    }
-    const answerHash = await hashHintAnswer(answer);
-    const matched = Object.entries(secureUsers)
-      .filter(([, user]) => user && user.hintAnswerHash && user.hintAnswerHash === answerHash)
-      .map(([userId]) => userId);
 
-    setRecoveredUserIds(matched);
-    if (matched.length === 0) {
-      alert('일치하는 아이디를 찾지 못했습니다.');
-    }
-  };
-
-  const handleShowPasswordHint = () => {
-    const userId = recoverHintUserId.trim();
-    if (!userId) {
-      alert('아이디를 입력해주세요.');
-      return;
-    }
-    const targetUser = secureUsers[userId];
-    if (!targetUser) {
-      alert('해당 아이디를 찾지 못했습니다.');
-      setRecoveredHintQuestion('');
-      return;
-    }
-    if (!targetUser.hintQuestion) {
-      alert('이 계정은 힌트가 설정되어 있지 않습니다.');
-      setRecoveredHintQuestion('');
-      return;
-    }
-    setRecoveredHintQuestion(targetUser.hintQuestion);
-  };
 
   const handleBetaQuickLogin = async () => {
     const userId = BETA_USER_ID;
@@ -5747,57 +5695,6 @@ export default function App() {
     setAuthModal('admin');
   };
 
-  const handleCreateUser = async () => {
-    const trimmed = newUserName.trim();
-    const normalizedId = trimmed.toLowerCase();
-    const hintQuestion = newUserHintQuestion.trim();
-    const hintAnswer = newUserHintAnswer.trim();
-    if (!trimmed) {
-      alert('사용자 이름을 입력해주세요.');
-      return;
-    }
-    if (secureUsers[trimmed]) {
-      alert('이미 존재하는 사용자 이름입니다.');
-      return;
-    }
-    if (normalizedId === ADMIN_USER_ID && !(await isAdminPassword(newUserPassword))) {
-      alert('관리자 계정 비밀번호는 지정된 값으로만 생성할 수 있습니다.');
-      return;
-    }
-    if (newUserPassword !== newUserPasswordConfirm) {
-      alert('비밀번호 확인이 일치하지 않습니다.');
-      return;
-    }
-    if (!PASSWORD_RULE.test(newUserPassword)) {
-      alert('비밀번호는 8자 이상, 영문/숫자/특수문자를 각각 1개 이상 포함해야 합니다.');
-      return;
-    }
-    if (!hintQuestion || !hintAnswer) {
-      alert('아이디/비밀번호 찾기용 힌트 질문과 정답을 입력해주세요.');
-      return;
-    }
-
-    try {
-      const { key, record } = await createVaultUserRecord(trimmed, newUserPassword, [], hintQuestion, hintAnswer);
-
-      setSecureUsers(prev => ({
-        ...prev,
-        [trimmed]: record,
-      }));
-      openUserSession(trimmed, key, [], record);
-      persistSessionAuth(trimmed, newUserPassword);
-      setNewUserName('');
-      setNewUserPassword('');
-      setNewUserPasswordConfirm('');
-      setNewUserHintQuestion('');
-      setNewUserHintAnswer('');
-      setAuthModal('');
-      alert(`[${trimmed}] 계정을 만들고 로그인했습니다.`);
-    } catch (error) {
-      console.error(error);
-      alert('사용자 생성 중 오류가 발생했습니다.');
-    }
-  };
 
   const handleLoginUser = async () => {
     const userId = loginUserId.trim();
@@ -5970,7 +5867,7 @@ export default function App() {
       if (typeof parsed?.message === 'string' && parsed.message.trim()) {
         return parsed.message.trim();
       }
-    } catch (error) {
+    } catch {
       // ignore json parse failure
     }
     return `HTTP ${response.status}`;
@@ -7316,7 +7213,6 @@ export default function App() {
   const calcAvgSp = () => getRawAvgSp();
   const calcAvgDp = () => getRawAvgDp(); 
   const calcAvgTs = () => getRawAvgTs();
-  const calcStackPressure = () => getRawStackPressure();
   const calcMoisture = () => getRawPreMoisture().toFixed(2);
   const calcPostMoisture = () => getRawPostMoisture().toFixed(2);
   const calcGasVelocity = () => { const v = getRawGasVelocity(); return v === 0 ? '0.00' : v.toFixed(2); };
@@ -8994,21 +8890,6 @@ export default function App() {
         return Number.isFinite(n) ? n : NaN;
       };
       const avgSp = avg(sourcePoints.map((p) => toNumStrict(p?.sp)));
-      const avgTs = avg(sourcePoints.map((p) => toNumStrict(p?.ts)));
-      const avgTm = avg(sourceGasMeters
-        .filter((_, idx) => idx !== 0)
-        .map((m) => {
-          const inT = toNumStrict(m?.tmIn);
-          const outT = toNumStrict(m?.tmOut);
-          if (Number.isFinite(inT) && Number.isFinite(outT)) return (inT + outT) / 2;
-          if (Number.isFinite(inT)) return inT;
-          if (Number.isFinite(outT)) return outT;
-          return NaN;
-        }));
-      const avgOrifice = avg(sourceGasMeters
-        .filter((_, idx) => idx !== 0)
-        .map((m) => toNumStrict(m?.pressure)));
-
       const hasO2 = sourceGasAnalyzer.some((g) => Number.isFinite(parseFloat(g?.o2)));
       if (!hasO2) {
         alert('연소가스(가스분석기) O2 값이 없습니다. 엑셀의 배출가스 밀도·유속·유량은 앱 화면과 같이 가스 조성을 0%(나머지 질소)로 보고 계산합니다. 추출은 계속 진행합니다.');
@@ -9063,8 +8944,6 @@ export default function App() {
       // 시작행만 남기면 평균 수식이 자기 자신을 참조하므로 측정행을 최소 1줄 둔다
       const meterRowsForTemplate = Math.max(2, gasMeters.length);
       const meterExtraRows = meterRowsForTemplate - meterTemplateCapacity; // 음수면 삭제된 행 수
-      const firstVolume = gasMeters.find(m => m.volume !== '' && m.volume !== undefined)?.volume ?? '';
-      const lastVolume = [...gasMeters].reverse().find(m => m.volume !== '' && m.volume !== undefined)?.volume ?? '';
 
       const recordSheet = '기록지(수분량자동측정기)';
       const filterNumber = String(sourceData.filterId || '').trim() || `${layout.filterPrefix}-1`;
@@ -11002,7 +10881,7 @@ export default function App() {
     sheetDraftAskedRef.current = sheetDraftKey;
     if (/[#&]load=/.test(window.location.hash)) return;
     let draft = null;
-    try { draft = JSON.parse(localStorage.getItem(sheetDraftKey) || 'null'); } catch (error) { draft = null; }
+    try { draft = JSON.parse(localStorage.getItem(sheetDraftKey) || 'null'); } catch { draft = null; }
     if (!draft || !draft.form || typeof draft.form !== 'object') return;
     sheetDraftHoldRef.current = true;
     const form = draft.form;
@@ -11667,7 +11546,6 @@ export default function App() {
       for (const report of targetReports) {
         // 선택된 리포트 내용을 기반으로 템플릿 파일을 순차 추출합니다.
         // 파일명은 각 리포트의 기록부명+측정일자로 생성됩니다.
-        // eslint-disable-next-line no-await-in-loop
         if (resolveReportSheetId(report) === 'samplinglog') await exportSamplingLogExcel(report);
         else await exportToTemplateExcel(report);
       }
