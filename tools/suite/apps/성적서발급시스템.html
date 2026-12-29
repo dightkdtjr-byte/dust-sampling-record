@@ -4272,7 +4272,7 @@ $('#btnFillReqDate').addEventListener('click',(e)=>{ e.preventDefault(); const i
 $('#f-requestDate').addEventListener('dblclick',()=>fillSuggest($('#f-requestDate')));
 $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefault(); const inp=$('#'+b.dataset.copyval); const raw=(inp.value.trim()||(inp.type==='date'?inp.dataset.suggest:inp.placeholder)||'').trim(); const v = inp.type==='date' && raw ? SGS.fmtDateDots(raw) : raw; if(v) copyText(v); else toast('복사할 값이 없습니다'); }));
 ['f-issueNo','f-requestNo'].forEach(id=>{ const inp=$('#'+id); inp.addEventListener('keydown',(e)=>{ if((e.key==='Tab'&&!e.shiftKey)||e.key==='ArrowRight'){ if(fillSuggest(inp)){ if(id==='f-issueNo' && e.key==='Tab' && state.cur) state.cur.sugNo=inp.value; if(e.key==='ArrowRight') e.preventDefault(); } } }); inp.addEventListener('dblclick',()=>fillSuggest(inp)); });
-$('#btnIssue').addEventListener('click', async(e)=>{ const r=state.cur, b=e.currentTarget; if(!r || b.dataset.busy || e.detail>1) return; if(Date.now()-(nextPaint.at||0)<800) return; b.dataset.busy='1'; const was=!!r.issued; try{ if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; if(!was && r.labRound){ const v0=(window.__inboxAuto||[]).length; inboxCheck(); for(let i=0;i<50 && inbox.busy;i++) await new Promise(ok=>setTimeout(ok,60)); await inboxAuto(); if(!state.cur || state.cur.id!==r.id) return; if((window.__inboxAuto||[]).slice(v0).some(m=>m.id===r.id)) return; }   // 치는 동안 미뤄 둔 새 결과가 있으면 먼저 넣고 보여 줌
+$('#btnIssue').addEventListener('click', async(e)=>{ const r=state.cur, b=e.currentTarget; if(!r || b.dataset.busy || e.detail>1) return; if(Date.now()-(nextPaint.at||0)<800) return; b.dataset.busy='1'; const was=!!r.issued; try{ if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; if(!was && r.labRound){ const v0=repSeen(r); inboxCheck(); for(let i=0;i<50 && inbox.busy;i++) await new Promise(ok=>setTimeout(ok,60)); await inboxAuto(); if(!state.cur || state.cur.id!==r.id) return; if(repSeen(state.cur)!==v0) return; }   // 치는 동안 미뤄 둔 새 결과가 있으면 먼저 넣고 보여 줌
   await toggleIssued(state.cur); if(!was && state.cur && state.cur.issued) nextPaint.at=Date.now(); }finally{ delete b.dataset.busy; } });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
 $('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; delete c.sugNo; delete c.lvIssue; delete c.lvAt; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('복제했습니다. 결과값은 비웠습니다'); });
@@ -4907,6 +4907,7 @@ function inboxPermitFor(p){   // 이 묶음의 허가증: 저장된 검토 결�
 // 값이 있는데 성적서에 자리가 없는 받은 항목 (시험기록부에서 제외한 물질은 뺌)
 function inboxLost(p, r, miss){ const hit=(pi,k)=>(k.masterId && pi.masterId===k.masterId) || ((k.name||k.item) && SGS.normName(k.name||k.item)===SGS.normName(pi.item||''));
   return (miss||[]).filter(pi=>(pi.value!=='' || pi.nd) && !(p.skips||[]).some(k=>hit(pi,k)) && !((r&&r.labSkipped)||[]).some(k=>hit(pi,k))); }
+const repSeen=(r)=>JSON.stringify(Object.assign({}, r, { labMeta:0, labVals:0, labRound:0, updatedAt:0, deadline:0 }));   // 화면에 보이는 값만 (어디서 온 값인지 적어 둔 것은 빼고)
 async function inboxAutoOne(p, only){
   const live=inboxLive(), sk=inboxKey(p.stack);
   const cands=inboxCands();
@@ -4928,7 +4929,7 @@ async function inboxAutoOne(p, only){
     r=createReportFromPermit(pm, Object.assign({}, st, { items:(st.items||[]).filter(i=>!(p.skips||[]).some(k=>(k.masterId && k.masterId===i.masterId) || (k.name && SGS.normName(k.name)===SGS.normName(i.name)))).map(i=>Object.assign({}, i, { tms:false })) })); if(p.client) r.client=p.client; made=true;
   }
   const isLive=!!(live && live.id===r.id); if(isLive && (srvNewerHit() || editTyping(3000))) return { wait:true };   // 다른 PC 수정과 겹침: 사람이 저장할 때 고름 (그때까지 미룸) · 칸에 치는 중이면 다 친 뒤에
-  const seen=()=>JSON.stringify(Object.assign({}, r, { labMeta:0, labVals:0, labRound:0, updatedAt:0, deadline:0 })), seen0=isLive ? seen() : '';
+  const seen=()=>repSeen(r), seen0=isLive ? seen() : '';
   if(!isLive) r=JSON.parse(JSON.stringify(r));
   pm=pm||state.permits[r.permitId]||null;
   r.labRound=r.labRound||p.round||''; r.labVals=(r.labVals && typeof r.labVals==='object') ? r.labVals : {};

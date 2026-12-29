@@ -643,7 +643,7 @@ function paintBar() {
   nxPaint();
   paintVault(); paintSide();
 }
-window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'cal') calSoon();   /* 채취기록부를 읽어 채취일이 정해지면 달력도 바로 */  if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
+window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'cal') calSoon();   /* 시료채취기록부를 읽어 채취일이 정해지면 달력도 바로 */  if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
 
 // ── 「다른 측정」: 작업 화면에서 홈을 거치지 않고 다른 측정·성적서로. 성적서를 보던 중이면 (결과가 다 들어간) 다음 측정도 성적서로 엶
 const SW = { q: '', busy: false };
@@ -656,7 +656,7 @@ function nxPaint() { const b = $('#nxB'); if (!b) return; const m = where().v ==
 setInterval(async () => { if (where().v !== 'work' || document.hidden || VS.st !== 'ok') return; if (!FW.ms) try { const h = await LVShare.ready(false); if (h && h.measures) { FW.ms = await h.measures(); fwMetaLoad(LVShare.raw(h), fwSeq); schedLoad(); } } catch (e) {} nxPaint(); }, 4000);
 document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#nxB')) return; nxGo(); });
 // 누를 때 목록과 고른 측정의 상태를 다시 읽음 (그 사이 끝냈거나 폴더 이름이 바뀐 측정으로 가지 않게)
-async function nxGo() { if (nxGo.on || SW.busy) return; const at = () => { const R = RD(); return where().v + '|' + (R ? R.id + '|' + ckey(R.cur) : ''); }, a0 = at(), b = $('#nxB'); nxGo.on = true; if (b) b.disabled = true; let m = null; try { const hv = await LVShare.ready(false).catch(() => null); if (hv && hv.measures) { msSet(await hv.measures()); const R = LVShare.raw(hv); for (let i = 0; i < 6; i++) { m = nxGet(); if (!m) break; await fwMetaRead(R, m); if (nxGet() === m) break; } } else m = nxGet(); } catch (e) { m = nxGet(); } finally { nxGo.on = false; if (b) b.disabled = false; } if (at() !== a0 || SW.busy) { nxPaint(); return; }   // 읽는 사이에 다른 화면으로 갔으면 그대로
+async function nxGo() { if (nxGo.on || SW.busy) return; const at = () => { const R = RD(); return where().v + '|' + (R ? R.id : ''); }, a0 = at(), b = $('#nxB'); nxGo.on = true; if (b) b.disabled = true; let m = null; try { const hv = await LVShare.ready(false).catch(() => null); if (hv && hv.measures) { msSet(await hv.measures()); const R = LVShare.raw(hv); for (let i = 0; i < 6; i++) { m = nxGet(); if (!m) break; await fwMetaRead(R, m); if (nxGet() === m) break; } } else m = nxGet(); } catch (e) { m = nxGet(); } finally { nxGo.on = false; if (b) b.disabled = false; } if (at() !== a0 || SW.busy) { nxPaint(); return; }   // 읽는 사이에 다른 화면으로 갔으면 그대로
   if (m) swGo(m.y + '/' + m.dir); else nxPaint(); }
 function swClose() { clearTimeout(SW.t); SW.n = (SW.n || 0) + 1; SW.wait = false; const m = $('#swM'); if (m) { m.remove(); SW.q = ''; const b = $('#swB'); if (b) b.setAttribute('aria-expanded', 'false'); } }
 function swRows() {
@@ -1621,6 +1621,7 @@ async function repAuto(force) {
   const r = RD(); if (!r || !r.cur) { if (REP.code) repClose(); return; }
   if (!force) { if (REP.code && !r.stacks.includes(REP.code)) repClose(); return; }   // 성적서는 마지막 「성적서」 단계에서만 열림 (그 전에는 시험기록부 미리보기)
   if (REP.code === r.cur && document.body.classList.contains('rep')) return;
+  try { if (frames.labform.contentWindow.__lvBack()) { clearTimeout(repAuto.t); if (force) repAuto.t = setTimeout(() => repAuto(force), 700); return; } } catch (e) {}   // 뒤에서 다른 배출구를 저장하는 중
   repBusy = true; try { const ok = await lvReport(r.cur, 'auto'); if (!ok && force) toast(`${r.cur} 성적서는 결과를 입력해야 열립니다`); } finally { repBusy = false; }
 }
 

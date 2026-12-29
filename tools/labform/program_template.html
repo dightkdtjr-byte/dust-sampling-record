@@ -3971,7 +3971,8 @@ const RVI = (d, c) => `<svg class="rv-i${c ? ' ' + c : ''}" viewBox="0 0 24 24" 
 const RV = { fold: '<path d="M3.5 8a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', up: '<path d="M12 16V5M7.5 9.500 12 5l4.500 4.500M5 19h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
   clip: '<path d="M19 11.500l-7.200 7.200a4.200 4.200 0 0 1-6-6L13 5.500a2.800 2.800 0 0 1 4 4L9.800 16.700a1.400 1.400 0 0 1-2-2L14 8.500"/>', doc: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4"/>',
   eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/>', down: '<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19h14"/>' };
-function rdRepTabOn() { try { if (RD_STEP === 'rep' && RD && RD.cur && document.body.classList.contains('rd-rep') && !route0()) window.parent.lvRepTab(RD.cur); } catch (e) {} }
+window.__lvBack = () => { try { return shAllBusy; } catch (e) { return false; } };   // 뒤에서 다른 배출구를 저장하는 동안: 보고 있던 성적서를 그 배출구 것으로 바꾸지 않음
+function rdRepTabOn() { try { if (!window.__lvBack() && RD_STEP === 'rep' && RD && RD.cur && document.body.classList.contains('rd-rep') && !route0()) window.parent.lvRepTab(RD.cur); } catch (e) {} }
 const route0 = () => /^#(qaqc|qa|editions|std|cards|board)\b/.test(location.hash);
 window.__rdStep = () => (typeof RD_STEP !== 'undefined' && document.body.classList.contains('rd-rep') && !route0() ? RD_STEP : '');
 function rdRepMark() { rdIssued.c = {}; document.querySelectorAll('.rp-st [data-rd-use]').forEach(b => { b.innerHTML = (rdIssued(b.dataset.rdUse) === true ? RVI(RV.check) : '') + esc(b.dataset.rdUse); }); }   // 발급완료한 배출구에 체크
