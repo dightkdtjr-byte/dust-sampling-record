@@ -33,8 +33,10 @@ def fix(name, data, log=None):
         for r in (22, 23, 24):
             x, k = re.subn(rf'(<c r="D{r}"[^>]*><f>)(계산과정!{c}{r - 11})(</f>)', dil, x); assert k == 1, (sh, r)
         x = re.sub(rf'(<c r="E22"[^>]*><f>[^<]*)IFERROR\(계산과정!{c}14,', r'\1IFERROR(AVERAGE(D22:D24),', x); assert re.search(r'<c r="E22"[^>]*><f>[^<]*AVERAGE\(D22:D24\)', x), sh   # 카드뮴·베릴륨은 계산과정 14행을 바로 봄 → 다른 금속과 같게
+        j15 = re.search(r'<c r="J15"( s="\d+")', x).group(1)   # 방법검출한계 칸 모양 (줄 바꿈 켜짐). 방법바탕시료 칸은 줄 바꿈이 꺼져 있어 같은 모양을 씀
         for ref, a, b in (('L15', '정량한계', '(mg/Sm³)'), ('H15', '방법바탕시료', '(mg/Sm³)')):
-            x, k = re.subn(rf'<c r="{ref}"( s="\d+")[^>]*>.*?</c>', lambda m: f'<c r="{ref}"{m.group(1)} ' + txt(a + '\n' + b), x, count=1, flags=re.S); assert k == 1, (sh, ref)
+            st = j15 if ref == 'H15' else ''
+            x, k = re.subn(rf'<c r="{ref}"( s="\d+")[^>]*>.*?</c>', lambda m: f'<c r="{ref}"{st or m.group(1)} ' + txt(a + '\n' + b), x, count=1, flags=re.S); assert k == 1, (sh, ref)
         parts[p] = x.encode('utf8')
     if log is not None: log.append(f'{name}: 희석배수를 농도 식에 이음 ({n}곳), 정량한계 단위를 아랫줄로 (7장)')
     out = io.BytesIO()

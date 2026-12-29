@@ -26,10 +26,10 @@ case "${1:-a}" in
  s) run work_design "$LV"; run day_limit "$LV"; run drop_zone "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
  t) run wording;;   # 화면 글 지킴이(원본만 읽음): 「서버」·느낌표 없음 · 이어서 하기/고르기/읽기/삭제/자동으로 한 가지 말 · 성적서 알림 글 · 사용법.txt
  u) runx std_history3 "$(mktemp -d "$T/sh3.XXXXXX")"; run home_state "$LV";;   # 표준물질 연혁: 두 PC가 같은 줄을 번갈아 고치면 세 건 · 첫 화면 상태 글: 배출구마다 한 줄·바로 넣은 값도 셈·결과 n/m·발급완료 날짜·1280 폭 이름·단계마다 같은 제목 위치
- v) run folder_loss "$LV"; run folder_multi "$LV";;   # 폴더에 넣은 사람의 파일을 잃지 않음(채취일·사업장명·항목 제외·엑셀로 열어 둠·확인 필요) · 뒤에서 읽기: 기기 자료·성적서 결과·다시 읽기·여는 사이·다른 PC
+ v) run folder_loss "$LV"; run folder_multi "$LV"; run folder_why "$LV";;   # 폴더에 넣은 사람의 파일을 잃지 않음(채취일·사업장명·항목 제외·엑셀로 열어 둠·확인 필요) · 뒤에서 읽기: 기기 자료·성적서 결과·다시 읽기·여는 사이·다른 PC
  w) run step_keys "$LV"; run rep_use "$R";;   # 단계 화면: 다음 칸·배출구끼리 같은 기본정보·항목 순서·실측산소·검증에서 그 칸으로 · 성적서: 초과·산소 어긋남·발급 전 묻기·알림 거두기·저장 시각
  x) run repno_late "$LV"; run repno_home "$LV";;   # 성적서 번호가 나중에 정해짐: 기본정보·성적서·첫 화면 어디서 넣어도 세 곳이 같은 번호 · 다른 PC·발급완료·열린 파일·끊김
  z) run skip_entry "$LV"; run flow_skip "$LV"; run limit_text "$LV";;   # 제외한 항목은 채취기록부를 넣어도 안 살아남 · 프로그램에서 입력과 최종값 입력을 오감
  y) run nd_raw "$H"; run day_forms "$H"; run due_day "$H" "$R"; run when_step "$LV"; run flow_compare "$LV"; run flow_day_dir "$LV"; run meta_back "$LV"; run folder_live "$LV"; run del_permit "$LV"; run site_info "$LV";;   # 첫 화면 자동 새로고침: 밖에서 만들고 넣고 고치고 지운 것 · 「폴더 연결」이 경로를 복사
- A) run flow_truth "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
+ A) run flow_truth "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV"; run dilution "$LV";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
 esac
