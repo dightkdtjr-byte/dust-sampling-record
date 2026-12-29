@@ -1483,11 +1483,28 @@ function newsMark(xs, st, m) {   // 결과가 분명한 파일만 적음 → 아
 const nfcKeys = o => { const r = {}; for (const [k, v] of Object.entries(o || {})) r[k.normalize('NFC')] = v; return r; };
 let workF = null, workT = 0;
 function workOff() { if (workF) { workF.remove(); workF = null; } }
+let workSrc = null;
+// 뒤에서 읽는 창의 글: 양식 엑셀(13 MB)은 한 벌만 두고 같이 쓰고, 허가증 글자 인식 자료는 뺌. 푸는 일도 일꾼(Worker)이 함 → 창을 띄울 때 화면이 멈추지 않게
+function workCut(b64) {   // → { t: 창의 글, f: 양식 자료 글 }  (일꾼에도 이 함수 글을 그대로 보냄)
+  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  let t = new TextDecoder('utf-8').decode(u8), f = '';
+  const a = t.indexOf('\nconst FILES = {'), z = a < 0 ? -1 : t.indexOf('\n', a + 1);
+  if (z > 0) { f = t.slice(a + 15, z).replace(/;\s*$/, ''); t = t.slice(0, a) + '\nconst FILES = parent.__lvForms;' + t.slice(z); }
+  for (const id of ['sgs-ocr-core', 'sgs-ocr-kor', 'sgs-ocr-eng']) { const i = t.indexOf(`id="${id}">`), j = i < 0 ? -1 : t.indexOf('<' + '/script>', i); if (j > 0) t = t.slice(0, i + id.length + 5) + t.slice(j); }
+  return { t, f };
+}
+async function workHtml() {
+  if (workSrc) return workSrc; const src = document.getElementById('app-labform'); if (!src) return null; const b64 = src.textContent.trim();
+  const r = await new Promise(ok => { let w, tm; const end = v => { clearTimeout(tm); try { w && w.terminate(); } catch (e) {} ok(v); };
+    try { const url = URL.createObjectURL(new Blob([workCut.toString() + '\nself.onmessage=e=>{try{postMessage(workCut(e.data));}catch(x){postMessage(null);}};'], { type: 'text/javascript' })); w = new Worker(url); tm = setTimeout(() => end(null), 30000); w.onmessage = e => { URL.revokeObjectURL(url); end(e.data); }; w.onerror = () => end(null); w.postMessage(b64); } catch (e) { end(null); } }) || workCut(b64);
+  if (r.f) { let F = null; try { F = frames.labform && frames.labform.contentWindow.eval('FILES'); } catch (e) {} window.__lvForms = F || JSON.parse(r.f); }
+  return workSrc = r.t;
+}
 async function workWin() {   // 저장소가 따로인 시험기록부 창 (이 PC 설정·표준물질·QA/QC 는 베껴 가고, 하던 측정은 가져가지 않음)
-  clearTimeout(workT); if (!workF) { const src = document.getElementById('app-labform'); if (!src) return null; const bin = atob(src.textContent.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  clearTimeout(workT); if (!workF) { const html = await workHtml(); if (!html) return null;
     const shim = `<script>(() => { const mk = src => { const m = new Map(); if (src) for (let i = 0; i < src.length; i++) { const k = src.key(i); if (!/^(labform-(round|entry|info|permit|calc|sp|share|sent|raw)|suite-results|report-)/.test(k)) m.set(k, src.getItem(k)); } return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
       const L = mk(window.localStorage), S = mk(null); Object.defineProperty(window, 'localStorage', { value: L }); Object.defineProperty(window, 'sessionStorage', { value: S }); window.__lvWorker = true; const o = indexedDB.open.bind(indexedDB); indexedDB.open = (n, v) => o(/^labform-/.test(n) ? n + '-work' : n, v); })();<\/script>`;
-    const f = document.createElement('iframe'); f.dataset.work = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px;border:0;visibility:hidden'; f.srcdoc = new TextDecoder('utf-8').decode(u8).replace(/<head>/i, m => m + shim); document.body.appendChild(f); workF = f; }
+    const f = document.createElement('iframe'); f.dataset.work = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px;border:0;visibility:hidden'; f.srcdoc = html.replace(/<head>/i, m => m + shim); document.body.appendChild(f); workF = f; }
   for (let t = 0; t < 90000; t += 100) { try { const w = workF && workF.contentWindow; if (w && w.document.readyState === 'complete' && w.__lvWorker && lfReady(w) && typeof w.lvWork === 'function') return w; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   workOff(); return null;
 }

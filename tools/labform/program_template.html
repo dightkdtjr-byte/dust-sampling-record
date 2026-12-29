@@ -2091,6 +2091,7 @@ function parseSheetXml(xml, sst) {
   return { get: ref => { const p = splitRef(ref); return p ? at(p[0], p[1]) : null; }, at, rows: () => (rowsCache = rowsCache || sorted()), row: r => cells.get(r) || new Map(), merge: top };
 }
 const SP_MAX = { file: 20e6, part: 40e6 };   // 스택파일럿 파일: 20 MB, 풀었을 때 시트 하나 40 MB 넘으면 안 읽음
+const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });   // 긴 일 사이에 화면이 그려지고 눌리게
 async function readBook(buf, max) {   // 돌려줌: { sheets: { 이름: { get(ref) → {v,t}|null, rows() } }, names, hidden }. max: 크기 한도 (남의 파일)
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   if (max && u8.length > max.file) throw spErr('파일이 너무 큼');
@@ -2110,7 +2111,7 @@ async function readBook(buf, max) {   // 돌려줌: { sheets: { 이름: { get(re
     if (!name || !fx) continue;
     if (big(fx)) throw spErr('파일이 너무 큼');
     names.push(name); if (st === 'hidden' || st === 'veryHidden') hidden.add(name);
-    sheets[name] = parseSheetXml(await fx.async('string'), sst);
+    { const xs = await fx.async('string'); if (xs.length > 50000) await breathe(); sheets[name] = parseSheetXml(xs, sst); if (xs.length > 50000) await breathe(); }
   }
   if (!names.length) throw spErr('엑셀 2007 이후 파일(.xlsx·.xlsm)만');
   return { sheets, names, hidden };
@@ -2876,7 +2877,7 @@ function baseWrites(name) {   // 기준 시트에 쓸 칸 [[칸, 값]] (칸 순�
   }
   return out;
 }
-const BASE = new Map();   // 파일 → { key, bytes } (최근 2개만: VOCs 같은 큰 파일이 메모리에 쌓이지 않게)
+const BASE = new Map();   // 파일 → { key, bytes } (기록부 20종을 다 두어도 10 MB 안팎)
 async function baseBytes(name) {
   const W = baseWrites(name), key = JSON.stringify([W, infoWrites(name), info.sel[name] || null]);   // applyInfo 가 읽는 것 전부
   const hit = BASE.get(name); if (hit && hit.key === key) return hit.bytes;
@@ -2888,7 +2889,7 @@ async function baseBytes(name) {
   await applyInfo(zip, name);
   // DEFLATE: 안 바뀐 칸 파일은 원본 압축을 그대로 다시 씀 → 내려받는 파일이 v2.4.4 와 같은 바이트
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
-  BASE.delete(name); BASE.set(name, { key, bytes }); while (BASE.size > 2) BASE.delete(BASE.keys().next().value);
+  BASE.delete(name); BASE.set(name, { key, bytes }); while (BASE.size > 24) BASE.delete(BASE.keys().next().value);
   return bytes;
 }
 // 휴일을 고친 적이 있으면 그 목록의 지문. 폴더에 있는 엑셀의 시험기한 식이 낡았는지 봄 (계산 결과에는 안 쓰므로 entryHash 와 따로)
@@ -2899,8 +2900,42 @@ async function dueDays(zip) {   // 시험검사기간 식의 공휴일: 성적�
   const n = (Array.isArray(l) ? l : []).map(d => serial(d)).filter(d => d !== null && d % 7 > 1).slice(-1000); if (!n.length) return;   // 토·일은 WORKDAY 가 원래 뺌
   for (const p of Object.keys(zip.files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k))) { const x = await zip.file(p).async('string'); if (/WORKDAY\(/.test(x)) zip.file(p, x.replace(/(WORKDAY\([^<{]*)\{[\d,]*\}/g, (m, a) => `${a}{${n.join(',')}}`)); }
 }
+// ── 계산 일꾼(Worker): 결과 계산과 엑셀 만들기를 화면과 따로 돌림 → 큰 기록부(VOCs·중금속)를 넣어도 화면이 멈추지 않음
+//    보내는 것: 바탕 엑셀(기록부마다 한 번) + 그 뒤에 바뀐 안쪽 파일만. 일꾼을 못 쓰는 브라우저에서는 예전처럼 화면에서 계산
+const CW = { w: null, dead: false, id: 0, q: [], now: null, base: new Map(), wait: 120000 };   // wait: 이만큼 답이 없으면 일꾼을 그만두고 화면에서 계산 (저장이 끝없이 기다리지 않게)
+const cwOff = why => { CW.dead = true; console.warn('[labform] 계산 일꾼을 쓰지 못함', why); try { CW.w && CW.w.terminate(); } catch (e) {} CW.w = null; const q = [CW.now, ...CW.q].filter(Boolean); CW.now = null; CW.q = []; for (const x of q) x.no({ off: true }); };
+function cwGet() {
+  if (CW.w || CW.dead) return CW.w;
+  try {
+    const main = `const B=new Map();self.onmessage=async e=>{const m=e.data;try{
+      if(m.bytes)B.set(m.name,m.bytes);const z=await JSZip.loadAsync(B.get(m.name));for(const [k,v] of m.ch){if(v===null)z.remove(k);else z.file(k,v);}
+      const opt={compat:"excel",write:!!m.build,today:new Date(m.today)};
+      if(!m.build){const r=await LabRecalc.computeCells(z,Object.assign(opt,{cells:m.cells}));postMessage({id:m.id,ok:1,r:{values:r.values,stats:r.stats}});return;}
+      let bad="";try{await LabRecalc.recalcWorkbookCaches(z,opt);}catch(x){bad=String(x&&x.message||x);}
+      const u=await z.generateAsync({type:"uint8array",compression:"DEFLATE"});postMessage({id:m.id,ok:1,u,bad},[u.buffer]);
+    }catch(x){postMessage({id:m.id,err:String(x&&x.message||x)});}};postMessage({up:1});`;
+    if (!JSZIP_SRC || !RECALC_SRC) throw new Error('엔진 글 없음');
+    const url = URL.createObjectURL(new Blob([JSZIP_SRC, '\n;\n', RECALC_SRC, '\n;\n', main], { type: 'text/javascript' })), w = CW.w = new Worker(url), t = setTimeout(() => { if (CW.w === w && !w.up) cwOff('시작하지 않음'); }, 30000);
+    w.onmessage = e => { const m = e.data; if (m.up) { w.up = true; clearTimeout(t); URL.revokeObjectURL(url); return; } const x = CW.now; if (!x || x.id !== m.id) return; clearTimeout(x.tm); CW.now = null; if (m.ok) x.ok(m); else x.no(new Error(m.err)); cwNext(); };
+    w.onerror = e => { clearTimeout(t); if (CW.w === w) cwOff(e && e.message); };
+  } catch (e) { cwOff(e); }
+  return CW.w;
+}
+function cwNext() {   // 하나씩. 화면 결과가 엑셀 만들기보다 먼저, 이미 낡은 계산은 건너뜀
+  while (!CW.now && CW.q.length) { let i = CW.q.findIndex(x => !x.msg.build); const x = CW.q.splice(i < 0 ? 0 : i, 1)[0]; if (x.skip && x.skip()) { x.ok(null); continue; }
+    CW.now = x; const m = Object.assign({ id: x.id, name: x.name }, x.msg); if (CW.base.get(x.name) !== x.base) { m.bytes = x.base; }
+    try { CW.w.postMessage(m); CW.base.set(x.name, x.base); x.tm = setTimeout(() => { if (CW.now === x) cwOff('답이 없음'); }, CW.wait); } catch (e) { CW.now = null; x.no({ off: true }); } }
+}
+function cwRun(zip, msg, skip) {   // → 답 · null = 낡아서 건너뜀 · undefined = 일꾼을 못 씀 (부른 쪽이 화면에서 계산)
+  if (!zip.lvCh || !cwGet()) return Promise.resolve(undefined);
+  return new Promise((ok, no) => { CW.q.push({ id: ++CW.id, name: zip.lvName, base: zip.lvBase, msg: Object.assign({ ch: [...zip.lvCh], today: Date.now() }, msg), skip, ok, no }); cwNext(); }).catch(e => { if (e && e.off) return undefined; throw e; });
+}
+function cwTrack(zip, name, base) {   // 바탕 엑셀에서 바뀐 안쪽 파일을 적어 둠
+  const ch = new Map(), put = zip.file, rm = zip.remove; zip.file = function (n, d) { if (arguments.length > 1) { if (typeof d === 'string' || d instanceof Uint8Array) ch.set(n, d); else zip.lvCh = null; } return put.apply(this, arguments); };
+  zip.remove = function (n) { ch.set(n, null); return rm.apply(this, arguments); }; zip.lvCh = ch; zip.lvName = name; zip.lvBase = base; return zip;
+}
 async function prepareZip(name, { entry = true } = {}) {
-  const zip = await JSZip.loadAsync(await baseBytes(name)); await dueDays(zip);
+  const base = await baseBytes(name), zip = cwTrack(await JSZip.loadAsync(base), name, base); await dueDays(zip);
   { const q = stdWrites(name); if (q.length) await applyEntry(zip, name, q); }   // 설정에서 고친 표준물질
   { const q = qaWrites(name); if (q.length) await applyEntry(zip, name, q.map(x => [x[0], x[1], x[2], false])); }   // 실험자 QA/QC (값 넣기 화면에서 따로 고친 칸은 아래에서 다시 씀)
   if (entry && isLive(name)) await applyEntry(zip, name);   // 값 넣기 화면이 켜진 기록부
@@ -2949,6 +2984,7 @@ async function buildFile(name, opt) {   // 내려받기 (v2.5 부터 결과 칸 
   const zip = await prepareZip(name); if (RD) await cleanForm(zip, name);
   if (opt && opt.print) await printGroup(zip);
   await tidyBook(zip);
+  { const r = await cwRun(zip, { build: 1 }); if (r) { if (r.bad) { console.warn(r.bad); toast('결과 칸은 엑셀에서 열면 계산됩니다'); } return r.u; } }
   try { if (!window.LabRecalc) throw new Error('계산 엔진 없음'); await LabRecalc.recalcWorkbookCaches(zip, { compat: 'excel', write: true, today: new Date() }); }
   catch (e) { console.warn(e); toast('결과 칸은 엑셀에서 열면 계산됩니다'); }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
@@ -2962,7 +2998,8 @@ function resultCells(f) {
   for (const d of E.derived || []) s.add(d.c);
   return [...s];
 }
-async function recalc(zip, cells) {   // v2.8: Worker
+async function recalc(zip, cells, skip) {   // null = 그 사이 값이 바뀌어 건너뜀
+  const r = await cwRun(zip, { cells }, skip); if (r === null) return null; if (r) return r.r;
   if (!window.LabRecalc) throw new Error('계산 엔진 없음');
   return LabRecalc.computeCells(zip, { cells, compat: 'excel', write: false, today: new Date() });
 }
@@ -2970,7 +3007,7 @@ const GEN = {};
 async function computeFile(f) {   // 늦게 끝난 옛 계산은 버림 (null)
   const gen = GEN[f] = (GEN[f] || 0) + 1;
   const zip = await prepareZip(f); if (rawLost(f)) throw new Error('기기 자료가 없습니다. 엑셀이나 기기 자료를 다시 넣으세요');
-  const r = await recalc(zip, resultCells(f));
+  const r = await recalc(zip, resultCells(f), () => gen !== GEN[f]); if (!r) return null;
   return gen === GEN[f] ? r : null;
 }
 // ── 값 넣기 · 결과 · 성적서로 보내기 (v2.5.0, spec §C·§D) ─────────────────────────────
@@ -5313,7 +5350,8 @@ async function rdFolderScan() {
       for (const dir of [path, ck, ...olds].filter(Boolean)) await take(dir, code);   // olds: 채취일이 바뀌기 전 폴더에 넣은 파일도
     }
     if (rootP) for (const dir of [rootP, [...rootP, '시험기록부'], [...rootP, '채취기록부']]) await take(dir, '');   // 배출구 폴더 밖에 넣은 파일
-    { if (!RD || (root.inert && !shAllBusy) || typingNow()) { late = true; pend.length = 0; spBy.length = 0; }   // 읽는 사이에 배출구를 바꾸는 중이거나 쓰기 시작함: 다음에 넣음
+    if (pend.length || spBy.length) for (let i = 0; i < 300 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100));   // 저장이 끝나기를 기다리는 동안은 화면을 잠그지 않음
+    { if (!RD || SHV.busy || (root.inert && !shAllBusy) || typingNow()) { late = true; pend.length = 0; spBy.length = 0; }   // 읽는 사이에 배출구를 바꾸는 중이거나 쓰기 시작함: 다음에 넣음
       else if (pend.length || spBy.length) { root.inert = held = true; } back = RD ? RD.cur : null; }   // back: 폴더를 보는 사이 사람이 고른 배출구 (처음 배출구로 되돌리면 그 뒤에 넣는 번호·값이 다른 배출구로 들어감)
     { const by = {}; for (const q of pend) (by[q.code + '|' + q.R.f] = by[q.code + '|' + q.R.f] || []).push(q);   // 같은 배출구·같은 기록부 파일이 여럿이면 가장 나중에 저장한 것만 넣음
       for (const g of Object.values(by)) { g.sort((a, b) => a.lm - b.lm); const last = g[g.length - 1];
@@ -5603,7 +5641,7 @@ if (/#test\b/.test(location.hash) || window.__LABFORM_TEST === true) {   // LABV
     r.idb = await probeIdb(); r.worker = await probeWorker();
     console.log('[labform probe]', JSON.stringify(r)); return r;
   })();
-  window.__labTest = { folderScan: rdFolderScan, ENTRY, FILES, DATA, prepareZip, buildFile, baseBytes, computeFile, resultCells, recalc, rawDb, probe,
+  window.__labTest = { folderScan: rdFolderScan, ENTRY, FILES, DATA, prepareZip, buildFile, baseBytes, computeFile, resultCells, recalc, CW, rawDb, probe,
     parseSP, mergeSP, applySP, undoSP, readBook, detectSP, spValue, cellValue, isStarted, cleanEntry, itemOf, SP_ROWS, SP_OPEN, buildPayload, sendPayload, sendRows, autoSend, outbox2, rdUse, calcNow, calcOf, issuesOf, unitsOf, unitVal, entryWrites, entryHash, isLive, sampleFor, parseNum, permitOf, loadTpl, render, infoWrites, MID, judgeAt: (f, row, x) => { const r = DATA.find(d => d.file === f && d.row === row), c = cur(r), jd = judgeDigits(c); return { jd, vj: rhu(trunc(x, Number(c.calc)), jd) }; },   // v2.5 스택파일럿 가져오기 · 값 넣기 · 보내기
     entry: () => clone(entry), setEntry: o => { entry = cleanEntry(o); for (const k of Object.keys(RAWG)) delete RAWG[k]; saveEntry(); }, tplSheet: (f, s) => TPLV[f] && TPLV[f].sheets[s], step: v => rdSetStep(v), pmSrc: () => ({ kind: pmSrc.kind, n: pmSrc.n, page: pmView.page }), setPermit: p => { pm.permit = cleanPermit(p); pm.state = 'ready'; savePermit(); const r = rdFromPermit(pm.permit); render(); return r; }, rd: () => RD && JSON.parse(rdJSON()), rdUse, rdSpFiles, colNo, sheetPath, rawSet, rawGet, putGrid, spOpen, spState: () => spState && { picks: spState.picks, m: spState.m },
     parseB64: (name, b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return parseSP(name, a); },
