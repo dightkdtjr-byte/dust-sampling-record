@@ -1,6 +1,6 @@
 // 시험기록부 겉 테두리·희석배수 칸: 프로그램이 만든 엑셀에서 확인
 //   ① 인쇄되는 시트마다 둘레 네 변과 쪽이 나뉘는 줄이 검정 굵은 선(medium)으로 끊김 없음 · 같은 보기 · 펼친 메모가 표 위에 없음
-//   ② 희석배수를 넣는 칸마다 하나씩 2로 → 결과가 바뀜 (CS2·이황화메틸은 기기 표 옆 칸도) ③ 인쇄 표의 시료 질량 × 희석배수 = 계산과정 값 ④ 부피 V 칸
+//   ② 희석배수를 넣는 칸마다 하나씩 2로 → 결과가 바뀜 (CS2·이황화메틸의 기기 표 옆 칸은 그 값을 따라감) ③ 인쇄 표의 시료 질량 × 희석배수 = 계산과정 값 ④ 부피 V 칸
 //   node verify_js/frame.cjs <LABVAULT.html>
 const H = require('./_flow.cjs');
 (async () => { const T = await H.start(), R = H.report('frame'); try {
@@ -31,9 +31,10 @@ const H = require('./_flow.cjs');
       if (key && S[key][2]) for (let r = 16; r <= 21; r++) side.push([S[key][0], S[key][2] + r]);
       for (const x of E.fields) if (x.g === 'ana' && x.k === 'blank') { const L = cells(x.c); for (let i = 0; i < L.length; i++) await put(z0, L[i][0], L[i][1], /분취|주입/.test(x.lab) ? 20 : 0.3 + i / 50); }
         else if (x.g === 'ana' && x.k === 'x') { const L = cells(x.c); for (let i = 0; i < L.length; i++) await put(z0, L[i][0], L[i][1], /분취|주입/.test(x.lab) ? 20 : 2 + i * i / 7); }
-      if (!side.length) for (const [sh, c] of dil) await put(z0, sh, c, 1);
+      for (const [sh, c] of dil) await put(z0, sh, c, 1);
       const b0 = await z0.generateAsync({ type: 'uint8array' }), W = [...new Set(E.results.map(q => q.calc))], V = E.fields.filter(x => x.lab === '시료 용액의 최종 부피 V').map(x => cells(x.c)[0]), pr = Object.entries(PR).find(([k]) => n.startsWith('시험기록부_' + k)), run = async (set, more = []) => { const z = await JSZip.loadAsync(b0); for (const [sh, c, v] of set) await put(z, sh, c, v); return (await LabRecalc.computeCells(z, { cells: [...W, ...more], compat: 'excel', write: false, today: new Date() })).values; };
-      const base = await run([]), J = v => JSON.stringify(W.map(c => v[c])), dead = []; for (const [sh, c] of [...dil, ...side]) if (J(await run([[sh, c, 3]])) === J(base)) dead.push(sh + '!' + c);
+      const base = await run([]), J = v => JSON.stringify(W.map(c => v[c])), dead = []; for (const [sh, c] of dil) if (J(await run([[sh, c, 3]])) === J(base)) dead.push(sh + '!' + c);
+      const sv = side.length ? await run(dil.map(([s, c], i) => [s, c, i + 2]), side.map(x => x.join('!'))) : null; if (sv) side.forEach((x, i) => { if (sv[x.join('!')] !== i + 2) dead.push(x.join('!')); });
       let mass = null; if (pr) { mass = []; const all = dil.map(([s, c]) => [s, c, 4]); for (const [sh, a, b, col, r0] of pr[1]) { const v = await run(all, Array.from({ length: b - a + 1 }, (_, i) => [`${sh}!D${a + i}`, `계산과정!${col}${r0 + i}`]).flat()); for (let i = 0; i <= b - a; i++) mass.push([v[`${sh}!D${a + i}`] * 4, v[`계산과정!${col}${r0 + i}`]]); } }
       let vol = null; if (V.length) { const [sh, c] = V[0], a = W.map(q => base[q]), b = await run([[sh, c, 200]]); vol = W.map((q, i) => b[q] / a[i]); }
       out.push({ n: n.replace(/^시험기록부_|\.xls[xm]$/g, ''), cells: dil.length + side.length, dead, mass, vol }); } return out; });
@@ -41,6 +42,11 @@ const H = require('./_flow.cjs');
     if (d.mass) R.chk(d.mass.length > 0 && d.mass.every(([a, b]) => b > 0 && Math.abs(a - b) < 1e-9 * b), `${d.n}: 인쇄 표의 시료 값 × 희석배수 = 계산과정 값`, d.mass.slice(0, 3));
     if (d.vol) R.chk(d.vol.some(x => x > 1.9 && x < 2.1) && d.vol.every(x => !(x < 1.8)), `${d.n}: 부피 V 를 100 → 200 이면 결과 2배`, d.vol); }
   R.chk(D.length >= 11 && D.filter(d => d.vol).length === 4, '희석배수 칸이 있는 기록부', D.map(d => d.n));
+  // 엑셀에서 희석배수를 적어 올리면: 읽은 값 → 프로그램 결과 → 다시 받은 엑셀이 모두 같음 (비우면 양식 값)
+  for (const [re, cs] of [['중금속', [['계산과정', 'E17', 10], ['계산과정', 'C16', 200]]], ['황화수소', [['계산과정', 'C6', 4], ['계산과정', 'C7', 4], ['계산과정', 'C8', 4]]], ['CS2', [['시험기록부-이황화탄소', 'G35', 5]]]]) {
+    const r = await f.evaluate(async ([re, cs]) => { const n = Object.keys(ENTRY).find(x => x.startsWith('시험기록부_' + re)), z = await JSZip.loadAsync(await buildFile(n)); for (const [sh, c, v] of cs) { const q = await sheetPath(z, sh); z.file(q, setCell(await z.file(q).async('string'), c, v)); }
+      await LabRecalc.recalcWorkbookCaches(z, { compat: 'excel', write: true, today: new Date() }); const M = await formRead(n, await z.generateAsync({ type: 'uint8array' })); return { ok: M.ok, err: M.err, got: cs.map(([sh, c]) => (M.vals || []).find(v => v[0] === sh + '!' + c)), cs }; }, [re, cs]);
+    R.chk(r.ok && r.got.every((g, i) => g && +g[1] === r.cs[i][2]), `${re}: 엑셀에 적은 희석배수·부피를 프로그램이 읽음`, r); }
   const Q = await f.evaluate(() => { const n = Object.keys(ENTRY).find(x => /중금속/.test(x)), u = unitsOf(n).find(x => x.c === '계산과정!E17'); return ['0.0486', '10', '', '1:10'].map(v => checkUnit(n, u, v).lv); });
   R.chk(Q.join() === 'red,,,red', '프로그램: 1보다 작은 희석배수·「1:10」은 빨간 표시', Q); R.chk(!T.errs.length, '화면 오류 없음', T.errs);
 } catch (e) { R.chk(false, 'ERR ' + String(e.stack || e).slice(0, 700)); } R.done(); await T.close(); })();
