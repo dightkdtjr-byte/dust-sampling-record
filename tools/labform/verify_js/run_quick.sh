@@ -2,7 +2,8 @@
 # 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
-run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
+run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖\|^ERR" ; echo "$o" | grep -aq "^ERR\|[^0-9]0/0" && [ $c = 0 ] && c=9;   # 도중에 멈춘 시험(ERR)·한 건도 확인하지 못한 시험(0/0)은 실패로 셈
+  echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
 runx(){ NODE_OPTIONS="--require $PWD/verify_js/_keepxl.cjs" run "$@"; }   # 폴더에 기록부 엑셀이 있는 상태로 (엑셀 맞추기·덮지 않기 시험)
 case "${1:-a}" in
  a) run ck_step "$H"; run file_no "$H"; run folder_read "$H"; run tms_skip "$H"; runx round_share "$H"; run quick "$H"; run permit_pages "$H" $T;;
