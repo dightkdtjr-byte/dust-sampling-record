@@ -13376,7 +13376,7 @@ export default function App() {
                   {specOffer.text}
                 </p>
                 <div className="flex shrink-0 gap-2">
-                  <button type="button" onClick={applySpecOffer} className="px-3 py-1.5 rounded border border-amber-500 bg-amber-500 text-white font-bold text-xs">제원 가져오기</button>
+                  <button type="button" onClick={applySpecOffer} className="px-3 py-1.5 rounded border font-bold text-xs" style={{ background: '#1e293b', borderColor: '#1e293b', color: '#fff' }}>제원 가져오기</button>
                   <button type="button" onClick={() => setSpecOfferClosed(specOfferKey)} className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 font-bold text-xs">닫기</button>
                 </div>
               </div>
