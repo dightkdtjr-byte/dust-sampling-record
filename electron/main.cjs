@@ -126,12 +126,12 @@ function growSheetWindow(win) {
   const fadeIn = () => {
     if (started || win.isDestroyed()) return;
     started = true;
-    const DURATION = 180;
+    const DURATION = 260;
     const startedAt = Date.now();
     const step = () => {
       if (win.isDestroyed()) return;
       const t = Math.min(1, (Date.now() - startedAt) / DURATION);
-      try { win.setOpacity(t); } catch (error) { return; }
+      try { win.setOpacity(1 - Math.pow(1 - t, 2)); } catch (error) { return; }
       if (t < 1) setTimeout(step, 15);
     };
     step();
@@ -151,7 +151,24 @@ function attachWindowBehaviors(win) {
     event.preventDefault();
     if (closePrompting) return;
     closePrompting = true;
-    const finishClose = () => { closeConfirmed = true; closePrompting = false; if (!win.isDestroyed()) win.close(); };
+    // 닫기로 정해지면: 창 안에서 닫히는 움직임을 보여 주고, 창을 서서히 투명하게 한 뒤 닫는다
+    const finishClose = async () => {
+      closeConfirmed = true;
+      closePrompting = false;
+      if (win.isDestroyed()) return;
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      try {
+        await Promise.race([
+          win.webContents.executeJavaScript('window.__stackpilotPlayClose ? window.__stackpilotPlayClose() : null', true),
+          wait(800),
+        ]);
+      } catch (error) { /* 움직임 없이 닫는다 */ }
+      for (let i = 1; i <= 8 && !win.isDestroyed(); i += 1) {
+        try { win.setOpacity(1 - i / 8); } catch (error) { break; }
+        await wait(15);
+      }
+      if (!win.isDestroyed()) win.close();
+    };
     win.webContents
       .executeJavaScript('Boolean(window.__stackpilotHasUnsaved && window.__stackpilotHasUnsaved())', true)
       .catch(() => false)
