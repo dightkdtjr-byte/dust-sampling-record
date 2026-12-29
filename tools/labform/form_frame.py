@@ -13,13 +13,15 @@ class Styles:
         self.b = b; self.x = b.text('xl/styles.xml'); grab = lambda t: re.search(rf'<{t}\b[^>]*>(.*?)</{t}>', self.x, re.S).group(1)
         self.borders = re.findall(r'<border\b[^>]*/>|<border\b.*?</border>', grab('borders'), re.S); self.xfs = re.findall(r'<xf\b[^>]*/>|<xf\b.*?</xf>', grab('cellXfs'), re.S); self.memo = {}
 
-    def edge(self, s, sides):   # 칸 모양 s 에서 sides 쪽만 굵은 선
-        key = (s, tuple(sorted(sides)))
+    def inner(self, s, sides): return self.edge(s, sides, '<{0}/>') if sides else s   # sides 쪽 선을 없앰
+
+    def edge(self, s, sides, line=LINE):   # 칸 모양 s 에서 sides 쪽만 굵은 선
+        key = (s, tuple(sorted(sides)), line)
         if key in self.memo: return self.memo[key]
         xf = self.xfs[s]; bid = int((re.search(r'borderId="(\d+)"', xf) or [0, 0])[1]); bd = self.borders[bid]; have = {}
         for t in ('left', 'right', 'top', 'bottom', 'diagonal'): m = re.search(rf'<{t}\b[^>]*/>|<{t}\b.*?</{t}>', bd, re.S); have[t] = m.group(0) if m else f'<{t}/>'
-        if all(re.search(r'style="medium"', have[t]) and re.search(r'indexed="64"|auto="1"', have[t]) for t in sides): self.memo[key] = s; return s
-        for t in sides: have[t] = LINE.format(t)
+        if line == LINE and all(re.search(r'style="medium"', have[t]) and re.search(r'indexed="64"|auto="1"', have[t]) for t in sides): self.memo[key] = s; return s
+        for t in sides: have[t] = line.format(t)
         head = re.match(r'<border\b([^>]*?)/?>', bd).group(1); new = f'<border{head}>' + ''.join(have.values()) + '</border>'
         if new not in self.borders: self.borders.append(new)
         i = self.borders.index(new); xf = re.sub(r'borderId="\d+"', f'borderId="{i}"', xf, count=1) if 'borderId=' in xf else xf.replace('<xf', f'<xf borderId="{i}"', 1)
@@ -35,11 +37,16 @@ class Styles:
 def frame(x, area, st):
     c1, r1, c2, r2 = area; brk = [int(i) for i in re.findall(r'<brk\b[^>]*\bid="(\d+)"', (re.search(r'<rowBreaks.*?</rowBreaks>', x, re.S) or [''])[0])]; want = {}
     def add(r, c, s): want.setdefault(r, {}).setdefault(c, set()).add(s)
+    off = {int(re.search(r'\br="(\d+)"', t)[1]) for t in re.findall(r'<row\b[^>]*>', x) if re.search(r'hidden="(?:1|true)"', t)}   # 숨긴 줄이 끝이면 그다음 보이는 줄에도 선
+    up = lambda r: next((q for q in range(r, r1 - 1, -1) if q not in off), r); dn = lambda r: next((q for q in range(r, r2 + 1) if q not in off), r)
     for r in range(r1, r2 + 1): add(r, c1, 'left'); add(r, c2, 'right')
     for c in range(c1, c2 + 1):
-        add(r1, c, 'top'); add(r2, c, 'bottom')
+        for r in {r1, dn(r1)}: add(r, c, 'top')
+        for r in {r2, up(r2)}: add(r, c, 'bottom')
         for k in brk:
-            if r1 <= k < r2: add(k, c, 'bottom'); add(k + 1, c, 'top')
+            if r1 <= k < r2:
+                for r in {k, up(k)}: add(r, c, 'bottom')
+                for r in {k + 1, dn(k + 1)}: add(r, c, 'top')
     cs = {}
     for t in re.findall(r'<col\b[^>]*>', (re.search(r'<cols>.*?</cols>', x, re.S) or [''])[0]):
         g = lambda k: re.search(rf'\b{k}="(\d+)"', t)

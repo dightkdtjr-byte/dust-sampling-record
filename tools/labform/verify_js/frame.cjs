@@ -5,10 +5,10 @@
 const H = require('./_flow.cjs');
 (async () => { const T = await H.start(), R = H.report('frame'); try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p); await T.make(p, f, { sample: '2026-12-10' }); await T.idle(f);
-  const names = await f.evaluate(() => Object.keys(ENTRY));
+  const names = await f.evaluate(() => Object.keys(ENTRY)); let yeo = 0;
   for (const n of names) {
     const r = await f.evaluate(async n => { const z = await JSZip.loadAsync(await buildFile(n)), X = async q => new DOMParser().parseFromString(await z.file(q).async('string'), 'text/xml'), num = s => [...s].reduce((q, c) => q * 26 + c.charCodeAt(0) - 64, 0), bad = [], tags = (d, t) => [...d.getElementsByTagName(t)];
-      const wb = await X('xl/workbook.xml'), rel = await X('xl/_rels/workbook.xml.rels'), st = await X('xl/styles.xml'), bs = [...tags(st, 'borders')[0].children], xf = [...tags(st, 'cellXfs')[0].children]; let k = 0;
+      const wb = await X('xl/workbook.xml'), rel = await X('xl/_rels/workbook.xml.rels'), st = await X('xl/styles.xml'), bs = [...tags(st, 'borders')[0].children], xf = [...tags(st, 'cellXfs')[0].children]; let k = 0, yb = 0, SS = null;
       const to = (rid, d) => tags(d, 'Relationship').find(x => x.getAttribute('Id') === rid).getAttribute('Target').replace(/^\/?(xl\/)?/, 'xl/');
       for (const [i, s] of tags(wb, 'sheet').entries()) { const nm = s.getAttribute('name'), a = tags(wb, 'definedName').find(d => d.getAttribute('name') === '_xlnm.Print_Area' && +d.getAttribute('localSheetId') === i); if (!a || /raw/i.test(nm) || (s.getAttribute('state') || 'visible') !== 'visible') continue;
         const m = /\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/.exec(a.textContent.trim()), c1 = num(m[1]), r1 = +m[2], c2 = num(m[3]), r2 = +m[4], q = to(s.getAttribute('r:id'), rel), d = await X(q), C = {}; k++;
@@ -16,12 +16,19 @@ const H = require('./_flow.cjs');
         const side = (r, c, t) => { const s = C[r + ',' + c]; if (s === undefined) return false; const e = tags(bs[+xf[s].getAttribute('borderId')], t)[0], co = e && tags(e, 'color')[0]; return !!e && e.getAttribute('style') === 'medium' && !!co && (co.getAttribute('indexed') === '64' || co.getAttribute('auto') === '1'); };
         const miss = (r, c, t) => { if (!side(r, c, t)) bad.push(`${nm} ${r}행 ${c}열 ${t}`); };
         for (let r = r1; r <= r2; r++) { miss(r, c1, 'left'); miss(r, c2, 'right'); } const cuts = tags(d, 'rowBreaks').flatMap(x => tags(x, 'brk')).map(x => +x.getAttribute('id')).filter(x => x >= r1 && x < r2);
-        for (let c = c1; c <= c2; c++) { miss(r1, c, 'top'); miss(r2, c, 'bottom'); for (const x of cuts) { miss(x, c, 'bottom'); miss(x + 1, c, 'top'); } }
+        const off = new Set(tags(d, 'row').filter(x => /^(1|true)$/.test(x.getAttribute('hidden') || '')).map(x => +x.getAttribute('r'))), up = r => { while (off.has(r)) r--; return r; }, dn = r => { while (off.has(r)) r++; return r; };
+        for (let c = c1; c <= c2; c++) { miss(dn(r1), c, 'top'); miss(up(r2), c, 'bottom'); for (const x of cuts) { miss(up(x), c, 'bottom'); miss(dn(x + 1), c, 'top'); } }
+        // 여백 바로 위에 빈 줄이 없음 (문서 번호가 있던 줄)
+        const mg = tags(d, 'mergeCell').map(x => { const g = /([A-Z]+)(\d+):([A-Z]+)(\d+)/.exec(x.getAttribute('ref')); return [num(g[1]), +g[2], num(g[3]), +g[4]]; }), sst = SS || (SS = tags(await X('xl/sharedStrings.xml'), 'si').map(x => tags(x, 't').map(t => t.textContent).join(''))), val = {};
+        for (const c of tags(d, 'c')) { const v = tags(c, 'v')[0], t = c.getAttribute('t'); val[c.getAttribute('r')] = tags(c, 'f').length ? '=' : t === 's' && v ? sst[+v.textContent] : v ? v.textContent : tags(c, 't').map(x => x.textContent).join(''); }
+        const L = k => { let q = ''; while (k) { q = String.fromCharCode(65 + (k - 1) % 26) + q; k = Math.floor((k - 1) / 26); } return q; };
+        for (const g of mg) if ((val[L(g[0]) + g[1]] || '').replace(/\s/g, '') === '(여백)') { yb++; const r = up(g[1] - 1); let any = cuts.includes(r); for (let c = c1; c <= c2; c++) any = any || !!val[L(c) + r]; if (!any && !mg.some(m => m[1] <= r && m[3] >= r && val[L(m[0]) + m[1]])) bad.push(nm + ' 여백 위 빈 줄 ' + r); }
         const v = tags(d, 'sheetView')[0]; if (v.getAttribute('view') !== 'pageBreakPreview' || v.getAttribute('zoomScale') !== '85') bad.push(nm + ' 보기');
         const rp = q.replace(/([^/]+)$/, '_rels/$1.rels'), vm = z.file(rp) && /drawings\/vml[^"]+/.exec(await z.file(rp).async('string')); if (vm) for (const sh of (await z.file('xl/' + vm[0]).async('string')).match(/<v:shape\b[\s\S]*?<\/v:shape>/g) || []) { const an = /<x:Anchor>\s*(\d+)/.exec(sh); if (an && /<x:Visible|visibility:visible/.test(sh) && +an[1] < c2) bad.push(nm + ' 메모가 표 위'); } }
-      return { k, bad: bad.slice(0, 6), n: bad.length }; }, n);
+      return { k, yb, bad: bad.slice(0, 6), n: bad.length }; }, n); yeo += r.yb;
     R.chk(r.k >= 1 && !r.n, `${n.replace(/^시험기록부_|\.xls[xm]$/g, '')}: 겉 테두리 ${r.k}장 끊김 없음`, r);
   }
+  R.chk(yeo >= 26, '여백 칸 바로 위에 문서 번호 자리 빈 줄이 없음', yeo);
   // 희석배수 칸 하나씩
   const D = await f.evaluate(async () => { const out = [], num = s => [...s].reduce((q, c) => q * 26 + c.charCodeAt(0) - 64, 0), S = { CS2: ['시험기록부-이황화탄소', { BJ21: '정상', D32: 1, D33: 1, D34: 1, D35: 3200, D36: 3200, D37: 3200 }, 'W'], 이황화메틸: ['시험기록부-이황화메틸', { BJ21: '정상', E32: 1, E33: 1, E34: 1, E35: 32, E36: 32, E37: 32 }, 'T'], 염화수소: ['계산과정', { B11: 3, B12: 3, B13: 3 }], 브로민: ['계산과정', { C36: 0, C37: 0, C38: 0, B8: 0.01, B9: 0.01, B10: 0.01, B11: 3, B12: 3, B13: 3 }], 중금속: ['계산과정', Object.fromEntries([...'CDEFGHI'].flatMap(c => [[c + 6, 0.01], [c + 7, 0.01], [c + 8, 0.01], [c + 11, 3], [c + 12, 3], [c + 13, 3]]))] };
     const PR = { 황화수소: [['시험기록부', 21, 23, 'D', 6]], 사이안화수소: [['시험기록부', 21, 23, 'E', 6]], 암모니아: [['시험기록부 (H2O2)', 21, 26, 'E', 10], ['시험기록부 (전체)', 21, 32, 'E', 4]] };
