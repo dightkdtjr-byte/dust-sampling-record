@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, protocol, net, shell, ipcMain, session, dialog } = require('electron');
+const { app, BrowserWindow, Menu, protocol, net, shell, ipcMain, session, dialog, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -100,6 +100,47 @@ function createWindow() {
   }
 }
 
+// 기록부 창이 열릴 때: 창 크기를 바꾸며 키우면 화면이 지직거리므로, 제 크기로 띄우고 투명에서 서서히 나타나게 한다.
+// (누른 자리에서 펼쳐지는 움직임은 창 안에서 그린다: src/App.jsx spSplash)
+const SHEET_WINDOW_SIZE = { width: 1280, height: 900, minWidth: 800, minHeight: 500 };
+function sheetWindowStartBounds() {
+  try {
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const width = Math.min(SHEET_WINDOW_SIZE.width, area.width);
+    const height = Math.min(SHEET_WINDOW_SIZE.height, area.height);
+    return {
+      x: Math.round(area.x + (area.width - width) / 2),
+      y: Math.round(area.y + (area.height - height) / 2),
+      width,
+      height,
+      minWidth: Math.min(SHEET_WINDOW_SIZE.minWidth, width),
+      minHeight: Math.min(SHEET_WINDOW_SIZE.minHeight, height),
+      opacity: 0,
+    };
+  } catch (error) {
+    return { ...SHEET_WINDOW_SIZE };
+  }
+}
+function growSheetWindow(win) {
+  let started = false;
+  const fadeIn = () => {
+    if (started || win.isDestroyed()) return;
+    started = true;
+    const DURATION = 180;
+    const startedAt = Date.now();
+    const step = () => {
+      if (win.isDestroyed()) return;
+      const t = Math.min(1, (Date.now() - startedAt) / DURATION);
+      try { win.setOpacity(t); } catch (error) { return; }
+      if (t < 1) setTimeout(step, 15);
+    };
+    step();
+  };
+  // 첫 그림이 준비되면 나타난다. 신호가 안 와도 창이 투명한 채 남지 않게 한다
+  win.webContents.once('dom-ready', fadeIn);
+  setTimeout(fadeIn, 600);
+}
+
 // 모든 창(메인 창, 통합 시료채취기록부 별도 창)에 공통으로 적용되는 동작
 function attachWindowBehaviors(win) {
   // 닫기 전에 저장하지 않은 입력이 있으면 저장 여부를 묻는다 (X 버튼, 창 닫기 버튼, 앱 종료 모두)
@@ -147,10 +188,8 @@ function attachWindowBehaviors(win) {
         // 기록부 창 안에서 연 다른 기록부 창이, 연 창을 닫을 때 같이 (저장 확인도 없이) 닫히지 않게 한다
         outlivesOpener: true,
         overrideBrowserWindowOptions: {
-          width: 1280,
-          height: 900,
-          minWidth: 800,
-          minHeight: 500,
+          // 누른 자리에서 작게 떠서 제 크기로 커진다 (growSheetWindow). 자리를 못 구하면 처음부터 제 크기
+          ...sheetWindowStartBounds(),
           title: 'StackPilot',
           icon: path.join(__dirname, '..', 'build', 'icon.png'),
           autoHideMenuBar: true,
@@ -163,6 +202,7 @@ function attachWindowBehaviors(win) {
   });
   win.webContents.on('did-create-window', (childWindow, details) => {
     attachWindowBehaviors(childWindow);
+    growSheetWindow(childWindow);
     const name = details && details.frameName;
     if (name) rememberSheetWindow(name, childWindow);
   });
