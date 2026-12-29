@@ -1171,14 +1171,17 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 @keyframes spSplashLift { 0% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(calc(-50vh + 5.4rem)) scale(0.7); opacity: 0; } }
 @keyframes spSplashDrop { to { opacity: 0; transform: translateY(8px); } }
 @keyframes spRise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
-.sp-opening-under { min-height: 100vh; background: #f4f5f4; }
-.sp-opening { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; }
-.sp-opening::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #f1f4f2 55%, #e6ece9 100%); }
+.sp-opening-under { min-height: 100vh; background: #2a3944; }
+.sp-opening { --ox: 50%; --oy: 50%; position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; background: #2a3944; }
+.sp-opening.is-leaving { background: transparent; }
+/* 누른 자리에서부터 밝은 바탕이 둥글게 펼쳐진다 */
+@keyframes spSplashOpen { from { clip-path: circle(0 at var(--ox) var(--oy)); } to { clip-path: circle(150vmax at var(--ox) var(--oy)); } }
+.sp-opening::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #ffffff 0%, #f1f4f2 55%, #e6ece9 100%); animation: spSplashOpen 0.6s cubic-bezier(0.3, 0, 0.2, 1) both; }
 .sp-opening-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.sp-opening-mark { will-change: transform; height: 6rem; width: auto; max-width: 86vw; user-select: none; animation: spSplashMark 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.sp-opening-bar { width: 200px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(42, 57, 68, 0.12); animation: spSplashFade 0.4s ease-out 0.25s both; }
+.sp-opening-mark { will-change: transform; height: 6rem; width: auto; max-width: 86vw; user-select: none; animation: spSplashMark 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.18s both; }
+.sp-opening-bar { width: 200px; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(42, 57, 68, 0.12); animation: spSplashFade 0.4s ease-out 0.45s both; }
 .sp-opening-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: #c4523a; animation: spOpeningBar 0.9s ease-in-out infinite; }
-.sp-opening-text { margin: 0; font-size: 13px; color: #66747c; animation: spSplashFade 0.4s ease-out 0.35s both; }
+.sp-opening-text { margin: 0; font-size: 13px; color: #66747c; animation: spSplashFade 0.4s ease-out 0.55s both; }
 .sp-opening.is-leaving { pointer-events: none; }
 .sp-opening.is-leaving::before { animation: spSplashBg 0.55s ease-in-out forwards; }
 .sp-opening.is-leaving .sp-opening-mark { animation: none; }
@@ -1217,3 +1220,17 @@ div[class*="inset-0"][class*="z-[9999]"] > * { animation: spModalIn 0.2s ease-ou
   details::details-content { transition: none; }
 }
 @media print { button.sp-btn-done::after { display: none; } details[open] > summary ~ * { animation: none; } }
+
+/* 첫 화면(로그인·기록부 고르기): 로그인하면 사용자 칸, 기록부 카드, 저장 목록이 차례로 떠오른다 */
+@keyframes spCardIn { from { opacity: 0; transform: translateY(22px) scale(0.96); } to { opacity: 1; transform: none; } }
+.sp-menu .sp-panel { animation: spRise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.sp-menu .sp-panel.mt-7 { animation-delay: 0.42s; }
+.sp-menu .sp-card { animation: spCardIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.sp-menu .sp-card:nth-child(1) { animation-delay: 0.08s; }
+.sp-menu .sp-card:nth-child(2) { animation-delay: 0.14s; }
+.sp-menu .sp-card:nth-child(3) { animation-delay: 0.2s; }
+.sp-menu .sp-card:nth-child(4) { animation-delay: 0.26s; }
+.sp-menu .sp-card:nth-child(5) { animation-delay: 0.32s; }
+.sp-menu .sp-card:nth-child(n+6) { animation-delay: 0.38s; }
+@media (prefers-reduced-motion: reduce) { .sp-menu .sp-panel, .sp-menu .sp-card { animation: none; } }
+@media print { .sp-menu .sp-panel, .sp-menu .sp-card { animation: none; } }
