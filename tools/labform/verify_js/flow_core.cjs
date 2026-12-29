@@ -11,7 +11,7 @@ const H = require('./_flow.cjs');
   const out = await p.evaluate(async () => {
     const h = await LVShare.ready(false), y = String(new Date().getFullYear()), day = y + '-03-02', rnd = LVShare.ROUND(day), root = await navigator.storage.getDirectory();
     const rival = async (dir, meta) => { const d = await (await root.getDirectoryHandle(y, { create: true })).getDirectoryHandle(dir, { create: true }); for (const k of ['채취기록부', '시험기록부', '성적서']) await d.getDirectoryHandle(k, { create: true }); const w = await (await (await d.getDirectoryHandle('_프로그램용', { create: true })).getFileHandle('폴더.json', { create: true })).createWritable(); await w.write(JSON.stringify(Object.assign({ made: '2020-01-01T00:00:00.000Z' }, meta))); await w.close(); };
-    const names = async () => { const o = []; for await (const [n] of (await root.getDirectoryHandle(y)).entries()) if (/^(\d+\. |채취 )/.test(n)) o.push(n); return o.sort(); };
+    const names = async () => { const o = []; for await (const [n] of (await root.getDirectoryHandle(y)).entries()) if (/^(\d+\. |채취 |분석 전 )/.test(n)) o.push(n); return o.sort(); };
     const orig = FileSystemDirectoryHandle.prototype.getDirectoryHandle; let hook = null;
     FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (n, o) { if (hook && o && o.create && hook.re.test(n)) { const fn = hook.fn; hook = null; await fn(); } return orig.call(this, n, o); };
     const res = {};

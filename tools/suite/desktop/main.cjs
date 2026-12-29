@@ -12,10 +12,10 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // ── 공유 폴더 찾기: K: 먼저, 없으면 다른 드라이브 글자. 찾은 곳은 기억하지 않아도 됨(매번 바로 찾음)
 const isDir = async p => { try { return (await fs.promises.stat(p)).isDirectory(); } catch (e) { return false; } };
 const drives = () => (TEST ? [TEST] : ['K', ...'DEFGHIJLMNOPQRSTUVWXYZ'].map(c => c + ':\\'));
-let root = '';
+let root = '', rootAt = 0;   // rootAt: 마지막으로 폴더가 보인 때
 async function findRoot() {
-  if (root && await isDir(root)) return root;
-  root = ''; for (const d of drives()) { const p = path.join(d, SHARE); if (await isDir(p)) { root = p; break; } }
+  if (root && await isDir(root)) { rootAt = Date.now(); return root; }
+  root = ''; for (const d of drives()) { const p = path.join(d, SHARE); if (await isDir(p)) { root = p; rootAt = Date.now(); break; } }
   return root;
 }
 const pathOf = p => {   // 공유 폴더 밖으로는 못 나감
@@ -30,16 +30,23 @@ async function answer(q) {
   if (!u.pathname.startsWith('/__lv/')) return res(404);
   if (q.headers.get('x-lv-key') !== KEY) return res(403);
   const op = u.pathname.slice(6), m = q.method; if (op === 'ping') return json({ ok: true, name: 'LABVAULT' });
-  if (!(await findRoot())) return res(op === 'stat' || op === 'list' ? 500 : 503, '공유 폴더가 보이지 않습니다');   // 드라이브 로그인 전: 아무것도 만들지 않음
+  // 읽기는 3초 안에 보인 폴더면 다시 확인하지 않음 (한 번 읽을 때마다 드라이브를 두 번 부르지 않게). 못 찾았다고 답하기 전과 쓰기 전에는 꼭 확인함
+  const read = m === 'GET', near = read && !!root && Date.now() - rootAt < 3000, off = () => res(op === 'stat' || op === 'list' ? 500 : 503, '공유 폴더가 보이지 않습니다');
+  if (!near && !(await findRoot())) return off();   // 드라이브 로그인 전: 아무것도 만들지 않음
   const f = pathOf(u.searchParams.get('p')); if (f === null) return res(400);
   try {
     const st = await fp.stat(f).catch(e => { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null; throw e; });
-    if (op === 'stat') return st ? json({ kind: st.isDirectory() ? 'directory' : 'file' }) : res(404);
-    if (op === 'list') return st && st.isDirectory() ? json((await fp.readdir(f, { withFileTypes: true })).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }))) : res(404);
+    if (!st && near && !(await findRoot())) return off();
+    if (op === 'stat') return st ? json(st.isDirectory() ? { kind: 'directory' } : { kind: 'file', mod: Math.floor(st.mtimeMs), size: st.size }) : res(404);
+    if (op === 'list') { if (!st || !st.isDirectory()) return res(404); const xs = (await fp.readdir(f, { withFileTypes: true })).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }));
+      if (u.searchParams.get('i') === '1') { const q = xs.filter(x => x.kind === 'file'); await Promise.all(Array.from({ length: Math.min(16, q.length) }, async () => { for (let x; (x = q.pop());) { try { const s = await fp.stat(path.join(f, x.name)); x.mod = Math.floor(s.mtimeMs); x.size = s.size; } catch (e) {} } })); }   // 날짜·크기: 파일을 열지 않고 알려 줌
+      return json(xs); }
     if (op === 'mkdir' && m === 'POST') { await fp.mkdir(f, { recursive: true }); return json({ ok: true }); }
     if (op === 'file' && m === 'GET') return st && st.isFile() ? res(200, await fp.readFile(f), 'application/octet-stream', { 'X-LV-Mtime': String(Math.floor(st.mtimeMs)) }) : res(404);
     if (op === 'file' && m === 'PUT') { const b = Buffer.from(await q.arrayBuffer()); await fp.mkdir(path.dirname(f), { recursive: true }); await fp.writeFile(f, b); return json({ ok: true }); }
     if (op === 'open' && m === 'POST') { if (!st) return res(404); if (NO_OPEN.test(f)) return res(403); const bad = TEST ? '' : await shell.openPath(f); return bad ? res(500, bad) : json({ ok: true }); }
+    if (op === 'mv' && m === 'POST') { const t = u.searchParams.get('t') || ''; if (!t || /[\\/:*?"<>|]/.test(t) || t === '.' || t === '..' || f === root || path.relative(root, f) === '') return res(400); if (!st) return res(404); const to = path.join(path.dirname(f), t);   // 같은 자리에서 이름만 바꿈
+      if (await fp.stat(to).then(() => true, e => e.code !== 'ENOENT')) return res(409); try { await fp.rename(f, to); } catch (e) { if (e.code === 'ENOENT') return res(404); throw e; } return json({ ok: true }); }
     if (op === 'rm' && m === 'DELETE') { if (f === root || path.relative(root, f) === '') return res(400); if (st) { if (!st.isDirectory()) await fp.unlink(f); else if (u.searchParams.get('r') === '1') await fp.rm(f, { recursive: true, force: true }); else await fp.rmdir(f); } return json({ ok: true }); }
     return res(404);
   } catch (e) { return res(500, String(e && e.message)); }

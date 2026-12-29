@@ -68,7 +68,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   await go('#'); await p.waitForSelector('[data-cur-del]', { timeout: 20000 });
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_home.png' });
   await p.click('[data-cur-del]'); let del = null;
-  for (let i = 0; i < 40; i++) { del = await p.evaluate(async () => { const r = await navigator.storage.getDirectory(), out = []; try { const y = await r.getDirectoryHandle(String(new Date().getFullYear())); for await (const [n, x] of y.entries()) if (x.kind === 'directory' && /^(\d+\. |채취 )/.test(n)) out.push(n); } catch (e) {} return { dirs: out, cur: !!document.querySelector('[data-cur-del]') }; }); if (!del.dirs.length && !del.cur) break; await p.waitForTimeout(500); }
+  for (let i = 0; i < 40; i++) { del = await p.evaluate(async () => { const r = await navigator.storage.getDirectory(), out = []; try { const y = await r.getDirectoryHandle(String(new Date().getFullYear())); for await (const [n, x] of y.entries()) if (x.kind === 'directory' && /^(\d+\. |채취 |분석 전 )/.test(n)) out.push(n); } catch (e) {} return { dirs: out, cur: !!document.querySelector('[data-cur-del]') }; }); if (!del.dirs.length && !del.cur) break; await p.waitForTimeout(500); }
   chk(del && !del.dirs.length && !del.cur, '홈 「삭제」 → 진행 중인 측정과 서버의 측정 폴더가 지워짐', del);
   chk(!errs.length, '화면 오류 없음', errs);
   for (const l of ok) console.log('  ✓ ' + l); for (const l of bad) console.log('  ✕ ' + l); console.log('get_all: 시험 통과 ' + ok.length + '/' + (ok.length + bad.length));

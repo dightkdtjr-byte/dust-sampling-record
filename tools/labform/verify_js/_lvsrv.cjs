@@ -16,15 +16,17 @@ module.exports = function start(html, root, opt = {}) {
     if (q.headers['x-lv-key'] !== key) return send(403);
     const op = u.pathname.slice(6), f = pathOf(u.searchParams.get('p')); if (f == null) return send(400);
     if (opt.down && opt.down()) return send(500);
+    if (opt.lost && opt.lost(u.searchParams.get('p') || '')) return send(500);
     log.push(q.method + ' ' + op + ' ' + (u.searchParams.get('p') || ''));
     try {
       if (op === 'ping') return json({ ok: true, name: 'LABVAULT' });
-      if (op === 'stat') { if (!fs.existsSync(f)) return send(404); return json({ kind: fs.statSync(f).isDirectory() ? 'directory' : 'file' }); }
-      if (op === 'list') { if (!fs.existsSync(f) || !fs.statSync(f).isDirectory()) return send(404); return json(fs.readdirSync(f, { withFileTypes: true }).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }))); }
+      if (op === 'stat') { if (!fs.existsSync(f)) return send(404); const s = fs.statSync(f); return json(s.isDirectory() ? { kind: 'directory' } : { kind: 'file', mod: Math.floor(s.mtimeMs), size: s.size }); }
+      if (op === 'list') { if (!fs.existsSync(f) || !fs.statSync(f).isDirectory()) return send(404); return json(fs.readdirSync(f, { withFileTypes: true }).map(e => { const o = { name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }; if (u.searchParams.get('i') === '1' && o.kind === 'file') { const s = fs.statSync(path.join(f, e.name)); o.mod = Math.floor(s.mtimeMs); o.size = s.size; } return o; })); }
       if (op === 'mkdir' && q.method === 'POST') { fs.mkdirSync(f, { recursive: true }); return json({ ok: true }); }
       if (op === 'file' && q.method === 'GET') { if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return send(404); r.__h = { 'X-LV-Mtime': String(Math.floor(fs.statSync(f).mtimeMs)) }; return send(200, fs.readFileSync(f), 'application/octet-stream'); }
       if (op === 'file' && q.method === 'PUT') { if (opt.locked && opt.locked(u.searchParams.get('p') || '')) { q.resume(); return send(500, 'locked'); } const ch = []; q.on('data', d => ch.push(d)); q.on('end', () => { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.concat(ch)); json({ ok: true }); } catch (e) { send(500, String(e)); } }); return; }
       if (op === 'open' && q.method === 'POST') { if (opt.noOpen) return send(500); log.push('OPEN ' + f); return json({ ok: true }); }
+      if (op === 'mv' && q.method === 'POST' && !opt.noMv) { const to = path.join(path.dirname(f), u.searchParams.get('t')); if (!fs.existsSync(f)) return send(404); if (opt.mvFail) return send(500, 'EBUSY'); if (fs.existsSync(to)) return send(409); fs.renameSync(f, to); return json({ ok: true }); }
       if (op === 'rm' && q.method === 'DELETE') { if (fs.existsSync(f)) { if (u.searchParams.get('r') === '1') fs.rmSync(f, { recursive: true, force: true }); else if (fs.statSync(f).isDirectory()) fs.rmdirSync(f); else fs.unlinkSync(f); } return json({ ok: true }); }
       return send(404);
     } catch (e) { return send(500, String(e)); }

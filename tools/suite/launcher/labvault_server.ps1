@@ -78,16 +78,16 @@ while ($l.IsListening) {
     $op = $path.Substring(6); $f = PathOf (Q $rq 'p')
     if ($null -eq $f) { Send $c 400 $null $null; continue }
     if ($op -eq 'ping') { Json $c @{ ok = $true; name = 'LABVAULT' }; continue }
-    if ($op -eq 'stat') { if (Test-Path -LiteralPath $f -PathType Container) { Json $c @{ kind = 'directory' } } elseif (Test-Path -LiteralPath $f -PathType Leaf) { Json $c @{ kind = 'file' } } else { Send $c 404 $null $null }; continue }
+    if ($op -eq 'stat') { if (Test-Path -LiteralPath $f -PathType Container) { Json $c @{ kind = 'directory' } } elseif (Test-Path -LiteralPath $f -PathType Leaf) { $e = Get-Item -LiteralPath $f -Force; Json $c @{ kind = 'file'; size = [long]$e.Length; mod = [long][math]::Floor(($e.LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds) } } else { Send $c 404 $null $null }; continue }
     if ($op -eq 'list') {
       if (-not (Test-Path -LiteralPath $f -PathType Container)) { Send $c 404 $null $null; continue }
       $out = New-Object System.Collections.ArrayList
-      foreach ($e in (Get-ChildItem -LiteralPath $f -Force)) { [void]$out.Add(@{ name = $e.Name; kind = $(if ($e.PSIsContainer) { 'directory' } else { 'file' }) }) }
+      foreach ($e in (Get-ChildItem -LiteralPath $f -Force)) { if ($e.PSIsContainer) { [void]$out.Add(@{ name = $e.Name; kind = 'directory' }) } else { [void]$out.Add(@{ name = $e.Name; kind = 'file'; size = [long]$e.Length; mod = [long][math]::Floor(($e.LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds) }) } }
       Send $c 200 ([Text.Encoding]::UTF8.GetBytes($(if ($out.Count) { ConvertTo-Json -InputObject @($out) -Compress -Depth 3 } else { '[]' }))) 'application/json; charset=utf-8'; continue }
     if ($op -eq 'mkdir' -and $m -eq 'POST') { New-Item -ItemType Directory -Force -Path $f | Out-Null; Json $c @{ ok = $true }; continue }
     if ($op -eq 'file' -and $m -eq 'GET') {
       if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Send $c 404 $null $null; continue }
-      $ms = [long]((Get-Item -LiteralPath $f).LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds
+      $ms = [long][math]::Floor(((Get-Item -LiteralPath $f -Force).LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds)
       $c.Response.Headers['X-LV-Mtime'] = "$ms"; Send $c 200 ([IO.File]::ReadAllBytes($f)) 'application/octet-stream'; continue }
     if ($op -eq 'file' -and $m -eq 'PUT') {
       $dir = Split-Path -Parent $f; if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
@@ -96,6 +96,12 @@ while ($l.IsListening) {
       if (-not (Test-Path -LiteralPath $f)) { Send $c 404 $null $null; continue }
       if ([IO.Path]::GetExtension($f) -match '^\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|hta|cpl|reg|jar|pif|url|dll|sys)$') { Send $c 403 $null $null; continue }
       if ($env:LV_OPEN_LOG) { Add-Content -LiteralPath $env:LV_OPEN_LOG -Value $f } else { Invoke-Item -LiteralPath $f }
+      Json $c @{ ok = $true }; continue }
+    if ($op -eq 'mv' -and $m -eq 'POST') {   # 같은 자리에서 이름만 바꿈
+      $t = Q $rq 't'; if (-not $t -or $t -match '[\\/:*?"<>|]' -or $t -eq '.' -or $t -eq '..' -or $f -eq $Root) { Send $c 400 $null $null; continue }
+      if (-not (Test-Path -LiteralPath $f)) { Send $c 404 $null $null; continue }
+      $to = Join-Path (Split-Path -Parent $f) $t; if (Test-Path -LiteralPath $to) { Send $c 409 $null $null; continue }
+      if (Test-Path -LiteralPath $f -PathType Container) { [IO.Directory]::Move($f, $to) } else { [IO.File]::Move($f, $to) }
       Json $c @{ ok = $true }; continue }
     if ($op -eq 'rm' -and $m -eq 'DELETE') {
       if ($f -eq $Root) { Send $c 400 $null $null; continue }

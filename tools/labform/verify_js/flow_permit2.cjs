@@ -14,7 +14,7 @@ const H = require('./_flow.cjs');
   await T.quick(f, '#2', '황화수소', '2.5'); await toRep(f); const r1 = await reps(); console.log('측정1 성적서', JSON.stringify(r1), await T.dirs(p));
   // 측정 2: 같은 사업장, 바뀐 허가증 (12월 20일). 홈의 「이 허가증으로 새 측정」과 같은 길: 지금 측정을 닫고 새로
   await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(800);
-  await f.evaluate(() => { document.querySelector('#rdNewRound').click(); }); await p.waitForTimeout(1500);
+  await f.evaluate(() => { document.querySelector('#rdNewRound').click(); }); await p.waitForTimeout(1500); await T.go(p, '#work'); f = await T.lf(p);   // 「새 측정」을 누르면 첫 화면으로 가므로 작업 화면을 다시 엶
   await f.evaluate(P => { window.__labTest.setPermit(P); }, P2); await p.waitForTimeout(800);
   console.log('측정2 시작', JSON.stringify(await f.evaluate(() => ({ id: RD.id, stacks: RD.stacks, cur: RD.cur, step: (document.querySelector('.rv-stp.on') || {}).innerText }))));
   await f.evaluate(() => rdSetStep('info')); await p.waitForTimeout(700); await T.setInfo(f, 'ip-sample', '2026-12-20'); await T.setInfo(f, 'ip-repno', 'MAMO-2026-02'); await f.click('#rdInfoSave');

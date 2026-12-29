@@ -2,7 +2,8 @@
 # 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
-run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖" ; echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
+run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖\|^ERR" ; echo "$o" | grep -aq "^ERR\|[^0-9]0/0" && [ $c = 0 ] && c=9;   # 도중에 멈춘 시험(ERR)·한 건도 확인하지 못한 시험(0/0)은 실패로 셈
+  echo "$n: $(echo "$o" | grep -a "통과\|[0-9]/[0-9]" | tail -1) (exit $c)"; }
 runx(){ NODE_OPTIONS="--require $PWD/verify_js/_keepxl.cjs" run "$@"; }   # 폴더에 기록부 엑셀이 있는 상태로 (엑셀 맞추기·덮지 않기 시험)
 case "${1:-a}" in
  a) run ck_step "$H"; run file_no "$H"; run folder_read "$H"; run tms_skip "$H"; runx round_share "$H"; run quick "$H"; run permit_pages "$H" $T;;
@@ -31,5 +32,8 @@ case "${1:-a}" in
  x) run repno_late "$LV"; run repno_home "$LV";;   # 성적서 번호가 나중에 정해짐: 기본정보·성적서·첫 화면 어디서 넣어도 세 곳이 같은 번호 · 다른 PC·발급완료·열린 파일·끊김
  z) run skip_entry "$LV"; run flow_skip "$LV"; run limit_text "$LV";;   # 제외한 항목은 채취기록부를 넣어도 안 살아남 · 프로그램에서 입력과 최종값 입력을 오감
  y) run nd_raw "$H"; run day_forms "$H"; run due_day "$H" "$R"; run when_step "$LV"; run flow_compare "$LV"; run flow_day_dir "$LV"; run meta_back "$LV"; run folder_live "$LV"; run del_permit "$LV"; run site_info "$LV";;   # 첫 화면 자동 새로고침: 밖에서 만들고 넣고 고치고 지운 것 · 「폴더 연결」이 경로를 복사
- A) run flow_truth "$LV"; run frame "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV"; run dilution "$LV"; run lag "$H";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
+ A) run flow_truth "$LV"; run frame "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV"; run flow_switch "$LV"; run dilution "$LV"; run lag "$H";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
+ C) run cal_layout "$LV"; run cal_rule "$LV"; run cal_flow "$LV"; run cal_speed "$LV"; run word_new "$LV"; run word_old "$LV";;   # 달력: 업체명 전체·채취일이 정해진 측정만·느린 드라이브에서 속도 · 「분석 전」(예전 「채취 전 …」 폴더도)
+ D) run fw_perf "$LV"; run nav_click "$LV"; run nav_hist "$LV"; run nav_work "$LV"; run fw_keys "$LV"; run fw_names "$LV"; run work_speed "$LV"; run names_two "$LV";;   # 폴더 화면: 측정 260개 + 느린 드라이브에서 속도·들어가기·뒤로·글쇠·탐색기에서 만든 이름
+ E) run tms_read "$R"; run tms_pages "$H" "$(mktemp -d "$T/tp.XXXXXX")";;   # TMS 표시: 표 모양 64가지·고르지 않은 쪽·추측하지 않음
 esac
