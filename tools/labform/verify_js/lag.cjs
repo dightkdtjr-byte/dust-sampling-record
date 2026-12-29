@@ -28,6 +28,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   ok(gap[0] < 400 && gap[0] < gap[1] / 2, `VOCs 를 만드는 동안 가장 길게 멈춘 시간 ${gap[0]} ms (화면에서 계산하면 ${gap[1]} ms)`);
   // 3) 값이 바뀌어 낡은 계산은 건너뛰고 마지막 것만 답함
   ok(await p.evaluate(async () => { const T = __labTest, f = Object.keys(T.ENTRY)[0], r = await Promise.all([T.computeFile(f), T.computeFile(f), T.computeFile(f)]); return !r[0] && !r[1] && !!r[2]; }), '같은 기록부를 잇달아 계산하면 마지막 것만 남음');
+  ok(await p.evaluate(async () => { const T = __labTest, f = Object.keys(T.ENTRY)[0], r = await Promise.all([T.calcNow(f), T.calcNow(f), T.calcNow(f)]); return r.every(x => x && x.rows && x === r[0]); }), '같은 값을 여러 곳에서 계산해도 모두 결과를 받음');
   // 4) 일꾼이 답하지 않거나 멈춰도 화면에서 계산해 끝냄
   ok(await p.evaluate(async () => { const T = __labTest, f = Object.keys(T.ENTRY)[0]; T.CW.wait = 1500; T.CW.w.terminate(); const [r, u] = await Promise.all([T.computeFile(f), T.buildFile(f)]); return !!r && u.length > 1000 && T.CW.dead; }), '일꾼이 답하지 않으면 화면에서 이어서 계산');
   await p.close();

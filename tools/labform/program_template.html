@@ -3203,8 +3203,13 @@ function rowResult(f, x, r, iss, err) {
   try { const R = rowOf(f, x.row), c = R && cur(R); if (c && typeof out.calc === 'number' && ['ok', 'over', 'nd'].includes(out.st)) { const ev = evaluate(Object.assign({}, c, { o2: false }), out.calc, permitOf(R).t); const k = s => String(s || '').replace(/\(\d+(?:\.\d+)?\)/, '').trim(); if (ev && k(ev.text) !== k(out.d)) { window.__labEvalMiss = (window.__labEvalMiss || 0) + 1; console.warn('[labform] evaluate ≠ 기록부', f, x.row, ev.text, out.d); } } } catch (e) {}
   return out;
 }
-async function calcNow(f) {   // 화면 계산 하나 (늦게 끝난 옛 계산이면 null)
-  const h = entryHash(f); let r = null, err = '';
+const CALCING = {};   // 도는 계산: 같은 값이면 새로 하지 않고 같이 기다림 (두 곳에서 부르면 앞의 것이 빈손으로 돌아가 결과를 빠뜨렸음)
+function calcNow(f) {
+  const h = entryHash(f), c = RD ? RD.id + '|' + RD.cur : '', on = CALCING[f]; if (on && on.h === h && on.c === c) return on.p;
+  const me = CALCING[f] = { h, c }; return me.p = calcOne(f, h).finally(() => { if (CALCING[f] === me) delete CALCING[f]; });
+}
+async function calcOne(f, h) {   // 화면 계산 하나 (늦게 끝난 옛 계산이면 null)
+  let r = null, err = '';
   try { r = await computeFile(f); if (!r) return null; } catch (e) { err = String(e && e.message || e); console.warn(e); }
   if (h !== entryHash(f)) return null;   // 계산하는 사이 값이 바뀜 → 다음 계산이 맡음
   const iss = issuesOf(f), c = { h, at: new Date().toISOString(), rows: ENTRY[f].results.map(x => rowResult(f, x, r, iss, err)), der: (ENTRY[f].derived || []).map(d => ({ c: d.c, v: r ? r.values[d.c] : null })) };
@@ -5641,7 +5646,7 @@ if (/#test\b/.test(location.hash) || window.__LABFORM_TEST === true) {   // LABV
     r.idb = await probeIdb(); r.worker = await probeWorker();
     console.log('[labform probe]', JSON.stringify(r)); return r;
   })();
-  window.__labTest = { folderScan: rdFolderScan, ENTRY, FILES, DATA, prepareZip, buildFile, baseBytes, computeFile, resultCells, recalc, CW, rawDb, probe,
+  window.__labTest = { folderScan: rdFolderScan, ENTRY, FILES, DATA, prepareZip, buildFile, baseBytes, computeFile, calcNow, resultCells, recalc, CW, rawDb, probe,
     parseSP, mergeSP, applySP, undoSP, readBook, detectSP, spValue, cellValue, isStarted, cleanEntry, itemOf, SP_ROWS, SP_OPEN, buildPayload, sendPayload, sendRows, autoSend, outbox2, rdUse, calcNow, calcOf, issuesOf, unitsOf, unitVal, entryWrites, entryHash, isLive, sampleFor, parseNum, permitOf, loadTpl, render, infoWrites, MID, judgeAt: (f, row, x) => { const r = DATA.find(d => d.file === f && d.row === row), c = cur(r), jd = judgeDigits(c); return { jd, vj: rhu(trunc(x, Number(c.calc)), jd) }; },   // v2.5 스택파일럿 가져오기 · 값 넣기 · 보내기
     entry: () => clone(entry), setEntry: o => { entry = cleanEntry(o); for (const k of Object.keys(RAWG)) delete RAWG[k]; saveEntry(); }, tplSheet: (f, s) => TPLV[f] && TPLV[f].sheets[s], step: v => rdSetStep(v), pmSrc: () => ({ kind: pmSrc.kind, n: pmSrc.n, page: pmView.page }), setPermit: p => { pm.permit = cleanPermit(p); pm.state = 'ready'; savePermit(); const r = rdFromPermit(pm.permit); render(); return r; }, rd: () => RD && JSON.parse(rdJSON()), rdUse, rdSpFiles, colNo, sheetPath, rawSet, rawGet, putGrid, spOpen, spState: () => spState && { picks: spState.picks, m: spState.m },
     parseB64: (name, b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return parseSP(name, a); },
