@@ -2512,9 +2512,14 @@ async function anaSet(code, f, v) {
   saveEntry(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(600); if (sw || !v) render();
 }
 document.addEventListener('change', e => { const t = e.target, q = t.dataset && t.dataset.rdAna; if (!q || !RD) return; const [code, f] = q.split('|'), v = t.value; if (v && !(dateOk(v) && v >= '2000')) { t.classList.add('invalid'); return; } t.classList.remove('invalid'); anaSet(code, f, v); });
+// 한 항목의 채취일을 고친 뒤 옛 날이 남은 항목: 그 줄에 「모두 같은 날로」. 시료채취기록부에서 온 날과 이틀 채취한 항목은 치지 않음
+let WHENALL = null;
+function whenLeft(code, f) { const W = WHENALL; if (!W || !RD || W.id !== RD.id || W.code !== code || W.f !== f) return []; return withJob(code, () => { if (whenDays(f).join() !== W.to) return []; const sp = new Set(((entry.job && entry.job.files) || []).flatMap(x => (x.idays || []).map(y => y[1]))); return rdFiles().filter(x => x !== f && ENTRY[x] && !sp.has(x) && whenDays(x).join() === W.from); }); }
+async function whenAll(code, f) { const l = whenLeft(code, f), to = WHENALL && WHENALL.to; WHENALL = null; for (const x of l) await whenSet(code, x, a => { a[0] = to; }); WHENALL = null; render(); toast(`${l.length}개 항목의 채취일도 ${dots(to)}로 바꿨습니다`); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rd-wall]'); if (!b || !RD) return; const [c, f] = b.dataset.rdWall.split('|'); whenAll(c, f); });
 function whenHtml(code, x) {
   const l = withJob(code, () => whenDays(x.f)), nm = esc(plain(x.name)), K = i => `${esc(code)}|${esc(x.f)}|${i}`; if (!l.length) l.push('');
-  return `<span class="rv-when">${l.map((d, i) => `<span><label><i>채취일</i><input type="date" data-rd-when="${K(i)}" value="${esc(d)}" aria-label="${nm} 채취일"></label>${i ? '' : `<label><i>분석일자</i><input type="date" data-rd-ana="${esc(code)}|${esc(x.f)}" value="${esc(withJob(code, () => anaDay(x.f)))}" aria-label="${nm} 분석일자"></label>`}${l.length > 1 ? `<button type="button" class="linkbtn" data-rd-wdel="${K(i)}" aria-label="${nm} ${esc(dots(d))} 삭제">삭제</button>` : ''}${i === l.length - 1 ? `<button type="button" class="linkbtn" data-rd-wadd="${K(i)}">날짜 추가</button>` : ''}</span>`).join('')}</span>`;
+  return `<span class="rv-when">${l.map((d, i) => `<span><label><i>채취일</i><input type="date" data-rd-when="${K(i)}" value="${esc(d)}" aria-label="${nm} 채취일"></label>${i ? '' : `<label><i>분석일자</i><input type="date" data-rd-ana="${esc(code)}|${esc(x.f)}" value="${esc(withJob(code, () => anaDay(x.f)))}" aria-label="${nm} 분석일자"></label>`}${l.length > 1 ? `<button type="button" class="linkbtn" data-rd-wdel="${K(i)}" aria-label="${nm} ${esc(dots(d))} 삭제">삭제</button>` : ''}${i === l.length - 1 ? `<button type="button" class="linkbtn" data-rd-wadd="${K(i)}">날짜 추가</button>${whenLeft(code, x.f).length ? `<button type="button" class="linkbtn" data-rd-wall="${esc(code)}|${esc(x.f)}">모두 같은 날로</button>` : ''}` : ''}</span>`).join('')}</span>`;
 }
 // 한 항목의 채취일을 옮기거나 뺌: 채취 값(첫날 것과 w.alt 의 뒷날 것)과 채취기록부에서 읽은 날(idays)이 함께. to(옛 날) = 새 날 · '' 이면 뺌. 시험기록부에는 늘 첫날 값
 function dayMove(f, to, first) {
@@ -2538,7 +2543,8 @@ async function whenSet(code, f, fn) {
   if (first && first !== old) { for (const x of fs) if (x !== f && !free(x) && whenDay(x) === old) wbOf(x).date = old; else if (free(x)) moved = true; saveEntry(); rdSetMeta(code, { sample: first, dayHand: '1' }); }
   for (const x of fs) if (entry.wb[x] && entry.wb[x].date === info.sample) entry.wb[x].date = null;
   saveEntry(); rdStash(); rdSave(); if (isStarted(f)) scheduleCalc(f, 300); autoSendSoon(); if (rdMadeOk()) shAuto(600);
-  if (sw || moved || l.join() !== raw || l.length !== was.length) render();   // 배출구를 바꿨거나 줄이 달라짐
+  const all0 = !!WHENALL; WHENALL = was.length === 1 && l.length === 1 && was[0] && was[0] !== l[0] ? { id: RD.id, code, f, from: was[0], to: l[0] } : null;
+  if (sw || moved || l.join() !== raw || l.length !== was.length || all0 || whenLeft(code, f).length) render();   // 배출구를 바꿨거나 줄이 달라짐
 }
 const whenKey = s => { const [code, f, i] = s.split('|'); return [code, f, +i]; };
 document.addEventListener('change', e => { const t = e.target, q = t.dataset && t.dataset.rdWhen; if (!q || !RD) return; const v = t.value;
@@ -3406,6 +3412,10 @@ document.addEventListener('keydown', e => {   // 최종값 칸: Enter·Tab 으�
   const all = [...document.querySelectorAll('[data-rd-q]')].filter(x => x.offsetParent !== null), nx = all[all.indexOf(t) + (e.shiftKey ? -1 : 1)];
   if (nx) { e.preventDefault(); nx.focus(); nx.select(); } else if (e.key === 'Enter') { e.preventDefault(); t.blur(); const b = document.querySelector('.pmc-ft .rv-b.pri'); if (b) b.focus({ preventScroll: true }); }
 });
+document.addEventListener('keydown', e => {   // 최종값 칸: ↑↓ 로 앞·다음 최종값 칸 (끝에서는 그 자리)
+  const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || e.isComposing || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return; e.preventDefault();
+  const all = [...document.querySelectorAll('[data-rd-q]')].filter(x => x.offsetParent !== null), nx = all[all.indexOf(t) + (e.key === 'ArrowUp' ? -1 : 1)]; if (nx) { nx.focus(); nx.select(); }
+});
 document.addEventListener('keydown', e => {   // 최종값 칸: Esc = 고치기 전 값, Ctrl+Z = 바로 앞에 저장한 값 하나
   const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || e.isComposing) return;
   if (e.key === 'Escape' && t.value !== t.defaultValue) { e.preventDefault(); e.stopPropagation(); t.__held = undefined; t.value = t.defaultValue; t.select(); }
@@ -3988,7 +3998,7 @@ function rdState(code) {   // 세 단계: 시료채취기록부 · 시험기록�
 }
 // 홈·다른 측정에 보일 결과 수: { n: 항목 수, done: [결과가 있는 기록부], left: [남은 항목 이름] }. 채취기록부만 넣은 항목·실측산소가 빠진 먼지는 결과가 없는 것
 function rdProg() { try { if (!RD || !RD.cur) return null; const s = rdState(RD.cur); return { n: s.n, done: s.items.filter(x => !x.none && x.done).map(x => x.f), left: s.left.slice(0, 40).map(x => cut(x, 40)) }; } catch (e) { return null; } }
-if (!window.__lvRead) setInterval(() => { if (!RD || !SHV.at || !SHV.path || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || SHV.err || SHV.held || fsBusy || shAllBusy || SHV.prog === undefined || document.documentElement.inert || rdIssued(RD.cur) !== false) return; if (JSON.stringify(rdProg()) !== SHV.prog) shAuto(200); }, 2500);   // 저장한 뒤에 계산이 끝나 결과 수가 달라졌으면 한 번 더
+if (!window.__lvRead) setInterval(() => { if (!RD || !SHV.at || !SHV.path || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || SHV.err || SHV.held || fsBusy || shAllBusy || SHV.progOf !== RD.cur + SHV.path.join('/') || document.documentElement.inert || rdIssued(RD.cur) !== false) return; if (JSON.stringify(rdProg()) !== SHV.prog) shAuto(200); }, 2500);   // 저장한 뒤에 계산이 끝나 결과 수가 달라졌으면 한 번 더
 function rdStage(st, label, val, act) {
   return `<div class="rv-stg ${st}"><span class="rv-nd">${st === 'done' ? RVI(RV.check) : ''}</span><div class="rv-st"><div class="rv-sl">${label}</div><div class="rv-sv">${val}</div></div>${act ? `<div class="rv-sa">${act}</div>` : ''}</div>`;
 }
@@ -4133,7 +4143,6 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
   if (!S.files) top.push({ lv: 'warn', msg: '시료채취기록부 파일 없음' });
   for (const nm of withJob(code, () => (Array.isArray(info.none) ? info.none : []))) top.push({ lv: 'warn', msg: `${nm}: 시험기록부 없음. 성적서에 직접 넣으세요` });
   if (!I.sample) top.push({ lv: 'bad', msg: '채취일 없음' });
-  { const no = withJob(code, () => S.items.filter(x => x.f && !anaDay(x.f)).map(x => plain(x.name))); if (no.length) top.push({ lv: 'warn', msg: `분석일자 없음${no.length < S.items.length ? ` (${no.join(', ')})` : ''}. 성적서의 분석 시작일을 따름` }); }
   if (I.sample && I.receipt && I.receipt < I.sample) top.push({ lv: 'bad', msg: '인수일이 채취일보다 앞섬' });
   { const bad = withJob(code, () => S.items.filter(x => x.f && anaDay(x.f) && anaDay(x.f) < whenDay(x.f)).map(x => plain(x.name))); if (bad.length) top.push({ lv: 'bad', msg: `분석일이 채취일보다 앞섬 (${bad.join(', ')})` }); }
   const rows = S.items.map(x => { const ps = [];
@@ -4203,7 +4212,7 @@ function rdSkip(code, k) {   // 물질 하나 빼기·다시 넣기
 }
 // 채취기록부를 배출구별로 나눠 넣기: 파일마다 배출구(굴뚝명) → 이번 측정 배출구. 하나씩 차례로 「스택파일럿 자료 확인」
 function rdQuickSet(k3, val) {   // 「코드|기록부|줄」 값 넣기 → 저장 · 판독 · 성적서로 (다음 칸으로 넘어간 자리는 그대로)
-  const i = k3.indexOf('|'), code = k3.slice(0, i), k = k3.slice(i + 1), v = cut(String(val ?? '').trim(), 24);
+  const i = k3.indexOf('|'), code = k3.slice(0, i), k = k3.slice(i + 1), v = cut(quickNum(k.slice(0, k.lastIndexOf('|')), k.slice(k.lastIndexOf('|') + 1), String(val ?? '').trim()), 24);
   rdQuickSet.n = (rdQuickSet.n || 0) + 1; setTimeout(() => { rdQuickSet.q = (rdQuickSet.q || Promise.resolve()).then(async () => {   // 넣은 차례대로 하나씩
     if (RD && code !== RD.cur) await rdUse(code);
     entry.quick = entry.quick || {}; { const o = (entry.quick[k] || {}).v || ''; if (o !== v) rdQuickSet.prev = [RD.id, k3, o]; } if (v === '') delete entry.quick[k]; else entry.quick[k] = { v };
@@ -4239,13 +4248,15 @@ document.addEventListener('change', e => {   // 인수 시간은 0~23, 성적서
   const t = e.target; if (!t.dataset || !['hour', 'repno'].includes(t.dataset.i) || !t.closest('.panel.info')) return; const f = t.dataset.i, v = t.value.trim(), bad = f === 'hour' ? !hourOk(v) : !!v && !/\d$/.test(v); if (!bad) return;
   const was = t.defaultValue; toast(f === 'hour' ? '인수 시간은 0~23시로 넣으세요' : '번호의 끝은 숫자여야 합니다'); t.value = was; info[f] = was; if (f === 'repno') info.repnoAt = noStamp(info.repnoAt); t.classList.remove('invalid'); saveInfo();
 }, true);
-document.addEventListener('paste', e => {   // 엑셀에서 복사한 결과 여러 줄: 같은 기록부의 칸에 이름으로 맞춰 넣음
-  const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || !RD) return; const L0 = (e.clipboardData.getData('text/plain') || '').replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(r => r.split('\t').map(x => x.trim())); if (L0.length < 2 && L0[0].length < 2) return; e.preventDefault();
-  const pre = t.dataset.rdQ.split('|').slice(0, 2).join('|') + '|', q = [...document.querySelectorAll('[data-rd-q]')].filter(x => x.dataset.rdQ.startsWith(pre) && !x.dataset.rdQ.endsWith('|o2')), nm = s => String(s).normalize('NFKC').replace(/\s+|화합물$/g, '').toLowerCase(), num = s => /^[<>]?\s*-?[\d,.]+$|^불검출$|^N\.?D\.?$/i.test(s); let set;
-  if (!L0.every(r => r.length === 2)) { toast('물질 이름과 값 두 열을 함께 복사하세요'); return; }   // 화면 순서가 허가증·엑셀과 달라 이름 없이는 넣지 않음
-  set = L0.map(r => [q.find(x => nm((x.closest('.rv-q').querySelector('i') || {}).textContent || '') === nm(r[0])), r[1]]);
-  if (set.some(([n, v]) => !n || (v !== '' && !num(v)))) { toast('붙여넣은 값과 물질 칸이 맞지 않아 넣지 않았습니다'); return; }
-  set.forEach(([n, v]) => { if (v !== '') { n.value = v; rdQuickSet(n.dataset.rdQ, v); } }); });
+document.addEventListener('paste', e => {   // 엑셀에서 복사한 「물질 이름 · 값」 여러 줄: 그 배출구의 모든 항목에서 이름을 찾아 넣고, 못 넣은 것은 알림
+  const t = e.target; if (!t.dataset || t.dataset.rdQ === undefined || !RD) return; let L = (e.clipboardData.getData('text/plain') || '').replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(r => r.split('\t').map(x => x.trim())); if (L.length < 2 && L[0].length < 2) return; e.preventDefault();
+  if (!L.every(r => r.length === 2)) { toast('물질 이름과 값 두 열을 함께 복사하세요'); return; }   // 화면 순서가 허가증·엑셀과 달라 이름 없이는 넣지 않음
+  const code = t.dataset.rdQ.split('|')[0], here = t.dataset.rdQ.split('|')[1], nm = s => plain(chem(String(s))).normalize('NFKC').replace(/\s+|화합물$/g, '').toLowerCase(), num = s => /^-?[\d,.]+(e[-+]?\d+)?(\s*[^\d\s.,].*)?$/i.test(s) || QND.test(s), to = new Map(), no = [];
+  for (const x of rdItems(code).sort((a, b) => (b.f === here) - (a.f === here))) if (!x.none && !x.live) for (const r of x.res) for (const s of [r.label, (rowOf(x.f, r.row) || {}).item, x.res.length === 1 ? x.name : '']) if (s && nm(s) && !to.has(nm(s))) to.set(nm(s), `${code}|${x.f}|${r.row}`);
+  L = L.filter(([a, v], i) => (a || v) && !(i === 0 && !num(v) && !to.has(nm(a)))); const put = []; for (const [a, v] of L) { const k = to.get(nm(a)); if (v === '') continue; if (k && num(v)) put.push([k, v]); else no.push(a || v); }
+  if (!put.length) { toast('붙여넣은 값과 물질 칸이 맞지 않아 넣지 않았습니다'); return; }
+  const mine = put.find(([k]) => k === t.dataset.rdQ); if (mine) { t.value = mine[1]; t.defaultValue = mine[1]; } for (const [k, v] of put) rdQuickSet(k, v);
+  toast(no.length ? `${put.length}개 넣음. 넣지 못한 항목: ${no.slice(0, 6).join(', ')}${no.length > 6 ? ` 외 ${no.length - 6}개` : ''}` : `${put.length}개 넣었습니다`); });
 const rdQ = [];
 async function rdSpFiles(files, at) {
   if (!RD) return; if (RD_STEP === 'rep') rdSetStep('in');   // 성적서 단계에서는 이 화면이 띠만큼만 보여 확인 창이 갇힘
@@ -4377,10 +4388,13 @@ function cardState(f) {
 }
 // ── 값 바로 넣기 (v3.0): 기록부를 채우지 않고 배출구 표에서 결과 값만 넣음 → 자릿수·불검출·초과 판독 → 성적서로
 const quickOf = k => (entry.quick && own(entry.quick, k) && entry.quick[k]) || null;
+const QND = /^(불\s*검출|N\.?\s*D\.?)$/i;
+function quickNum(f, row, v) { const m = /^([\d.,]+(?:e[-+]?\d+)?)\s*([^\d\s.,].*)$/i.exec(v); if (!m || row === 'o2') return row === 'o2' ? v.replace(/\s*%$/, '') : v; const u = s => plain(chem(String(s))).normalize('NFKC').replace(/\s+/g, '').replace(/μ/g, 'µ').toLowerCase(), e = ((ENTRY[f] || {}).results || []).find(x => String(x.row) === String(row)), R = e && rowOf(f, e.row); return R && u(m[2]) === u(cur(R).unit) ? m[1] : v; }   // 숫자 뒤에 그 항목의 단위가 붙어 있으면 떼어 냄
 function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, text, value, warn, o2 }
   const q = quickOf(f + '|' + row), R = rowOf(f, row); if (!q || !R) return null;
   const raw = String(q.v).trim(), c = cur(R), P = permitOf(R), pp = parsePermit(P.t), p = parseNum(raw);
-  if (p.blank) return null; if (p.bad) return { st: 'bad', text: '숫자만 입력' };
+  if (p.blank) return null; if (p.bad && QND.test(raw)) { const z = evaluate(c, 0, P.t, '', '10'); return z && z.nd ? { st: 'nd', text: '불검출', value: '', warn: '', o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: String(quickO2(f, row).v ?? '').trim() } : null, limit: String(info.permit[key(R)] ?? '').trim(), P } : { st: 'bad', text: '검출한계 없는 항목, 숫자로 입력' }; }   // 「불검출」·ND 로 적은 값
+  if (p.bad) return { st: 'bad', text: '숫자만 입력' };
   if (!digitOk(c.calc) || !digitOk(c.final)) return { st: 'bad', text: '자릿수 기준 확인' };
   const cd = Number(c.calc), fd = Number(c.final), d = ((raw.replace(/,/g, '').split(/e/i)[0].split('.')[1]) || '').length, mo = quickO2(f, row).v;
   const ev = evaluate(c, p.n, P.t, '', mo); if (!ev) return { st: 'bad', text: '숫자만 입력' };
@@ -4518,7 +4532,13 @@ function rdBatch(code, rows, all) {   // 성적서로 가는 묶음 하나 (지�
     permit: P ? { site: P.site, permitNo: P.permitNo, fileName: P.fileName, periods: P.periods, stacks: S ? [S, ...P.stacks.filter(x => x !== S)].map(x => Object.assign({}, x, { items: x.items.filter(i => !i.skip) })) : [] } : null, skips, blank });
 }
 window.__lvBatch = () => { try { return RD && RD.cur ? rdBatch(RD.cur, sendRows().filter(r => r.ok)) : null; } catch (e) { return null; } };   // 성적서 탭: 결과를 넣기 전에도 성적서 초안을 만들 수 있게
+// 성적서로 보냈거나 성적서가 받은 뒤 다시 그림: 커서는 그 칸에 그대로. 글자를 치는 중(또는 날짜 칸)이면 다 친 뒤에
+function rdRepaint() { const rd = $('#round'); clearTimeout(rdRepaint.t); if (!rd || route()) return; const a = document.activeElement; if (a && rd.contains(a) && (a.type === 'date' || /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value !== a.defaultValue)) { rdRepaint.t = setTimeout(rdRepaint, 1200); return; }
+  const y = window.scrollY, back = qHold(); rd.outerHTML = roundHtml(); window.scrollTo(0, y); shPaint(); back(); }
+// 다 끝낸 측정을 다시 열면 「결과를 넣은 뒤」가 아니라 성적서 상태가 보이게: 저장하지 않고 같은 결과를 다시 보냄 (성적서가 이미 받은 것이면 그대로)
+function rdSentBack(n) { if (!RD || !RD.cur || window.__lvRead || window.__lvWorker || (RD.sent && RD.sent[RD.cur]) || rdIssued(RD.cur) === true) return; const s = rdState(RD.cur); if (s.n && s.done === s.n) { try { autoSend('quiet'); } catch (e) { console.warn(e); } } else if ((n || 0) < 20 && s.any) { const k = RD.id + RD.cur; setTimeout(() => { if (RD && RD.id + RD.cur === k) rdSentBack((n || 0) + 1); }, 1000); } }
 function autoSend(manual) {
+  const quiet = manual === 'quiet'; if (quiet) manual = false;
   if (!RD || !RD.cur || window.__lvWorker) return null;   // 뒤에서 읽는 창은 성적서로 보내지 않음 (그 측정을 열 때 보냄)
   const code = RD.cur, all = sendRows(), rows = all.filter(r => r.ok);
   if (!rows.length && (manual || !(RD.sent && RD.sent[code]))) { if (manual) toast('결과가 나온 기록부가 없어 보낼 것이 없습니다'); return null; }   // 전에 보낸 배출구는 결과가 0건이 돼도 기본정보·제외 목록을 보냄
@@ -4534,16 +4554,16 @@ function autoSend(manual) {
     if (back !== s) { if (manual) toast('브라우저 저장 공간이 모자라 보내지 못했습니다'); return null; }
   }
   const now = new Date().toISOString();
-  for (const f of new Set(rows.map(r => r.f))) { const w = wbOf(f), h = entryHash(f); if (!(w.sent && w.sent.id === b.id && w.sent.hash === h)) w.sent = { id: b.id, at: now, hash: h, auto: true }; }
+  if (!quiet) for (const f of new Set(rows.map(r => r.f))) { const w = wbOf(f), h = entryHash(f); if (!(w.sent && w.sent.id === b.id && w.sent.hash === h)) w.sent = { id: b.id, at: now, hash: h, auto: true }; }
   let of = 0, okN = 0; try { const it = rdItems(code).filter(x => !x.none); of = it.length; okN = it.filter(x => x.done).length; } catch (e) {}   // 첫 화면의 「결과 n/m」
   RD.sent = RD.sent || {}; RD.sent[code] = { id: b.id, at: now, n: rows.length, of, ok: okN };
-  saveEntry(); rdSave();
+  if (!quiet) saveEntry(); rdSave();
   if (manual) toast(`${code} 결과 ${rows.length}건을 성적서로 보냈습니다${done.includes(b.id) ? ' (이미 들어감)' : ''}`);
-  const rd = $('#round'); if (rd && !route() && !rd.contains(document.activeElement)) { const y = window.scrollY; rd.outerHTML = roundHtml(); window.scrollTo(0, y); shPaint(); }
+  rdRepaint();
   return b;
 }
 window.addEventListener('storage', e => {   // 성적서 창이 넣으면 「성적서에 들어감」으로
-  if (e.key !== OUTBOX_DONE || !RD) return; const rd = $('#round'); if (rd && !route() && !rd.contains(document.activeElement)) { const y = window.scrollY; rd.outerHTML = roundHtml(); window.scrollTo(0, y); shPaint(); }
+  if (e.key === OUTBOX_DONE && RD) rdRepaint();
 });
 async function rdSendNow() {   // 「지금 보내기」: 지금 배출구의 계산 안 된 기록부를 계산하고 보냄
   if (!RD || !RD.cur) return;
@@ -4962,7 +4982,8 @@ function rdSetMeta(code, v, only) {
     if (k === 'sample') { if (v.receipt === undefined) receiptFollow(I, was); if (cur) dayTyped(was); else limitsByDay(I, code, was); }
     const el = cur && $('#ip-' + k); if (el) { el.value = x; el.classList.add('changed'); el.classList.remove('invalid'); } }
   if (cur) { saveInfo(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(300); if (v.days) boardIdle(); } else { delete J._info; rdSave(); }
-  if (!only) { let n = 0; for (const c of RD.stacks) { if (c === code || !RD.jobs[c] || rdIssued(c) === true) continue; const s = {}; withJob(c, () => { for (const k of ['reqno', 'reqdate']) if (v[k] && !String(info[k] || '').trim()) s[k] = v[k]; }); if (Object.keys(s).length && rdSetMeta(c, s, true)) n++; } if (n) shAllSoon(true); }   // 성적서에서 넣은 의뢰문서는 비어 있는 다른 배출구에도
+  if (!only) { let n = 0; for (const c of RD.stacks) { if (c === code || !RD.jobs[c] || rdIssued(c) === true) continue; const s = {}; withJob(c, () => { for (const k of ['reqno', 'reqdate']) if (v[k] && !String(info[k] || '').trim()) s[k] = v[k];
+    if (!Object.values(entry.wb || {}).some(w => w && w.ana)) for (const k of ['ana1', 'ana2']) if (v[k] && !String(info[k] || '').trim() && v[k] >= String(info.sample || '')) s[k] = v[k]; }); if (Object.keys(s).length && rdSetMeta(c, s, true)) n++; } if (n) shAllSoon(true); }   // 성적서에서 넣은 의뢰문서와 분석기간은 비어 있는 다른 배출구에도 (항목마다 분석일자를 넣은 배출구와 채취일보다 이른 날은 빼고)
   return true;
 }
 const shRepNo = () => +((String(info.repno || '').match(/(\d+)\s*$/) || [])[1] || 0);
@@ -5063,7 +5084,7 @@ async function shAutoRun() {
     for (const x of SP_KEEP) { if (x.of && cur0 && !x.of.includes(cur0)) continue; const k = '채취:' + x.name; if (SHV.saved[k] !== x.bytes.length) { await LVShare.write(h, ck, x.name, x.bytes); SHV.saved[k] = x.bytes.length; fsOwn(ck, x.name, x.bytes); } }
     if ((RD && RD.cur) !== cur0) return;   // 저장하는 사이 배출구가 바뀜: 이 폴더에 다른 배출구 값을 쓰지 않음
     { const t = await LVShare.readText(h, path, '측정정보.txt'); if (t && /^\uFEFF?사업장/.test(t) && /저장한 사람/.test(t)) await LVShare.remove(h, path, '측정정보.txt'); }   // 예전 판이 만들던 파일
-    const savedAt = new Date().toISOString(), prog = rdProg(); SHV.prog = JSON.stringify(prog);
+    const savedAt = new Date().toISOString(), prog = rdProg(); SHV.prog = JSON.stringify(prog); SHV.progOf = RD ? RD.cur + (SHV.path || []).join('/') : '';
     await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, round: RD ? RD.id : '', saved: savedAt, who, head: H, info, entry, prog: prog || undefined, files: SHV.saved, seen: fsSeenOf(path) }, null, 1));
     SHV.seen = savedAt; SHV.newerOk = null; try { if (!window.__lvRead && !window.__lvWorker && parent !== window && parent.lvWrote) parent.lvWrote(path, old); } catch (e) {}   // 홈의 「상태」가 바로 바뀌게
     const first = !SHV.path || old || !SHV.at;
@@ -5532,7 +5553,7 @@ async function shOpenRound(h, j, d, took) {   // LABVAULT 서버 회차\시험�
   if (!window.__lvRead) await LVShare.mark(h, SHV.path, '열기', shMe());
   if (took && !window.__lvRead) for (const c of RD.stacks) { const q = c !== first && (RD.jobs[c].sh || {}).path; if (!q) continue;   // 「그래도 열까요」에 열기로 답함: 같은 측정의 다른 배출구에 남은 편집 중 표시도 이 PC 것으로
     try { if (LVShare.lockedBy(await LVShare.readJSON(h, [...q, P], '편집중.json'))) await LVShare.write(h, [...q, P], '편집중.json', LVShare.lockOf(shMe())); } catch (e) {} }
-  closeModal(); location.hash = ''; await rawLoadAll().catch(() => {}); render(); if (fresh) rdAtStack(first);
+  closeModal(); location.hash = ''; await rawLoadAll().catch(() => {}); render(); if (fresh) rdAtStack(first); setTimeout(rdSentBack, 600);
   toast(`${rp[0]} ${rp[1].replace(/^(\d{4}-\d{2}-\d{2}) 회차$/, (m, a) => dots(a))} 측정을 열었습니다. 배출구 ${RD.stacks.length}곳`);
 }
 function shOpenJob(i) { const j = (shOpenList.js || [])[i]; if (j) return shOpenJobAt(j); }

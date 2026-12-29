@@ -58,7 +58,7 @@ const H = require('./_flow.cjs');
   R.chk(!/가람산업\(주\) [가나다] |견본산업\(주\) [나라] |\(주\)가나다 다 /.test(all + ' ') && !(C['2026-12-28'] || []).length && !(C['2026-12-29'] || []).some(t => !/^기한 /.test(t)), '칸: 확정 전 측정은 채취일도 기한도 없음 (만든 날 28·29일 칸이 비어 있음)', [C['2026-12-28'], C['2026-12-29'], all.slice(0, 300)]);
   const nod = out.hs.find(h => h[0] === '채취일이 정해지지 않은 측정'), nxt = out.hs.filter(h => /기한/.test(h[0])).flatMap(h => h[2]).join(' | ');
   R.chk(!!nod && nod[1] === '6' && ['가람산업(주) 가', '가람산업(주) 나', '가람산업(주) 다', '견본산업(주) 나', '견본산업(주) 라', '가람산업(주) 라#2'].every(s => nod[2].some(t => t.startsWith(s))), '확정 전 측정 여섯 개가 「채취일이 정해지지 않은 측정」에', nod);
-  R.chk(!!nod && nod[2].every(t => /단계/.test(t) && /만든 날 26\. 12\. 2[89]\./.test(t) && !/D-|지남|기한/.test(t)), '그 줄에는 단계와 만든 날 (기한 없음)', nod && nod[2].slice(0, 3));
+  R.chk(!!nod && nod[2].every(t => /단계|결과/.test(t) && /만든 날 26\. 12\. 2[89]\./.test(t) && !/D-|지남|기한/.test(t)), '그 줄에는 단계와 만든 날 (기한 없음)', nod && nod[2].slice(0, 3));
   R.chk(!/가람산업\(주\) [가나다] |견본산업\(주\) [나라] /.test(nxt + ' '), '「기한 지남」·「다가오는 발급기한」에 확정 전 측정이 없음', nxt.slice(0, 300));
   R.chk(out.many && out.many[1] === 12 && /12$/.test(out.many[0]) && out.inCells === 0, '확정 전 측정이 열두 개여도 목록에 모두 (다섯 개에서 자르지 않음)', out.many);
   R.chk(await p.evaluate(() => { const e = { job: { files: [{ day: '2026-12-03' }, { days: ['2026-12-02', 'x'], idays: [['2026-12-04', 'f'], null] }, { name: 'a' }] } }; return entSpDays(e).join() === '2026-12-02,2026-12-03,2026-12-04' && !entSpDays({ job: { files: [{ name: 'a' }] } }).length && !entSpDays(null).length; }).catch(() => false), '시료채취기록부에서 읽은 날만 셈 (날짜가 없는 파일은 치지 않음)');

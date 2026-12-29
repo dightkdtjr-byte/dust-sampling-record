@@ -584,6 +584,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
   <div class="row between" style="margin-bottom:12px">
     <div class="row skyhead"><button id="btnBack">← 목록</button><h1 id="editTitle" style="margin:0">성적서 편집</h1><span id="saveState" class="chip"></span></div>
     <div class="row">
+      <button id="btnNext" class="primary" hidden></button>
       <button id="btnIssue">발급완료 처리</button>
       <button id="btnXlsx">엑셀 내려받기</button>
       <button id="btnSplit" title="초과한 항목 등 일부만 먼저 발급합니다. 성적서 번호 끝에 -1, -2가 붙습니다">일부 먼저 발급</button>
@@ -3132,7 +3133,7 @@ async function toggleIssued(r, force){
     try{ if(window.parent!==window && window.parent.__lvRepMark) window.parent.__lvRepMark(); }catch(e){}
     toast(r.issued ? `${r.issueNo} 발급완료로 표시했습니다` : `${r.issueNo||'성적서'} 발급완료를 취소했습니다`);
   }catch(e){ r.issued=wasIssued; if(sug0!==undefined) r.sugNo=sug0; if(gone0){ r.xlsxGone=gone0; r.xlsxGoneAt=goneAt0; } else { delete r.xlsxGone; delete r.xlsxGoneAt; } toast('저장하지 못했습니다: '+(e&&e.code||e)); }
-  if(state.view==='reports') renderReports(); if(state.view==='edit'){ renderIssueBtn(); renderDeadline(); if(!r.issued) try{ inboxAgain(r); }catch(e){ console.warn(e); } if(state.cur && state.cur.id===r.id && r.issueNo){ const el=$('#f-issueNo'); if(el && el.value!==r.issueNo) el.value=r.issueNo; setEditTitle(r.issueNo); renderPreview(); } }   // 번호를 비우고 발급하면 정해진 번호를 칸·제목·용지에도
+  if(state.view==='reports') renderReports(); if(state.view==='edit'){ renderIssueBtn(); saveStateText(); lockEdit(); renderDeadline(); if(!r.issued) try{ inboxAgain(r); }catch(e){ console.warn(e); } if(state.cur && state.cur.id===r.id && r.issueNo){ const el=$('#f-issueNo'); if(el && el.value!==r.issueNo) el.value=r.issueNo; setEditTitle(r.issueNo); renderPreview(); } }   // 번호를 비우고 발급하면 정해진 번호를 칸·제목·용지에도
 }
 function renderHome(){
   const now=new Date(); const wd='일월화수목금토'[now.getDay()];
@@ -3558,13 +3559,34 @@ function migrateReport(r){
   (r.pages||[]).forEach(pg=>{ if(pg.analysisStart===undefined){ const ds=[...String(pg.analysisPeriod||'').matchAll(/(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})/g)].map(m=>`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`); pg.analysisStart=ds[0]||''; pg.analysisEnd=ds[1]||''; } });
 }
 function composeAnalysis(pg){ const a=pg.analysisStart?SGS.fmtDateDots(pg.analysisStart):'', b=pg.analysisEnd?SGS.fmtDateDots(pg.analysisEnd):''; pg.analysisPeriod = (a||b) ? `${a}~${b}` : ''; }
-function renderIssueBtn(){ const r=state.cur; const b=$('#btnIssue'); if(!r||!b) return; b.textContent = r.issued ? `발급완료 ${ymd(r.issuedAt)} · 취소` : '발급완료 처리'; b.className = r.issued ? 'issued' : ''; b.title = r.issued ? '누르면 발급완료를 취소합니다' : '저장하고 발급완료로 표시합니다'; const sp=$('#btnSplit'); if(sp) sp.style.display = r.issued ? 'none' : ''; }
-function markDirty(){ state.curDirty = true; $('#saveState').textContent='저장되지 않음'; $('#saveState').className='chip warn'; }
+function renderIssueBtn(){ const r=state.cur; const b=$('#btnIssue'); if(!r||!b) return; nextPaint(); b.textContent = r.issued ? `발급완료 ${ymd(r.issuedAt)} · 취소` : '발급완료 처리'; b.className = r.issued ? 'issued' : ''; b.title = r.issued ? '누르면 발급완료를 취소합니다' : '저장하고 발급완료로 표시합니다'; const sp=$('#btnSplit'); if(sp) sp.style.display = r.issued ? 'none' : ''; }
+function markDirty(){ state.curDirty = true; state.dirtyN = (state.dirtyN||0)+1; saveStateText(); autoSoon(); }
+function saveStateText(){ const el=$('#saveState'), r=state.cur; if(!el||!r) return; const [t,c] = r.issued ? ['발급완료, 고치려면 발급완료 취소','ok'] : srvNewerHit() ? ['다른 PC에서 고침. 「저장」을 누르세요','warn'] : !state.curDirty ? ['저장됨','ok'] : autoOk() ? (autoGo.bad ? ['저장하지 못함','warn'] : ['저장 중','ok']) : ['저장되지 않음','warn']; el.textContent=t; el.className='chip '+c; }
+// 저절로 저장: 측정에서 온 성적서이고, 한 번 저장된 적이 있고, 발급 전이고, 다른 PC와 겹치지 않았을 때. 다 친 뒤 1초
+function autoOk(){ const r=state.cur; return !!(r && r.labRound && state.reports[r.id] && !r.issued && Store.canWrite && !srvNewerHit()); }
+let autoT=0;
+function autoSoon(ms){ clearTimeout(autoT); if(state.curDirty && autoOk()) autoT=setTimeout(autoGo, ms||1000); }
+async function autoGo(){ if(!state.curDirty || !autoOk()) return; const a=document.activeElement; if(autoGo.ime || (a && a.type==='date' && !(a.value>='2000'))){ autoSoon(1000); return; }   // 한글을 짓는 중이거나 날짜를 치는 중
+  const id=state.cur.id; await saveReport(undefined,true); if(!state.cur || state.cur.id!==id) return; autoGo.bad=state.curDirty && !!saveReport.err; if(!saveReport.err) autoGo.did[id]=true; saveStateText(); if(state.curDirty) autoSoon(autoGo.bad?5000:600); }
+autoGo.did={};   // 저절로 저장했지만 아직 공유 폴더에 올리지 않은 성적서 (다른 PC와 겹치면 물음)
+document.addEventListener('compositionstart',()=>{ autoGo.ime=true; }); document.addEventListener('compositionend',()=>{ autoGo.ime=false; });
+// LABVAULT: 이 PC에서 고친 뒤 아직 올리지 못한 사이에 다른 PC가 같은 성적서를 고쳐 올렸으면, 덮지 않고 저장할 때 묻게 둠
+window.__lvClash=(o)=>{ const rep=o&&o.report, c=state.cur; if(!rep || !c || c.id!==rep.id || c.issued || !(autoGo.did[c.id] || state.curDirty)) return false; delete autoGo.did[c.id]; state.srvNewer={ cur:c.id, rep:JSON.parse(JSON.stringify(rep)), permit:o.permit||null }; state.curDirty=true; clearTimeout(autoT); saveStateText(); return true; };
+window.__lvHeld=(id)=>!!(state.srvNewer && state.srvNewer.cur===id && srvNewerHit()); window.__lvUp=(id)=>{ delete autoGo.did[id]; };
+// 발급한 성적서는 잠금: 칸과 넣기·삭제 단추를 막고, 복사·허가증 보기·엑셀은 그대로. 발급완료를 취소하면 풀림
+function lockEdit(){ const r=state.cur, on=!!(r && r.issued), box=$('#v-edit .editor'); if(!box) return; $('#v-edit').classList.toggle('locked', on); $('#btnSave').hidden=on;
+  for(const el of box.querySelectorAll('input,select,textarea,button')){ const free=el.matches('[data-copyval],[data-copylist],#copyDir,#advToggle,#btnPrintPermit,#btnCmpFold') || el.closest('#comparePanel,#preview,.previewcol');
+    if(on && !free){ if(el.dataset.lk===undefined){ el.dataset.lk = el.disabled ? 'd' : el.readOnly ? 'r' : ''; } const txt=el.tagName==='TEXTAREA' || (el.tagName==='INPUT' && !/^(checkbox|radio|date|number|file)$/.test(el.type)); if(txt){ if(!el.readOnly) el.readOnly=true; } else if(!el.disabled) el.disabled=true; }
+    else if(el.dataset.lk!==undefined){ const k=el.dataset.lk; delete el.dataset.lk; if(k!=='d') el.disabled=false; if(k!=='r' && el.readOnly!==undefined) el.readOnly=false; } } }
+{ const box=$('#v-edit .editor'); let q=0; if(box) new MutationObserver(()=>{ if(!q && state.cur && state.cur.issued){ q=1; queueMicrotask(()=>{ q=0; lockEdit(); }); } }).observe(box,{childList:true,subtree:true}); }
+// 발급한 뒤: 다음 배출구로, 다 발급했으면 홈으로 (LABVAULT)
+function nextPaint(){ const b=$('#btnNext'), r=state.cur; if(!b) return; let t=''; try{ if(r && r.issued && r.labRound && window.parent!==window && window.parent.__lvNext) t=window.parent.__lvNext(r.labRound, r.stackCode)||''; }catch(e){} b.hidden=!t; b.textContent=t; }
+$('#btnNext').addEventListener('click',()=>{ const r=state.cur; try{ window.parent.__lvNext(r.labRound, r.stackCode, true); }catch(e){} });
 function renderEditor(){
   const r = state.cur; if(!r) return;
   if(r.issueNo) setEditTitle(r.issueNo); else setEditTitle(suggestIssueNo(r.id), true);
-  $('#saveState').textContent = state.curDirty?'저장되지 않음':'저장됨'; $('#saveState').className = 'chip '+(state.curDirty?'warn':'ok');
-  migrateReport(r); renderIssueBtn();
+  saveStateText(); if(state.curDirty) autoSoon();
+  migrateReport(r); renderIssueBtn(); lockEdit();
   $$('#v-edit [data-k]').forEach(el=>{ el.value = r[el.dataset.k] ?? ''; });
   $('#f-issueNo').placeholder = suggestIssueNo(r.id) || '성적서 번호';
   { const prev = reportList().find(x=>x.id!==r.id && (x.requestNo||'').trim()); $('#f-requestNo').placeholder = prev ? prev.requestNo : '대기총량과-1234';
@@ -4186,13 +4208,14 @@ function renderPreviewSimple(){
 }
 // 저장 시각: 지금 시각이지만, 앞서 저장한 것·덮어쓰기로 한 다른 PC 것보다는 늘 나중 (시계가 빠른 PC가 있어도 저장한 것이 되돌아가지 않게)
 function stampAfter(...prev){ return new Date(Math.max(Date.now(), ...prev.map(t=>(Date.parse(t||'')||0)+1))).toISOString(); }
-async function saveReport(over){
+async function saveReport(over,quiet){   // quiet: 저절로 저장 (알림 없이)
+  saveReport.err=false; const n0=state.dirtyN||0;
   const r = state.cur; if(!r) return;
   if(!r.labRound) ensureIssueNo();   // 측정에서 온 성적서는 번호를 비워 두면 빈 채로 저장 (발급할 때 정함)
   if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   syncFlows(); r.updatedAt = stampAfter(r.updatedAt, over); r.deadline = SGS.computeDeadlines(r, master(), settings()).deadline || '';
-  try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); state.curDirty=false; if(state.srvNewer && state.srvNewer.cur===r.id) state.srvNewer=null; $('#saveState').textContent='저장됨'; $('#saveState').className='chip ok'; toast('저장했습니다'); }
-  catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); }
+  try{ await Store.set('reports', r.id, r); state.reports[r.id]=JSON.parse(JSON.stringify(r)); if((state.dirtyN||0)===n0 || !quiet) state.curDirty=false; if(!quiet && state.srvNewer && state.srvNewer.cur===r.id) state.srvNewer=null; saveStateText(); if(!quiet){ clearTimeout(autoT); toast('저장했습니다'); } }
+  catch(e){ saveReport.err=true; if(!quiet) toast('저장하지 못했습니다: '+(e&&e.code||e)); }
 }
 // 고치는 동안 다른 PC가 같은 성적서를 저장해 올렸으면(LABVAULT 공유 폴더) 덮기 전에 물음
 function srvNewerHit(){ const n=state.srvNewer, c=state.cur; return n && c && n.cur===c.id && state.curDirty ? n : null; }
@@ -5054,7 +5077,7 @@ window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return
   const cur=state.cur, curHit=!!cur && (cur.id===rep.id || same(cur));
   if(Object.values(state.reports).some(x=>x && x.id!==rep.id && same(x) && x.issued && !rep.issued)) return false;   // 이 PC에서 발급완료한 성적서를 다른 PC의 발급 전 초안이 지우지 않음
   { const me=state.reports[rep.id]; if(!o.force && me && String(rep.updatedAt||'')<=String(me.updatedAt||'')) return false; }   // 이 PC가 저장한 것보다 새것이 아닌 사본: 겹친 것이 아님
-  if(curHit && state.curDirty){ state.srvNewer={ cur:cur.id, rep:JSON.parse(JSON.stringify(rep)), permit:o.permit||null }; return 'dirty'; }   // 지금 수정 중이면 건드리지 않고 기억해 둠 (저장할 때 어느 쪽을 남길지 물음)
+  if(curHit && state.curDirty){ state.srvNewer={ cur:cur.id, rep:JSON.parse(JSON.stringify(rep)), permit:o.permit||null }; clearTimeout(autoT); saveStateText(); return 'dirty'; }   // 지금 수정 중이면 건드리지 않고 기억해 둠 (저장할 때 어느 쪽을 남길지 물음)
   if(o.permit && o.permit.id && !state.permits[o.permit.id]){ await Store.set('permits', o.permit.id, o.permit); state.permits[o.permit.id]=JSON.parse(JSON.stringify(o.permit)); }
   const dupOf=(x)=>x && rep.splitPart && !x.splitPart && !x.issued && String(x.createdAt||'')>String(rep.createdAt||'') && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'') && !(state.curDirty && cur && cur.id===x.id);   // 다른 PC가 이미 나눠 둔 측정에 이 PC가 새로 만든 초안
   for(const x of Object.values(state.reports)){ if(x && x.id!==rep.id && (same(x) || dupOf(x))){ await Store.del('reports', x.id); delete state.reports[x.id]; if(cur && cur.id===x.id && !curHit){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } } }
