@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
       const fills = [...document.querySelectorAll('.rv-b.pri, .btn.fill')].filter(vis).map(e => e.textContent.trim()), ft = R.querySelector('.pmc-ft'), fr = ft ? ft.getBoundingClientRect() : null;
       return { step: R.dataset.step, h1: h.textContent, size: parseFloat(cs.fontSize), weight: +cs.fontWeight, fills, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, ftBottom: fr ? Math.round(innerHeight - fr.bottom) : null, w: Math.round(R.getBoundingClientRect().width), x: Math.round(h.getBoundingClientRect().left) }; });
     const bar = await p.evaluate(() => { const m = document.querySelector('.mtop').getBoundingClientRect(), fr = document.querySelector('.frame[data-app="labform"]').getBoundingClientRect(); return { h: Math.round(m.height), top: Math.round(fr.top), here: (document.querySelector('#crumb .here') || {}).textContent || '' }; });
-    ok(bar.h === 52 && bar.top === 52 && /측정|채취 전/.test(bar.here), '위 막대는 첫 화면과 같은 52px, 작업 화면은 그 바로 아래', bar);
+    ok(bar.h === 52 && bar.top === 52 && /측정|분석 전/.test(bar.here), '위 막대는 첫 화면과 같은 52px, 작업 화면은 그 바로 아래', bar);
     const s1 = await look(); await snap('_1pm');
     ok(s1.step === 'pm' && /배출구를 고르세요|허가증과 대조하세요/.test(s1.h1) && s1.size >= 26 && s1.weight >= 700, '1단계: 큰 제목 하나', s1);
     ok(s1.fills.length === 1 && s1.fills[0] === '다음' && s1.over <= 0 && s1.ftBottom === 0, '1단계: 채운 단추는 「다음」 하나, 아래 막대는 화면 아래 끝, 옆으로 넘치지 않음', s1);

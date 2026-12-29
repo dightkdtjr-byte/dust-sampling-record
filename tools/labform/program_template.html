@@ -1269,8 +1269,8 @@ function cleanPermit(p) {   // 저장·불러오기: 화면·넣기에 쓰는 �
   const S = v => typeof v === 'string' || typeof v === 'number' ? cut(v, 200) : '', PG = v => Number.isInteger(v) && v > 0 && v < 5000 ? v : 0;
   return { site: S(p.site).split(/\s*(?:대표자|소재지|사업자\s*등록\s*번호|업\s*종)/)[0].trim(), permitNo: S(p.permitNo), fileName: typeof p.fileName === 'string' ? p.fileName.slice(0, 6000) : '', ocr: !!p.ocr, tmsv: p.tmsv === 2 ? 2 : 0,   // tmsv 2: 물질 줄에 TMS라고 적힌 것만 표시하는 규칙으로 읽음 (예전 표시는 버림)
     periods: (Array.isArray(p.periods) ? p.periods : []).slice(0, 12).map(x => ({ label: S(x && x.label), start: x && typeof x.start === 'string' ? x.start.slice(0, 7) : null })),
-    stacks: p.stacks.slice(0, 200).map(st => ({ code: S(st && st.code), items: (st && Array.isArray(st.items) ? st.items : []).slice(0, 120).map(i => ({ name: S(i && i.name), rawName: S(i && i.rawName), unit: S(i && i.unit), masterId: i && typeof i.masterId === 'string' ? i.masterId.slice(0, 40) : null,
-      limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: p.tmsv === 2 && !!(i && i.tms), skip: !!(i && i.skip), needsCheck: !!(i && i.needsCheck), checkReason: S(i && i.checkReason), page: PG(i && i.page), selfPage: PG(i && i.selfPage) })), pages: (st && Array.isArray(st.pages) ? st.pages : []).map(PG).filter(Boolean).slice(0, 40) })) };
+    stacks: p.stacks.slice(0, 200).map(st => ({ code: S(st && st.code), tmsAsk: p.tmsv === 2 && !!(st && st.tmsAsk), tmsPage: PG(st && st.tmsPage), items: (st && Array.isArray(st.items) ? st.items : []).slice(0, 120).map(i => ({ name: S(i && i.name), rawName: S(i && i.rawName), unit: S(i && i.unit), masterId: i && typeof i.masterId === 'string' ? i.masterId.slice(0, 40) : null,
+      limits: (i && Array.isArray(i.limits) ? i.limits : []).slice(0, 12).map(S), tms: p.tmsv === 2 && !!(i && i.tms), tmsSrc: p.tmsv === 2 && i && i.tms ? S(i.tmsSrc) : '', tmsAsk: p.tmsv === 2 && !!(i && i.tmsAsk && !i.tms), tmsPage: PG(i && i.tmsPage), skip: !!(i && i.skip), needsCheck: !!(i && i.needsCheck), checkReason: S(i && i.checkReason), page: PG(i && i.page), selfPage: PG(i && i.selfPage) })), pages: (st && Array.isArray(st.pages) ? st.pages : []).map(PG).filter(Boolean).slice(0, 40) })) };
 }
 try { pm.permit = cleanPermit(JSON.parse(localStorage.getItem(PSTORE) || 'null')); if (pm.permit) pm.state = 'ready'; } catch (e) {}
 const PICKSTORE = 'labform-permit-pick-v1';
@@ -1317,7 +1317,7 @@ function pmSrcShow() {   // 원본을 뒤늦게 읽으면: 고른 배출구의 �
 window.__lvPermitPages = async (code, had) => {
   const P = pm.permit, st = P && P.stacks.find(s => s.code === code); if (!st || !P.fileName) return null;
   await pmSrcLoad(); if (!pmSrc.kind || pmSrc.id !== pmIdOf(P)) return null;
-  const n = await pmvCount(), pages = [...new Set(st.items.flatMap(i => [i.page, i.selfPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), images = [], src = `${pmSrc.name}|${n}|${pmSrc.kind === 'pdf' ? pmSrc.buf.length : pmSrc.imgs.reduce((a, x) => a + x.size, 0)}`;
+  const n = await pmvCount(), pages = [...new Set(st.items.flatMap(i => [i.page, i.selfPage, i.tmsPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), images = [], src = `${pmSrc.name}|${n}|${pmSrc.kind === 'pdf' ? pmSrc.buf.length : pmSrc.imgs.reduce((a, x) => a + x.size, 0)}`;
   for (const pg of pages) { if (had && had.src === src && had.have.includes(pg)) continue; const cv = await pmPaint(pg, 1500, true);
     images.push({ page: pg, dataUrl: cv.toDataURL('image/jpeg', .82) }); }
   return { src, stack: code, images, pages: st.items.map(i => ({ name: i.name, masterId: i.masterId, page: i.page, selfPage: i.selfPage })) };
@@ -1396,12 +1396,8 @@ async function pmScanPages(data) {   // PDF 쪽수 · 「허가배출기준」 �
   for (let p = 1; p <= doc.numPages; p++) {
     const tc = await (await doc.getPage(p)).getTextContent(), txt = tc.items.map(i => i.str).join('').replace(/\s+/g, '');
     texts[p] = txt; if (txt.length < 20) blank++;
-    if (/허가배출기준|배출허용기준/.test(txt) && /(ppm|㎎|mg)/i.test(txt) && /배출구/.test(txt) && /단위/.test(txt) && !/복합악취|부지경계|인입농도|제거율|저감효율|허가배출기준의준수/.test(txt)) hits.push(p);
-    else if (/자가측정/.test(txt) && /주기/.test(txt) && /(배출구|측정지점)/.test(txt) && /(황산화물|질소산화물|먼지|화합물|TMS|연속측정)/.test(txt)) self.push(p);
   }
-  const cont = (list, test) => { [...list].forEach(p0 => { for (let q = p0 + 1; q <= Math.min(doc.numPages, p0 + 3); q++) { if (list.includes(q)) continue; if (test(texts[q] || '')) list.push(q); else break; } }); list.sort((a, b) => a - b); };
-  cont(hits, t => /(ppm|㎎|mg)/i.test(t) && /(#[A-Z]|배출구|화합물|산화물)/.test(t) && !/복합악취|부지경계|자가측정/.test(t) && !/^.{0,40}(3\.3|수질오염물질)/.test(t));
-  cont(self, t => /(주기|연속측정|TMS|분기|매월|매년|반기)/.test(t) && /(#[A-Z]|측정지점|배출구|산화물|화합물)/.test(t) && !/복합악취|부지경계/.test(t.slice(0, 200)));
+  { const k = SGS.permitPageKinds(texts, doc.numPages); hits.push(...k.hits); self.push(...k.self); }   // 쪽 고르기는 성적서와 같은 코드(SGS)로
   return { total: doc.numPages, hits, self, scanned: blank === doc.numPages };
 }
 let pmAskEnd = null;
@@ -4056,7 +4052,7 @@ function roundHtml() {
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
     <ol class="rv-next"><li><b>측정할 배출구 고르기</b></li><li><b>시료채취기록부와 시험기록부 넣기</b></li><li><b>성적서 자동 작성</b></li></ol></section>`; }
   const ds = RD ? rdDates() : [], dl = ds.length ? (ds.length > 1 ? `${rdKDate(ds[0])} ~ ${rdKDate(ds[ds.length - 1]).replace(/^\d+년 /, '')}` : rdKDate(ds[0])) : '';
-  const iss = !!RD && !!RD.cur && rdIssued(RD.cur) === true, day = RD && RD.stacks.length && !RD.stacks.some(c => rdRealDay(c)) ? '채취 전' : dl ? `${esc(dl)} 측정` : '채취일 없음';   // 채취일을 아직 안 정했으면 폴더 이름과 같이 「채취 전」
+  const iss = !!RD && !!RD.cur && rdIssued(RD.cur) === true, day = RD && RD.stacks.length && !RD.stacks.some(c => rdRealDay(c)) ? '분석 전' : dl ? `${esc(dl)} 측정` : '채취일 없음';   // 채취일을 아직 안 정했으면 폴더 이름과 같이 「분석 전」
   const n = RD ? RD.stacks.length : 0, sts = RD ? RD.stacks.map(c => rdState(c).cls) : [], nd = sts.filter(c => c === 'done').length;
   const chips = P ? P.stacks.map(s => { const on = RD && RD.stacks.includes(s.code), k = s.items.filter(i => !i.skip).length;
     return `<button type="button" class="rd-chip${on ? ' on' : ''}" data-rd-stack="${esc(s.code)}" aria-pressed="${on}" title="${k}물질">${on ? RVI(RV.check) : ''}${esc(s.code || '번호 없음')}</button>`; }).join('') : '';
@@ -4132,6 +4128,7 @@ function pmViewHtml() {   // 오른쪽 허가증: 원본이 있으면 쪽 넘기
   return pmSrc.kind && pmSrc.id === pmIdOf(pm.permit) ? `<div class="pmv-bar"><button type="button" class="rv-ib" data-pmv="prev" aria-label="이전 쪽">‹</button><span id="pmvLb"></span><button type="button" class="rv-ib" data-pmv="next" aria-label="다음 쪽">›</button><span class="grow"></span><button type="button" class="rv-ib" data-pmv="out" aria-label="작게">－</button><span id="pmvZ">100%</span><button type="button" class="rv-ib" data-pmv="in" aria-label="크게">＋</button><button type="button" class="rv-b ghost" data-pmv="fit">맞춤</button><button type="button" class="rv-b ghost ${pmView.lens ? 'on' : ''}" data-pmv="lens" aria-pressed="${pmView.lens}">돋보기</button><select id="pmvLz" aria-label="돋보기 배율">${[1.5, 2, 3].map(v => `<option value="${v}" ${v === pmView.lz ? 'selected' : ''}>${v}배</option>`).join('')}</select></div><div class="pmv-box" id="pmvBox"></div>`
     : `<div class="pmv-box" id="pmvBox"><label class="pmv-emp">${DZDOC('pm')}<b>허가증 보기</b><span class="rv-b">파일 고르기</span><input type="file" id="pmvFile" accept=".pdf,application/pdf,image/*" multiple hidden></label></div>`;
 }
+const PM_TMS = { freq: '자가측정 표에 TMS로 적힌 항목', col: '자가측정 표의 TMS 부착 여부 칸', inherit: '자가측정 표의 합친 TMS 칸', cont: '측정주기 「연속측정」 · 배출구에 TMS 표시', note: '허가배출기준 표 비고에 TMS', mark: '배출구 칸에 TMS 물질 표시', list: 'TMS 부착 현황 표', line: '표 밖 주석에 TMS' };   // TMS를 어디서 읽었는지 (tmsSrc)
 function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · 허가배출기준 · TMS) + 오른쪽 허가증
   const P = pm.permit, n = RD ? RD.stacks.length : 0;
   if (!pmView.sel || !P.stacks.some(s => s.code === pmView.sel)) { const S0 = P.stacks.find(s => RD && RD.cur === s.code) || P.stacks.find(s => RD && RD.stacks.includes(s.code)) || P.stacks[0]; pmView.sel = (S0 || {}).code || ''; if (S0) pmView.page = pmStackPage(S0); }   // 처음: 고른 배출구의 쪽
@@ -4139,10 +4136,10 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
     const rows = S.items.map((i, k) => { const lim = (i.limits || [])[pidx] ?? (i.limits || [])[0] ?? '', nm = i.name || i.rawName || '?';
       return `<div class="pmc-r${i.skip ? ' off' : ''}${i.needsCheck ? ' chk' : ''}" data-pm-pg="${i.page || ''}"><span class="pmc-n">${esc(nm)}</span>
         <span class="pmc-l"><input data-pm-lim="${esc(S.code)}|${k}|${pidx}" value="${esc(String(lim))}" aria-label="${esc(nm)} 허가배출기준" autocomplete="off"><em>${i.unit ? chem(unitTxt(i.unit)) : ''}</em></span>
-        <span class="pmc-g">${i.tms ? `<button type="button" class="pmc-tag tms" data-pm-pg="${i.selfPage || ''}" title="자가측정 표에 연속측정으로 적힌 항목">TMS</button>` : ''}${i.needsCheck ? `<button type="button" class="pmc-tag ck" data-pm-ok="${esc(S.code)}|${k}" title="${esc(i.checkReason || '허가증과 대조한 뒤 누르세요')}">확인 필요</button>` : ''}</span>
+        <span class="pmc-g">${i.tms ? `<button type="button" class="pmc-tag tms" data-pm-pg="${i.tmsPage || i.selfPage || ''}" title="${PM_TMS[i.tmsSrc] || PM_TMS.freq}">TMS</button>` : i.tmsAsk ? `<button type="button" class="pmc-tag tms" data-pm-pg="${i.tmsPage || i.selfPage || ''}" title="측정주기 「연속측정」 · TMS라고 적힌 곳은 읽지 못함">TMS 확인</button>` : ''}${i.needsCheck ? `<button type="button" class="pmc-tag ck" data-pm-ok="${esc(S.code)}|${k}" title="${esc(i.checkReason || '허가증과 대조한 뒤 누르세요')}">확인 필요</button>` : ''}</span>
         <button type="button" class="linkbtn tall" data-rd-skip="${esc(S.code)}|${k}">${i.skip ? '다시 포함' : '제외'}</button></div>`; }).join('');
     return `<section class="pmc-s${on ? ' on' : ''}${S.code === pmView.sel ? ' sel' : ''}" data-pm-s="${esc(S.code)}">
-      <div class="pmc-h"><button type="button" class="pmc-ck" role="checkbox" aria-checked="${on}" data-rd-stack="${esc(S.code)}" aria-label="${esc(S.code)} 측정">${on ? RVI(RV.check) : ''}</button><b>${esc(S.code || '번호 없음')}</b><span>${S.items.filter(i => !i.skip).length}물질${per ? ' · ' + esc(per) : ''}</span><span class="grow"></span><button type="button" class="pmc-pick${on ? ' on' : ''}" data-rd-stack="${esc(S.code)}">${on ? '측정함' : '측정할 배출구로 고르기'}</button></div>
+      <div class="pmc-h"><button type="button" class="pmc-ck" role="checkbox" aria-checked="${on}" data-rd-stack="${esc(S.code)}" aria-label="${esc(S.code)} 측정">${on ? RVI(RV.check) : ''}</button><b>${esc(S.code || '번호 없음')}</b><span>${S.items.filter(i => !i.skip).length}물질${per ? ' · ' + esc(per) : ''}</span>${S.tmsAsk && !S.items.some(i => i.tms) ? `<button type="button" class="pmc-tag tms" data-pm-pg="${S.tmsPage || ''}" title="배출구에 TMS 표시 · 물질이 적힌 곳은 읽지 못함">TMS 확인</button>` : ''}<span class="grow"></span><button type="button" class="pmc-pick${on ? ' on' : ''}" data-rd-stack="${esc(S.code)}">${on ? '측정함' : '측정할 배출구로 고르기'}</button></div>
       <div class="pmc-t"><div class="pmc-r hd"><span>물질</span><span>허가배출기준</span><span></span><span></span></div>${rows}</div></section>`; }).join('');
   setTimeout(pmvDraw, 0);
   return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${pmViewHtml()}</div></div>
@@ -5109,7 +5106,7 @@ function rdSetDates(skipCode, skipF) {   // 이번 회차에 실제로 정해진
     const d = isoDate(info.sample || ''); if (d && RD.autoDay !== info.sample) ds.add(d); });
   return [...ds].filter(d => dateOk(d)).sort();
 }
-function rdRealDay(code) {   // 이 배출구의 채취일(첫날). 값을 하나도 안 넣었고 날짜도 저절로 넣은 오늘이면 빈 값(채취 전)
+function rdRealDay(code) {   // 이 배출구의 채취일(첫날). 값을 하나도 안 넣었고 날짜도 저절로 넣은 오늘이면 빈 값(분석 전)
   return withJob(code, () => { const a = isoDate(info.sample || ''), ds = jobDates().map(isoDate).filter(d => d && dateOk(d)).sort(); return ds.find(d => d !== a || hasVals() || RD.autoDay !== info.sample || Object.values(entry.samp || {}).some(o => Object.values(o || {}).some(s => s && s.date && s.date.v === d))) || ''; }); }
 async function rdNameDays(h) {   // 성적서 번호가 없는 측정의 폴더 앞머리를 채취일로. 못 바꾼 폴더가 있으면 true
   let busy = false; if (!RD || !h.nameDay || rdNoBusy()) return busy;
@@ -5152,7 +5149,7 @@ async function fbMap(h) {   // 배출구의 실제 폴더 ↔ 프로그램 경�
     for (const k of LVShare.RKINDS) { const lp = LVShare.kindPath(q, k), pp = await LVShare.phys(h, lp); if (!pp) continue; log[pp.join('/')] = lp.join('/');
       if (k === '시험기록부') { oc[pp.join('/')] = c; if (c === RD.cur || !home) home = pp.slice(0, 2); } } }
   FB.log = log; FB.oc = oc; FB.home = home;
-  if (was && home && FB.path && FB.path.length >= 2 && FB.path[0] === was[0] && FB.path[1] === was[1] && was.join('/') !== home.join('/') && !(await LVShare.list(LVShare.raw(h), was).catch(() => [])).length) FB.path = [...home, ...FB.path.slice(2)];   // 측정 폴더 이름이 바뀜 (채취 전 → 채취일 → 번호)
+  if (was && home && FB.path && FB.path.length >= 2 && FB.path[0] === was[0] && FB.path[1] === was[1] && was.join('/') !== home.join('/') && !(await LVShare.list(LVShare.raw(h), was).catch(() => [])).length) FB.path = [...home, ...FB.path.slice(2)];   // 측정 폴더 이름이 바뀜 (분석 전 → 채취일 → 번호)
 }
 const fbKey = (dir, name) => { for (let k = dir.length; k > 0; k--) { const lp = FB.log[dir.slice(0, k).join('/')]; if (lp) return [lp, ...dir.slice(k), name].join('/'); } return [...dir, name].join('/'); };   // 항목 폴더(「02. 황화수소」) 안도 프로그램 경로로
 async function fbLoad() {

@@ -32,6 +32,7 @@
     async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', body: new Uint8Array(0) }); } return new NetFile([...this.path, name]); }
     async removeEntry(name, o) { await ncall('rm', [...this.path, name], { method: 'DELETE', q: o && o.recursive ? '&r=1' : '' }); }
     async * entries() { const xs = await (await ncall('list', this.path)).json(); for (const x of xs) yield [x.name, x.kind === 'directory' ? new NetDir([...this.path, x.name]) : new NetFile([...this.path, x.name])]; }
+    async * infos() { const xs = await (await ncall('list', this.path, { q: '&i=1' })).json(); for (const x of xs) { const p = [...this.path, x.name], h = x.kind === 'directory' ? new NetDir(p) : new NetFile(p); if (x.mod) { h.mod = x.mod; h.size = x.size; } yield [x.name, h]; } }   // 날짜·크기도 함께 (파일을 받아 오지 않고 목록을 그림)
     async * values() { for await (const [, h] of this.entries()) yield h; }
     async * keys() { for await (const [n] of this.entries()) yield n; }
     async isSameEntry(o) { return !!o && o.kind === 'directory' && o.path && o.path.join('/') === this.path.join('/'); }
@@ -84,10 +85,10 @@
   // ── 서버의 실제 폴더 배치 ↔ 프로그램이 쓰는 경로 (v3.0) ──
   //   프로그램 경로(그대로):  사업장\「채취일 회차」\종류\배출구\…        사업장\허가증\…
   //   서버의 실제 폴더:       연도\「번호. 사업장 배출구」\{채취기록부·시험기록부·성적서}\…     허가증\연도\사업장\…
-  //   배출구 하나 = 측정 폴더 하나. 번호는 기본정보의 성적서 번호 끝 숫자. 번호가 없으면 「채취 26. 12. 28. 사업장 배출구」, 채취일도 없으면 「채취 전 사업장 배출구」. 폴더 이름은 사람이 바꿔도 됨(안의 _프로그램용\폴더.json 으로 알아봄)
+  //   배출구 하나 = 측정 폴더 하나. 번호는 기본정보의 성적서 번호 끝 숫자. 번호가 없으면 「채취 26. 12. 28. 사업장 배출구」, 채취일도 없으면 「분석 전 사업장 배출구」(예전에 만든 「채취 전 …」 폴더도 같은 것으로 봄). 폴더 이름은 사람이 바꿔도 됨(안의 _프로그램용\폴더.json 으로 알아봄)
   //   회차에 딸린 프로그램 자료(회차.json·성적서 값)는 _프로그램용\회차\「사업장 회차」\ 에 둠. 그 밖의 사업장 자료는 기타\사업장\
   const IDX = '측정목록.json', MF = '폴더.json', MKINDS = ['채취기록부', '시험기록부', '성적서'];
-  const dayTag = d => { const m = String(d || '').match(/^\d{2}(\d{2})-(\d{2})-(\d{2})/); return m ? `채취 ${m[1]}. ${m[2]}. ${m[3]}.` : '채취 전'; }, DAYRE = /^채취 (?:전|\d{2}\. \d{2}\. \d{2}\.) /, NORE = /^\d+\. /;   // 번호가 없는 측정 폴더의 앞머리
+  const dayTag = d => { const m = String(d || '').match(/^\d{2}(\d{2})-(\d{2})-(\d{2})/); return m ? `채취 ${m[1]}. ${m[2]}. ${m[3]}.` : '분석 전'; }, DAYRE = /^(?:분석 전|채취 (?:전|\d{2}\. \d{2}\. \d{2}\.)) /, NODAY = /^(?:분석|채취) 전 /, NORE = /^\d+\. /;   // 번호가 없는 측정 폴더의 앞머리
   const PK = k => k === '로우데이터' ? ['시험기록부', '로우데이터'] : [k];
   const VR = new WeakMap();
   const V = h => { if (!h || h.__lv) return h; let v = VR.get(h); if (!v) VR.set(h, v = vroot(h)); return v; };
@@ -249,6 +250,11 @@
       if (NORE.test(it.dir) ? !clear : !DAYRE.test(it.dir) || String(it.dir).startsWith(head + ' ')) return it;
       if (!(await has([it.y, it.dir])) || lockedBy(await rjson([it.y, it.dir, '시험기록부', P], '편집중.json'))) return null;
       const m0 = (await rjson([it.y, it.dir, P], MF)) || {}; return moveDir(it, head, m0, Object.assign({}, m0, { site: it.site, round, stack: it.stack, no: 0, made: m0.made || new Date().toISOString() })); });
+    // 예전 판이 만든 「채취 전 …」 폴더를 「분석 전 …」으로 (하나씩). 다른 PC가 같은 때에 하지 않게 표식을 먼저 남기고, 다른 PC가 연 측정과 엑셀로 열어 둔 폴더는 다음에. skip = 지금 하고 있는 측정의 표식
+    root.oldName = async (skip, later) => { const xs = (await items()).filter(i => /^채취 전 /.test(i.dir) && !(skip && i.rid === skip) && !later.has(i.y + '/' + i.dir)); if (!xs.length) return null;
+      const MK = '이름바꾸기.json', id = dev(), q = await rjson([P], MK); if (q && q.dev !== id && Date.now() - (Date.parse(q.at) || 0) < 10 * 60e3) return null;
+      if (!q || q.dev !== id || Date.now() - (Date.parse(q.at) || 0) > 5 * 60e3) { await wjson([P], MK, { dev: id, at: new Date().toISOString() }); await new Promise(r => setTimeout(r, 1500)); const w = await rjson([P], MK); if (!w || w.dev !== id) return null; }
+      const i = xs[0], k = i.y + '/' + i.dir; try { const n = await root.nameDay(i.site, i.round, i.stack, ''); if (!n || n.dir === i.dir) later.add(k); return { from: i.dir, to: n && n.dir || '', left: xs.length - 1 }; } catch (e) { later.add(k); return { from: i.dir, to: '', left: xs.length - 1 }; } };
     root.wantDay = (site, round, stack, day) => { DAY.set(wkey(site, round, stack), day || ''); };
     root.sameNo = async it => it && +it.no ? (await items()).filter(i => i.y === it.y && i.dir !== it.dir && +i.no === +it.no).map(i => i.dir) : [];   // 번호가 같은 다른 측정 폴더
     // 성적서 번호를 나중에 정하거나 바꿈: 열지 않은 측정의 기본정보·성적서(발급 전)·폴더 번호를 함께. 다른 PC가 열어 둔 측정·발급완료한 성적서는 그대로 둠
@@ -344,7 +350,10 @@
   const safe = s => { let t = String(s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
     if (t.length > 80) { const e = (t.match(/\.[A-Za-z0-9]{1,5}$/) || [''])[0]; t = t.slice(0, 80 - e.length).replace(/[. ]+$/, '') + e; }   // 길면 자르되 확장자는 남김
     return t || '_'; };
-  async function sub(h, parts, create = true) { if (h instanceof NetDir && !create) return h.at(parts.map(safe)); let d = h; for (const p of parts) d = await d.getDirectoryHandle(safe(p), { create }); if (create && !(h && h.__lv) && parts.length) made(parts.map(safe)); return d; }
+  // 있는 폴더를 찾을 때는 적힌 이름 그대로 먼저 찾음: 탐색기에서 만든 이름(빈칸 둘 · 80자가 넘음 · 끝이 점)도 열리게
+  const gone = e => !!e && /^(NotFoundError|TypeMismatchError|TypeError)$/.test(e.name);
+  async function sub(h, parts, create = true) { if (h instanceof NetDir && !create) { const q = parts.map(safe); if (q.join('/') !== parts.join('/')) { try { return await h.at(parts); } catch (e) { if (!gone(e)) throw e; } } return h.at(q); }
+    let d = h; for (const p of parts) { const q = safe(p); if (q !== p && !create) { try { d = await d.getDirectoryHandle(p); continue; } catch (e) { if (!gone(e)) throw e; } } d = await d.getDirectoryHandle(q, { create }); } if (create && !(h && h.__lv) && parts.length) made(parts.map(safe)); return d; }
   async function write(h, parts, name, data) {   // data: string | Blob | Uint8Array
     const d = await sub(h, parts, true), f = await d.getFileHandle(safe(name), { create: true }), w = await f.createWritable();
     await w.write(data instanceof Blob || typeof data === 'string' ? data : new Blob([data])); await w.close();
@@ -355,7 +364,7 @@
     const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.entries()) out.push({ name, kind: x.kind, handle: x }); } catch (e) {}
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
-  async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false); await d.removeEntry(safe(name), recursive ? { recursive: true } : undefined); return true; } catch (e) { return false; } }
+  async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false), o = recursive ? { recursive: true } : undefined; if (safe(name) !== name) { try { await d.removeEntry(name, o); return true; } catch (e) { if (!gone(e)) throw e; } } await d.removeEntry(safe(name), o); return true; } catch (e) { return false; } }
   // 사업장 폴더 하나에 그 사업장 자료 전부. 측정 회차(v2.7, 2~3일 한 번 나감) = 사업장 안 「첫 채취일 회차」 폴더 하나
   //   사업장\2026-12-14 회차\시험기록부\#1\(완성 엑셀·측정정보.txt·_프로그램용)  …\채취기록부\#1\(스택파일럿 원본)  …\로우데이터\#1\(기기 자료 CSV)  …\성적서\
   //   사업장\허가증\ (허가증 원본)   예전(v2.6) 측정: 사업장\시험기록부\「채취일 배출구」 도 그대로 읽음
