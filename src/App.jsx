@@ -310,6 +310,8 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', (event) => {
     const button = event.target && event.target.closest ? event.target.closest('button') : null;
     if (button && !button.closest('.sp-ask')) spLastButton = button;
+    // 방금 누른 자리(화면 좌표)를 적어 둔다: 이어서 뜨는 기록부 창이 그 자리에서부터 펼쳐진다
+    try { localStorage.setItem('stackpilot:lastClick', JSON.stringify({ x: event.screenX, y: event.screenY, t: Date.now() })); } catch (error) { /* 저장 공간을 못 쓰면 가운데서 펼친다 */ }
   }, true);
 }
 const spButtonDone = () => {
@@ -2867,6 +2869,16 @@ const spSplash = (() => {
   const host = document.createElement('div');
   host.className = 'sp-opening';
   host.setAttribute('data-opening', '');
+  // 본 창에서 방금 누른 자리를 이 창 안의 좌표로 바꿔, 거기서부터 화면이 펼쳐지게 한다
+  try {
+    const click = JSON.parse(localStorage.getItem('stackpilot:lastClick') || 'null');
+    if (click && Date.now() - click.t < 8000 && window.innerWidth > 0) {
+      const x = Math.max(0, Math.min(window.innerWidth, click.x - window.screenX - (window.outerWidth - window.innerWidth) / 2));
+      const y = Math.max(0, Math.min(window.innerHeight, click.y - window.screenY - (window.outerHeight - window.innerHeight)));
+      host.style.setProperty('--ox', `${x}px`);
+      host.style.setProperty('--oy', `${y}px`);
+    }
+  } catch (error) { /* 가운데서 펼친다 */ }
   document.body.appendChild(host);
   const root = createRoot(host);
   root.render(

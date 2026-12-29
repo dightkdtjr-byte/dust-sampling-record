@@ -100,48 +100,45 @@ function createWindow() {
   }
 }
 
-// 기록부 창이 열릴 때: 방금 누른 자리(마우스 위치)에서 작게 떠서 제 크기로 커진다
+// 기록부 창이 열릴 때: 창 크기를 바꾸며 키우면 화면이 지직거리므로, 제 크기로 띄우고 투명에서 서서히 나타나게 한다.
+// (누른 자리에서 펼쳐지는 움직임은 창 안에서 그린다: src/App.jsx spSplash)
 const SHEET_WINDOW_SIZE = { width: 1280, height: 900, minWidth: 800, minHeight: 500 };
-const SHEET_WINDOW_START = { width: 360, height: 250 };
-let pendingSheetGrow = null;
 function sheetWindowStartBounds() {
-  pendingSheetGrow = null;
   try {
-    const cursor = screen.getCursorScreenPoint();
-    const area = screen.getDisplayNearestPoint(cursor).workArea;
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const width = Math.min(SHEET_WINDOW_SIZE.width, area.width);
     const height = Math.min(SHEET_WINDOW_SIZE.height, area.height);
-    const target = { x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2), width, height };
-    const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-    const start = {
-      x: Math.round(clamp(cursor.x - SHEET_WINDOW_START.width / 2, area.x, area.x + area.width - SHEET_WINDOW_START.width)),
-      y: Math.round(clamp(cursor.y - SHEET_WINDOW_START.height / 2, area.y, area.y + area.height - SHEET_WINDOW_START.height)),
-      width: SHEET_WINDOW_START.width,
-      height: SHEET_WINDOW_START.height,
+    return {
+      x: Math.round(area.x + (area.width - width) / 2),
+      y: Math.round(area.y + (area.height - height) / 2),
+      width,
+      height,
+      minWidth: Math.min(SHEET_WINDOW_SIZE.minWidth, width),
+      minHeight: Math.min(SHEET_WINDOW_SIZE.minHeight, height),
+      opacity: 0,
     };
-    pendingSheetGrow = { start, target };
-    return { ...start, minWidth: 200, minHeight: 150 };
   } catch (error) {
     return { ...SHEET_WINDOW_SIZE };
   }
 }
 function growSheetWindow(win) {
-  const plan = pendingSheetGrow;
-  pendingSheetGrow = null;
-  const settle = () => { try { if (!win.isDestroyed()) win.setMinimumSize(SHEET_WINDOW_SIZE.minWidth, SHEET_WINDOW_SIZE.minHeight); } catch (error) { /* 창이 이미 닫힘 */ } };
-  if (!plan) { settle(); return; }
-  const { start, target } = plan;
-  const DURATION = 320;
-  const startedAt = Date.now();
-  const step = () => {
-    if (win.isDestroyed()) return;
-    const t = Math.min(1, (Date.now() - startedAt) / DURATION);
-    const k = 1 - Math.pow(1 - t, 3);
-    const at = (key) => Math.round(start[key] + (target[key] - start[key]) * k);
-    try { win.setBounds({ x: at('x'), y: at('y'), width: at('width'), height: at('height') }); } catch (error) { settle(); return; }
-    if (t < 1) setTimeout(step, 15); else settle();
+  let started = false;
+  const fadeIn = () => {
+    if (started || win.isDestroyed()) return;
+    started = true;
+    const DURATION = 180;
+    const startedAt = Date.now();
+    const step = () => {
+      if (win.isDestroyed()) return;
+      const t = Math.min(1, (Date.now() - startedAt) / DURATION);
+      try { win.setOpacity(t); } catch (error) { return; }
+      if (t < 1) setTimeout(step, 15);
+    };
+    step();
   };
-  step();
+  // 첫 그림이 준비되면 나타난다. 신호가 안 와도 창이 투명한 채 남지 않게 한다
+  win.webContents.once('dom-ready', fadeIn);
+  setTimeout(fadeIn, 600);
 }
 
 // 모든 창(메인 창, 통합 시료채취기록부 별도 창)에 공통으로 적용되는 동작
