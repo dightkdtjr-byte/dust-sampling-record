@@ -217,7 +217,8 @@
   body:not(.app):not(.inner) .mtop { background:var(--paper); }
   /* ── 첫 화면 = 파일 브라우저 (3분할: 왼쪽 칸 · 파일 목록 · 미리보기). #fw 가 첫 화면에 꽉 차게 붙음 (.dock), 다른 화면에서는 뜨는 창 ── */
   :root { --sw:240px; }
-  .ws { margin:16px 12px 4px; padding:6px 12px; width:calc(100% - 24px); border-radius:6px; }
+  .ws { margin:0 12px 10px; padding:0 12px; width:calc(100% - 24px); height:52px; border-radius:6px; flex:none; }   /* 글자 로고가 왼쪽 메뉴 너비에 꽉 차게, 위 막대와 같은 높이 */
+  .ws #brandSide { display:block; width:100%; } .ws .sp-wordmark { width:100%; height:auto; }
   .sh { margin:20px 12px 6px; padding:0 12px; font-size:13px; font-weight:400; color:var(--soft); }
   .si { width:calc(100% - 24px); margin:0 12px 2px; min-height:34px; padding:4px 12px; gap:10px; border-radius:6px; font-size:13.5px; font-weight:500; color:var(--ink); }
   .si svg { color:var(--soft); } .si[aria-current="page"] { background:#e9e8e3; font-weight:600; }
@@ -330,7 +331,7 @@
   .set-g { border:0; border-radius:0; margin-top:40px; overflow:visible; background:none; } .set-g h2 { padding:0 0 10px; font-size:15px; font-weight:700; color:var(--ink); background:none; border-bottom:1px solid var(--line); }
   .set-r { padding:16px 0; } .set-t b { font-size:15px; } .set-c input[type=text] { height:38px; border-color:#d9d8d2; font-size:14px; }
   body.inner .btn { min-height:34px; padding:0 14px; border-color:transparent; background:#f1f1ee; font-size:13.5px; font-weight:600; } body.inner .btn:hover { background:#e8e7e2; } body.inner .btn.fill { background:var(--acc); color:#fff; } body.inner .btn.hm-del { background:#fff; border-color:#f1c9c4; }
-  .sidepin { top:20px; right:12px; padding:4px 8px; border-radius:6px; font-size:12.5px; color:var(--soft); }
+  .sidepin { top:80px; right:20px; padding:4px 8px; border-radius:6px; font-size:12.5px; color:var(--soft); }
 </style>
 </head>
 <body>

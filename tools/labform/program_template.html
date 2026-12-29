@@ -1656,7 +1656,15 @@ const SP_REPK = ['volL', 'temp', 'dH', 'baro', 'o2'];   // 같은 날 기록지 
 const SP_TOL = { volL: 0.06, temp: 0.06, dH: 0.06, baro: 0.06, o2: 0.06, stdL: 0.06, gauge: 0.06, stdO2: 0.06 };   // 원본 반올림(소수 1~2자리) 차이
 const clean12 = v => Number(Number(v).toPrecision(12));   // 23.824999999999996 → 23.825
 const spErr = m => Object.assign(new Error(m), { sp: true });
-const emptyEntry = () => ({ v: 1, job: null, samp: {}, sug: {}, wb: {} });
+// 표준물질 표를 한 줄 내린 양식 (page_split.py 의 DOWN): 예전에 저장한 값·예전 엑셀은 A~L열 a~b 행을 한 줄 아래로 읽음. 저장한 값에는 lay: 1 을 적어 둠
+const LAY = { '시험기록부_사이안화수소.xlsx': { it: '사이안화수소', a: 24, b: 33 }, '시험기록부_황화수소.xlsx': { it: '황화수소', a: 24, b: 32 } }, LAY_SH = '시험기록부';
+const layMove = (f, c, d) => { const L = LAY[f], m = L && /^시험기록부!([A-L])(\d+)$/.exec(c); if (!m) return c; const r = +m[2] - (d < 0 ? 1 : 0); return r >= L.a && r <= L.b ? `${LAY_SH}!${m[1]}${+m[2] + d}` : c; };
+const layVals = (f, o) => LAY[f] && o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([c, v]) => [layMove(f, c, 1), v])) : o;
+function layBook(B) {   // 예전 배치의 엑셀이면 지금 칸 번호로 읽히게
+  const S = B.sheets[LAY_SH], L = S && Object.values(LAY).find(x => x.it === String((S.get('D3') || {}).v || '').trim()); if (!L || !/^검량선 작성/.test(String((S.get('B' + L.a) || {}).v || '').trim())) return B;
+  const g = S.get, t = S.at; S.at = (r, c) => c > 12 || r < L.a || r > L.b + 1 ? t.call(S, r, c) : r === L.a ? null : t.call(S, r - 1, c); S.get = r => { const m = /^([A-L])(\d+)$/.exec(r); if (!m || +m[2] < L.a || +m[2] > L.b + 1) return g.call(S, r); return +m[2] === L.a ? null : g.call(S, m[1] + (+m[2] - 1)); }; return B;
+}
+const emptyEntry = () => ({ v: 1, lay: 1, job: null, samp: {}, sug: {}, wb: {} });
 const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
 function cellsOf(c) {   // '시트!A1:B3' → ['시트!A1', …]
   const i = String(c).lastIndexOf('!'), sh = c.slice(0, i), m = c.slice(i + 1).replace(/\$/g, '').match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/); if (!m) return [];
@@ -1700,8 +1708,9 @@ function cleanEntry(o) {   // 저장·백업 값 검사: ENTRY 기록부·칸만
       for (const k of ['temp', 'dH', 'o2']) if (Array.isArray(rec[k])) { const a = rec[k].filter(x => x && typeof x.v === 'number' && Number.isFinite(x.v)).slice(0, 6).map(x => Object.assign({ v: x.v, from: S(x.from, 60) }, typeof x.bad === 'string' ? { bad: cut(x.bad, 10) } : {})); if (a.length) r[k] = a; }
       if (Object.keys(r).length) (out.sug[f] = out.sug[f] || {})[s] = r; }
   }
-  for (const [f, w] of Object.entries(o.wb && typeof o.wb === 'object' ? o.wb : {})) {
+  for (let [f, w] of Object.entries(o.wb && typeof o.wb === 'object' ? o.wb : {})) {
     if (!own(FILES, f) || !w || typeof w !== 'object') continue;
+    if (o.lay !== 1 && LAY[f]) w = { ...w, vals: layVals(f, w.vals), gone: layVals(f, w.gone) };
     const ok = entryCells(f), x = { on: !!w.on, date: typeof w.date === 'string' && dateOk(w.date) ? w.date : null, vals: {}, gone: {}, pick: {}, ok: { batch: null }, sent: null, dl: null, at: S(w.at, 30) };
     for (const [c, v] of Object.entries(w.vals && typeof w.vals === 'object' ? w.vals : {})) { if (!ok.has(c)) { dropped++; continue; } if (v && (typeof v.v === 'string' || typeof v.v === 'number') && ['t', 'g', 'l', 'x'].includes(v.s)) x.vals[c] = { v: typeof v.v === 'number' ? (Number.isFinite(v.v) ? v.v : '') : cut(v.v, 40), s: v.s }; }
     for (const c of Object.keys(w.gone && typeof w.gone === 'object' ? w.gone : {})) { if (ok.has(c)) x.gone[c] = 1; else dropped++; }
@@ -3103,7 +3112,7 @@ async function applyEntry(zip, name, writes) {   // 넣은 값·채취 값·이�
   if (!writes) await applyRaw(zip, name);   // 값 넣기가 켜진 기록부: 넣은 로우데이터
 }
 function entryHash(f) {   // 이 기록부 계산에 들어가는 것 전부의 지문 (labform-calc-v1 열쇠 · 보낸 뒤/내려받은 뒤 바뀜)
-  const W = (isLive(f) ? entryWrites(f) : spOnly(f) ? spWrites(f) : []).map(x => JSON.stringify(x)).sort();
+  const W = (isLive(f) ? entryWrites(f) : spOnly(f) ? spWrites(f) : []).map(x => JSON.stringify(LAY[f] ? [x[0], layMove(f, x[0] + '!' + x[1], -1).split('!').pop(), ...x.slice(2)] : x)).sort();   // 한 줄 내린 칸은 예전 번호로 (양식 배치만 바뀐 것은 값이 바뀐 것이 아님)
   const RW = isLive(f) ? Object.entries((entry.wb[f] || {}).raw || {}).map(([s, m]) => s + ':' + m.h).sort() : [];
   const QK = Object.entries(entry.quick || {}).filter(([k]) => k.startsWith(f + '|')).map(([k, q]) => k + '=' + q.v).sort();
   return fnvs(JSON.stringify([W, RW, QK, stdWrites(f), qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
@@ -3655,7 +3664,7 @@ async function formCheck(f, B) {   // 이름표 견주기 → { n, bad: [{ c, wa
 async function formRead(name, buf) {   // → { ok, f, vals, raws, date, target, same, chk } · { ok:false, form: 시험기록부로 보이는가, err, detail }
   const out = { name: String(name || ''), ok: false, form: false };
   let B; try { B = await readBook(buf instanceof Uint8Array ? buf : new Uint8Array(buf), { file: 30e6, part: 60e6 }); } catch (e) { out.err = e.sp ? e.message : '읽지 못함'; return out; }
-  const own = FILE_LIST.filter(f => ENTRY[f] && unitsOf(f).length);
+  layBook(B); const own = FILE_LIST.filter(f => ENTRY[f] && unitsOf(f).length);
   const cands = own.filter(f => formSheets(f).every(s => B.sheets[s]));
   if (!cands.length) {   // 가장 가까운 기록부와 빠진 시트
     const d = detectSP(B); out.form = !!(d && d.fmt === 'own');
