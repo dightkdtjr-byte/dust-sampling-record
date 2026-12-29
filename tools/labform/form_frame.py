@@ -1,0 +1,92 @@
+# 시험기록부 겉 테두리: 인쇄되는 시트(시험기록부·물질별·계산과정)마다 인쇄 범위 둘레를 검정 굵은 선으로 끊김 없이. 쪽이 나뉘는 줄은 위 쪽의 밑선·아래 쪽의 윗선까지
+#   중금속 「계산과정」은 제목과 표 사이(3행)와 오른쪽 여섯 줄이 끊겨 있었고, 첫 장(금속화합물)은 보통 보기라 A열 왼쪽 선이 행 번호에 반쯤 가려짐 → 모든 양식을 같은 보기(페이지 나누기 미리 보기 85%)로
+#   오른쪽 테두리 위에 펼쳐져 선을 가리던 메모는 표 밖으로 옮김 (글은 그대로)
+import re
+from xmlbook import Book, col, num
+
+LINE = '<{0} style="medium"><color indexed="64"/></{0}>'
+SIDES = ('left', 'right', 'top', 'bottom')
+
+
+class Styles:
+    def __init__(self, b):
+        self.b = b; self.x = b.text('xl/styles.xml'); grab = lambda t: re.search(rf'<{t}\b[^>]*>(.*?)</{t}>', self.x, re.S).group(1)
+        self.borders = re.findall(r'<border\b[^>]*/>|<border\b.*?</border>', grab('borders'), re.S); self.xfs = re.findall(r'<xf\b[^>]*/>|<xf\b.*?</xf>', grab('cellXfs'), re.S); self.memo = {}
+
+    def edge(self, s, sides):   # 칸 모양 s 에서 sides 쪽만 굵은 선
+        key = (s, tuple(sorted(sides)))
+        if key in self.memo: return self.memo[key]
+        xf = self.xfs[s]; bid = int((re.search(r'borderId="(\d+)"', xf) or [0, 0])[1]); bd = self.borders[bid]; have = {}
+        for t in ('left', 'right', 'top', 'bottom', 'diagonal'): m = re.search(rf'<{t}\b[^>]*/>|<{t}\b.*?</{t}>', bd, re.S); have[t] = m.group(0) if m else f'<{t}/>'
+        if all(re.search(r'style="medium"', have[t]) and re.search(r'indexed="64"|auto="1"', have[t]) for t in sides): self.memo[key] = s; return s
+        for t in sides: have[t] = LINE.format(t)
+        head = re.match(r'<border\b([^>]*?)/?>', bd).group(1); new = f'<border{head}>' + ''.join(have.values()) + '</border>'
+        if new not in self.borders: self.borders.append(new)
+        i = self.borders.index(new); xf = re.sub(r'borderId="\d+"', f'borderId="{i}"', xf, count=1) if 'borderId=' in xf else xf.replace('<xf', f'<xf borderId="{i}"', 1)
+        xf = re.sub(r'applyBorder="\w+"', 'applyBorder="1"', xf) if 'applyBorder=' in xf else xf.replace('<xf', '<xf applyBorder="1"', 1)
+        if xf not in self.xfs: self.xfs.append(xf)
+        self.memo[key] = self.xfs.index(xf); return self.memo[key]
+
+    def save(self):
+        for t, L in (('borders', self.borders), ('cellXfs', self.xfs)): self.x = re.sub(rf'<{t}\b[^>]*>.*?</{t}>', lambda m: f'<{t} count="{len(L)}">' + ''.join(L) + f'</{t}>', self.x, count=1, flags=re.S)
+        self.b.parts['xl/styles.xml'] = self.x.encode('utf8')
+
+
+def frame(x, area, st):
+    c1, r1, c2, r2 = area; brk = [int(i) for i in re.findall(r'<brk\b[^>]*\bid="(\d+)"', (re.search(r'<rowBreaks.*?</rowBreaks>', x, re.S) or [''])[0])]; want = {}
+    def add(r, c, s): want.setdefault(r, {}).setdefault(c, set()).add(s)
+    for r in range(r1, r2 + 1): add(r, c1, 'left'); add(r, c2, 'right')
+    for c in range(c1, c2 + 1):
+        add(r1, c, 'top'); add(r2, c, 'bottom')
+        for k in brk:
+            if r1 <= k < r2: add(k, c, 'bottom'); add(k + 1, c, 'top')
+    cs = {}
+    for t in re.findall(r'<col\b[^>]*>', (re.search(r'<cols>.*?</cols>', x, re.S) or [''])[0]):
+        g = lambda k: re.search(rf'\b{k}="(\d+)"', t)
+        for c in range(int(g('min')[1]), min(int(g('max')[1]), c2 + 1) + 1): cs[c] = int(g('style')[1]) if g('style') else 0
+    m = re.search(r'<sheetData>(.*?)</sheetData>', x, re.S); rows = {}; 
+    for t in re.finditer(r'<row\b([^>]*?)(?:/>|>(.*?)</row>)', m.group(1), re.S): rows[int(re.search(r'\br="(\d+)"', t.group(1))[1])] = [t.group(1), t.group(2) or '']
+    for r, need in want.items():
+        at, body = rows.setdefault(r, [f' r="{r}"', '']); rs = re.search(r'\bs="(\d+)"', at) if 'customFormat="1"' in at else None; cells = {}
+        for t in re.finditer(r'<c r="([A-Z]+)\d+"[^>]*?(?:/>|>.*?</c>)', body, re.S): cells[num(t.group(1))] = t.group(0)
+        for c, sides in need.items():
+            t = cells.get(c) or f'<c r="{col(c)}{r}" s="{int(rs[1]) if rs else cs.get(c, 0)}"/>'; q = re.match(r'<c\b[^>]*>', t).group(0); s = re.search(r'\bs="(\d+)"', q); n = st.edge(int(s[1]) if s else 0, sides)
+            cells[c] = (re.sub(r'\bs="\d+"', f's="{n}"', q, count=1) if s else re.sub(r'^<c r="(\w+)"', rf'<c r="\1" s="{n}"', q)) + t[len(q):]
+        rows[r][1] = ''.join(cells[c] for c in sorted(cells)); rows[r][0] = re.sub(r'\s+spans="[^"]*"', '', at)
+    return x[:m.start(1)] + ''.join(f'<row{a}>{b}</row>' if b else f'<row{a}/>' for a, b in (rows[r] for r in sorted(rows))) + x[m.end(1):]
+
+
+def view(x):   # 페이지 나누기 미리 보기 85%, 맨 위부터
+    def one(m):
+        t = re.sub(r'\s(?:view|zoomScale\w*|topLeftCell)="[^"]*"', '', m.group(0)); return t.replace('<sheetView', '<sheetView view="pageBreakPreview" zoomScale="85" zoomScaleNormal="100" zoomScaleSheetLayoutView="85"', 1)
+    return re.sub(r'<sheetView\b[^>]*>', one, x, count=1)
+
+
+def notes(b, sh, c2):   # 펼쳐 둔 메모가 표 위에 걸치면 표 오른쪽 밖으로 (너비·높이·글 그대로)
+    rp = re.sub(r'([^/]+)$', r'_rels/\1.rels', b.sheets[sh]); m = re.search(r'Target="[^"]*?(drawings/vml[^"]+)"', b.text(rp)) if rp in b.parts else None
+    if not m: return 0
+    x = b.get(sh); w = {}; n = 0
+    for t in re.findall(r'<col\b[^>]*>', (re.search(r'<cols>.*?</cols>', x, re.S) or [''])[0]):
+        g = lambda k: re.search(rf'\b{k}="([\d.]+)"', t)
+        for c in range(int(g('min')[1]), min(int(g('max')[1]), 60) + 1): w[c] = 0 if re.search(r'hidden="(?:1|true)"', t) else round(float(g('width')[1]) * 8 + 5) if g('width') else 72
+    px = lambda i: w.get(i + 1, 72); p = 'xl/' + m.group(1)
+    def shape(q):
+        nonlocal n; t = q.group(0); a = re.search(r'<x:Anchor>([^<]*)</x:Anchor>', t)
+        if not a or not ('<x:Visible' in t or 'visibility:visible' in t): return t
+        v = [int(i) for i in a.group(1).split(',')]
+        if v[0] >= c2: return t
+        wide = sum(px(i) for i in range(v[0], v[4])) - v[1] + v[5]; c, left = c2, 15 + wide
+        while left > px(c) and c < c2 + 40: left -= px(c); c += 1
+        v[0], v[1], v[4], v[5] = c2, 15, c, left; n += 1; return t.replace(a.group(0), f'<x:Anchor>{", ".join(map(str, v))}</x:Anchor>')
+    b.parts[p] = re.sub(r'<v:shape\b.*?</v:shape>', shape, b.text(p), flags=re.S).encode('utf8'); return n
+
+
+def fix(name, data, log=None):
+    b = Book(data); st = Styles(b); done = moved = 0
+    for i, (sh, hidden) in enumerate(b.order):
+        a = b.area(i)
+        if hidden or not a or re.search('raw', sh, re.I): continue
+        b.put(sh, view(frame(b.get(sh), a, st))); moved += notes(b, sh, a[2]); done += 1
+    st.save()
+    if log is not None: log.append(f'{name}: 겉 테두리 {done}장' + (f', 메모 {moved}개 표 밖으로' if moved else ''))
+    return b.save()

@@ -1,0 +1,46 @@
+// 시험기록부 겉 테두리·희석배수 칸: 프로그램이 만든 엑셀에서 확인
+//   ① 인쇄되는 시트마다 둘레 네 변과 쪽이 나뉘는 줄이 검정 굵은 선(medium)으로 끊김 없음 · 같은 보기 · 펼친 메모가 표 위에 없음
+//   ② 희석배수를 넣는 칸마다 하나씩 2로 → 결과가 바뀜 (CS2·이황화메틸은 기기 표 옆 칸도) ③ 인쇄 표의 시료 질량 × 희석배수 = 계산과정 값 ④ 부피 V 칸
+//   node verify_js/frame.cjs <LABVAULT.html>
+const H = require('./_flow.cjs');
+(async () => { const T = await H.start(), R = H.report('frame'); try {
+  const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p); await T.make(p, f, { sample: '2026-12-10' }); await T.idle(f);
+  const names = await f.evaluate(() => Object.keys(ENTRY));
+  for (const n of names) {
+    const r = await f.evaluate(async n => { const z = await JSZip.loadAsync(await buildFile(n)), X = async q => new DOMParser().parseFromString(await z.file(q).async('string'), 'text/xml'), num = s => [...s].reduce((q, c) => q * 26 + c.charCodeAt(0) - 64, 0), bad = [], tags = (d, t) => [...d.getElementsByTagName(t)];
+      const wb = await X('xl/workbook.xml'), rel = await X('xl/_rels/workbook.xml.rels'), st = await X('xl/styles.xml'), bs = [...tags(st, 'borders')[0].children], xf = [...tags(st, 'cellXfs')[0].children]; let k = 0;
+      const to = (rid, d) => tags(d, 'Relationship').find(x => x.getAttribute('Id') === rid).getAttribute('Target').replace(/^\/?(xl\/)?/, 'xl/');
+      for (const [i, s] of tags(wb, 'sheet').entries()) { const nm = s.getAttribute('name'), a = tags(wb, 'definedName').find(d => d.getAttribute('name') === '_xlnm.Print_Area' && +d.getAttribute('localSheetId') === i); if (!a || /raw/i.test(nm) || (s.getAttribute('state') || 'visible') !== 'visible') continue;
+        const m = /\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/.exec(a.textContent.trim()), c1 = num(m[1]), r1 = +m[2], c2 = num(m[3]), r2 = +m[4], q = to(s.getAttribute('r:id'), rel), d = await X(q), C = {}; k++;
+        for (const c of tags(d, 'c')) { const g = /([A-Z]+)(\d+)/.exec(c.getAttribute('r')); C[g[2] + ',' + num(g[1])] = +(c.getAttribute('s') || 0); }
+        const side = (r, c, t) => { const s = C[r + ',' + c]; if (s === undefined) return false; const e = tags(bs[+xf[s].getAttribute('borderId')], t)[0], co = e && tags(e, 'color')[0]; return !!e && e.getAttribute('style') === 'medium' && !!co && (co.getAttribute('indexed') === '64' || co.getAttribute('auto') === '1'); };
+        const miss = (r, c, t) => { if (!side(r, c, t)) bad.push(`${nm} ${r}행 ${c}열 ${t}`); };
+        for (let r = r1; r <= r2; r++) { miss(r, c1, 'left'); miss(r, c2, 'right'); } const cuts = tags(d, 'rowBreaks').flatMap(x => tags(x, 'brk')).map(x => +x.getAttribute('id')).filter(x => x >= r1 && x < r2);
+        for (let c = c1; c <= c2; c++) { miss(r1, c, 'top'); miss(r2, c, 'bottom'); for (const x of cuts) { miss(x, c, 'bottom'); miss(x + 1, c, 'top'); } }
+        const v = tags(d, 'sheetView')[0]; if (v.getAttribute('view') !== 'pageBreakPreview' || v.getAttribute('zoomScale') !== '85') bad.push(nm + ' 보기');
+        const rp = q.replace(/([^/]+)$/, '_rels/$1.rels'), vm = z.file(rp) && /drawings\/vml[^"]+/.exec(await z.file(rp).async('string')); if (vm) for (const sh of (await z.file('xl/' + vm[0]).async('string')).match(/<v:shape\b[\s\S]*?<\/v:shape>/g) || []) { const an = /<x:Anchor>\s*(\d+)/.exec(sh); if (an && /<x:Visible|visibility:visible/.test(sh) && +an[1] < c2) bad.push(nm + ' 메모가 표 위'); } }
+      return { k, bad: bad.slice(0, 6), n: bad.length }; }, n);
+    R.chk(r.k >= 1 && !r.n, `${n.replace(/^시험기록부_|\.xls[xm]$/g, '')}: 겉 테두리 ${r.k}장 끊김 없음`, r);
+  }
+  // 희석배수 칸 하나씩
+  const D = await f.evaluate(async () => { const out = [], num = s => [...s].reduce((q, c) => q * 26 + c.charCodeAt(0) - 64, 0), S = { CS2: ['시험기록부-이황화탄소', { BJ21: '정상', D32: 1, D33: 1, D34: 1, D35: 3200, D36: 3200, D37: 3200 }, 'W'], 이황화메틸: ['시험기록부-이황화메틸', { BJ21: '정상', E32: 1, E33: 1, E34: 1, E35: 32, E36: 32, E37: 32 }, 'T'], 염화수소: ['계산과정', { B11: 3, B12: 3, B13: 3 }], 브로민: ['계산과정', { C36: 0, C37: 0, C38: 0, B8: 0.01, B9: 0.01, B10: 0.01, B11: 3, B12: 3, B13: 3 }], 중금속: ['계산과정', Object.fromEntries([...'CDEFGHI'].flatMap(c => [[c + 6, 0.01], [c + 7, 0.01], [c + 8, 0.01], [c + 11, 3], [c + 12, 3], [c + 13, 3]]))] };
+    const PR = { 황화수소: [['시험기록부', 21, 23, 'D', 6]], 사이안화수소: [['시험기록부', 21, 23, 'E', 6]], 암모니아: [['시험기록부 (H2O2)', 21, 26, 'E', 10], ['시험기록부 (전체)', 21, 32, 'E', 4]] };
+    const cells = c => { const i = c.lastIndexOf('!'), sh = c.slice(0, i), [a, b] = c.slice(i + 1).split(':'), A = /([A-Z]+)(\d+)/.exec(a), B = /([A-Z]+)(\d+)/.exec(b || a), o = []; for (let r = +A[2]; r <= +B[2]; r++) o.push([sh, A[1] + r]); return o; };
+    for (const n of Object.keys(ENTRY)) { const E = ENTRY[n], dil = E.fields.filter(x => x.k === 'dil' && !/주입량/.test(x.lab)).flatMap(x => cells(x.c)); if (!dil.length) continue; const z0 = await JSZip.loadAsync(FILES[n], { base64: true }), put = async (z, sh, c, v) => { const q = await sheetPath(z, sh); z.file(q, setCell(await z.file(q).async('string'), c, v)); }, key = Object.keys(S).find(k => n.includes(k)), side = [];
+      if (key) for (const [c, v] of Object.entries(S[key][1])) await put(z0, S[key][0], c, v);
+      if (key && S[key][2]) for (let r = 16; r <= 21; r++) side.push([S[key][0], S[key][2] + r]);
+      for (const x of E.fields) if (x.g === 'ana' && x.k === 'blank') { const L = cells(x.c); for (let i = 0; i < L.length; i++) await put(z0, L[i][0], L[i][1], /분취|주입/.test(x.lab) ? 20 : 0.3 + i / 50); }
+        else if (x.g === 'ana' && x.k === 'x') { const L = cells(x.c); for (let i = 0; i < L.length; i++) await put(z0, L[i][0], L[i][1], /분취|주입/.test(x.lab) ? 20 : 2 + i * i / 7); }
+      if (!side.length) for (const [sh, c] of dil) await put(z0, sh, c, 1);
+      const b0 = await z0.generateAsync({ type: 'uint8array' }), W = [...new Set(E.results.map(q => q.calc))], V = E.fields.filter(x => x.lab === '시료 용액의 최종 부피 V').map(x => cells(x.c)[0]), pr = Object.entries(PR).find(([k]) => n.startsWith('시험기록부_' + k)), run = async (set, more = []) => { const z = await JSZip.loadAsync(b0); for (const [sh, c, v] of set) await put(z, sh, c, v); return (await LabRecalc.computeCells(z, { cells: [...W, ...more], compat: 'excel', write: false, today: new Date() })).values; };
+      const base = await run([]), J = v => JSON.stringify(W.map(c => v[c])), dead = []; for (const [sh, c] of [...dil, ...side]) if (J(await run([[sh, c, 3]])) === J(base)) dead.push(sh + '!' + c);
+      let mass = null; if (pr) { mass = []; const all = dil.map(([s, c]) => [s, c, 4]); for (const [sh, a, b, col, r0] of pr[1]) { const v = await run(all, Array.from({ length: b - a + 1 }, (_, i) => [`${sh}!D${a + i}`, `계산과정!${col}${r0 + i}`]).flat()); for (let i = 0; i <= b - a; i++) mass.push([v[`${sh}!D${a + i}`] * 4, v[`계산과정!${col}${r0 + i}`]]); } }
+      let vol = null; if (V.length) { const [sh, c] = V[0], a = W.map(q => base[q]), b = await run([[sh, c, 200]]); vol = W.map((q, i) => b[q] / a[i]); }
+      out.push({ n: n.replace(/^시험기록부_|\.xls[xm]$/g, ''), cells: dil.length + side.length, dead, mass, vol }); } return out; });
+  for (const d of D) { R.chk(!d.dead.length, `${d.n}: 희석배수 칸 ${d.cells}개 모두 결과에 들어감`, d.dead);
+    if (d.mass) R.chk(d.mass.length > 0 && d.mass.every(([a, b]) => b > 0 && Math.abs(a - b) < 1e-9 * b), `${d.n}: 인쇄 표의 시료 값 × 희석배수 = 계산과정 값`, d.mass.slice(0, 3));
+    if (d.vol) R.chk(d.vol.some(x => x > 1.9 && x < 2.1) && d.vol.every(x => !(x < 1.8)), `${d.n}: 부피 V 를 100 → 200 이면 결과 2배`, d.vol); }
+  R.chk(D.length >= 11 && D.filter(d => d.vol).length === 4, '희석배수 칸이 있는 기록부', D.map(d => d.n));
+  const Q = await f.evaluate(() => { const n = Object.keys(ENTRY).find(x => /중금속/.test(x)), u = unitsOf(n).find(x => x.c === '계산과정!E17'); return ['0.0486', '10', '', '1:10'].map(v => checkUnit(n, u, v).lv); });
+  R.chk(Q.join() === 'red,,,red', '프로그램: 1보다 작은 희석배수·「1:10」은 빨간 표시', Q); R.chk(!T.errs.length, '화면 오류 없음', T.errs);
+} catch (e) { R.chk(false, 'ERR ' + String(e.stack || e).slice(0, 700)); } R.done(); await T.close(); })();

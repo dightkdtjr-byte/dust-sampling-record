@@ -22,11 +22,11 @@ def line_sub(m):
 html2 = re.sub(r'^const ([A-Z]+) = "__[A-Z]+__";.*$', line_sub, html, flags=re.M)
 assert n == 10, f'자료 자리 {n}개 (10개여야 함)'
 sys.path.insert(0, HERE)
-import json, base64, hg_cond, head_fit, day_fmt, due_day, thc_dl, cal_pics, metal_dil
+import json, base64, hg_cond, head_fit, day_fmt, due_day, thc_dl, cal_pics, metal_dil, dil_link, form_frame
 def hg_line(m):   # 수은 양식의 조작조건: 기기 출력지 그림 → 글자 (hg_cond.py)
     o = json.loads(m.group(1)); k, = [x for x in o if '수은' in x]; o[k] = base64.b64encode(hg_cond.fix(base64.b64decode(o[k]))).decode()
     log = []
-    for f in o: o[f] = base64.b64encode(metal_dil.fix(f, cal_pics.fix(f, thc_dl.fix(f, due_day.fix(f, day_fmt.fix(head_fit.fix(f, base64.b64decode(o[f]), log)), log)), log), log)).decode()   # 계산과정 머리글 크기 (head_fit.py)
+    for f in o: o[f] = base64.b64encode(form_frame.fix(f, dil_link.fix(f, metal_dil.fix(f, cal_pics.fix(f, thc_dl.fix(f, due_day.fix(f, day_fmt.fix(head_fit.fix(f, base64.b64decode(o[f]), log)), log)), log), log), log), log)).decode()   # 계산과정 머리글 크기 (head_fit.py)
     print('\n'.join(log)); return 'const FILES = ' + json.dumps(o) + ';'
 html2, k = re.subn(r'^const FILES = (\{.*?\});', hg_line, html2, count=1, flags=re.M); assert k == 1
 def entry_line(m):   # 상태 칸에서 알림 글만 담아 둔 칸을 뺌 (entry_map.py 와 같은 규칙: 이 칸은 기기 자료가 있으면 늘 「기기 자료 확인」)
@@ -37,7 +37,7 @@ def entry_line(m):   # 상태 칸에서 알림 글만 담아 둔 칸을 뺌 (ent
         w = openpyxl.load_workbook(io.BytesIO(base64.b64decode(F[f])))
         keep = [c for c in e['status'] if not entry_map.NOTICE.match(str(w[c.rsplit('!', 1)[0].strip("'")][c.rsplit('!', 1)[1]].value))]
         gone += len(e['status']) - len(keep); e['status'] = keep
-    print('알림 글 칸 뺌', gone, '· 중금속 희석배수 칸', metal_dil.entry(E)); return 'const ENTRY = ' + json.dumps(E, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';'
+    print('알림 글 칸 뺌', gone, '· 중금속 희석배수 칸', metal_dil.entry(E), '· 부피 V 칸', dil_link.entry(E)); return 'const ENTRY = ' + json.dumps(E, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';'
 html2, k = re.subn(r'^const ENTRY = (\{.*?\});', entry_line, html2, count=1, flags=re.M); assert k == 1
 def qa_line(m):   # 총탄화수소 검출한계 3 ppm 은 양식 값에서 뺌 (thc_dl.py)
     Q = json.loads(m.group(1)); k = 0

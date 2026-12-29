@@ -3128,7 +3128,7 @@ function checkUnit(f, u, val) {
   const p = blank ? { blank: true } : typeof val === 'number' ? { n: val } : parseNum(val);
   if (p.bad && u.fld.g === 'qc' && /^[-－–]$/.test(String(val).trim())) return { lv: '' };   // 정도관리 칸의 「-」: 원문에 검출한계가 없음 (먼지·총탄화수소·SOx·NOx·CO)
   if (p.bad) return { lv: 'red', msg: '숫자만' };
-  if (u.fld.pol === 'constant' || u.fld.pol === 'batch') return !blank && ['dil', 'volmL'].includes(k) && p.n <= 0 ? { lv: 'red', msg: '0보다 커야 함' } : { lv: '' };
+  if (u.fld.pol === 'constant' || u.fld.pol === 'batch') return blank ? { lv: '' } : k === 'dil' && !/주입량/.test(u.fld.lab) && p.n < 1 ? { lv: 'red', msg: '1 이상이어야 함 (10배 희석이면 10)' } : ['dil', 'volmL'].includes(k) && p.n <= 0 ? { lv: 'red', msg: '0보다 커야 함' } : { lv: '' };
   if (blank) {
     if (u.rec) return { lv: '' };
     if (u.fld.zero) return { lv: 'red', msg: '빈칸이면 0으로 계산됨' };
