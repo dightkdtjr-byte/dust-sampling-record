@@ -461,13 +461,8 @@ input[type="checkbox"], td > input[type="checkbox"], label > input[type="checkbo
 
 /* 순간 등속 게이지: 숫자 + 0~200% 눈금 위의 표시. 90~110% 구간이 띠로 그려짐 */
 .ds-iso-cell { padding: 3px 6px !important; }
-.ds-iso { display: flex; flex-direction: column; gap: 3px; align-items: stretch; }
 .ds-iso-value { font-weight: 600; font-size: 12.5px; line-height: 1.1; color: var(--ds-ink); }
 .ds-iso-value.is-out { color: var(--ds-signal); }
-.ds-iso-bar { position: relative; display: block; height: 4px; background: var(--ds-rule); border-radius: 1px; }
-.ds-iso-band { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: var(--ds-accent); opacity: 0.55; }
-.ds-iso-mark { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; background: var(--ds-ink); }
-.ds-iso.is-out .ds-iso-mark { background: var(--ds-signal); }
 .ds-iso-empty { color: var(--ds-ink-3); }
 
 /* 최종 산출 결과: 장부 한 줄. 위 이중선, 숫자는 잉크색 */
@@ -663,8 +658,6 @@ h2.ds-sec-title { scroll-margin-top: 56px; }
 .ds-segment-item:hover { background: var(--ds-accent-soft) !important; color: var(--ds-ink); }
 .ds-segment-item.is-on { background: var(--ds-ink) !important; color: #fff !important; font-weight: 600; }
 /* 요약 행 호버 색, 섹션 번호 줄 밑줄은 그대로. 순간 등속 띠는 조금 더 가늘게 */
-.ds-iso-bar { height: 3px; }
-.ds-iso-mark { height: 9px; top: -3px; }
 
 /* 메뉴 카드 색 표식: 연한색 중화 규칙(bg-*-50)에 걸리지 않게 원래 색 유지 */
 .menu-sheet-card .bg-emerald-500 { background-color: #10b981 !important; }
@@ -1124,7 +1117,6 @@ html:has(.ds-actionbar) { scroll-padding-bottom: 84px; }
 /* '적합' 표시만은 뜻이 있는 색이라 차분한 초록으로 남긴다 */
 .ds-page.ds-page .ds-meta-ok { color: var(--ds-ok) !important; }
 .ds-page.ds-page .ds-ledger-status.is-ok strong, .ds-page.ds-page .ds-ledger-status.is-ok .ds-ledger-status-note { color: var(--ds-ok); border-color: var(--ds-ok); }
-.ds-page.ds-page .ds-iso-band { background: var(--ds-ok); }
 @media (prefers-reduced-motion: reduce) { .ds-page.ds-page button { transition: none; } }
 
 /* 숫자 칸의 위·아래 화살표(값을 0.1씩 바꾸는 단추)를 없앤다: 잘못 눌려 생기는 오타를 막는다 (방향키·휠은 main.jsx에서 막는다) */
@@ -1160,7 +1152,6 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 @media print { .sp-toast, .sp-ask { display: none; } }
 
 /* 기록부 창이 열리고 닫힐 때의 움직임 */
-@keyframes spWindowIn { from { opacity: 0; transform: translateY(18px) scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes spOpeningBar { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 /* 첫 화면: 제목이 떠오른다 → 제목이 머리글 자리로 올라가며 바탕이 걷힌다 → 기록부가 위에서부터 차례로 나타난다 */
 @keyframes spSplashMark { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
