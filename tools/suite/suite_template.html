@@ -783,7 +783,7 @@ async function fwMetaRead(R, m) {   // 바뀌었으면 true
       for (const e of await LVShare.list(R, [m.y, m.dir, '성적서'])) { if (/^_/.test(e.name)) continue; if (e.kind === 'file') await hit(e); else for (const q of await LVShare.list(R, [m.y, m.dir, '성적서', e.name])) await hit(q); } } catch (e) {}
     const info = (j && j.info) || {}, en = (j && j.entry) || {}, wb = en.wb || {}, tpl = Array.isArray(info.files) ? info.files : [];
     const qk = Object.keys(en.quick && typeof en.quick === 'object' ? en.quick : {}).filter(k => !k.endsWith('|o2') && String((en.quick[k] || {}).v ?? '').trim() !== '');   // 값 칸에 바로 넣은 결과도 값이 있는 것으로 침
-    const n = { t: Date.now(), info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, days: entDays(info, en), none: entNone(info, en) }, sig = x => JSON.stringify([x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt]);
+    const n = { t: Date.now(), round: (j && j.round) || '', info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, days: entDays(info, en), none: entNone(info, en) }, sig = x => JSON.stringify([x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt]);
     FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8));   // 드라이브가 느리면 덜 자주
     return !o || sig(o) !== sig(n);
 }
@@ -802,14 +802,16 @@ const goT = (m, M) => fwIssued(m, M === undefined ? fwMeta(m) : M) === 2 ? '열�
 const rdAllIss = R => !!(R && R.stacks.length && ISS && ISS.rid === R.id && R.stacks.every(c => (ISS.by[c] || {}).all));
 function fwIssued(m, M) { const R = RD();
   if (R && m && m.rid && m.rid === R.id && ISS && ISS.rid === R.id) { const c = R.stacks.find(c => ckey(c) === ckey(m.stack)), v = c && ISS.by[c]; if (v) return v.all ? 2 : v.at ? 1 : 0; }
-  if (!M || !M.issued) return 0; const k = ckey(m.site + m.stack), d = M.info && M.info.sample;
-  return (SCHED || []).some(x => x.round && m.rid ? x.round === m.rid && ckey(x.stack) === ckey(m.stack) : ckey(x.name) === k && (!d || !x.sample || x.sample === d)) ? 1 : 2; }
+  if (!M || !M.issued) return 0;
+  return (SCHED || []).some(x => repOf(x, m, M)) ? 1 : 2; }
 function fwIssuedDay(m, M) { const R = RD(); if (R && m && m.rid === R.id && ISS && ISS.rid === R.id) { const c = R.stacks.find(c => ckey(c) === ckey(m.stack)), v = c && ISS.by[c]; if (v && v.at) return mday(v.at); } return M && M.issuedAt ? mday(M.issuedAt) : ''; }
 const fwStateText = (m, M) => { const i = fwIssued(m, M); return i ? [i === 2 ? '발급완료' : '일부 발급', fwIssuedDay(m, M)].filter(Boolean).join(' ') : fwStepText(fwStep(m, M)); };
 // 첫 화면 날짜 꼴 하나: 올해는 「12월 26일」, 다른 해는 「2025년 12월 26일」 · 시각이 필요하면 뒤에 21:44
 const mday = (t, hm) => { if (!t) return ''; const d = typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t) ? new Date(t + 'T00:00:00') : new Date(t); if (!Number.isFinite(d.getTime())) return ''; const p = n => String(n).padStart(2, '0');
   return `${String(d.getFullYear()).slice(2)}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}.` + (hm ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''); };
-function fwDue(m, M) { if (!SCHED || !m) return null; const k = ckey(m.site + m.stack), d = M && M.info && M.info.sample, xs = SCHED.filter(x => x.deadline && (x.round && m.rid ? x.round === m.rid && ckey(x.stack) === ckey(m.stack) : ckey(x.name) === k && (!d || !x.sample || x.sample === d))).sort((a, b) => a.deadline < b.deadline ? -1 : 1); return xs.find(x => d && x.sample === d) || xs[0] || null; }   // 이 측정의 성적서 발급 기한
+// 이 측정의 성적서인가: 회차(폴더에 적힌 것 또는 마지막에 저장한 것)와 배출구가 같거나, 이름과 채취일이 같음 (같은 날 따로 만든 측정은 회차 번호가 서로 다를 수 있음)
+const repOf = (x, m, M, days) => !!x.round && (x.round === m.rid || !!M && x.round === M.round) && ckey(x.stack) === ckey(m.stack) || !!x.sample && ckey(x.name) === ckey(m.site + m.stack) && (days || [(M && M.info && M.info.sample) || roundDate(m.round)]).includes(x.sample);
+function fwDue(m, M) { if (!SCHED || !m) return null; return SCHED.filter(x => x.deadline && repOf(x, m, M)).sort((a, b) => a.deadline < b.deadline ? -1 : 1)[0] || null; }   // 이 측정의 성적서 발급 기한
 const fwDd = x => x ? `<u class="dd${x.left < 0 ? ' bad' : x.left <= 2 ? ' warn' : ''}">${dday(x.left)}</u>` : '';
 const kday = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1].slice(2)}. ${m[2]}. ${m[3]}.` : ''; };
 const fwDay = t => mday(t);
@@ -1374,7 +1376,7 @@ async function dlDo(k) {
   try { await (k === 'stack' ? w.downloadAll(b, w.permitFiles()) : w.downloadAll(b)); } catch (e) { toast('내려받지 못했습니다'); }
 }
 document.addEventListener('click', e => {
-  { const sc = e.target.closest('[data-sched]'); if (sc) { const id = sc.dataset.sched, x0 = (SCHED || []).find(s => s.id === id), k0 = x0 ? (FW.ms || []).filter(i => x0.round && i.rid ? x0.round === i.rid && ckey(x0.stack) === ckey(i.stack) : ckey(i.site + i.stack) === ckey(x0.name) && (!x0.sample || roundDate(i.round) === x0.sample)) : []; if (k0.length === 1) { inLabform(w => w.shOpenPath([k0[0].site, k0[0].round, '시험기록부', k0[0].stack])); return; } location.hash = '#rep=reports'; setTimeout(() => winOf('report', repReady).then(w => { try { w && w.__lvOpenReport(id); } catch (err) {} }), 500); return; } }
+  { const sc = e.target.closest('[data-sched]'); if (sc) { const id = sc.dataset.sched, x0 = (SCHED || []).find(s => s.id === id), k0 = x0 ? (FW.ms || []).filter(i => repOf(x0, i, fwMeta(i))) : []; if (k0.length === 1) { inLabform(w => w.shOpenPath([k0[0].site, k0[0].round, '시험기록부', k0[0].stack])); return; } location.hash = '#rep=reports'; setTimeout(() => winOf('report', repReady).then(w => { try { w && w.__lvOpenReport(id); } catch (err) {} }), 500); return; } }
   const d = e.target.closest('[data-dl]'); if (d) { $('#dlMenu').hidden ? dlOpen(d) : dlClose(); return; }
   const k = e.target.closest('[data-dlk]'); if (k) { dlDo(k.dataset.dlk); return; }
   if (!e.target.closest('#dlMenu')) dlClose();
@@ -1575,13 +1577,11 @@ const calMade = rid => { const n = /^R[0-9a-z]{8,9}$/.test(rid || '') ? parseInt
 const calNoDay = (m, M) => /^채취 전/.test(m.dir) || !!(M && M.none && !/^채취 \d/.test(m.dir) && M.info && (!M.info.sample || M.info.sample === calMade(m.rid)));   // 채취일이 아직 정해지지 않음: 번호만 있는 폴더에서 날짜가 만든 날 그대로(임시)이고 넣은 값이 없음
 const calDays = (m, M) => calNoDay(m, M) ? [] : M && M.days && M.days.length ? M.days : [roundDate(m.round)].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
 const CALWIN = () => { const mon = calMon(), now = calIso(new Date()); return { from: calIso(new Date(Date.parse(mon + '-01') - 75 * 864e5)), end: mon + '-31', yr: calIso(new Date(Date.now() - 365 * 864e5)), now }; };
-// 측정의 성적서: 회차와 배출구로 맞춤. 시험기록부 없이 성적서만 만든 것은 이름과 채취일이 모두 같을 때만
-const repOf = (x, m, days) => x.round ? x.round === m.rid && ckey(x.stack) === ckey(m.stack) : !!x.sample && days.includes(x.sample) && ckey(x.name) === ckey(m.site + m.stack);
 function calList() {   // [{ site, stack, days, due, done, key }]
   const out = [], used = new Set();
   for (const m of FW.ms || []) { const M = fwMeta(m), k = m.y + '/' + m.dir, days = calDays(m, M), iss = fwIssued(m, M), c0 = CAL.due[k], c = c0 && (!CAL.hk || c0.h === CAL.hk) ? c0 : null, R = new Map();
     for (const x of (c && c.reps) || []) R.set(x.id, x);
-    for (const x of CAL.loc || []) if (repOf(x, m, days)) { used.add(x.id); const o = R.get(x.id); if (!o || String(o.at || '') <= String(x.at || '')) R.set(x.id, { id: x.id, d: x.deadline, iss: x.issued, at: x.at }); }   // 이 PC의 성적서와 공유 폴더의 성적서 중 나중에 고친 것
+    for (const x of CAL.loc || []) if (repOf(x, m, M, days)) { used.add(x.id); const o = R.get(x.id); if (!o || String(o.at || '') <= String(x.at || '')) R.set(x.id, { id: x.id, d: x.deadline, iss: x.issued, at: x.at }); }   // 이 PC의 성적서와 공유 폴더의 성적서 중 나중에 고친 것
     const rs = [...R.values()], open = rs.filter(x => !x.iss), done = rs.length ? !open.length : iss === 2, ds = (rs.length ? (open.length ? open : rs).map(x => x.d) : [(c && c.d) || '']).filter(Boolean).sort();
     out.push({ key: k, site: m.site, stack: m.stack, days, none: calNoDay(m, M), done, step: !done && iss === 2 ? '일부 발급' : fwStateText(m, M), due: !days.length ? '' : (done ? ds[ds.length - 1] : ds[0]) || '' }); }
   for (const x of CAL.loc || []) if (!x.issued && !used.has(x.id) && (x.sample || x.deadline)) out.push({ id: x.id, site: x.name || '이름 없음', stack: '', days: x.sample ? [x.sample] : [], due: x.deadline || '', done: false, step: x.no || '성적서 번호 없음' });
@@ -1626,7 +1626,7 @@ async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저
   try { const w = await winOf('report', repReady); if (!w || typeof w.__lvDue !== 'function') return; CAL.hol = w.__lvHolidays(); const HK = CAL.hk = CAL.hol.key; await schedLoad(); calPaint();
     const h = await LVShare.ready(false).catch(() => null); if (!h || VS.st !== 'ok' || !FW.ms) return; const raw = LVShare.raw(h), W = CALWIN(), go = () => where().v === 'cal' && calMon() === mon0;
     const near = m => { const d = roundDate(m.round), M = fwMeta(m), l = M && M.days && M.days.length ? M.days : [d]; return l[0] <= W.end && l[l.length - 1] >= W.from; };
-    const want = (FW.ms || []).filter(m => { const M = fwMeta(m); return near(m) || (M ? !M.issued || (CAL.due[m.y + '/' + m.dir] || {}).open : roundDate(m.round) >= W.yr); }).sort((a, b) => near(b) - near(a) || (a.round < b.round ? 1 : -1));   // 보는 달 둘레 먼저, 그다음 아직 발급하지 않은 측정
+    const want = (FW.ms || []).filter(m => { const M = fwMeta(m); return near(m) || (M ? !M.issued || (c => c && c.h === HK ? c.open : (CAL.loc || []).some(x => !x.issued && repOf(x, m, M)))(CAL.due[m.y + '/' + m.dir]) : roundDate(m.round) >= W.yr); }).sort((a, b) => near(b) - near(a) || (a.round < b.round ? 1 : -1));   // 보는 달 둘레 먼저, 그다음 아직 발급하지 않은 측정
     const old = want.filter(m => { const o = fwMeta(m); return !o || Date.now() - o.t > (o.issued ? 1200000 : FW.metaGap || 120000); }), miss = m => { const c = CAL.due[m.y + '/' + m.dir]; return !fwMeta(m) || !calNoDay(m, fwMeta(m)) && !(c && c.h === HK); };
     const dues = async () => { const rs = new Map();
       for (const m of want) { const M = fwMeta(m), k = m.y + '/' + m.dir; if (!M) continue; const days = calDays(m, M); if (!days.length) continue;
@@ -1636,7 +1636,7 @@ async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저
         const rj = await LVShare.readJSON(h, [site, round, LVShare.P], '회차.json').catch(() => null), ls = []; try { for await (const [name, x] of (await LVShare.sub(h, dir, false)).entries()) if (x.kind === 'file') ls.push(name); } catch (e) { if (!e || e.name !== 'NotFoundError') bad = true; }
         for (const n of ls) { if (/^삭제_.*\.json$/.test(n)) { const j = await LVShare.readJSON(h, dir, n).catch(() => null); if (j && j.id) gone[j.id] = String(j.at || ''); continue; } if (!/^성적서_.*\.json$/.test(n)) continue;
           const j = await LVShare.readJSON(h, dir, n).catch(() => null), r = j && j.report; if (!r) { bad = true; continue; } if (!by[r.id] || String(by[r.id].updatedAt || '') < String(r.updatedAt || '')) by[r.id] = r; }
-        for (const x of g) { const mine = Object.values(by).filter(r => (!r.labRound || r.labRound === x.m.rid) && ckey(r.stackCode) === ckey(x.m.stack) && !(gone[r.id] && gone[r.id] >= String(r.updatedAt || '')));
+        for (const x of g) { const mine = Object.values(by).filter(r => ckey(r.stackCode) === ckey(x.m.stack) && !(gone[r.id] && gone[r.id] >= String(r.updatedAt || '')));
           if (bad || !rj && !mine.length) { CAL.fail[x.k] = x.sig; CAL.failT = Date.now(); continue; }   // 못 읽은 것은 저장하지 않고 다음에 다시
           const st = (((rj && rj.permit) || {}).stacks || []).find(s => ckey(s.code) === ckey(x.m.stack)), it = ((st && st.items) || []).filter(i => i && !i.skip).map(i => ({ id: i.masterId || '', name: i.name || i.rawName || '' })), reps = mine.map(r => ({ id: r.id, d: w.__lvDue({ report: r }), iss: !!r.issued, at: String(r.updatedAt || '') }));
           CAL.due[x.k] = { t: Date.now(), s: x.sig, h: HK, reps, open: reps.some(r => !r.iss), d: reps.length || !it.length ? '' : w.__lvDue({ days: x.days, receipt: x.M.info.receipt || '', hour: x.M.info.hour ?? '', items: it }) }; }
