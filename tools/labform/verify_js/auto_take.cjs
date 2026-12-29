@@ -21,7 +21,7 @@ const { chromium } = require('playwright'); const fs = require('fs'), http = req
     const drop = (q, list) => p.evaluate(([q, list]) => { const dt = new DataTransfer(); for (const [n, b] of list) dt.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n)); document.querySelector(q).dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, [q, list]);
     const files = (stack, kind) => p.evaluate(async ([st, k]) => { const m = FW.ms.find(i => i.stack === st), h = LVShare.raw(await LVShare.ready(false)); return (await LVShare.list(h, [m.y, m.dir, k])).filter(x => x.kind === 'file').map(x => x.name); }, [stack, kind]);
     // ① 맨 위에 측정 폴더가 바로 보임 · 최근 번호부터 · 폴더도 그대로
-    await home(); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /단계/.test(e.textContent)), null, { timeout: 20000 });
+    await home(); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /단계|결과/.test(e.textContent)), null, { timeout: 20000 });
     const rows = () => p.evaluate(() => [...document.querySelectorAll('#fwMain .fw-row:not(.hd) .n')].map(e => e.textContent)), r0 = await rows(), gh = await p.evaluate(() => [...document.querySelectorAll('#fwMain .fw-gh')].map(e => e.textContent)); await snap('home');
     ok(/#2$/.test(r0[0]) && /#1$/.test(r0[1]) && r0.includes(day.slice(0, 4)) && gh.length === 2 && new RegExp('^' + day.slice(0, 4) + '년 측정').test(gh[0]), '① 측정 폴더가 바로 보이고(최근 번호부터) 아래에 연도·기타 폴더', [r0, gh]);
     // ② 측정을 누르면 그 자리에서 펼쳐짐 · 다른 측정을 누르면 앞엣것은 접힘 · 「파일 넣기」

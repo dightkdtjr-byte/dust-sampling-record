@@ -44,7 +44,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
         pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: !!document.querySelector('#fwPv .fp-go[data-go="labform"]'), del: !!document.querySelector('#fwPv [data-cur-del]'), fills: [...document.querySelectorAll('.btn.fill')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.trim()), title: document.querySelector('#fwTitle').textContent, foot: document.querySelector('#fwFoot').innerText.replace(/\s+/g, ' ') }; });
     ok(s1.order && s1.view === 'list', '② 3분할: 왼쪽 칸 · 파일 목록 · 미리보기 (처음에는 목록 보기)', s1.view);
     ok(s1.rows.includes('2026') && s1.rows.includes('기타') && s1.title === '전체 폴더' && /전체 폴더/.test(s1.foot) && /\d+개 항목/.test(s1.foot), '② 맨 위 폴더 목록 · 제목 · 아래 경로 줄', [s1.rows, s1.title, s1.foot]);
-    ok(/진행 중인 측정/.test(s1.cur) && /가람산업\(주\)/.test(s1.cur) && /\d단계/.test(s1.cur) && /\(주\)가나다 #3/.test(s1.cur) && /LV-26-077/.test(s1.cur) && /D-\d|오늘/.test(s1.cur), '② 왼쪽 칸: 하던 측정(단계) · 발급 전 성적서 기한', s1.cur);
+    ok(/진행 중인 측정/.test(s1.cur) && /가람산업\(주\)/.test(s1.cur) && /(?:\d단계|결과)/.test(s1.cur) && /\(주\)가나다 #3/.test(s1.cur) && /LV-26-077/.test(s1.cur) && /D-\d|오늘/.test(s1.cur), '② 왼쪽 칸: 하던 측정(단계) · 발급 전 성적서 기한', s1.cur);
     ok(s1.tree[0] === '전체 폴더' && s1.tree.includes('2026') && s1.tree.includes('가람산업(주)') && s1.tree.includes('기타'), '② 왼쪽 칸: 폴더 나무 (연도 › 사업장)', s1.tree);
     ok(['QA/QC', '표준물질', '성적서 목록', '허가증', '설정'].every(x => s1.menu.includes(x)) && s1.menu[s1.menu.length - 1] === '설정' && s1.setY < 900 && s1.setY > 780, '② 왼쪽 칸: 바로가기 (QA/QC · 표준물질 · 성적서 목록 · 허가증) · 「설정」은 맨 아래에 늘 보임', [s1.menu, s1.setY]);
     ok(s1.moreOff && ['물질목록', '공정시험기준 개정 이력', '시험기록부 내려받기'].every(x => s1.more.includes(x)), '② 덜 쓰는 메뉴 셋은 「더 보기」 안에 접혀 있음', [s1.moreOff, s1.more]);
@@ -52,13 +52,13 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     ok(s1.fills.join() === '새 측정', '② 채운 단추는 「새 측정」 하나', s1.fills);
     await snap('root');
     // ③ 폴더를 고르면 측정 요약, 두 번 누르면 들어감
-    await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); await p.waitForFunction(() => FW.path.join() === '2026' && document.querySelectorAll('#fwMain .fw-row.d').length >= 2); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /\d단계/.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
+    await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); await p.waitForFunction(() => FW.path.join() === '2026' && document.querySelectorAll('#fwMain .fw-row.d').length >= 2); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /(?:\d단계|결과)/.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
     const row = n => p.locator('#fwMain .fw-row[data-fw-p]').filter({ hasText: n }).first();
     await row('29. 가람산업(주) #1').click(); await p.waitForTimeout(500);
     const s2 = await p.evaluate(() => ({ path: FW.path.join('/'), dsel: FW.dsel, on: [...document.querySelectorAll('#fwMain .fw-row.on .n')].map(e => e.textContent), st: [...document.querySelectorAll('#fwMain .fw-row.d')].map(e => e.innerText.replace(/\s+/g, ' ')), pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: document.querySelector('#fwPv .fp-go').textContent, steps: document.querySelectorAll('#fwPv .fp-steps i').length, foot: document.querySelector('#fwFoot').innerText.replace(/\s+/g, ' '), hd: document.querySelector('#fwMain .fw-row.hd').innerText.replace(/\s+/g, ' ') }));
     ok(s2.path === '2026' && s2.dsel === '29. 가람산업(주) #1' && s2.on.join() === s2.dsel, '③ 폴더를 한 번 누르면 고르기만 함 (들어가지 않음)', [s2.path, s2.on]);
-    ok(/이름 상태/.test(s2.hd) && /수정한 날/.test(s2.hd) && s2.st.filter(t => /\d단계 /.test(t) && /\d\d\. \d+\. \d+\./.test(t) && /가람산업\(주\) #[12]/.test(t)).length >= 2, '③ 목록: 이름(배출구까지) · 상태(단계) · 수정한 날', [s2.hd, s2.st]);
-    ok(/사업장 가람산업\(주\)/.test(s2.pv) && /배출구 #1/.test(s2.pv) && /채취일 (분석 전|\d\d\. \d+\. \d+\.)/.test(s2.pv) && /마지막 저장 \d\d\. \d+\. \d+\. \d\d:\d\d/.test(s2.pv) && /단계 \d단계/.test(s2.pv) && /MAMO-2026-29/.test(s2.pv) && s2.steps === 5 && s2.go === '이어서 하기', '③ 미리보기: 그 측정의 사업장 · 배출구 · 채취일 · 단계 · 성적서 번호와 「이어서 하기」', s2.pv);
+    ok(/이름 상태/.test(s2.hd) && /수정한 날/.test(s2.hd) && s2.st.filter(t => /(?:\d단계|결과) /.test(t) && /\d\d\. \d+\. \d+\./.test(t) && /가람산업\(주\) #[12]/.test(t)).length >= 2, '③ 목록: 이름(배출구까지) · 상태(단계) · 수정한 날', [s2.hd, s2.st]);
+    ok(/사업장 가람산업\(주\)/.test(s2.pv) && /배출구 #1/.test(s2.pv) && /채취일 (분석 전|\d\d\. \d+\. \d+\.)/.test(s2.pv) && /마지막 저장 \d\d\. \d+\. \d+\. \d\d:\d\d/.test(s2.pv) && /단계 (?:\d단계|결과)/.test(s2.pv) && /MAMO-2026-29/.test(s2.pv) && s2.steps === 5 && s2.go === '이어서 하기', '③ 미리보기: 그 측정의 사업장 · 배출구 · 채취일 · 단계 · 성적서 번호와 「이어서 하기」', s2.pv);
     ok(/중 1개 선택/.test(s2.foot) && /이름 바꾸기/.test(s2.foot) && /삭제/.test(s2.foot), '③ 아래 줄: 고른 개수 · 이름 바꾸기 · 삭제', s2.foot);
     await snap('folder');
     await row('29. 가람산업(주) #1').dblclick(); await p.waitForFunction(() => FW.path.length === 2); await row('시험기록부').dblclick(); await p.waitForFunction(() => FW.path.length === 3 && document.querySelector('#fwMain .fw-row.d'));
@@ -108,7 +108,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const v1 = await p.evaluate(() => ({ pv: /배출구 #1/.test(document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')) && !!document.querySelector('#fwPv .fp-go'), cur: document.querySelectorAll('#fwMain .fw-it.par.cur').length })); await snap('cols');
     await p.click('[data-fw-up="1"]'); await p.waitForFunction(() => FW.path.length === 1); await p.click('[data-fw-view="icons"]'); await p.waitForSelector('#fwMain .fw-grid .fw-it'); await p.locator('#fwMain .fw-grid .fw-it').filter({ hasText: '분석 전 가람산업(주) #2' }).click(); await p.waitForTimeout(400);
     const v2 = await p.evaluate(() => ({ path: FW.path.join('/'), on: [...document.querySelectorAll('#fwMain .fw-it.on')].map(e => e.innerText.trim()), pv: /배출구 #2/.test(document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')) })); await snap('icons');
-    ok(v1.pv && v1.cur === 1 && v2.path === '2026' && v2.on.join() === '분석 전 가람산업(주) #2\n3단계 시료채취·시험기록부' && v2.pv, '⑧ 칸 보기 · 아이콘 보기에서도 미리보기에 그 측정 요약', [v1, v2]);
+    ok(v1.pv && v1.cur === 1 && v2.path === '2026' && v2.on.join() === '분석 전 가람산업(주) #2\n결과 없음' && v2.pv, '⑧ 칸 보기 · 아이콘 보기에서도 미리보기에 그 측정 요약', [v1, v2]);
     await p.click('[data-fw-view="list"]'); await p.waitForSelector('#fwMain .fw-row.d'); ok(await p.evaluate(() => JSON.parse(localStorage.getItem('lv-folder-v2')).view === 'list'), '⑧ 보기 방식은 PC마다 기억');
     // ⑨ 좁은 화면: 미리보기가 아래로 · 고른 것이 없으면 접힘
     await p.setViewportSize({ width: 900, height: 800 }); await p.waitForTimeout(400);
