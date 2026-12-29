@@ -5,7 +5,9 @@ import re
 from xmlbook import Book, col, num, formula
 from form_frame import Styles
 
-HIDE = {'수은': [('시험기록부', 24)], '암모니아': [('시험기록부 (전체)', 33)], '비소': [('시험기록부(As)', 67)], '중금속': [('계산과정', 3)]}
+HIDE = {'사이안화수소': [('시험기록부', 34)], '수은': [('시험기록부', 24)], '암모니아': [('시험기록부 (전체)', 33)], '비소': [('시험기록부(As)', 67)], '중금속': [('계산과정', 3)]}
+NAMES = [('황화수소', '계산과정', ['A4', 'A5', 'A7', 'A8']), ('황화수소', '시험기록부', ['A21']), ('사이안화수소', '시험기록부', ['A21', 'A22', 'A23']),
+         ('SOx', '계산과정', [f'C{r}' for r in range(8, 14)]), ('SOx', None, [f'C{r}' for r in range(23, 32)])]
 ROW = lambda r: re.compile(rf'<row\b(?=[^>]*\br="{r}")([^>]*?)(?:/>|>(.*?)</row>)', re.S)
 CELL = re.compile(r'<c r="([A-Z]+)(\d+)"[^>]*?(?:/>|>.*?</c>)', re.S)
 
@@ -46,7 +48,7 @@ def join(x, area, st, strings):   # 여백 칸을 위의 빈 줄까지 넓힘 �
 
 
 def fix(name, data, log=None):
-    b = Book(data); st = Styles(b); si = re.findall(r'<si\b[^>]*/>|<si\b.*?</si>', b.text('xl/sharedStrings.xml'), re.S) if 'xl/sharedStrings.xml' in b.parts else []; strings = [''.join(re.findall(r'<t[^>]*>([^<]*)</t>', s)) for s in si]; j = h = 0
+    n0 = 0; b = Book(data); st = Styles(b); si = re.findall(r'<si\b[^>]*/>|<si\b.*?</si>', b.text('xl/sharedStrings.xml'), re.S) if 'xl/sharedStrings.xml' in b.parts else []; strings = [''.join(re.findall(r'<t[^>]*>([^<]*)</t>', s)) for s in si]; j = h = 0
     for i, (sh, off) in enumerate(b.order):
         a = b.area(i)
         if off or not a or re.search('raw', sh, re.I): continue
@@ -70,10 +72,12 @@ def fix(name, data, log=None):
                     f = re.search(r'<f[^>]*>([^<]*)</f>', t); a = f'{col(c)}{r}'
                     if f and re.fullmatch(r"'?시험기록부[^!]*'?![A-Z]+\d+(:[A-Z]+\d+)?", f[1].replace('&apos;', "'")): x = formula(x, a, lambda g: re.sub(r':[A-Z]+\d+$', '', g) + '&""'); z += 1
             b.put(sh, x)
-    if name.startswith('시험기록부_황화수소'):   # 시료 이름이 비면 둘째·셋째 줄에 0 이 찍히던 것
-        x = b.get('계산과정')
-        for a in ('A4', 'A5', 'A7', 'A8'): x = formula(x, a, lambda g: g if '&' in g else g + '&""')
-        b.put('계산과정', x)
+    # 시료 이름이 비면 0 이 찍히던 칸 (이름만 옮겨 적는 식)
+    for key, sh, at in NAMES:
+        if not name.startswith('시험기록부_' + key): continue
+        sh = sh or b.order[0][0]; x = b.get(sh)
+        for a in at: x = formula(x, a, lambda g: g if '&' in g else g + '&""'); n0 += 1
+        b.put(sh, x)
     st.save()
-    if log is not None and j + h + z: log.append(f'{name}: 여백과 합친 시트 {j}장, 숨긴 빈 줄 {h}개' + (f', 결재란 0 없앰 {z}칸' if z else ''))
+    if log is not None and j + h + z + n0: log.append(f'{name}: 여백과 합친 시트 {j}장, 숨긴 빈 줄 {h}개' + (f', 결재란 0 없앰 {z}칸' if z else '') + (f', 시료명 0 없앰 {n0}칸' if n0 else ''))
     return b.save()
