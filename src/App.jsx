@@ -306,10 +306,27 @@ const buildTraverseSvg = ({ kind, n = 3, lines = 3, depth = 1, side = 1, caption
 // 화면 아래에 잠깐 떴다 사라지는 알림 띠 (엑셀을 만들었을 때 등)
 // 방금 누른 단추에 체크 표시를 잠깐 띄운다 (저장·추출이 끝났음을 그 자리에서 보여 준다)
 let spLastButton = null;
+let spLastClickAt = null;
+// 창이 닫힐 때의 움직임: 화면이 한 점으로 둥글게 모여 들며 사라진다 ("창 닫기"를 눌렀으면 그 단추 쪽으로, 아니면 가운데로).
+// 데스크톱 앱에서는 메인 프로세스가 저장 확인을 마친 뒤 이것을 부르고, 끝나면 창을 닫는다 (electron/main.cjs)
+if (typeof window !== 'undefined') {
+  window.__stackpilotPlayClose = () => new Promise((resolve) => {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { resolve(); return; }
+      const root = document.documentElement;
+      const recent = spLastClickAt && Date.now() - spLastClickAt.t < 1500;
+      root.style.setProperty('--cx', recent ? `${spLastClickAt.x}px` : '50%');
+      root.style.setProperty('--cy', recent ? `${spLastClickAt.y}px` : '50%');
+      root.classList.add('sp-closing');
+      window.setTimeout(resolve, 460);
+    } catch (error) { resolve(); }
+  });
+}
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (event) => {
     const button = event.target && event.target.closest ? event.target.closest('button') : null;
     if (button && !button.closest('.sp-ask')) spLastButton = button;
+    spLastClickAt = { x: event.clientX, y: event.clientY, t: Date.now() };
     // 방금 누른 자리(화면 좌표)를 적어 둔다: 이어서 뜨는 기록부 창이 그 자리에서부터 펼쳐진다
     try { localStorage.setItem('stackpilot:lastClick', JSON.stringify({ x: event.screenX, y: event.screenY, t: Date.now() })); } catch (error) { /* 저장 공간을 못 쓰면 가운데서 펼친다 */ }
   }, true);
@@ -11715,8 +11732,11 @@ export default function App() {
       }
       if (unsavedRef.current && !window.confirm('저장하지 않은 내용이 있습니다.\n저장하지 않고 창을 닫을까요?')) return;
       // 닫히는 움직임을 잠깐 보여 준 뒤 닫는다
-      document.documentElement.classList.add('sp-popup-leave');
-      window.setTimeout(() => { window.close(); window.setTimeout(() => document.documentElement.classList.remove('sp-popup-leave'), 400); }, 200);
+      window.__stackpilotPlayClose().then(() => {
+        window.close();
+        // 브라우저가 닫기를 막았을 때 화면이 사라진 채로 남지 않게 되돌린다
+        window.setTimeout(() => document.documentElement.classList.remove('sp-closing'), 500);
+      });
       return;
     }
     setSelectedSheet('');
