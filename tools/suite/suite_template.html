@@ -323,6 +323,9 @@
   body.rep .frame[data-app="report"].on { top:calc(var(--th) + 44px); height:calc(100% - var(--th) - 44px); }
   body.rept .frame[data-app="report"].on { top:calc(var(--th) + var(--rh,170px)); height:calc(100% - var(--th) - var(--rh,170px)); }
   .menuBtn { width:32px; height:32px; padding:0; border-radius:6px; align-items:center; justify-content:center; color:var(--ink); } .menuBtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #swB { flex:none; margin-left:8px; } #swB[hidden] { display:none; }
+  #swM { position:fixed; z-index:9000; width:380px; max-width:calc(100vw - 16px); background:#fff; border:1px solid var(--line-2); border-radius:8px; padding:8px; } #swM input { width:100%; box-sizing:border-box; height:36px; padding:0 10px; border:1px solid var(--line-2); border-radius:6px; font:inherit; }
+  #swM .sw-l { margin-top:6px; max-height:min(60vh,520px); overflow:auto; } #swM p { margin:0; padding:14px 10px; color:var(--soft); } .sw-r { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border:0; border-radius:6px; background:none; font:inherit; text-align:left; cursor:pointer; } .sw-r:hover, .sw-r:focus-visible { background:var(--hover); outline:none; } .sw-r .nt { flex:1; min-width:0; } .sw-r b { display:block; font-weight:600; overflow-wrap:anywhere; } .sw-r small { color:var(--soft); font-size:12.5px; } .sw-r i, .sw-r u { flex:none; font-style:normal; text-decoration:none; font-size:12.5px; color:var(--soft); } .sw-r u.bad { color:var(--bad); } .sw-r u.warn { color:var(--warn); }
   .path { font-size:14px; gap:2px; margin-left:4px; } .path button, .path span.here { padding:4px 6px; border-radius:6px; color:var(--soft); } .path span.here { color:var(--ink); font-weight:700; font-size:15px; letter-spacing:-.01em; } .path .sep { color:#c2c1bb; }
   .auto { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--soft); } .auto:not(:empty)::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--ok); }
   body.lv-dim .mtop::after { content:""; position:absolute; left:0; right:0; top:0; bottom:-1px; background:rgba(31,31,29,.32); } body:not(.app) .mtop::after { display:none; }
@@ -364,6 +367,7 @@
   <header class="mtop">
     <button class="menuBtn" type="button" data-side title="왼쪽 칸 열기" aria-label="메뉴 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/></svg></button>
     <nav class="path" id="crumb" aria-label="위치"></nav>
+    <button class="btn" type="button" id="swB" aria-haspopup="dialog" aria-expanded="false" hidden>다른 측정</button>
     <span class="grow"></span>
     <span class="auto" id="autoSt"></span>
   </header>
@@ -600,10 +604,35 @@ function paintBar() {
   if (w.v === 'set') path += SEP + '<span class="here">설정</span>';
   if (w.v === 'qa') path += SEP + `<span class="here">${w.std ? '표준물질' : 'QA/QC'}</span>`;
   if (w.v === 'work') path += r ? SEP + `<button type="button" data-go="site:${esc(r.site || '')}">${esc(r.site || '사업장 없음')}</button>${SEP}<span class="here">${esc(rdWhen(r))}</span>` : SEP + '<span class="here">새 측정</span>';
-  $('#crumb').innerHTML = path;
+  $('#crumb').innerHTML = path; { const b = $('#swB'); b.hidden = w.v !== 'work' || !r || VS.st !== 'ok'; if (b.hidden) swClose(); }
   paintVault(); paintSide();
 }
 window.addEventListener('storage', e => { if ([RSTORE, PSTORE, DONE].includes(e.key) || e.key === null) { paintBar(); if (where().v === 'work') repAuto(false); else if (where().v === 'home' || where().v === 'site') homeRedraw(); } });
+
+// ── 「다른 측정」: 작업 화면에서 홈을 거치지 않고 다른 측정·성적서로. 성적서를 보던 중이면 (결과가 다 들어간) 다음 측정도 성적서로 엶
+const SW = { q: '', busy: false };
+function swClose() { const m = $('#swM'); if (m) { m.remove(); SW.q = ''; const b = $('#swB'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+function swRows() {
+  const R = RD(), q = SW.q.trim().toLowerCase(), xs = [];
+  for (const m of FW.ms || []) { const M = fwMeta(m), iss = fwIssued(m, M) === 2, me = !!R && m.rid === R.id && ckey(m.stack) === ckey(R.cur), no = String((M && M.info && M.info.repno) || '');
+    if (q ? !fwHit([m.site, m.stack, no, m.dir].join(' '), q) : iss && !me) continue; xs.push({ m, me, iss, no, due: iss ? null : fwDue(m, M), st: fwStateText(m, M) }); }
+  xs.sort((a, b) => b.me - a.me || a.iss - b.iss || ((a.due || {}).deadline || '9').localeCompare((b.due || {}).deadline || '9') || fwLate(a.m, b.m));   // 지금 측정, 그다음 발급기한이 가까운 순
+  return xs.length ? xs.slice(0, 60).map(x => `<button type="button" class="sw-r" data-sw="${esc(x.m.y + '/' + x.m.dir)}"${x.me ? ' aria-current="true"' : ''}><span class="nt"><b>${esc(x.m.site)} ${esc(x.m.stack)}</b><small>${esc([x.no, x.st].filter(Boolean).join(', '))}</small></span>${x.me ? '<i>지금 측정</i>' : fwDd(x.due)}</button>`).join('') : `<p>${FW.ms ? (q ? '찾는 측정 없음' : '진행 중인 측정 없음') : '읽는 중'}</p>`; }
+function swPaint() { const l = $('#swM .sw-l'); if (l) l.innerHTML = swRows(); }
+async function swOpen() {
+  if ($('#swM')) { swClose(); return; } const b = $('#swB'), r = b.getBoundingClientRect(), m = document.createElement('div'); m.id = 'swM'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', '다른 측정');
+  m.innerHTML = '<input type="search" placeholder="사업장, 배출구, 성적서 번호" aria-label="측정 찾기" autocomplete="off"><div class="sw-l"></div>'; document.body.appendChild(m); m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = r.bottom + 6 + 'px'; b.setAttribute('aria-expanded', 'true'); swPaint(); m.firstElementChild.focus();
+  try { const h = await LVShare.ready(false), l = h && h.measures ? await h.measures() : null; if (l) { FW.ms = l; swPaint(); } schedLoad().then(swPaint, () => {}); } catch (e) {} }   // 알고 있던 목록을 먼저 보이고 뒤에서 새로 읽음
+async function swGo(k) {
+  const m = (FW.ms || []).find(i => i.y + '/' + i.dir === k), R = RD(); swClose(); if (!m || SW.busy || R && m.rid === R.id && ckey(m.stack) === ckey(R.cur)) return; SW.busy = true; const rep = repStepOn(), ld = $('#loading');
+  try { ld.classList.add('on'); if (rep && window.lvRepTabOff) window.lvRepTabOff();
+    await inLabform(async w => { await w.shOpenPath([m.site, m.round, '시험기록부', m.stack]); const N = RD(), ok = N && ckey(N.cur) === ckey(m.stack) && (!m.rid || N.id === m.rid); if (!rep) return; if (!ok) { w.rdSetStep('rep'); return; } const s = w.rdState(N.cur); if (s.n && s.done === s.n && w.__rdStep() !== 'rep') w.rdSetStep('rep'); }); }
+  finally { SW.busy = false; ld.classList.remove('on'); } }
+document.addEventListener('click', e => { if (e.target.closest('#swB')) { swOpen(); return; } const r = e.target.closest('[data-sw]'); if (r) { swGo(r.dataset.sw); return; } if (!e.target.closest('#swM')) swClose(); });
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#swM')) { SW.q = e.target.value; swPaint(); } });
+document.addEventListener('keydown', e => { const m = $('#swM'); if (!m || e.isComposing) return; if (e.key === 'Escape') { swClose(); $('#swB').focus(); return; } const rs = [...m.querySelectorAll('[data-sw]')], i = rs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); (rs[i + 1] || rs[0] || m.firstElementChild).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? rs[i - 1] : m.firstElementChild).focus(); } else if (e.key === 'Enter' && i < 0) { const n = rs.find(x => !x.hasAttribute('aria-current')); if (n) { e.preventDefault(); n.click(); } } });
+window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') swClose(); }, 0));   // 아래 화면(틀 안)을 누르면 닫음
 
 // ── 3 성적서: 측정 화면 오른쪽 창 (시험기록부 화면의 「보기」·「엑셀」이 부름)
 const REP = { code: null, off: false, tab: null, tabFail: null };
