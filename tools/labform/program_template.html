@@ -2922,7 +2922,8 @@ async function tidyBook(zip) {
 async function cleanForm(zip, f) {
   const E = ENTRY[f]; if (!E || !E.on) return; const deep = isDeep(f), meta = (entry.wb[f] || {}).raw || {}, W = entryWrites(f), quick = quickFiles().includes(f), xml = {}, load = async sh => { if (!(sh in xml)) { const p = await sheetPath(zip, sh); xml[sh] = p ? { p, x: await zip.file(p).async('string') } : null; } return xml[sh]; };
   const o2 = quick && E.results.length ? quickO2(f, E.results[0].row).v : '';
-  if (!deep) for (const [sh, ref, v, text] of W) { const s = await load(sh); if (s) s.x = setCell(s.x, ref, v, text); }
+  const CODE = /^(NH3|Hg|ALD|PN|CN|HCN|H2S|Cl|F|Br|M|As|CS2|DMDS|VOCs|PAHs)$/, TC = await loadTpl(f), codeAt = (sh, ref) => { const t = TC.sheets[sh] && TC.sheets[sh].get(ref); return !!t && typeof t.v === 'string' && CODE.test(t.v.trim()); };   // 시료번호의 항목 기호는 양식 글자
+  if (!deep) for (const [sh, ref, v, text] of W) { if (v === '' && codeAt(sh, ref)) continue; const s = await load(sh); if (s) s.x = setCell(s.x, ref, v, text); }
   if (o2 !== '') for (const u of unitsOf(f)) if (u.fld.req === 'o2') { const i = u.c.lastIndexOf('!'), s = await load(u.c.slice(0, i)); if (s) s.x = setCell(s.x, u.c.slice(i + 1), Number(o2)); }
   const raws = rawSlots(f).filter(R => !meta[R.slot]); const TP = raws.length ? await loadTpl(f) : null, frame = {};
   for (const R of raws) { const s = await load(R.sheet), t = TP.sheets[R.sheet]; if (s) s.x = putGrid(s.x, { ...R, mode: 'region' }, frame[R.slot] = t ? rawFrame(rawGrab(t, R)) : []); }   // 양식은 남기고 예시 자료만 비움
@@ -3513,14 +3514,15 @@ async function applyRaw(zip, f) {
   }
 }
 // 로우데이터 시트의 양식만: 제목·머리글·구역 이름·표준물질 이름은 그대로 두고, 예시 측정의 숫자·시각·시료 이름·파일 이름은 비움
-const RAW_STD = /^(mix[_ -]?)?(std|cal|calib|calibration|standard|blank|bk|mbs|mb|qc|re[_ -]?std|re[_ -]?qc|as)([_ .\-]|\d|$)/i;
+const RAW_STD = /^(mix[_ -]?)?(std|cal|calib|calibration|standard|blank|bk|mbs|mb|qc|re[_ -]?std|re[_ -]?qc|as|fb)([_ .\-]|\d|$)/i;
 function rawFrame(grid) {
   let head = false; const T = v => typeof v === 'string' ? v.trim() : '', num = v => typeof v === 'number' || /^(n\.?a\.?|n\/a|[+-]?\d[\d.,:/\- ]*([eE][+-]?\d+)?( ?[AP]M)?)$/i.test(T(v));
   return rawTrim(grid.map(row => { const tx = row.filter(v => T(v) && !num(v)).length, nn = row.filter(num).length;
     if (/^<.*>$/.test(row.map(T).filter(Boolean)[0] || '')) { head = false; return row.map(v => typeof v === 'number' ? '' : v); }
     if (row.some(v => /^(sample id|name|injection name|data|no\.?)$/i.test(T(v))) && tx >= 3) { head = true; return row.map(v => typeof v === 'number' ? '' : v); }   // 머리글 줄
+    if (row.some(v => /^(cor\. coef:?|calibration curves)$/i.test(T(v)))) head = false;   // 다음 원소의 검정곡선 표
     if (!head) return row.map((v, j) => { const t = T(v); if (typeof v === 'number') return ''; if (!t) return v; const m = /^((?:[A-Za-z][A-Za-z ]*Time|S\/N)\s*:)\s*\S/.exec(t); if (m) return m[1];   // 파일 정보: 이름표만
-      if (num(v)) return ''; let k = j - 1; while (k >= 0 && !T(row[k])) k--; const lab = k >= 0 ? T(row[k]) : ''; return k < 0 || /:$/.test(t) || /^component:$/i.test(lab) || /^(ppm|ppb|mg\/L|ug\/mL)/i.test(t) || !row.some(x => /:$/.test(T(x))) && !/\d/.test(t) ? v : ''; });
+      let k = j - 1; while (k >= 0 && !T(row[k])) k--; const lab = k >= 0 ? T(row[k]) : ''; if (/^quantitation ion:$/i.test(lab)) return v; if (num(v)) return ''; return k < 0 || /:$/.test(t) || /^(component:$|equ:)/i.test(lab) || /^equ:/i.test(t) || /^(ppm|ppb|mg\/L|ug\/mL)/i.test(t) || !row.some(x => /:$/.test(T(x))) && !/\d/.test(t) ? v : ''; });
     if (!nn) return row.map(v => /#|^\d{4}[-_]/.test(T(v)) || /[\\/]\w+[\\/]/.test(T(v)) ? '' : v);   // 머리글 아래 단위·물질 줄
     let named = false; return row.map(v => { const t = T(v); if (!t || num(v)) return typeof v === 'string' && !t ? v : ''; if (/^(cal|sample|qc|blank|r)$/i.test(t)) return v; if (!named) { named = true; return RAW_STD.test(t) && !/#/.test(t) ? v : ''; } return ''; });   // 자료 줄: 표준물질 이름·종류만
   }));
