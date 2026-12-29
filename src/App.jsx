@@ -310,13 +310,13 @@ let spLastClickAt = null;
 // 움직임 끄기: 설정에서 끄면(또는 운영체제에서 움직임 줄이기를 켰으면) 모든 움직임 효과를 쓰지 않는다
 const SP_NO_MOTION_KEY = 'stackpilot:noMotion';
 const spApplyNoMotion = () => {
-  try { document.documentElement.classList.toggle('sp-no-motion', localStorage.getItem(SP_NO_MOTION_KEY) === '1'); } catch (error) { /* 무시 */ }
+  try { document.documentElement.classList.toggle('sp-no-motion', localStorage.getItem(SP_NO_MOTION_KEY) === '1'); } catch { /* 무시 */ }
 };
 const spMotionOff = () => {
   try {
     if (document.documentElement.classList.contains('sp-no-motion')) return true;
     return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (error) { return false; }
+  } catch { return false; }
 };
 if (typeof window !== 'undefined') {
   spApplyNoMotion();
@@ -329,7 +329,7 @@ if (typeof window !== 'undefined') {
   window.__stackpilotPlayClose = () => new Promise((resolve) => {
     try {
       if (spMotionOff()) {
-        try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
+        try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch { /* 무시 */ }
         resolve('off');
         return;
       }
@@ -339,7 +339,7 @@ if (typeof window !== 'undefined') {
       root.style.setProperty('--cy', recent ? `${spLastClickAt.y}px` : '50%');
       root.classList.add('sp-closing');
       // 닫기로 정해졌으므로(저장했거나, 저장하지 않기로 했거나) 임시본은 지운다. 임시본은 이 길을 거치지 않고 꺼졌을 때만 남는다
-      try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch (error) { /* 무시 */ }
+      try { if (window.__stackpilotDiscardDraft) window.__stackpilotDiscardDraft(); } catch { /* 무시 */ }
       window.setTimeout(resolve, 460);
     } catch (error) { resolve(); }
   });
@@ -4430,7 +4430,7 @@ export default function App() {
   const [expandedReportGroups, setExpandedReportGroups] = useState([]);
   // 저장 목록에서 찾을 말 (사업장명·배출구·날짜·기록부 이름)
   const [reportSearch, setReportSearch] = useState('');
-  const [noMotion, setNoMotion] = useState(() => { try { return localStorage.getItem(SP_NO_MOTION_KEY) === '1'; } catch (error) { return false; } });
+  const [noMotion, setNoMotion] = useState(() => { try { return localStorage.getItem(SP_NO_MOTION_KEY) === '1'; } catch { return false; } });
   const toggleNoMotion = (off) => {
     try { if (off) localStorage.setItem(SP_NO_MOTION_KEY, '1'); else localStorage.removeItem(SP_NO_MOTION_KEY); } catch (error) { console.error(error); }
     spApplyNoMotion();
@@ -10994,7 +10994,7 @@ export default function App() {
     sheetDraftAskedRef.current = sheetDraftKey;
     if (/[#&]load=/.test(window.location.hash)) return;
     let draft = null;
-    try { draft = JSON.parse(localStorage.getItem(sheetDraftKey) || 'null'); } catch (error) { draft = null; }
+    try { draft = JSON.parse(localStorage.getItem(sheetDraftKey) || 'null'); } catch { draft = null; }
     if (!draft || !draft.form || typeof draft.form !== 'object') return;
     sheetDraftHoldRef.current = true;
     const form = draft.form;
