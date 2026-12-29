@@ -70,19 +70,19 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     ok(await p.evaluate(() => FW.path[2] === '시험기록부' && document.querySelector('#fwFwd').disabled), '④ 뒤로 · 앞으로');
     // ⑤ 시험기록부 엑셀을 고르면 그 기록부가 시트 모양 그대로
     await row('01. 먼지').dblclick(); await p.waitForFunction(() => FW.path.length === 4 && document.querySelector('#fwMain .fw-row.xl')); await p.locator('#fwMain .fw-row.xl').first().click();
-    await p.waitForSelector('#fwPv .fp-page .pv-t td', { timeout: 120000 }); await p.waitForTimeout(600);
+    await p.waitForSelector('#fwPv .fp-page .sd .sc', { timeout: 120000 }); await p.waitForTimeout(600);
     const s4 = await p.evaluate(() => { const pg = document.querySelector('#fwPv .fp-page').getBoundingClientRect(), box = document.querySelector('#fwPvBox').getBoundingClientRect(), pv = document.querySelector('#fwPv');
       return { wide: pv.classList.contains('wide'), fits: pg.right <= box.right + 1 && pg.width > 200, txt: document.querySelector('#fwPv .fp-page').innerText.replace(/\s+/g, '').slice(0, 400), tabs: [...document.querySelectorAll('#fwPvTabs button')].map(e => e.textContent), btn: [...document.querySelectorAll('#fwPv .fp-b button')].map(e => e.textContent), sub: document.querySelector('#fwPv .fp-t span').textContent, more: [...document.querySelectorAll('#fwPv .fp-more button')].map(e => e.textContent), crumb: document.querySelector('#fwFoot .fw-crumb b').textContent, row: document.querySelector('#fwMain .fw-row.on').innerText.replace(/\s+/g, ' ') }; });
     ok(s4.wide && s4.fits && /시험기록부/.test(s4.txt) && /먼지/.test(s4.txt) && s4.tabs.length >= 2, '⑤ 엑셀: 시트 모양 그대로 · 칸 너비에 맞춤 · 시트 탭', [s4.fits, s4.tabs, s4.txt.slice(0, 60)]);
     ok(s4.btn.join() === '열기,경로 복사,엑셀 받기' && /엑셀 문서/.test(s4.sub) && /값 없음/.test(s4.sub) && /값 없음/.test(s4.row) && s4.more.includes('이 측정 이어서 하기') && /시험기록부\.xlsx$/.test(s4.crumb), '⑤ 「열기」 · 「경로 복사」 · 「엑셀 받기」 · 종류와 상태 · 경로 끝에 파일 이름', s4);
     await snap('file');
-    if (s4.tabs.length > 1) { await p.click('#fwPvTabs button:nth-child(2)'); await p.waitForFunction(() => document.querySelector('#fwPvTabs button:nth-child(2)').getAttribute('aria-pressed') === 'true' && document.querySelector('#fwPv .fp-page .pv-t')); ok(true, '⑤ 시트 탭을 누르면 그 시트'); }
+    if (s4.tabs.length > 1) { await p.click('#fwPvTabs button:nth-child(2)'); await p.waitForFunction(() => document.querySelector('#fwPvTabs button:nth-child(2)').getAttribute('aria-pressed') === 'true' && document.querySelector('#fwPv .fp-page .sd')); ok(true, '⑤ 시트 탭을 누르면 그 시트'); }
     await p.evaluate(() => { window.__clip = ''; navigator.clipboard.writeText = async t => { window.__clip = t; }; }); await p.click('#fwPv [data-fw-act="path"]'); await p.waitForTimeout(300);
     ok(/LABVAULT\\2026\\29\. 가람산업\(주\) #1\\시험기록부\\01\. 먼지\\.*시험기록부\.xlsx$/.test(await p.evaluate(() => window.__clip)), '⑤ 「경로 복사」: 그 파일의 전체 경로', await p.evaluate(() => window.__clip));
     const dl = p.waitForEvent('download', { timeout: 15000 }).catch(() => null); await p.click('#fwPv [data-fw-act="save"]'); ok(!!(await dl), '⑤ 「엑셀 받기」: 그 파일을 받음');
     // ⑥ 왼쪽 칸 접기 (PC마다 기억) — 접어도 미리보기는 그대로
     await p.click('[data-side-home]'); await p.waitForTimeout(400);
-    const s5 = await p.evaluate(() => ({ off: document.body.classList.contains('sideoff'), left: document.querySelector('#fw').getBoundingClientRect().left, side: document.querySelector('.side').getBoundingClientRect().right, ls: localStorage.getItem('lv-side-home'), pv: !!document.querySelector('#fwPv .fp-page .pv-t') }));
+    const s5 = await p.evaluate(() => ({ off: document.body.classList.contains('sideoff'), left: document.querySelector('#fw').getBoundingClientRect().left, side: document.querySelector('.side').getBoundingClientRect().right, ls: localStorage.getItem('lv-side-home'), pv: !!document.querySelector('#fwPv .fp-page .sd') }));
     ok(s5.off && s5.left === 0 && s5.side <= 0 && s5.ls === 'hide' && s5.pv, '⑥ 왼쪽 위 단추로 왼쪽 칸을 접음 · 목록이 넓어짐 · 그려 둔 미리보기는 그대로', s5);
     await snap('nosb');
     await p.evaluate(() => { FW.path = []; }); await p.reload(); await p.waitForSelector('#fw.dock:not([hidden]) .fw-row[data-fw-p]', { timeout: 60000 });

@@ -86,6 +86,7 @@ html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'program_te
 SCENE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'suite', 'vendor', 'stackpilot_scene.js')
 html = (html.replace('/*__JSZIP__*/', open(jszip, encoding='utf8').read())
             .replace('/*__WORDMARK__*/', open(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js'), encoding='utf8').read().replace('</script', '<\\/script') if os.path.exists(os.path.join(os.path.dirname(SCENE), 'sp_wordmark.js')) else '')
+            .replace('/*__SHEET_DRAW__*/', open(os.path.join(HERE, 'sheet_draw.js'), encoding='utf-8').read())
             .replace('/*__SHARE__*/', open(os.path.join(os.path.dirname(SCENE), '..', 'share_core.js'), encoding='utf8').read().replace('</script', '<\\/script'))
             .replace('"__DATA__"', js(json.dumps(data, ensure_ascii=False, default=str)))
             .replace('"__FILES__"', json.dumps(files))

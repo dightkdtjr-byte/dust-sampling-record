@@ -283,8 +283,6 @@
   .fp-tabs { flex:none; display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12px; color:var(--soft); } .fp-tabs:not(:empty) { margin-bottom:8px; } .fp-tabs button { border:0; background:none; padding:0 0 3px; border-bottom:2px solid transparent; color:inherit; } .fp-tabs button[aria-pressed="true"] { color:var(--ink); font-weight:600; border-bottom-color:#1f9d63; }
   .fp-box.fill { flex:1; display:flex; min-height:320px; } .fp-wait { margin:24px 0; text-align:center; color:var(--soft); font-size:13px; }
   .fp-fit { overflow:hidden; } .fp-page { background:#fff; border:1px solid #dddcd6; padding:16px; width:max-content; transform-origin:0 0; } .pv-in { position:relative; }
-  .pv-t { border-collapse:collapse; table-layout:fixed; font:14.67px/1.25 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color:#000; word-break:normal; overflow-wrap:normal; }
-  .pv-t td { padding:0 2px; overflow:visible; vertical-align:bottom; } .pv-t td > div { overflow:hidden; } .pv-t td > .n { white-space:nowrap; overflow:visible; } .pv-t td > .n.c { overflow:hidden; text-overflow:clip; } .pv-t td > .w { white-space:pre-wrap; word-break:break-all; overflow-wrap:anywhere; }
   .pv-img { position:absolute; pointer-events:none; } .pv-empty { padding:20px; color:#666; }
   .fp-img { display:block; max-width:100%; background:#fff; border:1px solid #dddcd6; } .fp-pdf { flex:1; width:100%; border:1px solid #dddcd6; background:#fff; }
   .fp-txt { margin:0; background:#fff; border:1px solid #dddcd6; padding:16px; font:12.5px/1.6 ui-monospace, Consolas, "Malgun Gothic", monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -1263,7 +1261,7 @@ async function fwPvSheet() {
   if (tabs) tabs.innerHTML = P.B.sheets.length > 1 ? P.B.sheets.map((s, i) => `<button type="button" data-fw-sheet="${i}" aria-pressed="${i === P.sheet}">${lab(s.name)}</button>`).join('') : '';
   const R = P.cache[P.sheet] || (P.cache[P.sheet] = await P.w.pvSheetHtml(P.B, P.B.sheets[P.sheet])); const b = $('#fwPvBox'); if (seq !== fwPvSeq || FW.pv !== P || !b) return;
   b.innerHTML = `<div class="fp-fit"><div class="fp-page"><div class="pv-in" style="width:${R.w}px;height:${R.h}px">${R.html}</div></div></div>`; P.R = R;
-  b.querySelectorAll('.pv-t td > .n.c').forEach(d => { const w = d.clientWidth, sw = d.scrollWidth; if (w > 8 && sw > w + 1) { const fs = parseFloat(getComputedStyle(d).fontSize) || 14; d.style.fontSize = Math.max(6, Math.floor(fs * (w - 1) / sw * 10) / 10) + 'px'; } });   // 칸보다 긴 숫자는 줄여서
+  P.w.sdFit(b);
   fwPvFit();
 }
 function fwPvFit() { const P = FW.pv, b = $('#fwPvBox'); if (!P || !P.R || !b) return; const pg = b.querySelector('.fp-page'), fit = b.querySelector('.fp-fit'); if (!pg || !fit) return; const W = P.R.w + 34, H = P.R.h + 34, z = Math.min(1, Math.max(.2, (b.clientWidth - 1) / W)); pg.style.transform = `scale(${z})`; fit.style.width = Math.ceil(W * z) + 'px'; fit.style.height = Math.ceil(H * z) + 'px'; }   // 칸 너비에 맞춤

@@ -5,6 +5,7 @@
 #   ④ 염화수소·브로민·플루오린: 「시료 용액의 최종 부피 V」 칸을 고쳐도 식에는 100 이 박혀 있던 것 → 칸을 씀 (비면 100)
 #   ⑤ 반복 시료 세 칸 가운데 첫 칸에만 넣으면 평균에서 4배((10+1+1)/3)만 되던 것 → 둘째·셋째 칸은 첫 칸을 따라감 (시료마다 다르면 그 칸에 숫자를 덮어씀)
 #   ⑥ VOCs: 희석배수는 200 ÷ 주입량. 첫 주입량을 나머지가 따라가고, 희석배수 칸에 직접 쓰면 넣을 자리를 알림
+#   ⑦ 현장바탕도 시료와 같은 배수: 바탕 희석배수 칸이 있으면 시료 첫 칸을 따라가고(다르면 숫자를 덮어씀), 없는 양식(염화수소·브로민·플루오린·중금속)은 (a − b) 전체에 곱함. 바탕이 0 이 아닐 때 10배를 넣으면 14배·262배가 되던 것
 import re
 from form_fixes import dilf
 from xmlbook import Book, formula, validate
@@ -25,6 +26,7 @@ FOLLOW = [k for k in INPUT if k != '중금속']
 VOCS = ('type="decimal" operator="between"', '0.000001', '200', '주입량', '0보다 크고 200 이하인 숫자(mL)를 넣습니다. 10배로 희석했으면 20')
 VOCS_SHOW = OFF('희석배수는 200 ÷ 주입량으로 계산됩니다. 10배로 희석했으면 아래 표의 주입량(M53)에 20을 넣으세요.')
 VOL = ('염화수소', '브로민', '플루오린')
+BLANK = {'사이안화수소': [('C3', 'C6')], '황화수소': [('C3', 'C6')], '암모니아': [('C4', 'C7'), ('C10', 'C13')], '수은': [('E9', 'E3'), ('E12', 'E6')], 'CS2': [('G32', 'G35')], '이황화메틸': [('G32', 'G35')]}   # 바탕 첫 칸 → 따라갈 시료 첫 칸
 
 
 def follow(x, cells):   # cells 의 첫 칸을 나머지가 따라감
@@ -37,7 +39,9 @@ def vocs(name, data, log):
     for sh, _ in b.order:
         x = b.get(sh)
         if '<dataValidations' in x or not re.search(r'<c r="N53"[^>]*><f>200/M53</f>', x): continue
-        b.put(sh, validate(follow(x, rng('M', 53, 61)), [('M51:M61', *VOCS), ('N51:N61 E32:F34', *VOCS_SHOW)])); n += 1
+        x = follow(follow(x, rng('M', 53, 61)), ['M53', 'M51', 'M52']); x = formula(x, 'N51', lambda f: '200/M51'); x = formula(x, 'N52', lambda f: '200/M52')
+        x = formula(x, 'G32', lambda f: re.sub(r',O51\)$', ',O51*N51)', f)); assert 'O51*N51' in x, sh   # 바탕도 주입량만큼
+        b.put(sh, validate(x, [('M51:M61', *VOCS), ('N51:N61 E32:F34', *VOCS_SHOW)])); n += 1
     if n and log is not None: log.append(f'{name}: 주입량(희석배수) 첫 칸을 나머지가 따라감 ({n}장)')
     return b.save() if n else data
 
@@ -63,6 +67,7 @@ def fix(name, data, log=None):
         for sh, sq in INPUT[k]:
             c, r1, r2 = re.fullmatch(r'([A-Z]+)(\d+):[A-Z]+(\d+)', sq).groups(); x = b.get(sh)
             for r in range(int(r1), int(r2) + 1, GROUP): x = follow(x, rng(c, r, r + GROUP - 1))
+            for t, s in BLANK.get(k, []): x = follow(x, [s, t])
             b.put(sh, x)
     if k in VOL:
         v = lambda c: f'*IF(N({c})>0,{c},100))/'
@@ -71,6 +76,7 @@ def fix(name, data, log=None):
             for c in cells:
                 def link(f): assert a in f, (k, c, f); return f.replace(a, d)
                 x = formula(x, c, link)
+            if sh == '계산과정': x = formula(x, 'F3', lambda f: f'IF(ISNUMBER({f}),({f})*({"+".join(dilf(q) for q in ("D3", "D4", "D5"))})/3,{f})')   # 바탕 농도 b 도 같은 배수
             b.put(sh, x)
     rules = {}
     for sh, sq in INPUT[k]: rules.setdefault(sh, []).append((sq, *IN))
@@ -93,8 +99,13 @@ def entry(E):
                 sh, c = d['c'].rsplit('!', 1); d['inj'] = 200; d['u'] = ''; d['lab'] = re.sub(r'^주입량', '희석배수', d['lab'])   # 엑셀 칸은 주입량, 화면에는 희석배수(200 ÷ 주입량)로 보이고 넣음
                 if c != 'M53': d['lead'] = sh + '!M53'
                 continue
+            k = next((k for k in BLANK if re.match(rf'시험기록부_{k}', f)), None); sh = d['c'].rsplit('!', 1)[0]
+            if k: d['bl'] = {sh + '!' + t: sh + '!' + s for t, s in BLANK[k]}
             d['fol'] = GROUP; d['lab'] = re.sub(r'\s*fx?$', '', d['lab'])
             if any(q in f for q in SIDE): d['lab'] = ('현장바탕 ' if d['c'].endswith('G32:G34') else '시료 ') + d['lab']   # 이름이 같아 바탕 칸에 넣기 쉽던 것
+        if 'VOCs' in f:   # 현장바탕 주입량: 시료를 따라감
+            for d in [d for d in e['fields'] if d['k'] == 'dil' and d['c'].endswith('!M53')]:
+                if not any(q['c'] == d['c'][:-2] + '51' for q in e['fields']): e['fields'].append({**d, 'c': d['c'][:-2] + '51', 'lab': '현장바탕 희석배수', 'lead': d['c']}); n += 1
         c = '계산과정!C16' if '중금속' in f else '계산과정!G3' if any(k in f for k in VOL) else None
         if c and not any(x['c'] == c for x in e['fields']): e['fields'].append({'c': c, 'g': 'ana', 'k': 'volmL', 'u': 'mL', 'lab': '시료 용액의 최종 부피 V', 'pol': 'constant'}); n += 1
     return n

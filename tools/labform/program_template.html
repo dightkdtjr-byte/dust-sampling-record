@@ -185,10 +185,8 @@
   .pv-tab { color:#4b5a63; } .pv-tab:hover { color:#1d2930; background:rgba(255,255,255,.5); } .pv-tab[aria-pressed="true"] { background:#fff; color:#1d2930; font-weight:700; }
   .pv-box { background:#e9ecee; border:1px solid var(--line); border-radius:0 0 8px 8px; padding:28px; overflow:auto; max-height:calc(100vh - 120px); min-height:240px; }
   .pv-fit { margin:0 auto; } .pv-page { position:relative; transform-origin:0 0; background:#fff; box-shadow:none; padding:20px; width:max-content; } .pv-in { position:relative; }
-  .pv-t { border-collapse:collapse; table-layout:fixed; font:14.67px/1.25 "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color:#000; }
-  .pv-t td { padding:0 2px; overflow:visible; vertical-align:bottom; }
-  .pv-t td > div { overflow:hidden; } .pv-t td > .n { white-space:nowrap; overflow:visible; } .pv-t td > .n.c { overflow:hidden; text-overflow:clip; } .pv-t td > .w { white-space:pre-wrap; word-break:break-all; overflow-wrap:anywhere; }
-  .pv-img { position:absolute; pointer-events:none; } .pv-empty { padding:20px; color:#666; }
+  #memoTip { position:fixed; z-index:9999; max-width:260px; padding:4px 9px; background:#ffffe1; border:1px solid #6f6f6f; color:#1f1f1d; font-size:13px; line-height:1.4; pointer-events:none; white-space:nowrap; }   /* 엑셀 메모처럼 */
+  .pv-empty { padding:20px; color:#666; }
   .qapage { padding:20px 24px; margin-top:16px; }
   .qa-hd { display:flex; align-items:center; justify-content:space-between; gap:12px; } .qa-hd h1 { font-size:20px; margin:0; }
   .qa-mine, .qa-by { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--soft); white-space:nowrap; } .qa-mine select, .qa-by select { font:inherit; color:var(--ink); padding:5px 8px; border:1px solid var(--line-2); border-radius:6px; background:var(--paper); max-width:11em; }
@@ -2978,16 +2976,6 @@ async function prepareZip(name, { entry = true } = {}) {
   else if (entry && spOnly(name)) await applyEntry(zip, name, spWrites(name));   // 나머지: 스택파일럿 채취값·시료번호만
   return zip;
 }
-async function printGroup(zip) {   // 인쇄용: 보이는 시트를 모두 선택해 둠 → 엑셀의 기본 인쇄(선택한 시트)가 로우데이터까지 다 뽑음
-  const wb = await zip.file('xl/workbook.xml').async('string'), rels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
-  const tgt = {}; for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) { const id = /\bId="([^"]*)"/.exec(m[0]), t = /\bTarget="([^"]*)"/.exec(m[0]); if (id && t) tgt[id[1]] = t[1].replace(/^\/?(xl\/)?/, 'xl/'); }
-  let n = 0;
-  for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) { const hid = /\bstate="(hidden|veryHidden)"/.test(m[0]), id = /\br:id="([^"]*)"/.exec(m[0]), f = id && zip.file(tgt[id[1]] || ''); if (!f) continue;
-    let x = await f.async('string'); x = x.replace(/(<sheetView\b[^>]*?)\s+tabSelected="[^"]*"/g, '$1');
-    if (!hid) { x = /<sheetView\b/.test(x) ? x.replace(/<sheetView\b/, '<sheetView tabSelected="1"') : x; n++; }
-    zip.file(tgt[id[1]], x); }
-  return n;
-}
 // 양식 손질: 가운데 맞춘 칸은 글자가 넘치면 줄여서 다 보이게(셀에 맞춤)
 async function tidyBook(zip) {
   try { const f = zip.file('xl/styles.xml'); if (f) { const x = await f.async('string'), y = x.replace(/<cellXfs\b[\s\S]*?<\/cellXfs>/, sec => sec.replace(/<alignment\b[^>]*\/>/g, al => /horizontal="center"/.test(al) && !/wrapText="1"/.test(al) && !/shrinkToFit=/.test(al) ? al.replace(/\/>$/, ' shrinkToFit="1"/>') : al)); if (y !== x) zip.file('xl/styles.xml', y); } } catch (e) { console.warn(e); }
@@ -3016,9 +3004,8 @@ async function cleanForm(zip, f) {
   const sel = info.sel[f]; if (E.sel && sel && sel.length) { const on = r => sel.includes(String(r.row)), keep = new Set(E.results.filter(on).flatMap(r => [shOf(r.display), shOf(r.calc)])), hide = new Set(E.results.filter(r => !on(r)).flatMap(r => [shOf(r.display), shOf(r.calc)]).filter(n => !keep.has(n)));   // 재지 않는 물질의 시트는 숨김
     if (hide.size && keep.size) { let wb = await zip.file('xl/workbook.xml').async('string'); wb = wb.replace(/<sheet\b[^>]*>/g, t => { const n = xattr(t, 'name'); return hide.has(n) && !/\bstate=/.test(t) ? t.replace(/<sheet\b/, '<sheet state="hidden"') : t; }); zip.file('xl/workbook.xml', wb); } }
 }
-async function buildFile(name, opt) {   // 내려받기 (v2.5 부터 결과 칸 저장값도 새로 계산해 씀)
+async function buildFile(name) {   // 내려받기 (v2.5 부터 결과 칸 저장값도 새로 계산해 씀)
   const zip = await prepareZip(name); if (RD) await cleanForm(zip, name);
-  if (opt && opt.print) await printGroup(zip);
   await tidyBook(zip);
   { const r = await cwRun(zip, { build: 1 }); if (r) { if (r.bad) { console.warn(r.bad); toast('결과 칸은 엑셀에서 열면 계산됩니다'); } return r.u; } }
   try { if (!window.LabRecalc) throw new Error('계산 엔진 없음'); await LabRecalc.recalcWorkbookCaches(zip, { compat: 'excel', write: true, today: new Date() }); }
@@ -3086,7 +3073,8 @@ function unitNames(f, out) {
 }
 const unitAt = (f, c) => unitsOf(f).find(u => u.c === c);
 // 희석배수: 반복 시료의 둘째·셋째 칸은 첫 칸을 따라감 (첫 칸에만 10을 넣으면 평균에서 4배가 되던 것). 양식의 수식과 같은 규칙 (dil_link.py)
-const leadOf = u => u.fld.lead || (u.fld.fol && u.i % u.fld.fol ? cellsOf(u.fld.c)[u.i - u.i % u.fld.fol] : null);
+const isBl = u => !!(u.fld.bl && u.fld.bl[u.c]) || /!M51$/.test(u.c) && !!u.fld.inj;   // 현장바탕 희석배수: 시료를 따라감 (다르게 넣어도 됨)
+const leadOf = u => u.fld.lead || (u.fld.bl && u.fld.bl[u.c]) || (u.fld.fol && u.i % u.fld.fol ? cellsOf(u.fld.c)[u.i - u.i % u.fld.fol] : null);
 const isInj = u => !!u.fld.inj, injOf = (u, v) => { const p = typeof v === 'number' ? { n: v } : parseNum(v); return p.n > 0 ? clean12(u.fld.inj / p.n) : v; };   // VOCs: 엑셀 칸은 주입량, 화면은 희석배수 = 200 ÷ 주입량 (바꾸는 식이 양쪽 같음)
 const dilNum = t => { const m = /^(?:[x×*]\s*)?(\d+(?:\.\d+)?)\s*(?:배(?:\s*희석)?)?$/i.exec(String(t).trim()); return m ? m[1] : t; };
 function dilText(u, t) {   // 「10배」·「x10」 → 10, 주입량 칸에 배수로 적으면 주입량으로
@@ -3198,7 +3186,7 @@ function issuesOf(f) {   // 칸마다 { u, r (unitVal), chk } + 짝 검사 (채�
   const filled = x => x.r.v !== '' && x.r.v !== null && x.r.v !== undefined;
   for (const x of L) if (x.chk.lv === 'need' && REQ_ANY_K.includes(x.u.fld.k) && x.u.fld.grid && L.some(y => y.u.fld === x.u.fld && filled(y))) x.chk = { lv: '' };
   const T = ENTRY[f] && ENTRY[f].table, nv = x => { if (!x) return null; const v = x.r.v; return typeof v === 'number' ? v : parseNum(v).n ?? null; };
-  for (const x of L) { const ld = leadOf(x.u); if (!ld || x.chk.lv || x.r.ld) continue; const a = by.get(ld), p = v => typeof v === 'number' ? v : parseNum(v).n; if (a && p(a.r.v) !== p(x.r.v)) x.chk = { lv: 'amber', msg: `첫 칸의 희석배수(${fmtV(isInj(x.u) ? injOf(x.u, a.r.v) : p(a.r.v) ?? '')})와 다름` }; }
+  for (const x of L) { const ld = leadOf(x.u); if (!ld || x.chk.lv || x.r.ld || isBl(x.u)) continue; const a = by.get(ld), p = v => typeof v === 'number' ? v : parseNum(v).n; if (a && p(a.r.v) !== p(x.r.v)) x.chk = { lv: 'amber', msg: `첫 칸의 희석배수(${fmtV(isInj(x.u) ? injOf(x.u, a.r.v) : p(a.r.v) ?? '')})와 다름` }; }
   if (T) T.cols.forEach((col, ci) => { const prev = T.cols[ci - 1]; if (!prev || !/후/.test(col.lab) || !/전/.test(prev.lab) || prev.grp !== col.grp) return;
     col.cells.forEach((c, i) => { const a = by.get(prev.cells[i]), b = by.get(c), x = nv(a), y = nv(b); if (b && x !== null && y !== null && y < x && !b.chk.lv) b.chk = { lv: 'amber', msg: '채취 후가 채취 전보다 작음' }; }); });
   for (const fld of (ENTRY[f] && ENTRY[f].fields) || []) {
@@ -3275,7 +3263,7 @@ function badgeOf(f, u, r) {
   if (r.s === 'g') return '<span class="ebadge">제안</span>';
   if (r.s === 'l') return '<span class="ebadge">지난 값</span>';
   if (r.s === 'x') return '<span class="ebadge">엑셀</span>';
-  if (r.ld && ((entry.wb[f] || {}).vals || {})[r.ld]) return '<span class="ebadge">첫 칸과 같음</span>';
+  { let q = r.ld, n = 0; const V = (entry.wb[f] || {}).vals || {}; while (q && !V[q] && n++ < 3) q = leadOf(unitAt(f, q)); if (q) return `<span class="ebadge">${isBl(u) || r.ld !== q ? '시료와 같음' : '첫 칸과 같음'}</span>`; }
   if (r.s === 'tpl') return '<span class="ebadge">양식 값</span>';
   if (r.s === 'rule') return '<span class="ebadge">시료번호에서</span>';
   return '';
@@ -3987,7 +3975,7 @@ const DZDOC = k => `<svg class="dz-doc" viewBox="0 0 40 48" aria-hidden="true"><
 const RVI = (d, c) => `<svg class="rv-i${c ? ' ' + c : ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const RV = { fold: '<path d="M3.5 8a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', up: '<path d="M12 16V5M7.5 9.500 12 5l4.500 4.500M5 19h14"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
   clip: '<path d="M19 11.500l-7.200 7.200a4.200 4.200 0 0 1-6-6L13 5.500a2.800 2.800 0 0 1 4 4L9.800 16.700a1.400 1.400 0 0 1-2-2L14 8.500"/>', doc: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4"/>',
-  eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/>', down: '<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19h14"/>' };
+  prn: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.700"/>', down: '<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19h14"/>' };
 window.__lvBack = () => { try { return shAllBusy; } catch (e) { return false; } };   // 뒤에서 다른 배출구를 저장하는 동안: 보고 있던 성적서를 그 배출구 것으로 바꾸지 않음
 function rdRepTabOn() { try { if (!window.__lvBack() && RD_STEP === 'rep' && RD && RD.cur && document.body.classList.contains('rd-rep') && !route0()) window.parent.lvRepTab(RD.cur); } catch (e) {} }
 const route0 = () => /^#(qaqc|qa|editions|std|cards|board)\b/.test(location.hash);
@@ -4037,8 +4025,8 @@ function rdRowHtml(code, x) {
   const raw = x.raw ? `<span class="rv-src raw">넣음${x.rawN > 1 ? ` ${x.raw}/${x.rawN}` : ''}</span>` : x.rawN ? '<span class="rv-emp">—</span>' : '';
   const sub = one && x.res[0].label && !plain(chem(x.res[0].label)).includes(plain(x.name)) && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${chem(x.res[0].label)}</span>` : '';
   const A = `data-rd-entry="${esc(code)}" data-f="${esc(x.f)}"`, B = `data-rd-attach="${esc(code)}|${esc(x.f)}"`;
-  const act = x.live ? `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-get rv-in" ${A} aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}<span>수정</span></button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
-    : `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" title="기록부 보기" aria-label="${esc(plain(x.name))} 기록부 보기">${RVI(RV.eye)}</button><button type="button" class="rv-get rv-in" ${A} title="채취 값과 분석 값을 넣어 프로그램에서 계산" aria-label="${esc(plain(x.name))} 프로그램에서 입력">${RVI(RV.pen)}<span>프로그램에서 입력</span></button><button type="button" class="rv-ib" ${B} title="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
+  const act = x.live ? `<button type="button" class="rv-get rv-in" ${A} aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}<span>수정</span></button><button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" data-tip="미리보기" aria-label="${esc(plain(x.name))} 미리보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${B} data-tip="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
+    : `<button type="button" class="rv-get rv-in" ${A} title="채취 값과 분석 값을 넣어 프로그램에서 계산" aria-label="${esc(plain(x.name))} 프로그램에서 입력">${RVI(RV.pen)}<span>프로그램에서 입력</span></button><button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" data-tip="미리보기" aria-label="${esc(plain(x.name))} 미리보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${B} data-tip="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
   return `<div class="rv-r${x.live ? '' : x.quick ? ' quick' : ' todo'}${!x.live && x.res.length > 1 ? ' multi' : ''}"><div class="rv-c1">${chem(one && /·/.test(plain(x.name)) && x.res[0].label ? x.res[0].label : x.name)}${sub}</div><div class="rv-c2">${res}${whenHtml(code, x)}</div><div class="rv-c3">${one ? lims[0] ? `${esc(lims[0])}${x.res[0].unit && /\d/.test(lims[0]) ? ` <i class="rv-u">${chem(unitTxt(x.res[0].unit))}</i>` : ''}` : '' : ''}</div><div class="rv-c4">${raw}</div><div class="rv-c6">${src}${toQ}</div><div class="rv-c5">${act}</div></div>`;
 }
 function rdStackHtml(code) {
@@ -4055,7 +4043,7 @@ function rdStackHtml(code) {
   const a3 = shell && S.sent ? `<button type="button" class="rv-b${s3 === 'done' ? ' pri' : ''}" data-rd-report="${esc(code)}">${RVI(RV.eye)}${s3 === 'done' ? '보기' : '미리보기'}</button>${s3 === 'done' ? `<button type="button" class="rv-b" data-rd-repx="${esc(code)}">${RVI(RV.down)}엑셀</button>` : ''}` : '';
   const big = S.cls !== 'done';
   return `<section class="rd-stack rv-o ${S.cls}${code === RD.cur ? ' cur' : ''}" data-rd-o="${esc(code)}">
-    <div class="rd-sh rv-oh"><b class="rv-num">${esc(code)}</b><span class="rv-oi">${esc(title2)}</span><span class="grow"></span><button type="button" class="rv-b ghost" data-rd-info="${esc(code)}">기본정보</button></div>
+    <div class="rd-sh rv-oh"><b class="rv-num">${esc(code)}</b><span class="rv-oi">${esc(title2)}</span><span class="grow"></span>${S.items.some(x => !x.none) ? `<button type="button" class="rv-b" data-rd-print="${esc(code)}">${RVI(RV.prn)}전체 인쇄</button>` : ''}<button type="button" class="rv-b ghost" data-rd-info="${esc(code)}">기본정보</button></div>
     <div class="rv-rail">${rdStage(s1, '시료채취기록부', S.files ? `파일 ${S.files}개` : S.any ? '없음' : '넣기 전')}${rdStage(s2, '결과', v2)}${rdStage(s3, '성적서', v3, a3)}${stdFrozenHtml(code)}</div>
     <div class="rv-acts">${a1}${a2}</div>
     <div class="rv-tb"><div class="rv-r hd"><div class="rv-c1">항목</div><div class="rv-c2">최종값</div><div class="rv-c3">허가배출기준</div><div class="rv-c4">로우데이터</div><div class="rv-c6">시험기록부 파일</div><div class="rv-c5">시험기록부</div></div>${S.items.map(x => rdRowHtml(code, x)).join('')}</div>
@@ -4150,10 +4138,11 @@ function roundHtml() {
       <div class="rd-chips rv-pick">${chips}</div>${P ? '' : '<label class="rv-b ghost">허가증 다시 읽기<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>'}</div>`}
     ${n ? `<div class="rv-fx"><div class="rv-fin" id="rdFin">${rdTreeHtml()}</div><div class="rv-list">${RD.stacks.map(rdStackHtml).join('')}</div></div>` : '<div class="rv-list"></div>'}
     <div class="shauto" id="shAutoSt" hidden></div>
-    ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="info">이전</button><span class="grow"></span>' + rdNextBtn() + '</div>' : ''}
+    ${n ? '<div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="info">이전</button><span class="grow"></span>' + prAllBtn(n) + rdNextBtn() + '</div>' : ''}
     <input type="file" id="rdSpFile" accept=".xlsx,.xlsm" multiple hidden><input type="file" id="rdAttachFile" accept=".xlsx,.xlsm" hidden></section>`;
 }
 // 허가증에서 TMS로 읽은 물질·뺀 물질: 기본은 넣고(시험기록부가 뜸), 이번에 안 재는 물질만 「빼기」 (v2.8)
+const prAllBtn = n => n > 1 ? `<button type="button" class="rv-b" data-rd-print="">${RVI(RV.prn)}모든 배출구 인쇄</button>` : '';
 function rdStepsHtml(step) {
   const sent = RD && RD.cur && RD.sent && RD.sent[RD.cur];
   const b = (k, n, t, on) => `<button type="button" class="rv-stp${step === k ? ' on' : ''}" data-rd-step="${k}"${step === k ? ' aria-current="step"' : ''}${on === false ? ' disabled' : ''}><i>${n}</i>${t}</button>`;
@@ -4188,7 +4177,7 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
 function ckStepHtml() {   // 3단계: 배출구별 검증 결과
   const tag = q => `<span class="ck-p ${q.lv}">${esc(q.msg)}</span>`;
   const secs = RD.stacks.map(code => { const K = rdCheck(code), ok = !K.bad && !K.warn;
-    return `<section class="ck-s ${K.bad ? 'bad' : K.warn ? 'warn' : 'ok'}" data-ck-o="${esc(code)}"><div class="ck-h"><b class="rv-num">${esc(code)}</b><span class="ck-sum">${ok ? `${RVI(RV.check)}이상 없음` : [K.bad ? `<i class="b">고칠 곳 ${K.bad}건</i>` : '', K.warn ? `<i class="w">확인할 곳 ${K.warn}건</i>` : ''].filter(Boolean).join('')}</span><span class="grow"></span>${K.top.map(tag).join('')}${K.rows.some(r => r.x.live) ? `<button type="button" class="rv-b" data-rd-print="${esc(code)}">${RVI(RV.down)}인쇄용</button>` : ''}</div>
+    return `<section class="ck-s ${K.bad ? 'bad' : K.warn ? 'warn' : 'ok'}" data-ck-o="${esc(code)}"><div class="ck-h"><b class="rv-num">${esc(code)}</b><span class="ck-sum">${ok ? `${RVI(RV.check)}이상 없음` : [K.bad ? `<i class="b">고칠 곳 ${K.bad}건</i>` : '', K.warn ? `<i class="w">확인할 곳 ${K.warn}건</i>` : ''].filter(Boolean).join('')}</span><span class="grow"></span>${K.top.map(tag).join('')}${K.rows.some(r => r.x.live) ? `<button type="button" class="rv-b" data-rd-print="${esc(code)}">${RVI(RV.prn)}전체 인쇄</button>` : ''}</div>
       ${K.rows.map(({ x, ps }) => `<div class="ck-r"><span class="ck-n">${chem(x.res.length === 1 && /·/.test(plain(x.name)) && x.res[0].label ? x.res[0].label : x.name)}</span><span class="ck-v">${x.live && x.res.length === 1 ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : x.live ? `${x.res.filter(r => ['ok', 'over', 'nd'].includes(r.st)).length}/${x.res.length} 계산` : x.quick && x.res.length === 1 && ['ok', 'over', 'nd'].includes(x.res[0].st) ? `<b class="st-${x.res[0].st}">${esc(x.res[0].text)}</b>` : x.quick && x.res.length > 1 ? (o => o.length ? o.map(r => `<span>${chem(r.label)} <b class="st-over">${esc(r.text)}</b></span>`).join('<br>') : `${x.res.filter(r => ['ok', 'nd'].includes(r.st)).length}/${x.res.length} 넣음`)(x.res.filter(r => r.st === 'over')) : ''}</span><span class="ck-ps">${ps.length ? ps.map(tag).join('') : `<span class="ck-p ok">${RVI(RV.check)}이상 없음</span>`}</span><span class="ck-a">${x.none ? '' : x.live ? `<button type="button" class="rv-b ghost" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}" data-pv>기록부 보기</button><button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-entry="${esc(code)}" data-f="${esc(x.f)}">수정</button>` : `<button type="button" class="rv-b ${ps.some(q => q.lv === 'bad') ? 'tint' : 'ghost'}" data-rd-step="in" data-ck-go="${esc(code)}|${esc(x.f)}">${x.quick ? '수정' : '값 넣기'}</button>`}</span></div>`).join('')}</section>`; }).join('');
   const T = RD.stacks.map(rdCheck), bad = T.reduce((a, k) => a + k.bad, 0), warn = T.reduce((a, k) => a + k.warn, 0);
   return `<div class="ck-top ${bad ? 'bad' : warn ? 'warn' : 'ok'}"><b>${bad ? `고칠 곳 ${bad}건` : warn ? `확인할 곳 ${warn}건` : '모두 이상 없음'}</b><span>${bad ? '빠진 값이나 계산 안 된 기록부가 있습니다' : warn ? '값은 다 들어갔습니다. 표시된 곳만 한 번 확인하세요' : '성적서로 넘어가도 됩니다'}</span></div>
@@ -4358,7 +4347,7 @@ document.addEventListener('click', e => {
     rdUse(t.dataset.rdUse).finally(() => { if (!shAllBusy) root.inert = false; }).then(() => setTimeout(() => { const el = document.querySelector('.panel.info'); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); rdFocusStep(rdStep === 'info' ? 'info' : ''); } }, 120)); return; }
   if (t.dataset.rdEntry !== undefined) { const f = t.dataset.f, pv = t.dataset.pv !== undefined; rdUse(t.dataset.rdEntry).then(() => { if (pv) location.hash = '#f=' + encodeURIComponent(f) + '&t=pv'; else openEntry(f); }); return; }
   if (t.dataset.rdAttach !== undefined) { const i = t.dataset.rdAttach.indexOf('|'); rdAttach = [t.dataset.rdAttach.slice(0, i), t.dataset.rdAttach.slice(i + 1)]; const inp = $('#rdAttachFile'); if (inp) inp.click(); return; }
-  if (t.dataset.rdPrint !== undefined) { rdUse(t.dataset.rdPrint).then(() => { toast('만드는 중…'); return downloadAll(t, FILE_LIST.filter(isLive), { print: true }); }).catch(() => toast('내려받지 못했습니다')); return; }
+  if (t.dataset.rdPrint !== undefined) { printStacks(t.dataset.rdPrint ? [t.dataset.rdPrint] : RD.stacks.slice(), t); return; }
   if (t.dataset.rdGet !== undefined) { const [c, f] = t.dataset.rdGet.split('|'); rdUse(c).then(() => downloadOne(f, document.querySelector(`[data-rd-get="${CSS.escape(t.dataset.rdGet)}"]`) || t)).catch(() => toast('내려받지 못했습니다')); return; }
   if (t.dataset.rdDl !== undefined) { rdUse(t.dataset.rdDl).then(() => { toast('만드는 중…'); const mine = rdFilesSafe(), live = FILE_LIST.filter(isLive); return downloadAll(t, mine.length ? FILE_LIST.filter(f => mine.includes(f)) : live); }).catch(() => toast('내려받지 못했습니다')); return; }
   if (t.dataset.rdReport !== undefined || t.dataset.rdRepx !== undefined) { try { window.parent.lvReport(t.dataset.rdReport ?? t.dataset.rdRepx, t.dataset.rdRepx !== undefined ? 'xlsx' : 'view'); } catch (err) { toast('성적서는 LABVAULT에서 열 수 있습니다'); } return; }
@@ -4601,11 +4590,11 @@ function dlBlanks(list) {   // { blank: [이름], bad: [이름] } (bad: 빨간 �
   for (const f of list.filter(f => isLive(f) && !(RD && !isDeep(f)))) { const iss = issuesOf(f); for (const x of iss) if (!x.u.rec) { if (isMiss(x)) out.blank.push(x.u.lab); else if (x.chk.lv === 'red') out.bad.push(x.u.lab); } }
   return out;
 }
-function dlConfirm(list) {
+function dlConfirm(list, ask) {
   const b = dlBlanks(list), nm = a => `${[...new Set(a)].slice(0, 4).join('·')}${new Set(a).size > 4 ? ' 외' : ''}`;
   if (!b.blank.length && !b.bad.length) return true;
   const t = [b.blank.length ? `빈칸이 ${b.blank.length}곳 있습니다 (${nm(b.blank)}). 엑셀은 빈칸을 0으로 계산합니다.` : '', b.bad.length ? `틀린 값이 ${b.bad.length}곳 있습니다 (${nm(b.bad)}). 틀린 값은 빈칸으로 나갑니다.` : ''].filter(Boolean).join('\n');
-  return confirm(`${t}\n그대로 받을까요?`);
+  return confirm(`${t}\n${ask ? '그대로 ' + ask : '그대로 받을까요?'}`);
 }
 function dlDone(list) {
   const live = list.filter(isLive); if (!live.length) return;
@@ -4718,16 +4707,44 @@ function downloadOne(name, btn) {
     toast(`${title(name)} 기록부를 내려받았습니다`); dlDone([name]);
   });
 }
-function downloadAll(btn, only, opt) {   // only: 허가 물질 기록부만 · opt.print: 인쇄용 (시트 모두 선택)
+function downloadAll(btn, only) {   // only: 허가 물질 기록부만
   const list = only && only.length ? only : FILE_LIST;
   if (!digitsOk(DATA) || !infoOk(list) || !dlConfirm(list)) return;
   return busy(btn, '만드는 중', async () => {
-    const pr = !!(opt && opt.print), out = new JSZip(); const folder = [ymd6(), safeName(info.site), stackTag(), pr ? '시험기록부_인쇄용' : '시험기록부'].filter(Boolean).join('_');
+    const out = new JSZip(); const folder = [ymd6(), safeName(info.site), stackTag(), '시험기록부'].filter(Boolean).join('_');
     const used = new Set();
-    for (const name of list) { let n = outName(name); while (used.has(n)) n = n.replace(/(\.\w+)$/, '_' + used.size + '$1'); used.add(n); out.file(`${folder}/${n}`, await buildFile(name, opt)); }
+    for (const name of list) { let n = outName(name); while (used.has(n)) n = n.replace(/(\.\w+)$/, '_' + used.size + '$1'); used.add(n); out.file(`${folder}/${n}`, await buildFile(name)); }
     download(`${folder}.zip`, await out.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
-    toast(pr ? `인쇄용 ${list.length}종을 내려받았습니다` : `기록부 ${list.length}종을 내려받았습니다`); if (!pr) dlDone(list);
+    toast(`기록부 ${list.length}종을 내려받았습니다`); dlDone(list);
   });
+}
+// ── 인쇄: 시험기록부를 엑셀 인쇄 모양 그대로 그려 한 번에 인쇄 창으로 (쪽 나누기 = sheet_draw.js sdPages)
+//   값을 넣은 항목만 (하나도 없으면 빈 양식 전부) · 숨긴 시트와 자료를 넣지 않은 로우데이터 시트는 뺌 · 최종값만 넣은 항목은 결과가 있는 시트만
+const PRINT_CSS = () => `@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{position:relative;width:793.7px;height:1122px;overflow:hidden;contain:strict;break-after:page;break-inside:avoid}.pg:last-child{break-after:auto}.pt,.ld{position:absolute;left:0;top:0}.ld{transform-origin:0 0;transform:translate(0,1122.52px) rotate(-90deg)}.pb{position:absolute;overflow:hidden}.hf{position:absolute;display:grid;grid-template-columns:1fr auto 1fr;font-family:${SD_FONT('')};color:#000}.hf>span:last-child{text-align:right}${SD_CSS}`;
+function printSheets(f, B) {   // 찍을 시트
+  const E = ENTRY[f]; if (!E || !E.on) return B.sheets; const have = (entry.wb[f] || {}).raw || {}, no = new Set(rawSlots(f).filter(R => !have[R.slot]).map(R => R.sheet)), res = new Set(E.results.flatMap(r => [shOf(r.display)]));
+  const L = B.sheets.filter(s => res.has(s.name) || !no.has(s.name)); if (isLive(f) || !quickFiles().includes(f)) return L; const q = L.filter(s => res.has(s.name)); return q.length ? q : L;
+}
+async function printPages(f) { const B = await pvRead(await buildFile(f)), out = []; for (const S of printSheets(f, B)) { out.push(...await sdPages(B, S)); await breathe(); } return out; }
+function printList(code) { return withJob(code, () => { const all = rdState(code).items.filter(x => !x.none), has = all.filter(x => x.live || x.quick); return { fs: (has.length ? has : all).map(x => x.f).filter((f, i, a) => a.indexOf(f) === i), left: has.length ? all.filter(x => !(x.live || x.quick)).map(x => plain(x.name)) : [] }; }); }
+function printStacks(codes, btn) { quickSettle().then(() => { const L = codes.map(c => ({ code: c, ...printList(c) })).filter(x => x.fs.length); if (!L.length) { toast('인쇄할 시험기록부가 없습니다'); return; } return printRecs(L, btn); }); }
+let printing = false;
+async function printRecs(list, btn) {   // list: [{ code, fs, left }]
+  if (printing) return; printing = true; const old = btn && btn.innerHTML, set = t => { const b = btn && btn.isConnected ? btn : null; if (b) { b.disabled = true; b.textContent = t; } }, was = RD ? RD.cur : '', pages = [], n = list.reduce((s, x) => s + x.fs.length, 0); let k = 0, name = '';
+  try {
+    for (const { code, fs } of list) { if (RD && code && RD.cur !== code) await rdUse(code); if (!digitsOk(DATA.filter(r => fs.includes(r.file))) || !infoOk(fs) || !dlConfirm(fs, '인쇄할까요?')) return;
+      for (const f of fs) { set(`준비 중 ${++k}/${n}`); toast(`인쇄 준비 중 ${k}/${n}`); pages.push(...await printPages(f)); } }
+    if (!pages.length) { toast('인쇄할 내용이 없습니다'); return; }
+    name = [RD ? RD.site : info.site, list.length === 1 ? list[0].code || info.stack : '', n === 1 ? plain(title(list[0].fs[0])) : '', '시험기록부'].filter(Boolean).join(' '); await printShow(pages, name);
+    const left = [...new Set(list.flatMap(x => x.left || []))]; toast(`시험기록부 ${n}종, ${pages.length}쪽${left.length ? `. 값을 넣지 않은 항목은 뺐습니다: ${left.slice(0, 4).join(', ')}${left.length > 4 ? ` 외 ${left.length - 4}개` : ''}` : ''}`);
+  } catch (e) { console.error(e); toast('인쇄하지 못했습니다'); }
+  finally { printing = false; if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = old; } if (RD && was && RD.cur !== was && RD.jobs[was]) await rdUse(was); }
+}
+async function printShow(pages, name) {   // 보이지 않는 틀에 그려 인쇄 창을 엶
+  const had = document.getElementById('printFrame'); if (had) had.remove(); const fr = document.createElement('iframe'); fr.id = 'printFrame'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1; fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1130px;border:0'; document.body.appendChild(fr);
+  const d = fr.contentDocument; d.open(); d.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(name)}</title><style>${PRINT_CSS()}</style></head><body>${pages.map(p => p.html).join('')}</body></html>`); d.close();
+  await Promise.all([...d.images].map(i => i.decode ? i.decode().catch(() => {}) : 0)); if (d.fonts && d.fonts.ready) await d.fonts.ready; sdFit(d.body); await breathe();
+  if (window.__printHold) return window.__printHold(fr); fr.contentWindow.focus(); fr.contentWindow.print();
 }
 function plain(s) { return String(s ?? '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); }
 function csvText() {
@@ -4773,12 +4790,13 @@ function pvStyles(x, theme) {
   const tagOf = (b, n) => { const p = xmlParts(b || '', n)[0]; return p ? p.a : null; };
   const on = (b, n) => { const a = tagOf(b, n); return a !== null && !/val="(0|false)"/.test(a); };
   const fmts = Object.assign({}, PV_FMT); for (const m of xmlParts(inner(x, 'numFmts') || '', 'numFmt')) fmts[+xattr(' ' + m.a, 'numFmtId')] = xattr(' ' + m.a, 'formatCode') || 'General';
-  const fonts = xmlParts(inner(x, 'fonts') || '', 'font').map(f => { const b = f.b || ''; return { b: on(b, 'b'), i: on(b, 'i'), u: on(b, 'u'), sz: +(xattr(' ' + (tagOf(b, 'sz') || ''), 'val') || 11), c: color(tagOf(b, 'color')) }; });
+  const fonts = xmlParts(inner(x, 'fonts') || '', 'font').map(f => { const b = f.b || ''; return { b: on(b, 'b'), i: on(b, 'i'), u: on(b, 'u'), sz: +(xattr(' ' + (tagOf(b, 'sz') || ''), 'val') || 11), c: color(tagOf(b, 'color')), name: xattr(' ' + (tagOf(b, 'name') || ''), 'val') || '' }; });
   const fills = xmlParts(inner(x, 'fills') || '', 'fill').map(f => { const pf = xmlParts(f.b || '', 'patternFill')[0]; if (!pf || !pf.b || /patternType="none"/.test(pf.a)) return null; return color(tagOf(pf.b, 'fgColor')); });
-  const BW = { thin: '1px solid', hair: '1px dotted', dotted: '1px dotted', dashed: '1px dashed', dashDot: '1px dashed', dashDotDot: '1px dashed', medium: '2px solid', mediumDashed: '2px dashed', mediumDashDot: '2px dashed', thick: '3px solid', double: '3px double' };
-  const borders = xmlParts(inner(x, 'borders') || '', 'border').map(b => { const o = {}; for (const k of ['left', 'right', 'top', 'bottom']) { const p = xmlParts(b.b || '', k)[0], st = p && xattr(' ' + p.a, 'style'); if (st && BW[st]) o[k] = `${BW[st]} ${color(tagOf(p.b || '', 'color')) || '#000'}`; } return o; });
+  const borders = xmlParts(inner(x, 'borders') || '', 'border').map(b => { const o = {}; for (const k of ['left', 'right', 'top', 'bottom']) { const p = xmlParts(b.b || '', k)[0], st = p && xattr(' ' + p.a, 'style'); if (st && st !== 'none') o[k] = [st === 'slantDashDot' ? 'mediumDashDot' : st, color(tagOf(p.b || '', 'color')) || '#000000']; } return o; });
   const xfs = xmlParts(inner(x, 'cellXfs') || '', 'xf').map(m => { const a = ' ' + m.a, al = ' ' + (tagOf(m.b || '', 'alignment') || '');
-    return { fmt: fmts[+(xattr(a, 'numFmtId') || 0)] || 'General', font: fonts[+(xattr(a, 'fontId') || 0)] || {}, fill: fills[+(xattr(a, 'fillId') || 0)] || null, bd: borders[+(xattr(a, 'borderId') || 0)] || {}, h: xattr(al, 'horizontal'), v: xattr(al, 'vertical'), wrap: /wrapText="(1|true)"/.test(al), shrink: /shrinkToFit="(1|true)"/.test(al) }; });
+    return { fmt: fmts[+(xattr(a, 'numFmtId') || 0)] || 'General', font: fonts[+(xattr(a, 'fontId') || 0)] || {}, fill: fills[+(xattr(a, 'fillId') || 0)] || null, ln: borders[+(xattr(a, 'borderId') || 0)] || {}, rot: +(xattr(al, 'textRotation') || 0), h: xattr(al, 'horizontal'), v: xattr(al, 'vertical'), wrap: /wrapText="(1|true)"/.test(al), shrink: /shrinkToFit="(1|true)"/.test(al) }; });
+  xfs.dxf = xmlParts(inner(x, 'dxfs') || '', 'dxf').map(m => { const o = {}, f = inner(m.b || '', 'font'), n = xmlParts(m.b || '', 'numFmt')[0], p = xmlParts(inner(m.b || '', 'fill') || '', 'patternFill')[0]; if (f !== null) { const c = color(tagOf(f, 'color')); if (c) o.color = c; if (tagOf(f, 'b') !== null) o.bold = on(f, 'b'); } if (n) o.fmt = xattr(' ' + n.a, 'formatCode') || 'General'; if (p) { const c = color(tagOf(p.b || '', 'bgColor')) || color(tagOf(p.b || '', 'fgColor')); if (c) o.fill = c; } return o; });
+  xfs.theme = {}; { const cs = inner(theme || '', 'a:clrScheme') || ''; for (const k of ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6']) { const q = inner(cs, 'a:' + k) || '', m = /lastClr="([0-9A-Fa-f]{6})"/.exec(q) || /srgbClr val="([0-9A-Fa-f]{6})"/.exec(q); if (m) xfs.theme[k] = m[1]; } }
   return xfs;
 }
 function pvNum(v, code) {   // 엑셀 표시 형식 (자주 쓰는 것만: 자릿수·천 단위·%·지수·날짜·글자 붙임)
@@ -4810,55 +4828,25 @@ function pvNum(v, code) {   // 엑셀 표시 형식 (자주 쓰는 것만: 자�
 async function pvRead(bytes) {
   const zip = await JSZip.loadAsync(bytes), rd = async p => { const f = zip.file(p); return f ? f.async('string') : ''; };
   const wb = await rd('xl/workbook.xml'), rels = pvRels(await rd('xl/_rels/workbook.xml.rels'), 'xl/');
-  const sst = xmlParts(await rd('xl/sharedStrings.xml'), 'si').map(m => runText(m.b || '')), xfs = pvStyles(await rd('xl/styles.xml'), await rd('xl/theme/theme1.xml'));
-  const area = {}; for (const m of xmlParts(inner(wb, 'definedNames') || '', 'definedName')) if (xattr(' ' + m.a, 'name') === '_xlnm.Print_Area' && m.b) { const r = /\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)\s*$/.exec(xmlText(m.b).split(',')[0]); if (r) area[+(xattr(' ' + m.a, 'localSheetId') || 0)] = [+r[2], colNum(r[1]), +r[4], colNum(r[3])]; }
-  const sheets = []; let k = -1;
-  for (const m of wb.matchAll(/<(?:\w+:)?sheet\b[^>]*\/?>/g)) { k++; const name = xattr(m[0], 'name'), p = rels[xattr(m[0], 'r:id')], st = xattr(m[0], 'state'); if (name && p && zip.file(p) && st !== 'hidden' && st !== 'veryHidden') sheets.push({ name, path: p, area: area[k] || null }); }
-  return { zip, sst, xfs, sheets, rd };
+  const si = xmlParts(await rd('xl/sharedStrings.xml'), 'si'), sst = si.map(m => runText(m.b || '')), rich = si.map(m => sdRich(m.b || '')), xfs = pvStyles(await rd('xl/styles.xml'), await rd('xl/theme/theme1.xml'));
+  const areas = {}, titles = {}; for (const m of xmlParts(inner(wb, 'definedNames') || '', 'definedName')) { const n = xattr(' ' + m.a, 'name'), k = +(xattr(' ' + m.a, 'localSheetId') || 0), v = xmlText(m.b || '');
+    if (n === '_xlnm.Print_Area') areas[k] = v.split(/,(?=(?:[^']*'[^']*')*[^']*$)/).map(q => sdRef(q.slice(q.lastIndexOf('!') + 1))).filter(Boolean); else if (n === '_xlnm.Print_Titles') { const r = /\$?(\d+):\$?(\d+)\s*$/.exec(v); if (r) titles[k] = [+r[1], +r[2]]; } }
+  const all = []; let k = -1;
+  for (const m of wb.matchAll(/<(?:\w+:)?sheet\b[^>]*\/?>/g)) { k++; const name = xattr(m[0], 'name'), p = rels[xattr(m[0], 'r:id')], st = xattr(m[0], 'state'); if (name && p && zip.file(p)) all.push({ name, path: p, areas: areas[k] || [], titles: titles[k] || null, hidden: st === 'hidden' || st === 'veryHidden' }); }
+  return { zip, sst, rich, xfs, all, sheets: all.filter(s => !s.hidden), rd, theme: xfs.theme, dxf: async () => xfs.dxf };
 }
-async function pvSheetHtml(B, S) {   // 돌려줌 { html, w, h }
-  const x = await B.rd(S.path), PX = 96 / 72;
-  const fp = ' ' + ((xmlParts(x, 'sheetFormatPr')[0] || {}).a || ''), defH = +(xattr(fp, 'defaultRowHeight') || 15) * PX, defW = +(xattr(fp, 'defaultColWidth') || xattr(fp, 'baseColWidth') || 8.43);
-  const cw = {}, chid = {}; for (const m of xmlParts(inner(x, 'cols') || '', 'col')) { const a = ' ' + m.a, w = +(xattr(a, 'width') || defW), hid = /hidden="(1|true)"/.test(a); for (let c = +xattr(a, 'min'); c <= Math.min(+xattr(a, 'max'), 400); c++) { cw[c] = w; if (hid) chid[c] = 1; } }
-  const colW = c => chid[c] ? 0 : Math.round((cw[c] ?? defW) * 7 + 5);
-  const cells = new Map(), rh = {}; let maxR = 0, maxC = 0, rr = 0;
-  for (const m of xmlParts(inner(x, 'sheetData') || '', 'row')) { const ra = ' ' + m.a, r = +(xattr(ra, 'r') || rr + 1); rr = r; if (/hidden="(1|true)"/.test(ra)) rh[r] = 0; else { const ht = xattr(ra, 'ht'); if (ht !== null) rh[r] = +ht * PX; } if (!m.b) continue; let cc = 0;
-    for (const c of xmlParts(m.b, 'c')) { const ca = ' ' + c.a, ref = xattr(ca, 'r'), p = ref ? splitRef(ref) : null, col = p ? p[1] : cc + 1; cc = col; const t = xattr(ca, 't') || 'n', body = c.b || '', vb = inner(body, 'v'), v = vb !== null ? xmlText(vb) : null, s = +(xattr(ca, 's') || 0);
-      let val = null, kind = 's';
-      if (t === 's') val = v !== null ? B.sst[+v] ?? '' : null; else if (t === 'inlineStr') { const is = inner(body, 'is'); val = is !== null ? runText(is) : null; } else if (t === 'b') { val = v === '1' ? 'TRUE' : 'FALSE'; kind = 'b'; } else if (t === 'e') { val = v; kind = 'e'; } else if (t === 'str' || t === 'd') val = v; else if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) { val = Number(v); kind = 'n'; }
-      cells.set(r + ',' + col, { v: val, k: kind, s }); if (val !== null && val !== '') { maxR = Math.max(maxR, r); maxC = Math.max(maxC, col); } } }
-  let [r1, c1, r2, c2] = S.area || [1, 1, Math.min(maxR, 400), Math.min(maxC, 60)]; r2 = Math.min(r2, r1 + 600); c2 = Math.min(c2, c1 + 120);
-  if (r2 < r1 || c2 < c1) return { html: '<div class="pv-empty">빈 시트</div>', w: 300, h: 60 };
-  const mg = new Map(), covered = new Set(); for (const m of x.matchAll(/<mergeCell\b[^>]*\sref="([A-Z]+\d+):([A-Z]+\d+)"/g)) { const a = splitRef(m[1]), b = splitRef(m[2]); if (!a || !b) continue; mg.set(a[0] + ',' + a[1], [b[0], b[1]]); for (let r = a[0]; r <= b[0]; r++) for (let c = a[1]; c <= b[1]; c++) if (r !== a[0] || c !== a[1]) covered.add(r + ',' + c); }
-  const rowH = r => rh[r] ?? defH, xf = s => B.xfs[s] || B.xfs[0] || { font: {}, bd: {} };
-  const xs = [0]; for (let c = c1; c <= c2; c++) xs.push(xs[xs.length - 1] + colW(c)); const ys = [0]; for (let r = r1; r <= r2; r++) ys.push(ys[ys.length - 1] + rowH(r));
-  let h = `<table class="pv-t" style="width:${xs[xs.length - 1]}px"><colgroup>${Array.from({ length: c2 - c1 + 1 }, (_, i) => `<col style="width:${colW(c1 + i)}px">`).join('')}</colgroup>`;
-  for (let r = r1; r <= r2; r++) { if (rowH(r) === 0) continue; h += `<tr style="height:${rowH(r).toFixed(1)}px">`;
-    for (let c = c1; c <= c2; c++) { const key = r + ',' + c; if (covered.has(key)) continue; const cell = cells.get(key) || { v: null, k: 's', s: 0 }, X = xf(cell.s), m = mg.get(key), er = m ? Math.min(m[0], r2) : r, ec = m ? Math.min(m[1], c2) : c;
-      const bdR = xf((cells.get(r + ',' + ec) || {}).s ?? cell.s).bd.right, bdB = xf((cells.get(er + ',' + c) || {}).s ?? cell.s).bd.bottom;
-      let st = ''; if (X.bd.left) st += `border-left:${X.bd.left};`; if (X.bd.top) st += `border-top:${X.bd.top};`; if (bdR) st += `border-right:${bdR};`; if (bdB) st += `border-bottom:${bdB};`;
-      if (X.fill) st += `background:${X.fill};`; const F = X.font; if (F.b) st += 'font-weight:700;'; if (F.i) st += 'font-style:italic;'; if (F.u) st += 'text-decoration:underline;'; if (F.sz && F.sz !== 11) st += `font-size:${(F.sz * PX).toFixed(1)}px;`; if (F.c && F.c !== '#000000') st += `color:${F.c};`;
-      const al = X.h && X.h !== 'general' ? (X.h === 'centerContinuous' ? 'center' : X.h === 'distributed' || X.h === 'justify' ? 'center' : X.h) : cell.k === 'n' ? 'right' : cell.k === 's' ? 'left' : 'center'; if (al !== 'left') st += `text-align:${al};`;
-      const va = X.v === 'center' ? 'middle' : X.v === 'top' ? 'top' : 'bottom'; if (va !== 'bottom') st += `vertical-align:${va};`;
-      const txt = cell.v === null || cell.v === '' ? '' : cell.k === 'n' ? pvNum(cell.v, X.fmt) : String(cell.v);
-      const wrap = X.wrap || /\n/.test(txt), maxH = ys[er - r1 + 1] - ys[r - r1];
-      h += `<td${m && ec > c ? ` colspan="${ec - c + 1}"` : ''}${m && er > r ? ` rowspan="${er - r + 1}"` : ''} style="${st}">${txt === '' ? '' : `<div class="${wrap ? 'w' : X.shrink || cell.k === 'n' ? 'n c' : 'n'}" style="max-height:${Math.max(maxH - 1, 10).toFixed(0)}px">${chem(txt)}</div>`}</td>`; }
-    h += '</tr>'; }
-  h += '</table>';
-  // 그림 (계산식 그림 등): 시트 위 자리에 그대로
-  const dr = /<drawing\b[^>]*r:id="([^"]+)"/.exec(x), base = S.path.replace(/[^/]+$/, ''), srel = pvRels(await B.rd(base + '_rels/' + S.path.split('/').pop() + '.rels'), base), dp = dr && srel[dr[1]];
-  if (dp && B.zip.file(dp)) { const dx = await B.rd(dp), dbase = dp.replace(/[^/]+$/, ''), drel = pvRels(await B.rd(dbase + '_rels/' + dp.split('/').pop() + '.rels'), dbase), EMU = 9525;
-    const pos = (b, tag) => { const p = inner(b, 'xdr:' + tag); if (!p) return null; const g = n => +(inner(p, 'xdr:' + n) || 0); const c = g('col') + 1, r = g('row') + 1; if (c < c1 || r < r1 || c > c2 + 1 || r > r2 + 1) return null; return [xs[Math.min(c, c2 + 1) - c1] + g('colOff') / EMU, ys[Math.min(r, r2 + 1) - r1] + g('rowOff') / EMU]; };
-    for (const a of xmlParts(dx, 'xdr:twoCellAnchor')) { const b = a.b || '', em = /<a:blip\b[^>]*r:embed="([^"]+)"/.exec(b), mp = em && drel[em[1]], f = mp && B.zip.file(mp), ext = mp && (/\.(png|jpe?g|gif|bmp)$/i.exec(mp) || [])[1]; if (!f || !ext) continue; const p = pos(b, 'from'), q = pos(b, 'to'); if (!p || !q || q[0] <= p[0] || q[1] <= p[1]) continue;
-      h += `<img class="pv-img" alt="" src="data:image/${ext.toLowerCase().replace('jpg', 'jpeg')};base64,${await f.async('base64')}" style="left:${p[0].toFixed(1)}px;top:${p[1].toFixed(1)}px;width:${(q[0] - p[0]).toFixed(1)}px;height:${(q[1] - p[1]).toFixed(1)}px">`; } }
-  return { html: h, w: xs[xs.length - 1], h: ys[ys.length - 1] };
+/*__SHEET_DRAW__*/
+async function pvSheetHtml(B, S) {   // 돌려줌 { html, w, h }: 인쇄와 같은 그리기 (sheet_draw.js)
+  const P = await sdParse(B, S), css = `<style>${SD_CSS}</style>`, one = async A => sdDraw(B, P, A); await sdChartCells(B, P);
+  const list = sdArea(P).map(([a, b, c, d]) => S.areas.length ? [a, b, c, d] : [a, b, Math.min(c, 400), Math.min(d, 60)]); if (!list.length) return { html: '<div class="pv-empty">빈 시트</div>', w: 300, h: 60 };
+  const D = []; for (const A of list) D.push(await one(A)); return { html: css + D.map(d => d.html).join('<div style="height:24px"></div>'), w: Math.max(...D.map(d => d.w)), h: D.reduce((s, d) => s + d.h, 0) + 24 * (D.length - 1) };
 }
 const PV = { f: null, hash: null, book: null, sheet: 0, zoom: 0, gen: 0 };   // zoom 0 = 너비 맞춤
 function renderPreview(f) {
   const g = group(f);
   $('#app').innerHTML = `<nav class="crumb"><button class="linkbtn tall" data-home>${RD ? '측정값 화면으로 돌아가기' : '기록부 목록'}</button><span>/</span><span>${chem(title(f))}</span></nav>
   <section class="panel fhead" style="--c:${g.color}"><div><div class="kicker">${esc(g.name)}${CODE_SEP}미리보기</div><h1>${chem(title(f))}</h1><span class="stroke"></span>${fileTabs(f, 'pv')}</div>
-    <div class="acts"><button class="btn tall" data-rd-print-one="${esc(f)}">인쇄용</button><button class="btn fill tall" data-dl="${esc(f)}">엑셀 받기</button></div></section>
+    <div class="acts"><button class="btn tall" data-rd-print-one="${esc(f)}">인쇄</button><button class="btn fill tall" data-dl="${esc(f)}">엑셀 받기</button></div></section>
   <section class="pv" data-pv-f="${esc(f)}"><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중</div></div></section>`;
   pvLoad(f);
 }
@@ -4869,7 +4857,7 @@ async function pvLoad(f) {
   await pvDrawSheet(gen);
 }
 function pvShrink(box) {   // 칸보다 긴 글자는 줄여서 다 보이게 (엑셀의 「셀에 맞춤」처럼)
-  box.querySelectorAll('.pv-t td > .n.c').forEach(d => { const w = d.clientWidth, sw = d.scrollWidth; if (w > 8 && sw > w + 1) { const fs = parseFloat(getComputedStyle(d).fontSize) || 14; d.style.fontSize = Math.max(6, Math.floor(fs * (w - 1) / sw * 10) / 10) + 'px'; } });
+  sdFit(box);
 }
 async function pvDrawSheet(gen = PV.gen) {
   const B = PV.book, box = $('#pvBox'), tabs = $('#pvTabs'); if (!B || !box) return; if (PV.sheet >= B.sheets.length) PV.sheet = 0;
@@ -4883,7 +4871,7 @@ function pvZoom() { const box = $('#pvBox'), fit = box && box.querySelector('.pv
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-pv-sheet], [data-pvz], [data-rd-print-one]'); if (!t) return;
   if (t.dataset.pvSheet !== undefined) { PV.sheet = +t.dataset.pvSheet; pvDrawSheet(); return; }
   if (t.dataset.pvz) { const k = t.dataset.pvz; PV.zoom = k === 'fit' ? 0 : Math.min(3, Math.max(0.3, (PV.z || 1) * (k === 'in' ? 1.2 : 1 / 1.2))); pvZoom(); return; }
-  if (t.dataset.rdPrintOne !== undefined) downloadAll(t, [t.dataset.rdPrintOne], { print: true }); });
+  if (t.dataset.rdPrintOne !== undefined) printRecs([{ code: RD ? RD.cur : '', fs: [t.dataset.rdPrintOne] }], t); });
 window.addEventListener('resize', () => { if ($('#pvBox') && !PV.zoom) pvZoom(); });
 // ── LABVAULT 서버 (tools/suite/공유폴더.md, 공통 코드 tools/suite/share_core.js → window.LVShare) ──
 //   측정\연도\월\「채취일 사업장 배출구」\시험기록부·스택파일럿·측정정보.txt·_프로그램용\측정.json / 사업장\「사업장명」\허가증 / 스택파일럿\ (받은 엑셀)
@@ -5313,11 +5301,12 @@ function rdPvSync(force) {
   if (!its.length && !RDPV.file) { if (el && el.firstChild) { el.innerHTML = ''; RDPV.key = ''; } B.remove('rd-pvon'); rdPvDim(false); return; }
   const F = RDPV.file; if (!its.some(x => x.f === RDPV.f)) RDPV.f = its.length ? its[0].f : null; const f = RDPV.f;
   if (!el) { el = document.createElement('aside'); el.id = 'rdPv'; el.setAttribute('aria-label', '시험기록부 미리보기'); document.body.appendChild(el); }
-  const head = F ? `<div class="rp-ti"><b title="${esc(F.name)}">${esc(F.name)}</b><span>파일 미리보기</span></div><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<div class="rp-ti"><b>${chem(title(f))} 시험기록부</b><span>${esc(RD.site || '')} ${esc(RD.cur)}</span></div><span class="grow"></span><button type="button" class="rp-a" data-rd-print-one="${esc(f)}">${RVI('<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>')}인쇄용</button><button type="button" class="rp-a" data-dl="${esc(f)}">${RVI(RV.down)}엑셀 받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
+  const head = F ? `<div class="rp-ti"><b title="${esc(F.name)}">${esc(F.name)}</b><span>파일 미리보기</span></div><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<div class="rp-ti"><b>${chem(title(f))} 시험기록부</b><span>${esc(RD.site || '')} ${esc(RD.cur)}</span></div><span class="grow"></span><button type="button" class="rp-a" data-rd-print-one="${esc(f)}">${RVI(RV.prn)}인쇄</button><button type="button" class="rp-a" data-dl="${esc(f)}">${RVI(RV.down)}엑셀 받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
   const tabs = its.map(x => `<button type="button" class="${!F && x.f === f ? 'on' : ''}" data-rdpv-f="${esc(x.f)}">${chem(x.name)}</button>`).join('');
   const fzn = F ? '' : stdFrozenHtml(RD.cur, f);
   if (!el.firstChild) { el.innerHTML = `<div class="rp-h"></div><div class="rp-t"></div><section class="pv" data-pv-f=""><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중…</div></div></section>`; RDPV.key = ''; }
-  const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.innerHTML !== head) hh.innerHTML = head; if (tt.dataset.h !== tabs + fzn) { tt.dataset.h = tabs + fzn; tt.innerHTML = tabs + fzn; }
+  const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.dataset.h !== head) { hh.dataset.h = head; hh.innerHTML = head; }   // 글자로 견줌: 화면에서 읽은 꼴은 늘 달라 0.9초마다 다시 그리며 누른 단추가 사라지던 것
+  if (tt.dataset.h !== tabs + fzn) { tt.dataset.h = tabs + fzn; tt.innerHTML = tabs + fzn; }
   el.querySelector('.pv').dataset.pvF = f || ''; const was = B.contains('rd-pvon'); B.add('rd-pvon'); rdPvDim(true);
   if (F) { const key = 'file|' + F.key + '|' + F.stamp; if (key !== RDPV.key) { RDPV.key = key; const gen = ++PV.gen; pvRead(F.bytes).then(Bk => { if (gen !== PV.gen) return; PV.f = key; PV.hash = F.stamp; PV.book = Bk; PV.cache = {}; PV.sheet = 0; return pvDrawSheet(gen); }).catch(e => { console.warn(e); const b = $('#pvBox'); if (b) b.innerHTML = '<div class="empty">이 파일은 미리 볼 수 없습니다</div>'; }); } else if (!was) pvZoom(); return; }
   const key = [RD.cur, f, fileHash(f), isLive(f) ? 1 : 0, JSON.stringify(info)].join('|'); if (key !== RDPV.key || force) { RDPV.key = key; pvLoad(f); } else if (!was) pvZoom();
@@ -5335,6 +5324,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.b
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || t.dataset.rdQ === undefined || !RD) return; const [c, f, row] = t.dataset.rdQ.split('|'); if (row === 'o2' || c !== RD.cur) return;
   setTimeout(() => { try { const ev = quickEval(f, row); if (!ev) return; const m = ev.st === 'bad' || ev.st === 'o2' ? ev.text : ev.warn; if (m) toast(`${plain(title(f))}: ${m}`); } catch (x) {} }, 50); });
 document.addEventListener('focusin', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.rdQ || !RD) return; const [c, f] = t.dataset.rdQ.split('|'); if (c === RD.cur && f && (RDPV.f !== f || RDPV.file)) { RDPV.f = f; RDPV.file = null; rdPvSync(false); } });
+// 그림 단추에 마우스를 올리면 엑셀 메모처럼 이름이 뜸
+{ let on = null, T = 0; const off = () => { clearTimeout(T); on = null; const m = document.getElementById('memoTip'); if (m) m.remove(); }, show = b => { if (!b.isConnected) return; let m = document.getElementById('memoTip'); if (!m) { m = document.createElement('div'); m.id = 'memoTip'; m.setAttribute('role', 'tooltip'); document.body.appendChild(m); } m.textContent = b.dataset.tip; const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; m.style.top = (r.top - h - 6 > 4 ? r.top - h - 6 : r.bottom + 6) + 'px'; };
+  const go = (b, ms) => { if (b === on) return; off(); if (!b) return; on = b; T = setTimeout(() => show(b), ms); }, at = e => e.target.closest ? e.target.closest('[data-tip]') : null;
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') go(at(e), 120); }); document.addEventListener('focusin', e => { const b = at(e); if (b && b.matches(':focus-visible')) go(b, 0); }); for (const k of ['pointerdown', 'focusout', 'keydown', 'wheel']) document.addEventListener(k, off, { capture: true, passive: true }); document.documentElement.addEventListener('pointerleave', off); setInterval(() => { if (on && !on.isConnected) off(); }, 300); }
 function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el || !bar || !RD || !RD.stacks.length) return; const h = rdTreeHtml(); if (rdFoldPaint.h !== h) { rdFoldPaint.h = h; bar.remove(); el.outerHTML = h; } }
 function fbGo(p) { FB.path = p; FB.auto = false; FB.items = []; FB.at = null; rdFoldPaint.h = ''; rdFoldPaint(); }
 async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 폴더에 그대로 (엑셀은 곧 자동으로 읽음)
