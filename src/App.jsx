@@ -1998,11 +1998,11 @@ html body .ds-page .sp-log-table tbody td > input:disabled:not([type="checkbox"]
 /* 나비: 둘레를 맴도는 길 + 날갯짓 */
 @keyframes skylineFlutter {
   0%, 100% { transform: translate(0, 0); }
-  14% { transform: translate(16px, -13px); }
-  30% { transform: translate(34px, -3px); }
-  46% { transform: translate(22px, -24px); }
-  62% { transform: translate(-4px, -15px); }
-  80% { transform: translate(-20px, -4px); }
+  14% { transform: translate(26px, -22px) rotate(8deg); }
+  30% { transform: translate(56px, -5px) rotate(-6deg); }
+  46% { transform: translate(36px, -42px) rotate(10deg); }
+  62% { transform: translate(-8px, -26px) rotate(-8deg); }
+  80% { transform: translate(-34px, -7px) rotate(5deg); }
 }
 @keyframes skylineWingbeat {
   from { transform: scaleX(1); }
@@ -2013,9 +2013,9 @@ html body .ds-page .sp-log-table tbody td > input:disabled:not([type="checkbox"]
 /* 잠자리: 한자리에 떠 있다가 휙 옮겨 간다 + 날개 떨림 */
 @keyframes skylineDart {
   0%, 17% { transform: translate(0, 0); }
-  21%, 38% { transform: translate(52px, -12px); }
-  42%, 60% { transform: translate(22px, -30px); }
-  64%, 82% { transform: translate(-34px, -9px); }
+  21%, 38% { transform: translate(84px, -18px); }
+  42%, 60% { transform: translate(34px, -50px); }
+  64%, 82% { transform: translate(-56px, -14px); }
   86%, 100% { transform: translate(0, 0); }
 }
 @keyframes skylineShimmer {
@@ -2032,12 +2032,29 @@ html body .ds-page .sp-log-table tbody td > input:disabled:not([type="checkbox"]
   100% { transform: translateY(0) rotate(-20deg); }
 }
 @keyframes skylineTrotBob {
-  from { transform: translateY(0); }
-  to { transform: translateY(-0.8px); }
+  from { transform: translateY(0.3px) rotate(-0.9deg); }
+  to { transform: translateY(-1.7px) rotate(0.9deg); }
 }
+/* 걸으면서 고개를 끄덕이고, 꼬리를 살랑거리고, 가끔 눈을 깜박인다 */
+@keyframes skylineHeadNod {
+  from { transform: rotate(-2.6deg); }
+  to { transform: rotate(3.4deg); }
+}
+@keyframes skylineTailWag {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(9deg); }
+}
+@keyframes skylineBlink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.12); }
+}
+.skyline-head { transform-box: fill-box; transform-origin: 18% 100%; animation: skylineHeadNod calc(var(--trot, 0.6s) / 2) ease-in-out infinite alternate; }
+.skyline-tail { transform-box: fill-box; transform-origin: 100% 62%; animation: skylineTailWag 1.5s ease-in-out infinite; }
+.skyline-tail.is-low { transform-origin: 100% 18%; animation-duration: 0.9s; }
+.skyline-blink { transform-box: fill-box; transform-origin: 50% 50%; animation: skylineBlink 4.6s linear infinite; }
 .skyline-trot-a, .skyline-trot-b { transform-box: fill-box; transform-origin: 50% 0%; animation: skylineTrot var(--trot, 0.6s) linear infinite; }
 .skyline-trot-b { animation-delay: calc(var(--trot, 0.6s) * -0.5); }
-.skyline-trot-bob { animation: skylineTrotBob calc(var(--trot, 0.6s) / 4) ease-in-out infinite alternate; }
+.skyline-trot-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: skylineTrotBob calc(var(--trot, 0.6s) / 2) ease-in-out infinite alternate; }
 /* 개구리 울음: 턱 밑 울음주머니가 세 번 부풀었다 꺼진다 */
 @keyframes skylineFrogCroak {
   0%, 16%, 25%, 34%, 43%, 100% { transform: scale(0); }
@@ -2059,7 +2076,7 @@ html body .ds-page .sp-log-table tbody td > input:disabled:not([type="checkbox"]
   overflow: visible;
 }
 @media (prefers-reduced-motion: reduce) {
-  .skyline-star, .skyline-cloud, .skyline-plume, .skyline-beacon, .skyline-flare, .skyline-flare-core, .skyline-frog-sac, .skyline-crane, .skyline-crane-wing, .skyline-flutter, .skyline-wingbeat, .skyline-dart, .skyline-shimmer, .skyline-trot-a, .skyline-trot-b, .skyline-trot-bob { animation: none; }
+  .skyline-star, .skyline-cloud, .skyline-plume, .skyline-beacon, .skyline-flare, .skyline-flare-core, .skyline-frog-sac, .skyline-crane, .skyline-crane-wing, .skyline-flutter, .skyline-wingbeat, .skyline-dart, .skyline-shimmer, .skyline-head, .skyline-tail, .skyline-blink, .skyline-trot-a, .skyline-trot-b, .skyline-trot-bob { animation: none; }
   .skyline-geese { animation: none; transform: translate(60vw, 1vh); }
   .skyline-cranes { animation: none; transform: translate(72vw, 1vh); }
 }
@@ -2361,12 +2378,15 @@ const sceneWalkerStep = (walker) => {
   return stride / speed / SCENE_STEP_STANCE;
 };
 // 너구리: 만화 캐릭터처럼. 큰 머리, 둥근 귀, 눈가의 검은 띠와 큰 눈, 밝은 주둥이, 줄무늬 꼬리, 밝은 배. 걷는 쪽을 보는 옆모습
-const renderSceneRaccoon = (pal) => (
+const renderSceneRaccoon = (pal, live = false) => (
   <>
+    <g className={live ? 'skyline-tail' : undefined}>
     <path d="M-12,-19 C-21,-25 -29,-36 -40,-32 C-48,-29 -47,-18 -40,-15 C-32,-12 -22,-10.6 -12,-11.6 Z" fill={pal.mid} />
     <path d="M-40,-32 C-48,-29 -47,-18 -40,-15 C-38,-20 -38,-27 -40,-32 Z M-31.6,-32.4 C-29.6,-26 -29.6,-18.6 -32,-13 L-27,-11.8 C-24.6,-17.6 -24.6,-24.6 -26.4,-29.8 Z" fill={pal.bank} />
+    </g>
     <ellipse cx="-3" cy="-14.6" rx="15.5" ry="11" fill={pal.mid} />
     <path d="M-13,-9.6 C-8,-3.4 6,-3.4 11,-9.6 C5,-6.8 -7,-6.8 -13,-9.6 Z" fill={pal.plume} />
+    <g className={live ? 'skyline-head' : undefined}>
     <circle cx="20" cy="-37.6" r="4.2" fill={pal.bank} />
     <path d="M1,-25 C1,-33 7,-38.6 14.6,-38.6 C21,-38.6 26,-34.6 27.6,-29 C28,-27.6 28.2,-26.4 28.2,-25.2 L28.2,-18 C26.6,-13.6 22,-10.8 15.6,-10.8 C11.6,-10.8 8.4,-12 6,-14 L0.6,-12.4 L3,-18.4 C1.6,-20.4 1,-22.6 1,-25 Z" fill={pal.mid} />
     <circle cx="6.6" cy="-35" r="4.8" fill={pal.bank} />
@@ -2374,28 +2394,35 @@ const renderSceneRaccoon = (pal) => (
     <path d="M27,-29.4 C22.6,-32.8 15.6,-31.6 11.4,-27.2 C8.6,-24.2 7.6,-20.8 8.4,-18.2 C12.8,-17.8 17.4,-19.6 21,-22.6 C23.6,-24.6 25.8,-27 27,-29.4 Z" fill={pal.bank} />
     <path d="M19.6,-22.6 C24.4,-24 30,-22.6 32.8,-19.6 C34,-18.2 33.6,-16.4 32,-15.8 C28,-14.4 23.4,-13.8 19.6,-14.8 C18,-17 18,-20.6 19.6,-22.6 Z" fill={pal.plume} />
     <ellipse cx="32" cy="-19" rx="2.1" ry="1.7" fill={pal.bank} />
+    <g className={live ? 'skyline-blink' : undefined}>
     <ellipse cx="19.2" cy="-26.2" rx="2.9" ry="3.2" fill={pal.plume} />
     <circle cx="19.9" cy="-26" r="1.9" fill={pal.bank} />
     <circle cx="20.6" cy="-26.9" r="0.65" fill={pal.plume} />
+    </g>
+    </g>
   </>
 );
 // 오소리: 낮고 긴 몸에 크고 둥근 흰 머리, 코에서 눈을 지나 귀로 가는 검은 줄, 큰 눈, 검은 다리와 배, 작게 처진 꼬리.
 // (머리가 작고 뾰족하면 줄무늬 꼬리처럼 보여 뒤로 걷는 것 같다 → 머리를 크게, 꼬리는 작게)
-const renderSceneBadger = (pal) => (
+const renderSceneBadger = (pal, live = false) => (
   <>
-    <path d="M-20,-17 C-25,-17.6 -30,-14.6 -33.6,-9.4 C-29,-9 -24,-9.6 -20,-10.6 Z" fill={pal.mid} />
+    <path className={live ? 'skyline-tail is-low' : undefined} d="M-20,-17 C-25,-17.6 -30,-14.6 -33.6,-9.4 C-29,-9 -24,-9.6 -20,-10.6 Z" fill={pal.mid} />
     <ellipse cx="-5" cy="-13.4" rx="19" ry="10.4" fill={pal.mid} />
     <path d="M-21,-9 C-13,-3.2 5,-3.2 12,-9 C4,-6.2 -13,-6.2 -21,-9 Z" fill={pal.bank} />
+    <g className={live ? 'skyline-head' : undefined}>
     <circle cx="21" cy="-34.4" r="3.8" fill={pal.bank} />
     <path d="M2,-23 C2,-31 8,-36.4 15.6,-36.4 C21.6,-36.4 26.4,-33 28.8,-28 C31.6,-26 35,-23 37,-19.8 C38.2,-17.8 37.2,-15.6 35,-15 L27.6,-12.4 C23.6,-10 19.6,-9.2 15.6,-9.4 C8.6,-9.8 2,-15 2,-23 Z" fill={pal.plume} />
     <path d="M36.6,-20.4 C31,-25 24.6,-29.4 17,-33.4 C13,-35.4 8.6,-34.4 6,-31.2 C5,-28.4 5.8,-25.6 8,-23.8 C16,-23.6 24.4,-21.6 32,-17 C34,-17.6 35.8,-18.8 36.6,-20.4 Z" fill={pal.bank} />
     <circle cx="8" cy="-33.6" r="4.6" fill={pal.bank} />
     <path d="M4.8,-36.4 C6.6,-38.6 9.6,-38.6 11.4,-36.6" stroke={pal.plume} strokeWidth="1.3" fill="none" strokeLinecap="round" />
+    <g className={live ? 'skyline-blink' : undefined}>
     <ellipse cx="20.6" cy="-27" rx="2.9" ry="3.1" fill={pal.plume} />
     <circle cx="21.3" cy="-26.8" r="1.9" fill={pal.bank} />
     <circle cx="22" cy="-27.7" r="0.65" fill={pal.plume} />
+    </g>
     <ellipse cx="36" cy="-18.4" rx="2.2" ry="1.8" fill={pal.bank} />
     <path d="M27.6,-12.4 C23.6,-10 19.6,-9.2 15.6,-9.4 C11,-9.6 6.6,-12 4,-16 C11,-13.6 20,-13.4 29,-14.6 Z" fill={pal.bank} opacity="0.9" />
+    </g>
   </>
 );
 // 수달: 머리만 물 위로 내밀고 헤엄친다 (손발은 물속에 있어 보이지 않는다). 둥근 머리, 작은 귀, 큰 눈, 밝은 주둥이와 수염, 낮은 등, 물 위에 길게 끌리는 꼬리
@@ -2792,7 +2819,7 @@ const renderSkylineSvg = ({ pal, scope, compact = false, season = 'summer' }) =>
             {walker.legs.map(([x, pair], k) => (
               <path key={x} className={stillScene ? undefined : `skyline-trot-${pair}`} d={sceneWalkerLeg(x, walker.legH)} fill={pal.bank} opacity={k % 2 === 1 ? 0.7 : 1} />
             ))}
-            <g className={stillScene ? undefined : 'skyline-trot-bob'}><g transform="translate(0 -3.4)">{walker.art(pal)}</g></g>
+            <g className={stillScene ? undefined : 'skyline-trot-bob'}><g transform="translate(0 -3.4)">{walker.art(pal, !stillScene)}</g></g>
           </g>
         );
         if (stillScene) return <g key={walker.key} transform={`translate(${walker.stillX} ${sceneBankY(walker.stillX) + 0.5}) scale(-${walker.scale} ${walker.scale})`}>{figure}</g>;
