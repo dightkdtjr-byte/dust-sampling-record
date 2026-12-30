@@ -1,5 +1,5 @@
 // ── 로우데이터 그림·PDF: 기기 화면 그림, 기기에서 뽑은 PDF, 표를 항목마다 넣음 → 엑셀의 로우데이터 시트와 인쇄에 같이 나옴
-//    표시는 entry.wb[f].pics = [{ id, ext, name, w, h, k(내용 지문), from, at }] · 그림은 rawDb(`작업 id|기록부|그림:id`) · 공유 폴더에는 측정의 「로우데이터」 폴더에 그림 파일로
+//    표시는 entry.wb[f].pics = [{ id, ext, name, w, h, k(내용 지문), from, at }] · 그림은 rawDb(`작업 id|기록부|그림:id`) · 공유 폴더에는 측정의 「로우데이터」 안 항목 폴더에 그림 파일로
 //    들어갈 시트: 양식의 rawdata 시트(예시 그림 자리를 비우고 씀), 없으면 「로우데이터 그림」 시트를 맨 끝에 만듦
 //    program_template.html 에 들어감 (rawSlots·rawKey·rawDb·sheetPath·pvRels·xattr·xmlEsc·fnv 를 씀)
 const PIC_SHEET = '로우데이터 그림', PIC_W = 668, PIC_H = 950, PIC_PAGE = 985, PIC_FILE = /\.(png|jpe?g|gif|bmp|webp|pdf)$/i, RAWP = new Map();
@@ -7,6 +7,48 @@ const isPicSheet = (f, n) => n === PIC_SHEET || (/^raw[ _]?data/i.test(n) && !ra
 const picsOf = f => (entry.wb[f] || {}).pics || [], picTag = f => { const l = picsOf(f); return l.length ? 'p' + fnvs(l.map(p => p.k).join()).slice(0, 8) : ''; };
 const rawTables = f => rawSlots(f).filter(R => ((entry.wb[f] || {}).raw || {})[R.slot]).length, hasRaw = f => !!(picsOf(f).length || rawTables(f));
 const picName = (f, p) => LVShare.safe(`${plain(title(f))}_그림 ${p.id}.${p.ext}`), picKey = (f, p) => rawKey(f, '그림:' + p.id);
+// ── 공유 폴더의 자리: 로우데이터\「02. 황화수소」\ (시험기록부의 항목 폴더와 같은 이름. 번호가 바뀌면 따라감). SHV.saved 의 이름표는 「로우:02. 황화수소/파일」, 예전 판은 폴더 없이 「로우:파일」
+const rawNoNum = d => String(d).replace(/^[\d.~,]+\s+/, ''), rawDirOf = f => outDir(f) || LVShare_safe(safeName(title(f))), rawCsvName = (f, slot) => LVShare_safe(`${title(f)}_${slot}.csv`);
+function picFile(f, p) {   // 폴더에 둘 파일 이름: 넣은 이름 그대로 (「검정곡선 화면.png」), 같은 이름이 있으면 (2)
+  if (!p.fn) { const l = picsOf(f), s = safeName(String(p.name || '').replace(/\((\d+)\/(\d+)\)/g, '($1-$2)')) || `그림 ${l.indexOf(p) + 1}`; p.fn = fsFree(l.filter(x => x !== p && x.fn).map(x => x.fn), LVShare_safe(`${s}.${p.ext}`)); } return p.fn; }
+function rawAt(f, n, old) {   // 이 항목의 이 파일이 저장된 이름표 (번호가 바뀌기 전 폴더, 폴더로 나누기 전 자리도 찾음)
+  const S = SHV.saved || {}, d = rawDirOf(f), k0 = `로우:${d}/${n}`; if (S[k0] !== undefined) return k0; const b = rawNoNum(d);
+  return Object.keys(S).find(k => { if (!k.startsWith('로우:')) return false; const q = k.slice(3).split('/'); return q.length === 2 ? q[1] === n && rawNoNum(q[0]) === b : q[0] === (old || n); }) || ''; }
+const rawSpot = (rp, k) => { const q = k.slice(3).split('/'), n = q.pop(); return [[...rp, ...q], n]; };
+async function rawMark(h, dir, n, u8) { const k = [...dir, LVShare.safe(n)].join('/'); FSIG[k] = fsSig(u8) + '|read'; try { FSEEN[k] = fsStamp(await fsFile(h, dir, n)) + '|read'; } catch (e) { delete FSEEN[k]; } }   // 프로그램이 둔 파일: 폴더 읽기가 새 파일로 보지 않게
+async function rawKeep(f, file) {   // 항목 줄에 놓은 기기 자료 원본도 로우데이터\항목 폴더에 둠
+  if (!RD || !RD.cur || !SHV.path || SHV.path.length !== 4) return; try { const h = await LVShare.ready(false), at = [...LVShare.kindPath(SHV.path, '로우데이터'), rawDirOf(f)], u8 = new Uint8Array(await file.arrayBuffer()), had = (await LVShare.list(h, at)).filter(x => x.kind === 'file'); let n = LVShare.safe(file.name);
+    if (had.some(x => x.name === n)) { if (fsSig(new Uint8Array(await (await fsFile(h, at, n)).arrayBuffer())) === fsSig(u8)) return; n = fsFree(had.map(x => x.name), n); } await LVShare.write(h, at, n, u8); await rawMark(h, at, n, u8); FB.at = null; fbLoad(); } catch (e) { console.warn(e); } }
+const RAWTIDY = {};
+async function rawTidy(h, rp, fs) {   // 항목 폴더를 만들고, 섞여 있던 파일과 번호가 바뀐 폴더의 파일(사람이 넣은 것도)을 제자리로 옮김
+  const S = SHV.saved, dirs = [...new Set(fs.map(rawDirOf))].filter(Boolean), key = rp.join('/'), tag = dirs.join('|'), flat = Object.keys(S).some(k => k.startsWith('로우:') && !k.includes('/')); if (RAWTIDY[key] === tag && !flat) return;
+  const to = new Map(dirs.map(d => [rawNoNum(d), d])), own = new Map(), have = await LVShare.list(h, rp); let left = 0;
+  for (const f of fs) { for (const s of Object.keys((entry.wb[f] || {}).raw || {})) own.set(rawCsvName(f, s), [rawDirOf(f), rawCsvName(f, s)]); for (const p of picsOf(f)) own.set(picName(f, p), [rawDirOf(f), picFile(f, p)]); }
+  const move = async (from, x, dir, name, k0) => { try { const u8 = new Uint8Array(await (await LVShare.whole(await LVShare.peek(x.handle))).arrayBuffer()), sg = fsSig(u8), at = [...rp, dir], had = (await LVShare.list(h, at)).filter(y => y.kind === 'file'); let n = name, same = false;
+      const y = had.find(y => y.name === n); if (y) { const g = new Uint8Array(await (await LVShare.whole(await LVShare.peek(y.handle))).arrayBuffer()); same = fsSig(g) === sg; if (!same) n = fsFree(had.map(z => z.name), n); }
+      if (!same) await LVShare.write(h, at, n, u8); if (!(await LVShare.remove(h, from, x.name))) { left++; if (!same) await LVShare.remove(h, at, n); return; }
+      const a = [...from, x.name].join('/'), b = [...at, LVShare.safe(n)].join('/'), st = String(FSEEN[a] || '').split('|')[1]; if (FSIG[a]) FSIG[b] = FSIG[a]; if (st) try { FSEEN[b] = fsStamp(await fsFile(h, at, n)) + '|' + st; } catch (e) {} fsForget(a);
+      if (S[k0] !== undefined) { if (n === name) S[`로우:${dir}/${n}`] = S[k0]; delete S[k0]; } } catch (e) { console.warn(e); left++; } };
+  for (const e of have) { if (e.kind !== 'directory') { const o = own.get(e.name); if (o) await move(rp, e, o[0], o[1], '로우:' + e.name); continue; }
+    if (dirs.includes(e.name) || /^[_.]/.test(e.name)) continue; const d = to.get(rawNoNum(e.name)), at = [...rp, e.name];
+    if (d) for (const x of await LVShare.list(h, at)) { if (x.kind !== 'file' || /^~\$/.test(x.name)) left++; else await move(at, x, d, x.name, `로우:${e.name}/${x.name}`); }
+    if ((d || FILE_LIST.some(f => LVShare_safe(safeName(title(f))) === rawNoNum(e.name))) && !(await LVShare.list(h, at)).length) await LVShare.remove(h, rp, e.name); }   // 비어 있는 옛 항목 폴더만 지움
+  for (const d of dirs) if (!have.some(e => e.name === d)) await LVShare.sub(h, [...rp, d], true);
+  if (left) delete RAWTIDY[key]; else RAWTIDY[key] = tag;
+}
+async function rawSaveAll(h, rp, list) {   // 넣은 표(CSV)와 그림을 항목 폴더에
+  const S = SHV.saved, keep = new Set(), out = Object.keys(entry.wb).filter(f => rdLeftOut(f) && hasRaw(f)), fs = [...new Set([...list, ...out])];   // out: 제외해 둔 항목의 것도 남김 (다시 포함할 때 씀)
+  await rawTidy(h, rp, fs);
+  for (const f of fs) { const d = rawDirOf(f), at = [...rp, d];
+    for (const [slot, m] of Object.entries((entry.wb[f] || {}).raw || {})) { const n = rawCsvName(f, slot), k = `로우:${d}/${n}`, was = rawAt(f, n); if (S[k] === m.h) { keep.add(k); continue; }
+      const g = await rawGet(f, slot); if (!g) { if (was) keep.add(was); continue; }
+      const t = '\ufeff' + g.grid.map(r => r.map(v => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n'); await LVShare.write(h, at, n, t); S[k] = m.h; keep.add(k); }
+    for (const p of picsOf(f)) { const old = picName(f, p); let n = picFile(f, p), k = `로우:${d}/${n}`; const was = rawAt(f, n, old); if (String(S[k] || '').split('~')[0] === p.k) { keep.add(k); continue; }
+      const u = await picGet(f, p); if (!u) { if (was) keep.add(was); continue; } let there = null; try { there = new Uint8Array(await (await fsFile(h, at, n)).arrayBuffer()); } catch (e) { if (e && e.name !== 'NotFoundError') throw e; }
+      if (there && fnv(there) !== p.k) { n = p.fn = fsFree([...(await LVShare.list(h, at)).map(x => x.name), ...picsOf(f).map(x => x.fn || '')], n); k = `로우:${d}/${n}`; there = null; }   // 같은 이름의 다른 파일: 덮지 않음
+      if (!there) await LVShare.write(h, at, n, u); S[k] = p.k + (there && p.from === 'folder' ? '~u' : ''); await rawMark(h, at, n, u); keep.add(k); } }   // ~u: 사람이 그 폴더에 넣은 원본. 화면에서 지워도 파일은 둠
+  for (const k of Object.keys(S)) if (k.startsWith('로우:') && !keep.has(k)) { if (!/~u$/.test(S[k])) { const [dir, n] = rawSpot(rp, k); await LVShare.remove(h, dir, n); fsForget([...dir, LVShare.safe(n)].join('/')); } delete S[k]; }
+}
 const u8b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
 const canvasPic = async (cv, name) => { const get = (t, q) => new Promise(r => cv.toBlob(r, t, q)); let b = await get('image/png'), ext = 'png'; if (!b) throw new Error('그림을 만들지 못함'); if (b.size > 1.5e6) { const j = await get('image/jpeg', .9); if (j && j.size < b.size) { b = j; ext = 'jpg'; } } const u8 = new Uint8Array(await b.arrayBuffer()); return { u8, ext, name, w: cv.width, h: cv.height, k: fnv(u8) }; };
 async function picImage(blob, name) {   // 그림 파일 → 엑셀에 넣을 수 있는 PNG·JPG. 큰 사진과 눕혀 찍은 사진은 다시 그림
@@ -34,7 +76,7 @@ async function picRead(file) {   // 파일 하나 → 그림들
 async function picPut(f, list, from) {   // 읽은 그림을 이 항목에 더함 (같은 그림은 한 번만) → 더한 수
   ensureJob(); const w = wbOf(f), l = w.pics = w.pics || []; let n = 0, mem = false;
   for (const g of list) { if (l.some(p => p.k === g.k)) continue; if (l.length >= PIC_MAX) { toast(`로우데이터 그림은 항목마다 ${PIC_MAX}장까지 넣을 수 있습니다`); break; }
-    const p = { id: fnvs(g.k + '|' + Date.now() + '|' + l.length + '|' + Math.random()).slice(0, 8), ext: g.ext, name: String(g.name || '').slice(0, 120), w: g.w, h: g.h, k: g.k, from: from || 'add', at: new Date().toISOString() }; const key = picKey(f, p); RAWP.set(key, g.u8); l.push(p); n++; if (await rawDb.put({ key, b: u8b64(g.u8), ext: g.ext }) === 'mem') mem = true; }
+    const p = { id: fnvs(g.k + '|' + Date.now() + '|' + l.length + '|' + Math.random()).slice(0, 8), ext: g.ext, name: String(g.name || '').slice(0, 120), w: g.w, h: g.h, k: g.k, from: from || 'add', at: new Date().toISOString() }; if (g.fn && !l.some(x => x.fn === g.fn)) p.fn = g.fn; const key = picKey(f, p); RAWP.set(key, g.u8); l.push(p); n++; if (await rawDb.put({ key, b: u8b64(g.u8), ext: g.ext }) === 'mem') mem = true; }
   if (!l.length) delete w.pics; if (n) { saveEntry(); if (typeof rdTouch === 'function') rdTouch(); } if (mem) toast('로우데이터 그림을 브라우저에 저장하지 못했습니다. 창을 닫으면 없어집니다. 공유 폴더에는 저장됩니다.'); return n;
 }
 async function picAdd(f, files) {
@@ -53,7 +95,7 @@ function picOpen(f) {   // 측정값 화면의 「로우데이터 넣기」: 창
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-rd-raw]'); if (!t) return; const i = t.dataset.rdRaw.indexOf('|'), c = t.dataset.rdRaw.slice(0, i), f = t.dataset.rdRaw.slice(i + 1); rdUse(c).then(() => picOpen(f)); });
 async function picGet(f, p) {   // 이 창 → 이 PC → 공유 폴더. 없으면 null
   const key = picKey(f, p); if (RAWP.has(key)) return RAWP.get(key); let u8 = null; const r = await rawDb.get(key); if (r && typeof r.b === 'string') { try { u8 = b64u8(r.b); } catch (e) {} } if (u8 && fnv(u8) !== p.k) u8 = null;
-  if (!u8 && window.LVShare && SHV.path && SHV.path.length === 4 && key === picKey(f, p)) { try { const n = picName(f, p), dir = LVShare.kindPath(SHV.path, '로우데이터'), h = await LVShare.ready(false), x = new Uint8Array(await (await LVShare.whole(await fsFile(h, dir, n))).arrayBuffer()); if (fnv(x) === p.k) { u8 = x; if (key === picKey(f, p)) await rawDb.put({ key, b: u8b64(u8), ext: p.ext }); } } catch (e) {} }
+  if (!u8 && window.LVShare && SHV.path && SHV.path.length === 4 && key === picKey(f, p)) { try { const old = picName(f, p), n = p.fn || old, rp = LVShare.kindPath(SHV.path, '로우데이터'), at = rawAt(f, n, old), [dir, nm] = at ? rawSpot(rp, at) : [[...rp, rawDirOf(f)], n], h = await LVShare.ready(false), x = new Uint8Array(await (await fsFile(h, dir, nm)).arrayBuffer()); if (fnv(x) === p.k) { u8 = x; if (key === picKey(f, p)) await rawDb.put({ key, b: u8b64(u8), ext: p.ext }); } } catch (e) {} }
   if (u8) { if (RAWP.size > 120) RAWP.delete(RAWP.keys().next().value); RAWP.set(key, u8); } return u8;
 }
 // ── 화면: 「프로그램에서 입력」의 로우데이터 칸

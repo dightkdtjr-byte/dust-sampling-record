@@ -644,7 +644,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#9
         </div>
         <div class="tablewrap"><table class="list items" id="itemTable"><thead><tr>
           <th class="adv">#</th><th>측정항목</th><th class="adv">검출한계</th><th>허가배출기준</th><th>측정결과 입력</th><th>표기값</th><th class="adv">자릿수</th><th class="adv">측정분석방법</th><th class="pg">회차</th><th>단위</th><th>삭제</th></tr></thead><tbody></tbody></table></div>
-        <p class="help">표기값은 입력값을 물질목록의 고정 자릿수에 맞춘 값입니다(끝자리 0 유지). 입력 자릿수가 고정 자릿수보다 적거나 두 자리 이상 많으면 노란색, 허가배출기준을 넘으면 「(초과)」로 표시됩니다. 검출한계 미만 값은 「불검출」로 표기됩니다. 벤조(a)피렌은 ng/Sm³로 입력하고, 계산값(소수점 둘째 자리)이 1 000 ng/Sm³ 이상이면 mg/Sm³ 소수점 셋째 자리로 표기됩니다(ES 01525.1a). 순서는 허가증(허가배출기준 표) 순서를 따릅니다. 뺐던 항목을 다시 넣어도 허가증 자리로 들어가고, 허가증에 없는 물질은 물질목록 순서에 맞춰 사이에 들어갑니다.</p>
+        <p class="help">측정결과는 시험기록부의 계산값대로 표기값보다 한 자리 더 적습니다(비소화합물은 0.0000처럼 소수점 넷째 자리까지). 한 자리라도 다르면 노란색으로 표시됩니다. 표기값은 입력값을 물질목록의 고정 자릿수로 맺은 값이며(끝자리 0 유지), 허가배출기준을 넘으면 「(초과)」로 표시됩니다. 검출한계 미만 값은 「불검출」로 표기됩니다. 벤조(a)피렌은 ng/Sm³로 입력하고, 계산값(소수점 둘째 자리)이 1 000 ng/Sm³ 이상이면 mg/Sm³ 소수점 셋째 자리로 표기됩니다(ES 01525.1a). 순서는 허가증(허가배출기준 표) 순서를 따릅니다. 뺐던 항목을 다시 넣어도 허가증 자리로 들어가고, 허가증에 없는 물질은 물질목록 순서에 맞춰 사이에 들어갑니다.</p>
         <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">허가증에 없는 물질 추가 입력 (전체 <span id="entryCount"></span>)</summary>
           <div class="row" style="margin:8px 0"><label class="muted" style="font-size:12px" for="entryPage">입력 회차</label><select id="entryPage"></select></div>
           <div id="entryGrid" class="entry"></div>
@@ -2091,6 +2091,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     cont(self, (t, d) => /(주기|연속측정|TMS|분기|매월|매년|반기|[월주연년]\d+회|\d회\/|상시)/.test(t) && (d <= 3 ? /(#[A-Z]|측정지점|배출구|산화물|화합물)/.test(t) : /#[A-Z]{1,2}-?\d/.test(t) && !/허가배출기준|수질|폐수|방류구|악취|소음/.test(t)) && !/복합악취|부지경계/.test(t.slice(0, 200)), 12);
     return { hits, self };
   }
+  // 인쇄에 늘 딸려 나가는 쪽: 첫 장(검토 결과서 앞면)과 변경사항 쪽. texts[p]: 공백 뺀 글자, 글자가 없으면(스캔) 빈 글자
+  function permitCoverPages(texts, total) {
+    const T = (p) => texts[p] || '', toc = (t) => /[·.…]{6,}/.test(t), front = new Set(total ? [1] : []), chg = new Set();
+    for (let p = 2; p <= Math.min(20, total); p++) if (/검토결과서/.test(T(p).slice(0, 200)) && isSiteText(T(p)) && !toc(T(p))) { front.add(p); break; }
+    for (let p = 1; p <= total; p++) { const t = T(p), i = t.indexOf('변경사항'); if (i < 0 || toc(t)) continue;
+      const back = /^.{0,60}\(?뒤쪽\)?/.test(t) || /\(뒤쪽\)/.test(t), table = /(변경|신고|허가)?(연월일|년월일|일자|일시|날짜)/.test(t) && /(내용|내역|사유|사항)/.test(t.slice(i + 4));
+      if (back || (i < 150 && table)) chg.add(p); }
+    for (const p of [...chg]) for (let q = p + 1; q <= total && !chg.has(q) && /^.{0,40}(변경사항|\(뒤쪽\)|\(계속\))/.test(T(q)) && !toc(T(q)); q++) chg.add(q);   // 다음 쪽으로 이어진 표
+    let guess = 0; if (!chg.size) { const f = Math.max(...front, 0); if (f && f < total && T(f + 1).length < 20) guess = f + 1; }   // 스캔본: 첫 장 바로 뒤가 뒤쪽(변경사항)
+    front.forEach((p) => chg.delete(p)); return { front: [...front], chg: [...chg].sort((a, b) => a - b), guess };
+  }
   const SELF_RE = /측정주기|TM[S5]|연속측정|자동측정/; // 머리글 「허가배출기준 및 자가측정」만으로는 자가측정 표로 보지 않음
   function isSiteText(x) { const v = String(x || '').replace(/\s+/g, ''); return /(상호|사업장명)/.test(v) && /(소재지|대표자|사업자등록번호)/.test(v); }
   function jamo(str) {
@@ -2927,7 +2938,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   return {
     dayText, pageDays, daysText, DEFAULT_MASTER, round1, clearOldDl, fillMethod, resultWithO2, o2OfLimit, DEFAULT_HOLIDAY_LIST, DEFAULT_HOLIDAY_NAMES, effectiveHolidays, DIGIT_WORDS, normName, matchMaster, cleanDisplayName, parsePeriodLabel, pickPeriodIndex, toISODate, fmtDateDots,
-    parsePermitFromOcr, assemblePermit, isTmsText, permitPageKinds, isSelfPageText, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
+    parsePermitFromOcr, assemblePermit, isTmsText, permitPageKinds, permitCoverPages, isSelfPageText, parseWordsLoose, matchMasterFuzzy, restoreOcrName, subscriptParts, toSubscriptText, levenshtein, renderSheetRangeHtml, bestWindowRatio, jamo, isSiteText, applyFieldMeasure, applyMethodRevisions, reviseMethodText, methodForDate, methodEditionFor, methodCodeAt, methodEditions, setUserEditions, METHOD_REVISION_DATE, testDaysText, FIELD_IDS, fmtRequestDoc, parsePageTables, tableRegions, parseRegion, detectRulings, estimateSkew, gridCells, ocrGeometry, ocrPageTables, parsePageRange, formatPageRange, buildRawWorkbook, exceedFlag, fillTemplateWorkbook, fixPrintAreas, nextIssueNo, numIfExact, TPL_PAGES, parsePermitPdf, pageGeometry, joinLines, formatResult, digitsWord, buildPages, buildWorkbook, parseNum, uid, ROWS_PER_PAGE,
     roundDecimalStr, unitKey, UNIT_POW, UNIT_NAME, unitShift, shiftDecimal, limitUnitOf, LIMIT_UNIT_RE, analysisEndDate, inferTestDays, inferDigits, STATUTE_TEST_DAYS, TEST_DAYS_BY_ID, DEFAULT_HOLIDAYS, addWorkdays, addCalendarDays, computeDeadlines, daysUntil, dateToIso, isoToDate,
   };
 });
@@ -3332,8 +3343,8 @@ async function imageToCanvas(file){ const bmp = await createImageBitmap(file); c
 // 파일들(PDF 1개 또는 이미지 여러 장) → { permit, images:[{page,dataUrl}] }
 // 사업장 정보 쪽 찾기: 검토 결과서 서식 앞면(상호·대표자·소재지)·뒤쪽(변경사항) + 「1. 허가결정」 쪽
 async function findSitePages(doc){
-  const N=Math.min(20,doc.numPages), tx={};
-  for(let q=1;q<=N;q++){ try{ const tc=await (await doc.getPage(q)).getTextContent(); tx[q]=tc.items.map(i=>i.str).join('').replace(/\s+/g,''); }catch(e){ tx[q]=''; } }
+  const N=Math.min(20,doc.numPages), tx={}, all=doc.numPages<=80?doc.numPages:N;
+  for(let q=1;q<=all;q++){ try{ const tc=await (await doc.getPage(q)).getTextContent(); tx[q]=tc.items.map(i=>i.str).join('').replace(/\s+/g,''); }catch(e){ tx[q]=''; } }
   const out=new Set();
   // 1) 서식 「(뒤쪽)」 쪽: 그 앞쪽(앞면, 스캔본이라 글자가 없을 수 있음)과 함께
   for(let q=1;q<=N;q++){
@@ -3346,6 +3357,7 @@ async function findSitePages(doc){
   for(let q=1;q<=N;q++){ const t=tx[q]||''; if(/허가결정/.test(t) && SGS.isSiteText(t) && !/·{6,}|\.{6,}/.test(t)){ out.add(q); break; } }
   // 3) 둘 다 없으면 글자로 찾기 (최대 2쪽)
   if(!out.size){ for(let q=1;q<=N;q++){ if(SGS.isSiteText(tx[q]||'')){ out.add(q); if(tx[q+1] && /^\(?뒤쪽\)?/.test(tx[q+1])) out.add(q+1); } if(out.size>=2) break; } }
+  { const k=SGS.permitCoverPages(tx, all); [...k.front, ...k.chg, k.guess].filter(Boolean).forEach(q=>out.add(q)); }   // 첫 장과 변경사항 쪽은 늘 (시험기록부의 필요한 쪽 인쇄와 같은 규칙)
   return [...out].sort((a,b)=>a-b);
 }
 async function parsePermitFiles(files, progress, pages){
@@ -4092,11 +4104,11 @@ function o2ForItem(r,it){ const pg=(r.pages||[]).find(p=>p.id===it.pageId)||(r.p
 function dispResult(it, r){ r=r||state.cur; return SGS.resultWithO2(it, r?o2ForItem(r,it):''); }
 function refreshDisps(){ const r=state.cur; if(!r) return; $$('#itemTable tbody tr').forEach(tr=>{ const it=(r.items||[]).find(x=>x.id===tr.dataset.iid); if(it) dispSync(tr, it, r); }); }
 function sortedItems(r){ assignSortKeys(r); return (r.items||[]).slice().sort((a,b)=>(a.sortKey-b.sortKey) || a.name.localeCompare(b.name,'ko')); }
-// 입력 자릿수 확인: 보통은 고정(표기) 자릿수, 벤조(a)피렌은 ng/Sm³ 계산 자릿수(둘째 자리)와 비교
+// 입력 자릿수 확인: 시험기록부 계산값의 자릿수(표기보다 한 자리 더, 비소는 넷째 자리)와 똑같아야 함. 벤조(a)피렌은 ng/Sm³ 둘째 자리
 function resultMismatch(it){
-  const es = esRuleOf(it), v = es ? esInputOf(it) : it.result, dec = decimalsOf(v), want = es ? es.calc : +it.digits;
-  const mismatch = dec!==null && String(v==null?'':v).trim()!=='' && dec!==want && !(!es && dec===want+1);   // 시험기록부는 한 자리 더 보냄
-  return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `입력 자릿수(${dec})가 고정 자릿수(${it.digits})와 다릅니다` };
+  const es = esRuleOf(it), v = es ? esInputOf(it) : it.result, dec = decimalsOf(v), want = es ? es.calc : +it.digits+1;
+  const mismatch = dec!==null && String(v==null?'':v).trim()!=='' && !isNaN(want) && dec!==want;   // 한 자리라도 다르면 노란색
+  return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `${dec ? `소수 ${dec}자리로` : '정수로'} 입력됨. ${digitsLabel(want)}까지 적어야 합니다` };
 }
 function dispOf(it, r){ const d=dispResult(it, r), {mismatch, why}=resultMismatch(it), over=!!d && itOver(it); return { text:(d||'\u00a0')+(over?' (초과)':''), cls:'disp'+(mismatch?' mismatch':'')+(d==='불검출'?' nd':'')+(over?' over':''), why }; }   // 화면의 표기값 칸 (인쇄 값은 dispResult 그대로)
 function labDiff(it, r){ const v=r.labVals && r.labVals[it.id]; return v!==undefined && String(v).trim()!=='' && String(resultInputOf(it)??'').trim()!==String(v).trim() ? String(v).trim() : ''; }   // 성적서에서 고쳐 시험기록부 값과 달라진 결과
@@ -4974,6 +4986,7 @@ async function inboxAutoOne(p, only){
   const left=rows.filter(x=>x.kind!=='none' && x.kind!=='same' && !picks.includes(x)).concat(lost);
   picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; });
   { const U=r.labO2Used=(r.labO2Used && typeof r.labO2Used==='object') ? r.labO2Used : {}; rows.filter(x=>picks.includes(x) || (x.kind==='same' && mine(x))).forEach(x=>{ const m=x.pi.o2 && x.pi.o2.meas!=='' ? +x.pi.o2.meas : NaN; if(!isNaN(m)) U[x.it.id]=m; else delete U[x.it.id]; }); if(!Object.keys(U).length) delete r.labO2Used; }   // 이 결과를 계산한 실측산소
+  rows.forEach(x=>{ if(x.kind!=='same' || x.hard.length || !mine(x) || String(x.cur)===String(x.val)) return; const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; extra=true; });   // 값은 같고 자릿수만 다름 (전에 받은 0 → 0.0000)
   let gone=0;   // 기록부에서 결과가 없어진 물질: 전에 프로그램이 넣은 값 그대로일 때만 비움 (손으로 넣거나 고친 값은 그대로)
   if(Array.isArray(p.blank) && p.blank.length){ const first=((r.pages||[])[0]||{}).id, got=new Set(rows.map(x=>x.it.id));
     for(const k of p.blank){ const n=SGS.normName(k.item||''), it=(r.items||[]).find(x=>(x.pageId||first)===pageId && !got.has(x.id) && ((k.masterId && x.masterId===k.masterId) || (n && SGS.normName(x.name)===n)));
@@ -5068,12 +5081,12 @@ window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(cons
 // LABVAULT: 시험기록부가 읽은 허가증의 해당 쪽 그림을 받아 대조 화면에 보임 (이 PC에만 저장)
 window.__lvPermitNeed=async(id)=>{ const r=state.reports[id], pm=r && state.permits[r.permitId]; if(!pm) return null; const have=[]; for(const pg of (pm.imagePages||[])){ try{ const d=await Store.getDoc('permitImages', `${pm.id}_p${pg}`); if(d && d.dataUrl) have.push(pg); }catch(e){} }   // 쪽 번호만 남고 그림이 없으면(측정을 지웠다 다시 함 · 다른 PC에서 만든 성적서) 다시 받음
   if(!pm.fromLab && have.length) return null; return { id:pm.id, site:pm.site, permitNo:pm.permitNo, stack:r.stackCode, have, src:pm.imageSrc||'' }; };
-window.__lvPermitImages=async(o)=>{ try{ const pm=o && state.permits[o.id]; if(!pm || !Array.isArray(o.images) || !o.images.length) return false;
+window.__lvPermitImages=async(o)=>{ try{ const pm=o && state.permits[o.id]; if(!pm || !Array.isArray(o.images)) return false; if(!o.images.length && !(Array.isArray(o.site) && o.site.join()!==(pm.sitePages||[]).join())) return false;
   const old=pm.imageSrc && pm.imageSrc!==o.src ? (pm.imagePages||[]) : []; if(pm.imageSrc!==o.src) pm.imagePages=[]; const st=(pm.stacks||[]).find(s=>inboxKey(s.code)===inboxKey(o.stack));
   for(const it of (st&&st.items)||[]){ const h=(o.pages||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(it.name||'')); if(h){ it.page=h.page||0; it.selfPage=h.selfPage||0; } }
   for(const im of o.images){ if(!/^data:image\/jpeg;base64,/.test(im.dataUrl)) continue; await Store.set('permitImages', `${pm.id}_p${im.page}`, { permitId:pm.id, page:im.page, dataUrl:im.dataUrl }); pm.imagePages=[...new Set([...(pm.imagePages||[]), im.page])].sort((a,b)=>a-b); }
   for(const pg of old) if(!pm.imagePages.includes(pg)) await Store.del('permitImages', `${pm.id}_p${pg}`).catch(()=>{});
-  pm.imageSrc=o.src; await Store.set('permits', pm.id, pm); if(state.cur && state.cur.permitId===pm.id && state.view==='edit') renderCompare(); return true; }catch(e){ console.warn(e); return false; } };
+  if(Array.isArray(o.site)) pm.sitePages=o.site.filter(n=>Number.isInteger(n) && n>0 && n<5000).slice(0,20); pm.imageSrc=o.src; await Store.set('permits', pm.id, pm); if(state.cur && state.cur.permitId===pm.id && state.view==='edit') renderCompare(); return true; }catch(e){ console.warn(e); return false; } };
 window.__lvEnsure=async(b)=>{ try{ if(!b || typeof b!=='object' || !Store.canWrite) return false;
   const p=inboxParse2(JSON.stringify({ v:2, from:'labform', batches:[Object.assign({ items:[] }, b, { id:'x' })] }))[0]; if(!p || !p.round || !p.stack) return false;
   p.id='lv-ensure-'+p.round+'|'+p.stack; p.ensure=true; await inboxAutoOne(p); inboxMark(p.id,false);   // 초안만 만드는 것: 진짜 결과 묶음이 「받음」으로 표시되지 않게
@@ -5082,7 +5095,7 @@ window.__lvLeave=async()=>{ const c=state.cur; if(c && state.curDirty && state.r
 window.__lvOpenReport=async(id)=>{ if(!state.reports[id]) return false; if(state.cur && state.cur.id===id && state.view==='edit') return true;
   if(state.cur && state.cur.id!==id && state.curDirty && state.reports[state.cur.id]){ if(srvNewerHit()){ if(window.__lvOpenReport.ask) return false; window.__lvOpenReport.ask=true; try{ await saveByUser([state.cur.stackName||state.cur.stackCode, state.cur.issueNo].filter(Boolean).join(', ')||'앞 성적서'); }finally{ window.__lvOpenReport.ask=false; } } else await saveReport(); if(state.curDirty) return false; }   // 다른 성적서로 넘어가기 전에 고치던 것을 저장   // 이미 열려 있으면 다시 열지 않음 (고치던 내용이 사라지던 것)
   openReport(id, true); return true; };   // 뒤로 가기에 자리를 더하지 않음 · LABVAULT ③ 성적서 단계: 지금 배출구 성적서 바로 열기
-window.__sgsTest={ store:Store, toggleIssued:(id)=>toggleIssued(state.reports[id], true), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxParse2:(x)=>inboxParse2(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
+window.__sgsTest={ store:Store, digitWarn:(id,v)=>{ const m=SGS.DEFAULT_MASTER.find(x=>x.id===id), it={ masterId:m.id, name:m.name, unit:m.unit, dl:m.dl, digits:m.digits, result:v }, R=esRuleOf(it); if(R) esSet(it, v); return { warn:resultMismatch(it).mismatch, want:R?R.calc:m.digits+1 }; }, toggleIssued:(id)=>toggleIssued(state.reports[id], true), suggestIssueNo:(x)=>suggestIssueNo(x), inboxParse:(x)=>inboxParse(x), inboxParse2:(x)=>inboxParse2(x), inboxAutoOne:(x)=>inboxAutoOne(x), reports:()=>state.reports, computeFlow:(r,p)=>computeFlow(r,p), getTemplate:()=>getTemplate(), master:()=>master(), settings:()=>settings() };   // 시험용 (verify_js/report_page3.cjs)
 // LABVAULT 서버 공유: 다른 PC가 저장한 성적서(와 그 검토 결과서)를 이 PC 저장소에 반영. 같은 측정·배출구의 성적서는 하나로 (서버 것이 남음)
 window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return false;
   const same=(x)=>x && rep.labRound && x.labRound===rep.labRound && String(x.stackCode||'')===String(rep.stackCode||'') && (x.splitPart||0)===(rep.splitPart||0);

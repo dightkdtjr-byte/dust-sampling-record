@@ -376,6 +376,13 @@
   }
   // 이름만 바꿈 → true · 그 길이 없음 → false (부르는 쪽이 복사로). 엑셀로 열려 있거나 옛 이름이 이미 없으면 던짐 (복사하다 만 폴더가 둘 남지 않게)
   async function rename(h, parts, name, to) { const d = await sub(h, parts, false); if (!(d instanceof NetDir)) return false; try { await d.rename(name, to); fsTouch(); return true; } catch (e) { if (e.name === 'NotFoundError' && await d._stat(name)) return false; throw e; } }
+  // 끌어 옮기기: 복사하고 크기를 확인한 뒤 앞의 것을 지움 → { name } · 같은 이름이 있어 그만둠 → { stop } · 못 옮김 → null (파일은 앞의 것이 그대로 남음)
+  async function move(h, from, name, isDir, to, ask) { const key = s => String(s).normalize('NFC').toLowerCase(), same = (await list(h, to)).find(y => key(y.name) === key(name));
+    if (same && (isDir || same.kind === 'directory')) return { stop: 'dup' }; if (same && !(await ask(name))) return { stop: 'no' };
+    const one = async (a, b, n) => { const f = await (await (await sub(h, a, false)).getFileHandle(n)).getFile(); await write(h, b, n, f); const g = await (await (await sub(h, b, false)).getFileHandle(safe(n))).getFile(); if (g.size !== f.size) throw new Error('크기가 다름'); };
+    const tree = async (a, b) => { await sub(h, b, true); for await (const [n, x] of (await sub(h, a, false)).entries()) x.kind === 'directory' ? await tree([...a, n], [...b, n]) : await one(a, b, n); };
+    try { isDir ? await tree([...from, name], [...to, name]) : await one(from, to, name); } catch (e) { console.warn(e); if (!same) await remove(h, to, name, isDir); return null; }
+    if (!(await remove(h, from, name, isDir))) { if (!isDir && !same) await remove(h, to, name); return null; } return { name: safe(name) }; }
   async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false), o = recursive ? { recursive: true } : undefined; if (safe(name) !== name) { try { await d.removeEntry(name, o); return true; } catch (e) { if (!gone(e)) throw e; } } await d.removeEntry(safe(name), o); return true; } catch (e) { return false; } }
   // 사업장 폴더 하나에 그 사업장 자료 전부. 측정 회차(v2.7, 2~3일 한 번 나감) = 사업장 안 「첫 채취일 회차」 폴더 하나
   //   사업장\2026-12-14 회차\시험기록부\#1\(완성 엑셀·측정정보.txt·_프로그램용)  …\채취기록부\#1\(스택파일럿 원본)  …\로우데이터\#1\(기기 자료 CSV)  …\성적서\
@@ -438,7 +445,7 @@
       'LABVAULT 공유 폴더 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
       '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호 = 시험성적서 번호 끝 숫자. 번호가 없으면 「채취 26. 12. 28. 사업장 배출구」)',
       '      채취기록부\\   스택파일럿 시료채취기록부 엑셀',
-      '      시험기록부\\   시험기록부 엑셀 (「받기」로 받아 넣는 곳) · 로우데이터',
+      '      시험기록부\\   시험기록부 엑셀 (「받기」로 받아 넣는 곳) · 로우데이터\\항목별 폴더 (기기 화면 그림, PDF, 표)',
       '      성적서\\       발급한 성적서',
       '  「연도」\\허가증\\「사업장」\\   허가증 원본',
       '',
@@ -651,5 +658,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, peek, whole, rename, remove, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();

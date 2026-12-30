@@ -29,8 +29,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   chk(got && got.names && got.names.length && got.names.every(n => /^\d{2}\.[^/]*\/\d{6}_/.test(n)), '시험기록부는 항목 폴더(「01. 먼지」) 안에 · 엑셀 이름에는 번호 없음', got && got.names);
   chk(got && got.names && got.want > 0 && got.names.length >= got.want, '항목 폴더마다 받은 엑셀을 넣을 수 있음', got);
   chk(got && got.pp && /^\d{4}$/.test(got.pp[0]) && /^\d+\. 가람산업\(주\) #1$/.test(got.pp[1]) && got.pp[2] === '시험기록부', '실제 폴더 = 연도\\「번호 사업장 배출구」\\시험기록부', got && got.pp);
-  const fin = await f.evaluate(async () => { await fbGoJob('#1'); await new Promise(r => setTimeout(r, 800)); return { path: FB.path, rows: document.querySelectorAll('#rdTree [data-fb-pv]').length }; });
-  chk(fin.rows >= got.want && fin.path.join('/') === got.pp.join('/'), '파인더가 그 실제 폴더를 열고 기록부 줄을 보여 줌', fin);
+  const fin = await f.evaluate(async () => { await fbGoJob('#1'); await new Promise(r => setTimeout(r, 800)); return { path: FB.path, rows: [...document.querySelectorAll('#rdTree .fb-r.dir i')].filter(x => /^\d{2}\./.test(x.textContent)).length }; });
+  chk(fin.rows >= got.want && fin.path.join('/') === got.pp.join('/'), '왼쪽이 그 실제 폴더를 열고 항목 폴더를 보여 줌', fin);
   const up = await f.evaluate(async () => { fbGo([]); await fbLoad(); return FB.items.map(x => x.name); });
   chk(up.includes(got.pp[0]) && !up.some(n => /^_/.test(n)), '파인더 맨 위 = LABVAULT 실제 폴더 (연도 폴더 보임 · _프로그램용 숨김)', up);
   // 시료채취·시험기록부 단계: 기본정보·기록부 목록은 안 보이고, 배출구 칸에 채취기록부 넣기·시험기록부 내려받기
