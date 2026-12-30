@@ -12,7 +12,7 @@ const N = require('./_nav.cjs');
     const p = await T.page(); await T.fixture(p); await p.waitForTimeout(2000);
     const site = i => ['가람산업(주)', '(주)가나다', '견본산업(주)'][i % 3], M = (i, y = '2026') => [y, `${String(i).padStart(2, '0')}. ${site(i)} #${1 + i % 4}`];
     const at = () => p.evaluate(() => FW.path.join('/')), home = async () => { await p.evaluate(() => { FW.path = []; FW.site = ''; FW.dsel = null; FW.file = null; return fwLoad(); }); await T.settle(p, []); await p.mouse.click(1000, 885); await p.waitForTimeout(650); };
-    const rect = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x + Math.min(40, r.width / 2), y: r.y + r.height / 2 }; }, q);
+    const rect = q => p.evaluate(q => { const el = document.querySelector(q); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + Math.min(40, r.width / 2), y: r.y + r.height / 2 }; }, q);
     // 화면을 15 ms 마다 적어 둠: 제목 · 경로 · 맨 위 줄이 든 폴더 · 「읽는 중」 · 개수
     const probe = ms => p.evaluate(ms => { const out = [], t0 = performance.now(); window.__probeOut = null; const tick = () => { const m = document.querySelector('#fwMain'), r = m.querySelector('[data-fw-p]'), w = m.querySelector('.fw-wait'), q = r ? JSON.parse(r.dataset.fwP) : null;
       out.push({ t: Math.round(performance.now() - t0), path: FW.path.join('/'), title: document.querySelector('#fwTitle').textContent, crumb: [...document.querySelectorAll('#fwFoot .fw-crumb button')].map(x => x.textContent).slice(1).join('/'), at: q ? q.slice(0, -1).join('/') : null, n: m.querySelectorAll('[data-fw-p]').length, wait: w ? (getComputedStyle(w).visibility === 'hidden' ? 'h' : 's') : '', empty: (m.querySelector('.fw-empty:not(.fw-wait)') || {}).textContent || '', cnt: (document.querySelector('#fwFoot .fw-cnt') || {}).textContent || '', back: !document.querySelector('#fwBack').disabled });
@@ -36,8 +36,8 @@ const N = require('./_nav.cjs');
     { const m = M(38), C = [...m, '시험기록부']; await p.evaluate(C => { FW.path = C; FW.dsel = null; return fwLoad(); }, C); await T.settle(p, C);
       let b = await rect('#fwFoot [data-fw-up="1"]'); await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.evaluate(() => fwPaint()); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(500);
       R.chk(await at() === '2026', '② 경로 단추(2026)를 누르는 사이에 다시 그려도 그 폴더로 감', await at());
-      b = await rect('#sideTree [data-fw-go=\'["2025"]\']:not([data-fw-site])'); await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.evaluate(() => paintSide()); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(500);
-      R.chk(await at() === '2025', '② 왼쪽 칸의 폴더를 누르는 사이에 왼쪽 칸을 다시 그려도 그 폴더로 감', await at()); await T.settle(p, ['2025']); }
+      b = await rect('#sideCur .site[data-fw-site="견본산업(주)"]'); await p.mouse.move(b.x, b.y); await p.mouse.down(); await p.evaluate(() => paintSide()); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(500);
+      { const s = await p.evaluate(() => FW.site); R.chk(s === '견본산업(주)' && await at() === '2026', '② 왼쪽 칸의 사업장을 누르는 사이에 왼쪽 칸을 다시 그려도 그 사업장으로 감', [s, await at()]); } await T.settle(p, ['2026']); }
 
     // ③ 지연 200 ms: 아직 읽지 않은 폴더로 들어감 → 바로 반응
     await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; return fwLoad(); }); await T.settle(p, ['2026']); await p.mouse.click(1000, 885); await p.waitForTimeout(650); await T.lat(p, 200);
@@ -54,7 +54,7 @@ const N = require('./_nav.cjs');
 
     // ④ 지연 150 ms: 2026 을 읽는 중에 2025 로
     await T.lat(p, 0); await home(); await T.lat(p, 150);
-    { await probe(3000); await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); await p.waitForTimeout(90); await p.click('#sideTree [data-fw-go=\'["2025"]\']:not([data-fw-site])'); const o = await probed(), i0 = o.findIndex(x => x.path === '2025'), af = i0 < 0 ? [] : o.slice(i0), wrong = af.filter(x => x.at === '2026' || x.title === '2026');
+    { await probe(3000); await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; FW.file = null; fwLoad(); }); await p.waitForTimeout(90); await p.evaluate(() => { FW.path = ['2025']; FW.site = ''; FW.dsel = null; FW.file = null; fwLoad(); }); const o = await probed(), i0 = o.findIndex(x => x.path === '2025'), af = i0 < 0 ? [] : o.slice(i0), wrong = af.filter(x => x.at === '2026' || x.title === '2026');
       const s = await T.st(p); R.chk(i0 >= 0 && !wrong.length && (await T.shown(p)) === '2025' && s.title === '2025', '④ 읽는 중에 다른 폴더로: 마지막에 간 폴더가 그려지고 먼저 누른 폴더가 끼어들지 않음', { 끼어듦: wrong.length, 화면: await T.shown(p), 제목: s.title });
       R.chk(s.hist.slice(-2).join('|') === '2026|2025' && s.hi === s.hist.length - 1, '④ 지나간 폴더도 기록에 남음', s.hist.slice(-3));
       await p.click('#fwBack'); const ok = await T.settle(p, ['2026'], 5000); R.chk(ok && await at() === '2026', '④ 뒤로 = 먼저 누른 폴더', await at()); }
@@ -62,7 +62,7 @@ const N = require('./_nav.cjs');
     // ⑤ 지연 200 ms: 연도 → 측정 → 시험기록부 → 항목, 그리고 Backspace 로 한 칸씩
     await T.lat(p, 0); await home(); await T.lat(p, 200);
     { const m = M(21), steps = [['2026'], m, [...m, '시험기록부'], [...m, '시험기록부', '01. 먼지']], ms = [], out = []; let ok = true;
-      let t = Date.now(); await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); ok = await T.settle(p, steps[0], 6000) && ok; ms.push(Date.now() - t);
+      let t = Date.now(); await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; FW.file = null; fwLoad(); }); ok = await T.settle(p, steps[0], 6000) && ok; ms.push(Date.now() - t);
       for (const q of steps.slice(1)) { t = Date.now(); await T.dbl(p, q, 110, 70); ok = await T.settle(p, q, 6000) && ok; ms.push(Date.now() - t); }
       R.chk(ok && await at() === steps[3].join('/'), '⑤ 연도 → 측정 → 시험기록부 → 항목 폴더까지 두 번 눌러 들어감 (지연 200 ms)', { 자리: await at(), ms });
       for (const q of [steps[2], steps[1], steps[0], []]) { t = Date.now(); await p.keyboard.press('Backspace'); const k = await T.settle(p, q, ok ? 5000 : 300); out.push(k ? Date.now() - t : (await at()) + ' ✕'); ok = ok && k; }   // 한 번 안 되면 나머지는 오래 기다리지 않음

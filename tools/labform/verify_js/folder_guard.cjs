@@ -51,11 +51,11 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   ok(ts.some(x => /가장 나중에 저장한 「황화수소 \(1\)\.xlsx」/.test(x)), '⑤ 어느 파일을 넣었는지 알림', ts);
   const tree = await p.evaluate(async () => { await fbGoJob('#1'); fbGo([...FB.path, window['__d#1'][window['__d#1'].length - 1]]); await fbLoad(); return document.querySelector('#rdTree').innerText.replace(/\s+/g, ' '); });
   ok(/황화수소 \(1\)\.xlsx 읽음/.test(tree) && /황화수소 최종\.xlsx 옛 파일/.test(tree), '⑥ 항목 폴더 안에서도 읽음·옛 파일 표시가 보임', tree.slice(0, 300));
-  // ⑦ 엑셀에서 지운 칸 · 0 으로 고친 칸
-  await p.evaluate(async () => { const b = (await H.edit(await H.get(window['__d#1'], '황화수소 (1).xlsx'), { '계산과정!B6': { v: null } })).bytes; await H.put(window['__d#1'], '황화수소 (1).xlsx', b); });
+  // ⑦ 엑셀에서 지운 칸 · 0 으로 고친 칸 (넣는 동안에는 15초마다 도는 읽기를 멈춤)
+  await p.evaluate(async () => { fsBusy = true; const b = (await H.edit(await H.get(window['__d#1'], '황화수소 (1).xlsx'), { '계산과정!B6': { v: null } })).bytes; await H.put(window['__d#1'], '황화수소 (1).xlsx', b); fsBusy = false; });
   g = await scan(); await t.toastsOf();
   ok(g === 1 && !(await B6('#1')), '⑦ 엑셀에서 지운 칸은 화면에서도 지워짐', { g, b: await B6('#1'), r: await res('#1') });
-  await p.evaluate(async () => { const b = (await H.edit(await H.get(window['__d#1'], '황화수소 (1).xlsx'), { '계산과정!B6': { v: 0 }, '계산과정!B7': { v: 0 }, '계산과정!B8': { v: 0 } })).bytes; await H.put(window['__d#1'], '황화수소 (1).xlsx', b); });
+  await p.evaluate(async () => { fsBusy = true; const b = (await H.edit(await H.get(window['__d#1'], '황화수소 (1).xlsx'), { '계산과정!B6': { v: 0 }, '계산과정!B7': { v: 0 }, '계산과정!B8': { v: 0 } })).bytes; await H.put(window['__d#1'], '황화수소 (1).xlsx', b); fsBusy = false; });
   g = await scan(); await t.toastsOf();
   ok(g === 1 && String(await B6('#1')) === '0' && /불검출/.test(await res('#1')), '⑦ 0 으로 고친 값도 읽음 (불검출)', { g, b: await B6('#1'), r: await res('#1') });
   g = await scan(); ok(g === 0, '⑦ 고치지 않은 파일은 다시 읽지 않음', g);

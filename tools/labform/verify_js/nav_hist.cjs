@@ -18,7 +18,7 @@ const N = require('./_nav.cjs');
     const cdp = await p.context().newCDPSession(p), mouse = async button => { for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: 900, y: 500, button, buttons: button === 'back' ? 8 : 16, clickCount: 1 }); };
 
     // ① A → B → C → D
-    await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); await T.settle(p, A); await dbl(B); await dbl(C); await dbl(D);
+    await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; FW.file = null; fwLoad(); }); await T.settle(p, A); await dbl(B); await dbl(C); await dbl(D);
     const len0 = (await T.st(p)).hlen, seen = [];
     await tap('#fwBack'); seen.push(await see(C)); await tap('#fwBack'); seen.push(await see(B));
     R.chk(seen.every(Boolean), '① 뒤로 단추 두 번: D → C → B', [await at(), seen]);

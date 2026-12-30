@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const b64 = rel => fs.readFileSync(path.join(spDir, rel)).toString('base64');
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1360, height: 860 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('dialog', d => d.accept('시험자'));
-  await ctx.addInitScript(() => { try { localStorage.setItem('lv-side', 'show'); } catch (e) {} window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__lvTestBackup = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('백업시험', { create: true }); });
+  await ctx.addInitScript(() => { setInterval(() => { if (typeof sideToggle === 'function' && document.body && document.body.classList.contains('sideoff')) sideToggle(); }, 80); window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__lvTestBackup = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('백업시험', { create: true }); });
   const ok = [], bad = []; const chk = (c, l, d) => (c ? ok : bad).push(l + (c || d === undefined ? '' : ' · ' + JSON.stringify(d).slice(0, 240)));
   const frameBy = async title => { const h = await p.waitForSelector(`iframe[title="${title}"]`, { state: 'attached', timeout: 120000 }); return h.contentFrame(); };
   const waitIn = async (title, src, ms = 60000) => { const f = await frameBy(title); const t = Date.now(); while (Date.now() - t < ms) { try { const v = await f.evaluate(new Function('return (' + src + ')')); if (v) return v; } catch (e) {} await p.waitForTimeout(300); } return null; };
@@ -37,7 +37,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const sites = await p.$$eval('.site', x => x.map(e => (e.querySelector('b') || e).textContent.trim())), vt = await p.$eval('.srvline[data-vault]', e => e.innerText) + (await p.$('#vault') ? ' · 줄 남음' : '');
   chk(sites.includes('견본산업(주)') && sites.includes('가람산업(주)') && vt === '서버 연결됨', '서버 연결 → 사업장 폴더 목록 · 왼쪽 「서버 연결됨」', { sites, vt });
   // 새 사업장 폴더 (이름은 prompt → 대화창 자동 응답 '시험자')
-  await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
+  await p.click('.side [data-side-more]'); await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
   const ns = await p.evaluate(async () => { const r = LVShare.view(await navigator.storage.getDirectory()); try { const d = await r.getDirectoryHandle('시험자'); await d.getDirectoryHandle('허가증'); return true; } catch (e) { return false; } });
   chk(ns, '「+ 새 사업장 폴더」 → 서버에 사업장 폴더(안에 허가증)', ns);
   await p.waitForSelector('[data-files-site]'); await p.click('[data-files-site]'); await p.waitForSelector('#fw:not([hidden]) .fw-it, #fw:not([hidden]) .fw-row');

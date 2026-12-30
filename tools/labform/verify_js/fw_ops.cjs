@@ -21,7 +21,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   ok(await p.locator('#fwBar [data-fw-do="new"]').count() === 1 && await p.locator('#fwFoot [data-fw-do="rename"]').count() === 1 && await p.locator('#fwFoot [data-fw-do="del"]').count() === 1, '위 막대에 새 폴더 · 고르면 아래 줄에 이름 바꾸기 · 삭제 단추'); await p.click('#fwFoot [data-fw-do="del"]'); await p.waitForTimeout(1200);
   let l = await ls(); ok(!l.includes('지울파일.txt') && l.includes('남길파일.txt') && asked.some(a => /^confirm/.test(a)), '파일 삭제: 물어본 뒤 서버에서 지움', { l, asked });
   await item('옛이름').click({ button: 'right' }); await p.waitForTimeout(300);
-  ok(await p.locator('#fwMenu [data-m]').count() === 4, '오른쪽 단추 메뉴: 열기 · 이름 바꾸기 · 삭제 · 새 폴더', await p.locator('#fwMenu').innerText().catch(() => ''));
+  { const mt = await p.locator('#fwMenu').innerText().catch(() => ''); ok(['열기', '복사', '잘라내기', '이름 바꾸기', '삭제', '새 폴더'].every(x => mt.split(/\n/).includes(x)), '오른쪽 단추 메뉴: 열기, 복사, 잘라내기, 이름 바꾸기, 삭제, 새 폴더', mt); }
   if (out) await p.screenshot({ path: out + '_menu.png' });
   await p.click('#fwMenu [data-m="rename"]'); await p.waitForTimeout(1500);
   l = await ls(); const inner = await p.evaluate(async () => { try { const r = await navigator.storage.getDirectory(); await (await (await r.getDirectoryHandle('기타')).getDirectoryHandle('새이름')).getFileHandle('안.txt'); return true; } catch (e) { return false; } });

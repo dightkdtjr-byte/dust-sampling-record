@@ -46,7 +46,7 @@ let pass = 0, total = 0; const ck = (n, ok, d) => { total++; if (ok) pass++; con
   await put('먼지', '10.05', '12'); await sync(); r = await rep('#1');
   ck('먼지 10.05 는 두 쪽 모두 초과', /초과/.test(await rowTxt('먼지')) && of(r, '먼지')[1] === '10.1(12)' && of(r, '먼지')[2] === '초과', [await rowTxt('먼지'), r]);
   await put('황화수소', '-1'); await put('먼지', '-0.04', '12'); await sync(); const t5 = [await rowTxt('황화수소'), await rowTxt('먼지')]; r = await rep('#1'); o = await ob();
-  ck('음수: 불검출은 값 없이 보내 성적서도 불검출, 0.0 은 0 (부호 뗀 양수로 가지 않음)', /불검출/.test(t5[0]) && of(r, '황화수소')[0] === '불검출' && of(r, '먼지')[0] === '0' && of(r, '먼지')[1] === '0.0(12)' && !o.items.some(i => /^(1|0\.04)$/.test(String(i[2]))), [t5, o, r]);
+  ck('음수: 불검출은 값 없이 보내 성적서도 불검출, 0.0 은 0.00 (부호 뗀 양수로 가지 않음, 자릿수 그대로)', /불검출/.test(t5[0]) && of(r, '황화수소')[0] === '불검출' && of(r, '먼지')[0] === '0.00' && of(r, '먼지')[1] === '0.0(12)' && !o.items.some(i => /^(1|0\.04)$/.test(String(i[2]))), [t5, o, r]);
   // 성적서에서 손으로 고친 값은 기록부 결과가 없어져도 그대로
   await put('황화수소', '1.2'); await sync();
   await B.evaluate(() => { const r = Object.values(window.__sgsTest.reports()).find(r => r.stackCode === '#1'); r.items.find(i => /황화수소/.test(i.name)).result = '2.2'; });

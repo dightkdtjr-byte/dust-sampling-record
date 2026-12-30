@@ -26,7 +26,7 @@ let pass = 0, fail = 0; const ok = (c, m, d) => { if (c) pass++; else { fail++; 
     await p.goto(url); await p.waitForSelector('.site', { timeout: 60000 });
     const st = await p.evaluate(() => ({ vault: !!document.querySelector('#vault'), line: document.querySelector('.srvline[data-vault]').innerText, sites: [...document.querySelectorAll('.site')].map(e => e.innerText.replace(/\s+/g, ' ')), url: location.search }));
     ok(!st.vault && st.line === '서버 연결됨' && st.sites.some(t => /견본산업\(주\)/.test(t)) && st.url === '', '열자마자 연결됨 (폴더 선택·단추 누름 없음) · 사업장이 보임 · 주소에서 열쇠 지움', st);
-    await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
+    await p.click('.side [data-side-more]'); await p.click('#newSite'); await p.waitForFunction(() => /#site=/.test(location.hash));
     ok(fs.readdirSync(root).some(y => fs.existsSync(path.join(root, y, '허가증', '시험자'))), '「+ 새 사업장」 → 실제 폴더가 생김');
     await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('#newDrop');
     await p.waitForSelector('#fw.dock:not([hidden]) .fw-it');   // 첫 화면 = 큰 파인더
