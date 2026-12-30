@@ -3139,7 +3139,8 @@ function entryHash(f) {   // 이 기록부 계산에 들어가는 것 전부의 
   const RW = isLive(f) ? Object.entries((entry.wb[f] || {}).raw || {}).map(([s, m]) => s + ':' + m.h).sort() : [];
   const QK = Object.entries(entry.quick || {}).filter(([k]) => k.startsWith(f + '|')).map(([k, q]) => k + '=' + q.v).sort();
   const LD = isLive(f) ? unitsOf(f).filter(u => leadOf(u) && ((entry.wb[f] || {}).vals || {})[leadOf(u)] && unitVal(f, u).ld).map(u => u.c) : [];   // 첫 칸을 따라가는 칸: 예전 계산(4배)을 다시 쓰지 않게
-  return (LD.length ? 'd' : '') + fnvs(JSON.stringify([W, RW, QK, stdWrites(f), qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
+  const V2 = isLive(f) && unitsOf(f).some(u => { const v = ((entry.wb[f] || {}).vals || {})[u.c]; return v && String(v.v).trim() !== '' && (u.fld.k === 'dil' ? parseNum(v.v).n !== (isInj(u) ? u.fld.inj : 1) : u.fld.k === 'volmL' || u.fld.k === 'factor' || /분취/.test(u.fld.lab)); });   // 바탕에도 같은 배수·부피 칸을 씀: 그 전 식으로 낸 결과를 다시 쓰지 않게
+  return (V2 ? 'e' : LD.length ? 'd' : '') + fnvs(JSON.stringify([W, RW, QK, stdWrites(f), qaWrites(f), infoWrites(f), (BY_FILE[f] || []).map(r => FIELDS.map(k => cur(r)[k])), info.sel[f] || null, window.LabRecalc ? LabRecalc.version : '']));
 }
 // 허가배출기준: 기본정보 값, 없으면 양식 값 (tpl: true)
 function permitOf(r) {
@@ -3726,7 +3727,7 @@ async function formRead(name, buf) {   // → { ok, f, vals, raws, date, target,
     const i = u.c.lastIndexOf('!'), y = B.sheets[u.c.slice(0, i)].get(u.c.slice(i + 1)), t = tplVal(f, u.c);
     const v = !y || y.t === 'e' || y.t === 'b' ? '' : typeof y.v === 'number' ? String(clean12(y.v)) : String(y.v).trim();
     const ld = leadOf(u); if (ld) {   // 첫 칸을 따라가는 칸: 파일의 첫 칸과 다를 때만 값으로 (예전 양식은 세 칸이 따로라 1이 남아 있음)
-      const j = ld.lastIndexOf('!'), a = B.sheets[ld.slice(0, j)].get(ld.slice(j + 1)), n = s => { const p = parseNum(dilText(u, String(s ?? ''))); return p.n ?? (isInj(u) ? null : 1); }, x0 = n(a && a.v), x1 = n(v); if (x1 !== null && x1 !== x0) out.vals.push([u.c, String(x1)]); continue; }
+      const j = ld.lastIndexOf('!'), a = B.sheets[ld.slice(0, j)].get(ld.slice(j + 1)), n = s => { const p = parseNum(dilText(u, String(s ?? ''))); return p.n ?? (u.fld.k !== 'dil' || isInj(u) ? null : 1); }, x0 = n(a && a.v), x1 = n(v); if (x1 !== null && x1 !== x0) out.vals.push([u.c, String(x1)]); continue; }
     const isT = v !== '' && t !== null && t !== undefined && formTxt(typeof t === 'number' ? clean12(t) : t) === formTxt(v);
     if (u.fld.g === 'qc' && t === '-' && /^검출한계/.test(u.lab) && v === (/SOx/.test(f) ? '5' : /총탄화수소/.test(f) ? '3' : '')) continue;   // 예전 양식에 적혀 있던 검출한계(5·3 ppm): 사람이 넣은 값이 아님
     if (u.fld.pol === 'constant' || u.fld.pol === 'batch' || u.fld.g === 'name') { if (v !== '' && !isT) out.vals.push([u.c, v]); else if (v === '' && u.fld.g === 'name') out.vals.push([u.c, '']); continue; }
