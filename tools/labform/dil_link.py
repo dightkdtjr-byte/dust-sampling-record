@@ -148,4 +148,5 @@ def entry(E):
                 if not any(q['c'] == d['c'][:-2] + '51' for q in e['fields']): e['fields'].append({**d, 'c': d['c'][:-2] + '51', 'lab': '현장바탕 희석배수', 'lead': d['c']}); n += 1
         c = '계산과정!C16' if '중금속' in f else '계산과정!G3' if any(k in f for k in VOL) else None
         if c and not any(x['c'] == c for x in e['fields']): e['fields'].append({'c': c, 'g': 'ana', 'k': 'volmL', 'u': 'mL', 'lab': '시료 용액의 최종 부피 V', 'pol': 'constant'}); n += 1
+        if c: e['record'] = [d for d in e['record'] if d['c'] != c]   # 같은 칸이 「결과에 안 씀」에도 나오던 것
     return n
