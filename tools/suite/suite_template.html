@@ -554,6 +554,9 @@ function lvHome() {
   FW.file = null; FW.dsel = null; FW.hits = null; FW.q = ''; { const q = $('#fwQ'); if (q) q.value = ''; } FW.path = []; FW.site = '';
   FWB2.sel = m ? [JSON.stringify([m.y, m.dir])] : from.length > 1 ? [JSON.stringify(from.slice(0, 2))] : x.sel ? [x.sel] : []; FWB2.top = !m && x.top || 0; FWB2.go = FWB2.soft = FWB2.see = true;
   if (home) { fwLoad(); return; } lvSaveNow(); location.hash = ''; }
+async function lfTell(fn, a, only) {   // 첫 화면에서 옮기거나 지운 파일을 시험기록부에 알림. 시험기록부가 아직 열려 있지 않으면 화면을 기다리게 하지 않고 뒤에서 (only: 열려 있을 때만)
+  try { const w = lfWin(); if (w && typeof w[fn] === 'function') { await w[fn](...a); return; } } catch (e) { return; }
+  if (!only) winOf('labform', x => typeof x[fn] === 'function', 30000).then(w => w && w[fn](...a)).catch(() => {}); }
 const lfWin = () => { try { return frames.labform && frames.labform.contentWindow; } catch (e) { return null; } };
 // 화면을 떠날 때: 치던 값까지 넣고 기다리지 않고 바로 저장
 function lvSaveNow() { try { const w = lfWin(); if (w && w.__lvSaveNow) w.__lvSaveNow(); } catch (e) {} }
@@ -1320,7 +1323,7 @@ async function fwDo(act, t) {
     const dm = !!M && await fwDropM(h, M).catch(() => false);
     if (M && !dm) { const e = await LVShare.sub(R, [M.y, M.dir], false).then(() => null, x => x); if (e && fwNone(e)) { const n = await fwNowM(h, M); if (n) { toast('폴더 이름이 바뀌었습니다. 다시 삭제하세요'); await fwAfter(); return; } } else if (e) { toast('삭제하지 못했습니다. 연결을 확인하세요'); return; } }   // 다른 이름으로 남아 있는데 지웠다고 하지 않음
     const ok = dm || await LVShare.remove(R, t.path, t.name, true); if (!ok) { toast('삭제하지 못했습니다. 엑셀로 열려 있으면 닫으세요'); return; }
-    await fwGone([...t.path, t.name]); if (!M) try { const w = await winOf('labform', x => typeof x.lvForget === 'function', 3000); if (w) await w.lvForget(t.path.slice(), t.name); } catch (e) {}
+    await fwGone([...t.path, t.name]); if (!M) lfTell('lvForget', [t.path.slice(), t.name], true);
     if (mc) await mc.drop();   // 폴더가 지워진 뒤에만 진행 값을 비움
     else if (M && M.rid && !(FW.ms || []).some(i => i !== M && !(i.y === M.y && i.dir === M.dir) && i.rid === M.rid && ckey(i.stack) === ckey(M.stack))) { try { const rw = await winOf('report', repReady, 20000); if (rw && rw.__lvDropRound) await rw.__lvDropRound(M.rid, M.stack); } catch (e) {} }   // 하던 측정이 아니어도 발급 전 성적서 초안은 함께 지움
     if (M) setTimeout(schedLoad, 100);
@@ -1474,7 +1477,7 @@ async function fwMoveTo(s, to) {
   const one = m0 && m1 && m0.y === m1.y && m0.dir === m1.dir, rel = p => String([...p.slice(2), s.name].join('/')).normalize('NFC'); let seen = false; if (one && xl) { const o = await newsOf(h, m0).catch(() => null); seen = !!o && !o.out.some(x => x.rel === rel(from)) && !(o.ask || []).includes(rel(from)); }
   const r = await LVShare.move(h, from, s.name, dir, to, n => confirm(`「${n}」이 이미 있습니다. 바꿔 넣을까요?`)); if (!r) { toast('옮기지 못했습니다. 엑셀로 열려 있으면 닫으세요'); await fwAfter(); return; } if (r.stop) { if (r.stop !== 'no') toast(r.stop === 'twin' ? '폴더 안에 앞부분이 같은 긴 이름이 있어 옮기지 못했습니다. 이름을 줄이세요' : '같은 이름이 이미 있습니다'); return; }
   if (seen) try { const f = await (await (await LVShare.sub(h, to, false)).getFileHandle(r.name)).getFile(), d = readLS(NDONE, {}); d[m1.y + '/' + m1.dir + '/' + rel(to)] = f.lastModified + ':' + f.size + '|ok'; writeLS(NDONE, d); } catch (e) {}   // 같은 측정 안에서 옮긴 것: 이미 읽은 파일은 다시 읽지 않음
-  if (!dir) try { const w = await winOf('labform', x => typeof x.lvMoved === 'function', 3000); if (w) await w.lvMoved(from.slice(), to.slice(), s.name); } catch (e) {}
+  if (!dir) await lfTell('lvMoved', [from.slice(), to.slice(), s.name]);
   toast(`「${s.name}」을 「${fwNm(to[to.length - 1])}」 폴더로 옮겼습니다`); if (FW.view !== 'cols') for (let i = FW.path.length + 1; i <= to.length; i++) FW.xp.add(JSON.stringify(to.slice(0, i))); FW.file = null; FW.dsel = null; await fwAfter(); fwGot(to); if (FW.view !== 'cols') fwShow(JSON.stringify([...to, r.name]));
   if (xl && m1 && !one) newsLook([m1]); }
 async function fwPlace(xs) {   // 정해진 자리에 넣고 읽음. 시험기록부는 그 항목 폴더(「01. 먼지」)에: 번호는 앞 항목을 빼면 당겨지므로 이름으로 찾음
