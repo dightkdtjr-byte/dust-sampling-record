@@ -2,13 +2,12 @@
 //    표시는 entry.wb[f].pics = [{ id, ext, name, w, h, k(내용 지문), from, at }] · 그림은 rawDb(`작업 id|기록부|그림:id`) · 공유 폴더에는 측정의 「로우데이터」 폴더에 그림 파일로
 //    들어갈 시트: 양식의 rawdata 시트(예시 그림 자리를 비우고 씀), 없으면 「로우데이터 그림」 시트를 맨 끝에 만듦
 //    program_template.html 에 들어감 (rawSlots·rawKey·rawDb·sheetPath·pvRels·xattr·xmlEsc·fnv 를 씀)
-const PIC_SHEET = '로우데이터 그림', PIC_W = 668, PIC_H = 950, PIC_PAGE = 985, PIC_MAX = 80, PIC_FILE = /\.(png|jpe?g|gif|bmp|webp|pdf)$/i, RAWP = new Map();
+const PIC_SHEET = '로우데이터 그림', PIC_W = 668, PIC_H = 950, PIC_PAGE = 985, PIC_FILE = /\.(png|jpe?g|gif|bmp|webp|pdf)$/i, RAWP = new Map();
 const isPicSheet = (f, n) => n === PIC_SHEET || (/^raw[ _]?data/i.test(n) && !rawSlots(f).some(R => R.sheet === n));
 const picsOf = f => (entry.wb[f] || {}).pics || [], picTag = f => { const l = picsOf(f); return l.length ? 'p' + fnvs(l.map(p => p.k).join()).slice(0, 8) : ''; };
 const rawTables = f => rawSlots(f).filter(R => ((entry.wb[f] || {}).raw || {})[R.slot]).length, hasRaw = f => !!(picsOf(f).length || rawTables(f));
 const picName = (f, p) => LVShare.safe(`${plain(title(f))}_그림 ${p.id}.${p.ext}`), picKey = (f, p) => rawKey(f, '그림:' + p.id);
 const u8b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
-const cleanPics = l => (Array.isArray(l) ? l : []).filter(p => p && /^[a-z0-9]{4,16}$/.test(p.id) && /^(png|jpg)$/.test(p.ext) && p.w > 0 && p.h > 0 && typeof p.k === 'string').slice(0, PIC_MAX).map(p => ({ id: p.id, ext: p.ext, name: cut(String(p.name || ''), 120), w: Math.round(p.w), h: Math.round(p.h), k: cut(p.k, 16), from: p.from === 'file' ? 'file' : 'add', at: cut(String(p.at || ''), 30) }));
 const canvasPic = async (cv, name) => { const get = (t, q) => new Promise(r => cv.toBlob(r, t, q)); let b = await get('image/png'), ext = 'png'; if (!b) throw new Error('그림을 만들지 못함'); if (b.size > 1.5e6) { const j = await get('image/jpeg', .9); if (j && j.size < b.size) { b = j; ext = 'jpg'; } } const u8 = new Uint8Array(await b.arrayBuffer()); return { u8, ext, name, w: cv.width, h: cv.height, k: fnv(u8) }; };
 async function picImage(blob, name) {   // 그림 파일 → 엑셀에 넣을 수 있는 PNG·JPG. 큰 사진과 눕혀 찍은 사진은 다시 그림
   const u8 = new Uint8Array(await blob.arrayBuffer()), png = u8[0] === 0x89 && u8[1] === 0x50, jpg = u8[0] === 0xFF && u8[1] === 0xD8; let bm; try { bm = await createImageBitmap(new Blob([u8])); } catch (e) { throw new Error('읽지 못하는 그림 형식'); }
@@ -46,7 +45,12 @@ async function picAdd(f, files) {
 }
 async function picDel(f, id) { const w = entry.wb[f], p = picsOf(f).find(x => x.id === id); if (!p) return; w.pics = w.pics.filter(x => x !== p); if (!w.pics.length) delete w.pics; RAWP.delete(picKey(f, p)); await rawDb.del(picKey(f, p)); saveEntry(); if (typeof rdTouch === 'function') rdTouch(); picDraw(f); toast('로우데이터 그림을 지웠습니다'); }
 function picDrop(f) { const J = entry.job; for (const p of picsOf(f)) { if (J) rawDb.del(picKey(f, p)); RAWP.delete(picKey(f, p)); } }
-function picDraw(f) { if (route() === f && routeIn()) { const b = document.getElementById('picBox'); if (b) { b.outerHTML = picHtml(f); picPaint(f); return; } } if (!route()) render(); }
+function picDraw(f) { const b = document.getElementById('picBox'); if (b && b.dataset.picF === f) b.outerHTML = picHtml(f); if (!route()) render(); }
+const picF = t => { const b = t && t.closest && t.closest('#picBox'); return (b && b.dataset.picF) || route(); };
+function picOpen(f) {   // 측정값 화면의 「로우데이터 넣기」: 창 하나에서 붙여넣기, 파일, 지우기
+  $('#modalTitle').textContent = `${plain(title(f))} 로우데이터`; $('#modalBody').innerHTML = picHtml(f) + (rawSlots(f).length ? '<p class="hint">기기에서 내보낸 표로 결과까지 계산하려면 「프로그램에서 입력」의 로우데이터 칸에 넣으세요.</p>' : ''); $('#modal').classList.add('open'); const t = document.querySelector('#picBox [data-pic-paste]'); if (t) t.focus();
+}
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-rd-raw]'); if (!t) return; const i = t.dataset.rdRaw.indexOf('|'), c = t.dataset.rdRaw.slice(0, i), f = t.dataset.rdRaw.slice(i + 1); rdUse(c).then(() => picOpen(f)); });
 async function picGet(f, p) {   // 이 창 → 이 PC → 공유 폴더. 없으면 null
   const key = picKey(f, p); if (RAWP.has(key)) return RAWP.get(key); let u8 = null; const r = await rawDb.get(key); if (r && typeof r.b === 'string') { try { u8 = b64u8(r.b); } catch (e) {} } if (u8 && fnv(u8) !== p.k) u8 = null;
   if (!u8 && window.LVShare && SHV.path && SHV.path.length === 4 && key === picKey(f, p)) { try { const n = picName(f, p), dir = LVShare.kindPath(SHV.path, '로우데이터'), h = await LVShare.ready(false), x = new Uint8Array(await (await LVShare.whole(await fsFile(h, dir, n))).arrayBuffer()); if (fnv(x) === p.k) { u8 = x; if (key === picKey(f, p)) await rawDb.put({ key, b: u8b64(u8), ext: p.ext }); } } catch (e) {} }
@@ -54,20 +58,20 @@ async function picGet(f, p) {   // 이 창 → 이 PC → 공유 폴더. 없으�
 }
 // ── 화면: 「프로그램에서 입력」의 로우데이터 칸
 function picHtml(f) {
-  const L = picsOf(f); return `<div class="rawbox" id="picBox" data-pic-f="${esc(f)}"><div class="rawbox-h"><b>그림, PDF</b><span class="hint">${L.length ? `${L.length}장. ` : ''}엑셀의 로우데이터 시트와 인쇄에 같이 나옵니다</span></div>
+  const L = picsOf(f); if (L.length) setTimeout(() => picPaint(f), 0); return `<div class="rawbox" id="picBox" data-pic-f="${esc(f)}"><div class="rawbox-h"><b>그림, PDF</b><span class="hint">${L.length ? `${L.length}장. ` : ''}엑셀의 로우데이터 시트와 인쇄에 같이 나옵니다</span></div>
     <div class="rawpaste" tabindex="0" role="textbox" aria-label="로우데이터 그림 붙여넣기" data-pic-paste>기기 화면 그림이나 표 붙여넣기 (<b>Ctrl+V</b>), 그림이나 PDF 파일 넣기</div>
     <div class="rawacts"><label class="btn sm tall">파일 고르기<input type="file" data-pic-file accept=".png,.jpg,.jpeg,.gif,.bmp,.webp,.pdf,.xlsx,.xlsm,.csv" multiple hidden></label></div>
     ${L.length ? `<div class="rawpics">${L.map((p, i) => `<figure><div class="rawpic-i"><img data-pic="${esc(p.id)}" alt="${esc(p.name || `그림 ${i + 1}`)}"></div><figcaption><span title="${esc(p.name)}">${esc(p.name || `그림 ${i + 1}`)}</span><button type="button" class="linkbtn" data-pic-del="${esc(p.id)}" aria-label="${esc(p.name || `그림 ${i + 1}`)} 지우기">지우기</button></figcaption></figure>`).join('')}</div>` : ''}</div>`;
 }
 function picPaint(f) { for (const m of document.querySelectorAll('#picBox img[data-pic]:not([src])')) { const p = picsOf(f).find(x => x.id === m.dataset.pic); if (p) picGet(f, p).then(u => { if (!m.isConnected) return; if (!u) { m.replaceWith(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 PC와 공유 폴더에 그림이 없습니다' })); return; } const q = URL.createObjectURL(new Blob([u], { type: p.ext === 'png' ? 'image/png' : 'image/jpeg' })); m.onload = () => URL.revokeObjectURL(q); m.src = q; }); } }
 document.addEventListener('paste', e => {   // 표 자리에 그림만 붙여넣어도 그림으로 받음
-  const t = e.target.closest && e.target.closest('[data-pic-paste], [data-raw-paste]'); if (!t || !e.clipboardData) return; const f = route(); if (!f) return; const cd = e.clipboardData, im = Array.from(cd.items || []).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean), tx = cd.getData('text/plain');
+  const t = e.target.closest && e.target.closest('[data-pic-paste], [data-raw-paste]'); if (!t || !e.clipboardData) return; const f = picF(t); if (!f) return; const cd = e.clipboardData, im = Array.from(cd.items || []).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean), tx = cd.getData('text/plain');
   if (t.dataset.rawPaste !== undefined && (tx.trim() || !im.length)) return; e.preventDefault(); e.stopImmediatePropagation();
   if (im.length) { picAdd(f, im.map((x, i) => PIC_FILE.test(x.name || '') && !/^image\.\w+$/.test(x.name) ? x : new File([x], '', { type: x.type }))); return; }
   const g = rawFromText(tx); if (!g.length) { toast('붙여넣은 내용에 그림이나 표가 없습니다'); return; } picTable(g, '').then(l => picPut(f, l)).then(n => { picDraw(f); toast(n ? '붙여넣은 표를 로우데이터에 넣었습니다' : '이미 넣은 표입니다'); }, x => toast('넣지 못했습니다: ' + (x && x.message || x)));
 }, true);
-document.addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.picFile === undefined) return; const f = route(), L = Array.from(t.files || []); t.value = ''; if (f) picAdd(f, L); });
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-pic-del]'); if (!t) return; const f = route(); if (f && confirm('이 로우데이터 그림을 지울까요?')) picDel(f, t.dataset.picDel); });
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.picFile === undefined) return; const f = picF(t), L = Array.from(t.files || []); t.value = ''; if (f) picAdd(f, L); });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-pic-del]'); if (!t) return; const f = picF(t); if (f && confirm('이 로우데이터 그림을 지울까요?')) picDel(f, t.dataset.picDel); });
 // ── 엑셀에 넣기
 const partRels = p => p.replace(/([^/]+)$/, '_rels/$1.rels');
 async function setPrintArea(zip, name, areas) {   // 인쇄 영역을 다시 적음 (여럿이면 영역마다 새 쪽)

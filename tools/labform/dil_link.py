@@ -127,6 +127,8 @@ def entry(E):
         e['record'] = [d for d in e.get('record', []) if not re.match(r'희석배수|주입량', d['lab'])]   # 결과에 안 이어진 희석배수·주입량 칸: 진짜 칸과 섞여 거기에 넣으면 값이 그대로였음
         kb = next((k for k in BVOL if re.match(rf'시험기록부_{k}', f)), None)
         if '페놀' in f: e['fields'] = [d for d in e['fields'] if not re.match(r'시험기록부!(G21|H21)', d['c'])]
+        if '암모니아' in f:   # 결과로 보내는 칸: 표준산소가 없으면 빈칸이 되던 보정값 칸 대신, 있든 없든 값이 있는 칸 (예전에는 표준산소 없는 배출구의 결과가 성적서로 안 갔음)
+            for r in e['results']: r['calc'] = r['final'][:-2] + '22'
         if '황화수소' in f: e['fields'] = [d for d in e['fields'] if not re.match(r'계산과정!O3', d['c'])]   # 결과를 보여 주는 줄의 「-」: 넣는 칸이 아님
         if 'CS2' in f:
             for d in e['fields']:
