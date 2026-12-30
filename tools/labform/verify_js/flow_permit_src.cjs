@@ -19,7 +19,7 @@ const page = (site, code, items) => `<!doctype html><meta charset="utf-8"><style
   const u1 = await use('가람산업(주)'); R.chk(u1.src === '가람' && u1.cv > 200 && u1.lens && /PDF 2 \/ 2/.test(u1.page), '① 배출구 하나를 지운 뒤 저장된 허가증을 불러오면 원본·쪽 넘기기·돋보기가 보임', u1);
   await T.go(p, '#work'); await read(B); const b0 = await see(); R.chk(b0.src === '견본', '② 다른 사업장 허가증(파일 이름 같음)을 읽음', b0);
   const u2 = await use('가람산업(주)'); R.chk(u2.site === '가람산업(주)' && u2.src === '가람' && u2.cv > 200 && u2.lens && /PDF 2 \/ 2/.test(u2.page), '③ 저장된 허가증으로 돌아오면 원본도 그 사업장 것', u2);
-  const pg = await f.evaluate(async () => { const o = await window.__lvPermitPages('#A01'); return o && { n: o.images.length, p: o.images.map(x => x.page) }; }); R.chk(pg && pg.n === 1 && pg.p[0] === 2, '④ 성적서 대조 화면에도 그 쪽이 감', pg);
+  const pg = await f.evaluate(async () => { const o = await window.__lvPermitPages('#A01'); return o && { n: o.images.length, p: o.images.map(x => x.page) }; }); R.chk(pg && pg.p.join() === '1,2', '④ 성적서에도 그 쪽과 첫 장이 감', pg);
   // 다른 PC: 이 PC에 간직한 원본이 없음
   await f.evaluate(async () => { pmSrcOff(); const db = await pmIdb(); await new Promise(r => { const x = db.transaction('f', 'readwrite'); x.objectStore('f').clear(); x.oncomplete = r; }); });
   const u3 = await use('견본산업(주)'); R.chk(u3.src === '견본' && u3.cv > 200 && u3.lens && /PDF 2 \/ 2/.test(u3.page), '⑤ 원본을 간직하지 않은 PC에서도 공유 폴더에서 읽어 쪽 넘기기까지', u3);

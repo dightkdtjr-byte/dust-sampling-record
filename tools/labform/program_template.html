@@ -5328,16 +5328,20 @@ async function fbMap(h) {   // 배출구의 실제 폴더 ↔ 프로그램 경�
   if (was && home && FB.path && FB.path.length >= 2 && FB.path[0] === was[0] && FB.path[1] === was[1] && was.join('/') !== home.join('/') && !(await LVShare.list(LVShare.raw(h), was).catch(() => [])).length) { FB.path = [...home, ...FB.path.slice(2)]; const a = was.join('/') + '/', b = home.join('/') + '/'; for (const k of [...FB.xp]) if (k.startsWith(a)) FB.xp.add(b + k.slice(a.length)); }   // 측정 폴더 이름이 바뀜 (분석 전 → 채취일 → 번호)
 }
 const fbKey = (dir, name) => { for (let k = dir.length; k > 0; k--) { const lp = FB.log[dir.slice(0, k).join('/')]; if (lp) return [lp, ...dir.slice(k), name].join('/'); } return [...dir, name].join('/'); };   // 항목 폴더(「02. 황화수소」) 안도 프로그램 경로로
-async function fbLoad() {
-  if (!fbRoot() || !FB.path) return;
-  try { const h = await LVShare.ready(false); if (!h) return; await fbMap(h);
+function fbLoad() {   // 읽기는 한 번에 하나. 읽는 사이에 또 부르거나 폴더를 바꾸면 이어서 한 번 더 (느린 공유 폴더에서 끝없이 다시 읽지 않게)
+  if (FB.lp) { FB.again = true; return FB.lp; }
+  FB.lp = (async () => { for (let i = 0; i < 6; i++) { FB.again = false; await fbLoad1(); if (!FB.again && (!FB.path || !fbRoot() || FB.at === FB.path.join('/') || FB.lbad)) break; } })().finally(() => { FB.lp = null; }); return FB.lp;
+}
+async function fbLoad1() {
+  if (!fbRoot() || !FB.path) return; FB.lbad = false;
+  try { const h = await LVShare.ready(false); if (!h) { FB.lbad = true; return; } await fbMap(h);
     if (FB.auto && FB.home && !FB.path.length) { FB.path = FB.home.slice(); FB.auto = false; }
-    const key = FB.path.join('/'), no = FB.no = (FB.no || 0) + 1;
+    const key = FB.path.join('/');
     const ord = n => { const k = FB_ORDER.indexOf(n); return k < 0 ? 9 : k === 3 ? 10 : k; };
     const read = async (at, d) => { const l = (await LVShare.list(LVShare.raw(h), at)).filter(x => !/^[_.~]/.test(x.name)).map(x => ({ name: x.name, dir: x.kind === 'directory', at, d })).sort((a, b) => (b.dir - a.dir) || (ord(a.name) - ord(b.name)) || a.name.localeCompare(b.name, 'ko', { numeric: true }));
       const kids = await Promise.all(l.map(async x => { x.open = x.dir && at.length > 1 && d < 9 && FB.xp.has([...at, x.name].join('/')); if (!x.open) return []; const y = await read([...at, x.name], d + 1); return y.length ? y : [{ name: '', nil: true, at: [...at, x.name], d: d + 1 }]; })); return l.flatMap((x, i) => [x, ...kids[i]]); };
-    const its = await read(FB.path.slice(), 0); if (!FB.path || key !== FB.path.join('/') || no !== FB.no) return; FB.items = its; FB.at = key;
-  } catch (e) { console.warn(e); }
+    const its = await read(FB.path.slice(), 0); if (!FB.path || key !== FB.path.join('/')) return; FB.items = its; FB.at = key;
+  } catch (e) { console.warn(e); FB.lbad = true; }
   rdFoldPaint.h = ''; rdFoldPaint();
 }
 async function fbGoJob(code, kind) { const h = await LVShare.ready(false), q = h && rdFoldPath(code), pp = q && await LVShare.phys(h, LVShare.kindPath(q, kind || '시험기록부')); if (pp) { await fbMap(h); fbGo(pp); await fbLoad(); } return pp; }   // 배출구의 폴더로 가기
@@ -5347,7 +5351,7 @@ function rdTreeHtml() {
   if (!root) return `<div class="rv-bar" id="rdTreeBar"><span class="cur">${FOLD}${esc(RD.site || '측정')}</span><span class="grow"></span><span class="rv-bs">연결 전</span></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><p class="rv-te">공유 폴더에 연결되지 않았습니다</p><div class="fb-tb"><button type="button" class="fb-b" onclick="this.nextElementSibling.querySelector('input').click()">엑셀 파일 열기</button><span hidden>${picks}</span></div></aside>`;
   { const rk = (RD.site || '') + '|' + rdRoundDate(); if (!FB.path || FB.rk !== rk) { FB.path = []; FB.rk = rk; FB.items = []; FB.at = null; FB.auto = true; } }
-  if (FB.at !== FB.path.join('/')) setTimeout(fbLoad, 0);
+  if (FB.at !== FB.path.join('/') && !FB.lp) setTimeout(() => { if (!FB.lp) fbLoad(); }, 0);
   const rel = FB.path;
   const crumbs = [LVShare.HOME_NAME, ...rel].map((t, k, a) => `<span class="sg">${k ? '<i>›</i>' : ''}${k === a.length - 1 ? `<span class="cur">${FOLD}${esc(t)}</span>` : `<button type="button" data-fb-go="${k}">${esc(t)}</button>`}</span>`).join('');   // 꺾쇠는 다음 토막 앞에 붙여 줄 끝에 홀로 남지 않게
   const vals = {}, val = x => { const c = x.dir && FB.oc[x.at.join('/')]; if (!c) return null; if (!vals[c]) { vals[c] = {}; const m = {}; withJob(c, () => { for (const f of Object.keys(FILES)) { try { const d = outDir(f); if (d) m[f] = d; } catch (e) {} } }); for (const y of rdState(c).items) if (!y.none && m[y.f]) vals[c][m[y.f]] = y; } return vals[c][x.name] || null; };   // 항목 폴더 옆에 그 항목의 값
