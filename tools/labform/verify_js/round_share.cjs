@@ -55,9 +55,9 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   await saved(t0);
   const path2 = await p.evaluate(() => SHV.path);
   chk(JSON.stringify(path2) === JSON.stringify([SITE, RND, '시험기록부', '#2']), '#2 → …\\시험기록부\\#2', path2);
-  const raws = await ls([SITE, RND, '로우데이터', '#2']);
-  chk(raws && raws.length === 1 && /\.csv$/.test(raws[0]), '로우데이터\\#2 CSV 하나', raws);
-  const csv = raws && raws[0] && await p.evaluate(async parts => LVShare.readText(await LVShare.getDir(), parts[0], parts[1]), [[SITE, RND, '로우데이터', '#2'], raws[0]]);
+  const rdirs = (await ls([SITE, RND, '로우데이터', '#2'])) || []; let rdir = '', raws = [], rn = 0; for (const d of rdirs) { const x = await ls([SITE, RND, '로우데이터', '#2', d]); if (x && x.length) { rdir = d; raws = x; rn += x.length; } }
+  chk(rn === 1 && /\.csv$/.test(raws[0]) && /^\d{2}\. /.test(rdir), '로우데이터\\#2\\항목 폴더 안에 CSV 하나', [rdirs, raws]);
+  const csv = raws && raws[0] && await p.evaluate(async parts => LVShare.readText(await LVShare.getDir(), parts[0], parts[1]), [[SITE, RND, '로우데이터', '#2', rdir], raws[0]]);
   chk(csv && csv.replace(/^﻿/, '') === 'Sample,Area\r\nS1,12.5\r\nS2,"3,4"', 'CSV 내용 (쉼표는 따옴표)', csv);
   const R = await p.evaluate(async rp => LVShare.readJSON(await LVShare.getDir(), rp, '회차.json'), [SITE, RND, '_프로그램용']);
   chk(R && JSON.stringify(R.stacks) === '["#1","#2"]' && R.permit && R.permit.stacks.length === 2 && R.id === (await p.evaluate(() => window.__labTest.rd().id)), '회차.json: 배출구 둘·허가증·회차 id', R && { stacks: R.stacks, id: R.id });

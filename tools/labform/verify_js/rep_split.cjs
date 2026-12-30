@@ -55,7 +55,7 @@ const DUSTV = { '계산과정!D3': '0.8521', '계산과정!F3': '24.5', '계산�
   // 발급하면 성적서 엑셀이 그 측정의 「성적서」 폴더에 들어감
   await B.evaluate(async () => { const T = window.__sgsTest, r = Object.values(T.reports()).find(x => x.splitPart === 1); await T.toggleIssued(r.id); });
   const xl = async () => p.evaluate(async () => { const out = []; const walk = async (d, path) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, [...path, n]); else if (/^시험성적서\(.*\)\.xlsx$/.test(n)) out.push([...path, n].join('/') + ':' + (await h.getFile()).size); } }; await walk(await navigator.storage.getDirectory(), []); return out; });
-  let xs = []; for (let i = 0; i < 60 && !xs.length; i++) { xs = await xl(); if (!xs.length) await p.waitForTimeout(500); }
+  let xs = []; for (let i = 0; i < 60 && !xs.length; i++) { xs = (await xl()).filter(x => !x.endsWith(":0")); if (!xs.length) await p.waitForTimeout(500); }   // 쓰는 중(0)이면 기다림
   ok(xs.length === 1 && /^2026\/(?:\d+\.|채취 [\d. ]+) ?견본산업\(주\) #1\/성적서\/시험성적서\(견본-2026-0007-1\)\.xlsx:\d{4,}$/.test(xs[0]), '발급한 성적서 엑셀이 측정의 「성적서」 폴더에 자동으로 들어감', xs);
   ok(!errs.length, '화면 오류 없음', errs.slice(0, 3));
   console.log(`rep_split: 시험 통과 ${pass}/${pass + fail}`);

@@ -11,9 +11,9 @@ const H = require('./_flow.cjs');
   const hd = await f.evaluate(() => (document.querySelector('.rv-hd p') || {}).innerText || ''); R.chk(hd.includes(NEW) && !hd.includes(OLD), '2. 시험기록부 화면 머리의 상태 글자 「분석 전」', hd);
   const here = await p.evaluate(() => (document.querySelector('#crumb .here') || {}).textContent || ''); R.chk(here === NEW, '3. 위 막대의 상태 글자 「분석 전」', here);
   // 첫 화면: 폴더 줄과 미리보기
-  await T.go(p, '#home'); await p.evaluate(async y => { FW.path = [y]; FW.dsel = ''; await fwLoad(); }, y); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /\d단계/.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
+  await T.go(p, '#home'); await p.evaluate(async y => { FW.path = [y]; FW.dsel = ''; await fwLoad(); }, y); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /(?:\d단계|결과)/.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
   const rows = await p.evaluate(() => [...document.querySelectorAll('#fwMain .fw-row.d')].map(e => e.innerText.replace(/\s+/g, ' ')));
-  R.chk(rows.filter(t => t.startsWith(NEW + ' 가람산업(주) #') && /\d단계/.test(t)).length === 2, '4. 첫 화면 목록에 「분석 전 …」 폴더가 측정으로(단계와 함께) 나옴', rows);
+  R.chk(rows.filter(t => t.startsWith(NEW + ' 가람산업(주) #') && /(?:\d단계|결과)/.test(t)).length === 2, '4. 첫 화면 목록에 「분석 전 …」 폴더가 측정으로(단계와 함께) 나옴', rows);
   await p.locator('#fwMain .fw-row[data-fw-p]').filter({ hasText: / 전 가람산업\(주\) #2/ }).first().click(); await p.waitForTimeout(600);
   const pv = await p.evaluate(() => document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')); R.chk(/배출구 #2/.test(pv) && pv.includes('채취일 ' + NEW) && !pv.includes(OLD), '5. 미리보기의 채취일 칸 「분석 전」', pv.slice(0, 200));
   const home = await p.evaluate(() => document.body.innerText); R.chk(home.includes(NEW) && !home.includes(OLD), '6. 첫 화면 어디에도 「채취 전」이 없음', (home.match(/.{0,20}채취 전.{0,20}/g) || []).slice(0, 4));

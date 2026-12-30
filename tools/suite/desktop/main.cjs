@@ -24,9 +24,17 @@ const pathOf = p => {   // 공유 폴더 밖으로는 못 나감
 };
 const res = (code, body, type, more) => new Response(body ?? null, { status: code, headers: { 'Cache-Control': 'no-store', ...(type ? { 'Content-Type': type } : {}), ...more } });
 const json = o => res(200, JSON.stringify(o), 'application/json; charset=utf-8');
+// 화면 파일에 들어 있는 두 프로그램(58 MB)은 따로 내어 줌: 창이 파일을 통째로 읽느라 늦게 뜨지 않게
+let pageP = null; const page = () => pageP = pageP || fs.promises.readFile(PAGE).then(b => {
+  const apps = {}, out = [], tag = Buffer.from('<script type="application/octet-stream" id="app-'); let at = 0;
+  for (let i; (i = b.indexOf(tag, at)) >= 0;) { const q = b.indexOf('">', i + tag.length), z = b.indexOf('</script>', q), id = b.toString('utf8', i + tag.length, q); if (q < 0 || z < 0 || !/^[a-z]+$/.test(id)) break;
+    apps[id] = Buffer.from(b.toString('latin1', q + 2, z), 'base64'); out.push(b.subarray(at, q + 1), Buffer.from(` data-src="/app/${id}">`)); at = z; }
+  out.push(b.subarray(at)); return { html: Buffer.concat(out), apps };
+}).catch(e => { pageP = null; throw e; });
 async function answer(q) {
   const u = new URL(q.url), fp = fs.promises; if (u.host !== 'localhost') return res(403);
-  if (u.pathname === '/' || u.pathname === '/LABVAULT.html') return res(200, await fp.readFile(PAGE), 'text/html; charset=utf-8');
+  if (u.pathname === '/' || u.pathname === '/LABVAULT.html') return res(200, (await page()).html, 'text/html; charset=utf-8');
+  if (u.pathname.startsWith('/app/')) { const a = (await page()).apps[u.pathname.slice(5)]; return a ? res(200, a, 'application/octet-stream') : res(404); }
   if (!u.pathname.startsWith('/__lv/')) return res(404);
   if (q.headers.get('x-lv-key') !== KEY) return res(403);
   const op = u.pathname.slice(6), m = q.method; if (op === 'ping') return json({ ok: true, name: 'LABVAULT' });
@@ -95,6 +103,10 @@ app.whenReady().then(async () => {
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '보기', submenu: [{ role: 'reload', label: '새로고침', accelerator: 'F5' }, { role: 'reload', label: '새로고침 (Ctrl+R)', accelerator: 'CmdOrCtrl+R' }, { role: 'zoomIn', label: '크게', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut', label: '작게' }, { role: 'resetZoom', label: '원래 크기' }, { role: 'togglefullscreen', label: '전체 화면' }] }, { label: '편집', role: 'editMenu' }]));
   win = new BrowserWindow({ width: 1500, height: 940, minWidth: 900, minHeight: 600, title: 'LABVAULT', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true, backgroundColor: '#ffffff', show: false, webPreferences: prefs });
+  let left = false; win.on('close', e => {   // 닫기: 막 넣은 값을 폴더에 다 쓴 뒤 닫음 (길어도 8초)
+    if (left || !win || win.webContents.isCrashed()) return; e.preventDefault(); left = true; const w = win;
+    Promise.race([w.webContents.executeJavaScript('window.lvFlush ? lvFlush() : true').catch(() => {}), new Promise(r => setTimeout(r, 8000))]).then(() => { if (!w.isDestroyed()) w.close(); setTimeout(() => { left = false; }, 1500); });
+  });
   wire(win); win.once('ready-to-show', () => { if (!TEST) win.maximize(); win.show(); }); win.on('closed', () => { win = null; });
   const there = await findRoot(); await win.loadURL(HOME + '?k=' + KEY); if (!there) { await offerFolder(); if (win && !(await findRoot())) waitFolder(); }
 });

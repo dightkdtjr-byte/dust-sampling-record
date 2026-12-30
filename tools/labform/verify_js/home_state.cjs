@@ -18,14 +18,14 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     const cur = await f.evaluate(() => RD.cur); if (cur !== '#1') { await f.evaluate(() => rdUse('#1')); await p.waitForTimeout(1500); await T.idle(f); }
     // (1) 값 넣기 전
     let s = await home('51. 견본산업');
-    R.chk(s.root.side.length === 2 && /견본산업\(주\) #1/.test(s.root.side[0]) && /견본산업\(주\) #2/.test(s.root.side[1]) && s.root.side.every(t => /3단계 시료채취/.test(t)) && s.root.sh.join() === '진행 중인 측정', '왼쪽 칸: 배출구마다 한 줄 (이름 + 단계) · 같은 측정이 여러 번 나오지 않음', s.root);
+    R.chk(s.root.side.length === 2 && /견본산업\(주\) #1/.test(s.root.side[0]) && /견본산업\(주\) #2/.test(s.root.side[1]) && s.root.side.every(t => /3단계 시료채취|결과 없음/.test(t)) && s.root.sh.join() === '진행 중인 측정', '왼쪽 칸: 배출구마다 한 줄 (이름 + 단계) · 같은 측정이 여러 번 나오지 않음', s.root);
     R.chk(/값을 넣은 시험기록부 0 \/ 2/.test(s.dir.pv) && s.dir.go === '이어서 하기', '값 넣기 전: 0 / 2 · 「이어서 하기」', s.dir.pv);
     R.chk(!s.dir.cut.length && s.dir.rows.some(t => /^51\. 견본산업\(주\) #1 /.test(t)), '1280 폭에서도 측정 폴더 이름이 배출구까지 다 보임', [s.dir.cut, s.dir.rows]);
     await snap('before');
     // (2) 한 항목만 값 칸에 바로 넣음
     await T.go(p, '#work'); await p.waitForTimeout(800); await T.quick(f, '#1', '염화수소', '2.1'); await T.idle(f); await p.waitForTimeout(1500);
     s = await home('51. 견본산업');
-    R.chk(/값을 넣은 시험기록부 1 \/ 2/.test(s.dir.pv) && /1개 남음/.test(s.dir.pv), '값 칸에 바로 넣은 결과도 값이 있는 것으로 셈 (1 / 2, 1개 남음)', s.dir.pv);
+    R.chk(/값을 넣은 시험기록부 1 \/ 2/.test(s.dir.pv) && /황화수소 남음/.test(s.dir.pv), '값 칸에 바로 넣은 결과도 값이 있는 것으로 셈 (1 / 2, 1개 남음)', s.dir.pv);
     R.chk(/#1 결과 1\/2/.test(s.root.pv) && !/#1 성적서 준비 완료/.test(s.root.pv), '일부만 넣었으면 「성적서 준비 완료」가 아니라 「결과 1/2」', s.root.pv);
     await p.evaluate(async () => { FW.path = ['2026', FW.cols[FW.cols.length - 1].items.find(x => /^51\./.test(x.name)).name, '시험기록부']; FW.dsel = null; await fwLoad(); }); await p.waitForTimeout(1500);
     const sub = await p.evaluate(() => [...document.querySelectorAll('#fwMain .fw-row.d')].map(e => e.innerText.replace(/\s+/g, ' ')));
@@ -43,9 +43,9 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     const xl = await L.until(p, async () => { const a = (await L.tree(p)).filter(x => /성적서\/.*시험성적서.*\.xlsx$/.test(x)); return a.length ? a : null; }, 40000);
     R.chk(!!xl, '준비: 발급완료 처리 → 성적서 폴더에 시험성적서 엑셀', xl);
     s = await home('51. 견본산업'); await snap('issued');
-    R.chk(s.dir.rows.some(t => /^51\. .*#1 발급완료 \d\d\. \d+\. \d+\./.test(t)) && s.dir.rows.some(t => /^52\. .*#2 \d단계/.test(t)), '목록 상태: 발급한 배출구는 「발급완료 날짜」, 다른 배출구는 단계 그대로', s.dir.rows);
+    R.chk(s.dir.rows.some(t => /^51\. .*#1 발급완료 \d\d\. \d+\. \d+\./.test(t)) && s.dir.rows.some(t => /^52\. .*#2 (?:\d단계|결과)/.test(t)), '목록 상태: 발급한 배출구는 「발급완료 날짜」, 다른 배출구는 단계 그대로', s.dir.rows);
     R.chk(/단계 발급완료 \d\d\. \d+\. \d+\./.test(s.dir.pv) && s.dir.go === '열어 보기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === 'g,g,g,g,g', '미리보기: 단계 「발급완료 날짜」 · 단추 「열어 보기」 · 「N개 남음」 줄 없음 · 단계 막대 모두 지남', [s.dir.pv, s.dir.go, s.dir.bar]);
-    R.chk(s.root.side.some(t => /#1.*발급완료/.test(t)) && s.root.side.some(t => /#2.*\d단계/.test(t)), '왼쪽 칸: 발급한 배출구 줄은 「발급완료 날짜」', s.root.side);
+    R.chk(s.root.side.some(t => /#1.*발급완료/.test(t)) && s.root.side.some(t => /#2.*(?:\d단계|결과)/.test(t)), '왼쪽 칸: 발급한 배출구 줄은 「발급완료 날짜」', s.root.side);
     R.chk(/#1 발급완료 \d\d\. \d+\. \d+\./.test(s.root.pv), '맨 위 미리보기(이 PC에서 하던 측정): #1 발급완료', s.root.pv);
     { const at = async (q, site) => { await p.evaluate(async ([q, site]) => { FW.path = q; FW.site = site || ''; FW.dsel = null; FW.file = null; await fwLoad(); }, [q, site]); await p.waitForTimeout(1500); return p.evaluate(() => document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')); };
       const d1 = await p.evaluate(() => FW.ms.find(m => /^51\./.test(m.dir)).dir), q1 = [await at(['2026', d1, '시험기록부']), await at(['2026'], '견본산업(주)')];

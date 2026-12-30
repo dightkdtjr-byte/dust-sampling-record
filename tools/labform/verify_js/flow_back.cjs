@@ -13,7 +13,7 @@ const H = require('./_flow.cjs');
   // 왼쪽 칸 메뉴
   const menu = async sel => { await p.locator(sel).first().click({ button: 'right' }); await p.waitForTimeout(300); return p.evaluate(() => [...document.querySelectorAll('#fwMenu button')].map(b => b.textContent)); };
   a = await menu('#sideCur .job[data-stack="#2"]'); R.chk(a.join() === '열기,폴더 보기,측정 삭제', '진행 중인 측정의 메뉴', a); if (shot) await p.screenshot({ path: shot + '_menu.png' });
-  a = await menu('#sideTree [data-fw-site]'); R.chk(a.length === 3 && a.slice(1).every(x => /#\d \(.*\) 삭제$/.test(x)), '사업장의 메뉴: 측정마다 삭제', a);
+  a = await menu('#sideTree [data-fw-site]'); R.chk(a[1] === '새 측정' && a.length === 4 && a.slice(2).every(x => /#\d \(.*\) 삭제$/.test(x)), '사업장의 메뉴: 측정마다 삭제', a);
   a = await menu('#sideTree [data-fw-go=\'["' + Y + '"]\']'); R.chk(a.join() === '열기,새 폴더', '연도 폴더는 삭제가 없음', a);
   await menu('#sideCur .job[data-stack="#2"]'); await p.click('#fwMenu .d'); await p.waitForTimeout(6000); a = [await T.dirs(p), await f.evaluate(() => RD.stacks.join()), T.dialogs.at(-1)]; R.chk(a[0].length === 1 && a[1] === '#1' && /#2/.test(a[2]), '왼쪽 메뉴에서 #2 만 삭제', a);
   await p.evaluate(async () => { const h = LVShare.raw(await LVShare.ready(false)); await h.getDirectoryHandle('공용 자료', { create: true }); await fwLoad(); }); await p.waitForTimeout(800); a = await menu('#sideTree [data-fw-go=\'["공용 자료"]\']'); await p.click('#fwMenu .d'); await p.waitForTimeout(2500); R.chk(a.join() === '열기,새 폴더,이름 바꾸기,폴더 삭제' && !(await p.locator('#sideTree [data-fw-go=\'["공용 자료"]\']').count()), '직접 만든 폴더는 왼쪽에서 삭제', a);

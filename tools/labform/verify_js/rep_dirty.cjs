@@ -13,7 +13,7 @@ L.html(html); const T = L.check();
   await B.fill('#f-requestNo', '대기과-777'); await other('13.1');
   const t1 = await L.until(p, async () => { const s = await scr(); return /다른 PC에서 이 성적서를 고쳐 저장했습니다/.test(s.top || '') && s; }, 15000);
   T.ok(!!t1, '고치는 중에 다른 PC 수정이 들어오면 알림', await scr());
-  T.ok(t1 && t1.req === '대기과-777' && t1.save === '저장되지 않음', '고치던 내용은 화면에 그대로', t1);
+  T.ok(t1 && t1.req === '대기과-777' && t1.save === '다른 PC에서 고침. 「저장」을 누르세요', '고치던 내용은 화면에 그대로', t1);
   // ② 저장 → 물음. [취소]: 다른 PC 것을 불러옴 (공유 폴더의 13.1 을 덮지 않음)
   dlg.accept = false; dlg.seen.length = 0; await B.click('#btnSave'); await p.waitForTimeout(6000);
   const s2 = await scr(), v2 = await srv();

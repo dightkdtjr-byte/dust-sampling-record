@@ -35,8 +35,9 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
     fs.writeFileSync(path.join(kd, '기기 #2 (재분석).csv'), 'a,b'); await go(KD);
     const dbl = async sel => { S.log.length = 0; await A.evaluate(() => { window.__opens.length = 0; }); const n = await A.locator(sel).count(); if (n) await A.locator(sel).first().dblclick(); await A.waitForTimeout(1500);
       return { n, osOpen: S.log.filter(l => /^OPEN /.test(l)).map(l => l.slice(-30)), opens: await A.evaluate(() => window.__opens.slice()) }; };
-    let r = await dbl('#rdTree [data-fb-pv]');
-    ok(r.n > 0 && r.osOpen.length === 1 && /\.xlsx$/.test(r.osOpen[0]), '② 기록부 줄을 두 번 누르면 그 엑셀을 원래 프로그램으로 엶 (한 번만)', r);
+    await A.evaluate(async () => { for (const x of FB.items.filter(x => x.dir && /^\d{2}\./.test(x.name))) FB.xp.add([...x.at, x.name].join('/')); FB.at = null; await fbLoad(); });   // 항목 폴더를 펼침
+    let r = await dbl('#rdTree .fb-r.file:has-text(".xlsx")');
+    ok(r.n > 0 && r.osOpen.length === 1 && /\.xlsx$/.test(r.osOpen[0]), '② 항목 폴더의 엑셀을 두 번 누르면 그 엑셀을 원래 프로그램으로 엶 (한 번만)', r);
     await go(KD); r = await dbl('#rdTree .fb-r[data-fb-i]:has-text("기기 #2")');
     ok(r.osOpen.length === 1 && /재분석\)\.csv$/.test(r.osOpen[0]) && r.opens.length <= 1, '② csv 를 두 번 눌러도 새 탭은 하나 · 원래 프로그램으로 한 번 엶', r);
     // ③ 같은 이름 파일 넣기

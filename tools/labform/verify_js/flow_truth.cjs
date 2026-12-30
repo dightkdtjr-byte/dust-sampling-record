@@ -5,7 +5,7 @@ const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs'), shot = process
   await T.make(p, f, { P: H.PERMIT(), stacks: ['#1'], repno: {} });
   const wait = async (fn, ms = 25000) => { let v; for (let t = 0; t < ms; t += 500) { v = await fn(); if (v && v.ok) return v; await p.waitForTimeout(500); } return v || {}; };
   const drop = async b => { await f.evaluate(b64 => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'e.xlsx')); document.querySelector('[data-rd-o="#1"] .rv-spd').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); }, b);
-    await f.waitForSelector('#spApply:not([disabled])', { timeout: 20000 }); await f.click('#spApply'); await p.waitForTimeout(1500); await T.idle(f); };
+    for (let i = 0, was = await f.evaluate(() => JSON.stringify(entry.job || null)); i < 80 && await f.evaluate(w => JSON.stringify(entry.job || null) === w, was); i++) { const b = await f.$('#spApply:not([disabled])'); if (b) await b.click(); await p.waitForTimeout(250); } await p.waitForTimeout(1500);   /* 고를 것이 없으면 확인 창 없이 바로 들어감 */ await T.idle(f); };
   // 1. 염화수소: 채취 값만 있고 로우데이터가 없음 → 계산은 양식 예시 자료로 되지만 결과가 아님
   const HCL = '시험기록부_염화수소.xlsx', H2S = '시험기록부_황화수소.xlsx';
   await f.evaluate(F => { const w = wbOf(F); w.on = true; const s = (ENTRY[F].slots[0] || {}).id || 'main', x = v => ({ v, f: 'x', r: 'x' }); entry.samp[F] = { [s]: { volL: x(40), temp: x(21), baro: x(760), gauge: x(5), dH: x(5) } }; saveEntry(); render(); }, HCL);
