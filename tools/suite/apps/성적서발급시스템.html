@@ -1083,6 +1083,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return t.toLowerCase();
   }
   const GENERIC_NAMES = new Set(['화합물', '및그화합물', '및그', '로서', '물질', '기준', '비고', '단위', '합계', '소계', '연료', '구분', '항목']);
+  // 「및 그 화합물」「(Pb로서)」처럼 물질을 가리키지 않는 이름 조각 (두 줄로 접힌 이름의 아랫줄)
+  function genericFrag(n) { return !n || GENERIC_NAMES.has(n) || '및그화합물'.includes(n) || '로서'.includes(n); }
+  // 읽은 이름 안에 한글 이름이 통째로 들어 있는 물질들 (다른 물질 이름 속에 든 짧은 이름은 뺌: 「6가크롬」 속 「크롬」). 한 글자 이름 「납」은 따로 떨어진 낱말일 때만
+  function namesIn(name, list) {
+    const n = normName(name), keyOf = (m) => [m.name, ...(m.aliases || [])].map(normName), toks = String(name || '').split(/[\s,，、·ㆍ\/]+/).map(normName).filter(Boolean);
+    const found = list.map((m) => ({ m, ks: keyOf(m).filter((k) => /[가-힣]/.test(k) && (k.length >= 2 ? n.includes(k) : toks.includes(k))) })).filter((x) => x.ks.length);
+    return found.filter((x) => !found.some((y) => y !== x && x.ks.every((k) => y.ks.some((k2) => k2 !== k && k2.includes(k))))).map((x) => x.m);
+  }
   // 허가서에서 읽은 물질명 → 마스터 항목. 정확히 일치 > 별칭 > 부분 포함 순.
   function matchMaster(name, master) {
     const n = normName(name);
@@ -1091,10 +1099,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const keyOf = (m) => [m.name, ...(m.aliases || [])].map(normName);
     let hit = list.find((m) => keyOf(m).includes(n));
     if (hit) return hit;
+    // 「납 및 그」「니켈 및 그 화」: 두 줄로 접힌 이름의 윗줄만 읽힘 → 꼬리 「및 그 (화합)」를 뗀 이름으로
+    { const n2 = n.replace(/및그?(?:화합?)?$/, ''); if (n2 && n2 !== n) { hit = list.find((m) => keyOf(m).includes(n2)); if (hit) return hit; } }
     const nb = n.replace(/화합물$/, '');
     hit = list.find((m) => keyOf(m).some((k) => k.replace(/화합물$/, '') === nb && nb.length >= 2));
     if (hit) return hit;
-    hit = list.find((m) => keyOf(m).some((k) => k.length >= 2 && (n.includes(k) || k.includes(n))));
+    // 부분 일치 ①: 읽은 이름 안에 물질목록 이름이 통째로 들어 있음 (영문 기호 「be」「co」는 다른 영문 낱말 속이면 아님: benzene ≠ Be)
+    const inName = (k) => { if (k.length < 2 || !n.includes(k)) return false; if (!/^[a-z0-9]+$/.test(k)) return true; for (let i = n.indexOf(k); i >= 0; i = n.indexOf(k, i + 1)) if (!/[a-z]/.test(n[i - 1] || '') && !/[a-z]/.test(n[i + k.length] || '')) return true; return false; };
+    hit = list.find((m) => keyOf(m).some(inName));
+    // 한 칸에 서로 다른 물질의 한글 이름이 둘 이상(「납 카드뮴」「납화합물 카드뮴화합물」: 줄이 합쳐져 읽힌 칸)이면 어느 물질의 기준인지 알 수 없음 → 맞추지 않음
+    // (예전: 물질목록 순서로 하나를 골랐고, 한 글자 「납」은 세지 않아 납의 기준이 카드뮴에 붙음)
+    { const top = namesIn(name, list); if (top.length >= 2) return null; if (!hit && top.length === 1) hit = top[0]; }
+    // 부분 일치 ②: 읽은 이름이 물질목록 이름의 한 조각. 조각이 한 물질에만 있을 때만 (예전: 줄이 접혀 남은 「합물」「화합」이 물질목록 첫 화합물인 납화합물로,
+    // 「물」이 황산화물로, 「뮴화합물」이 크롬화합물로 가서 옆 물질의 기준이 붙음)
+    if (!hit && n.length >= 2 && !genericFrag(n)) { const own = list.filter((m) => keyOf(m).some((k) => k.length >= 2 && k.includes(n))); if (own.length === 1) hit = own[0]; }
     // 「에틴벤젠」처럼 앞 글자가 OCR로 틀린 이름은 「벤젠」(부분 일치)보다 한 글자만 다른 「에틸벤젠」이 맞다
     if (hit && /^[가-힣]{4,}$/.test(n) && !keyOf(hit).includes(n)) {
       const near = list.find((m) => m !== hit && keyOf(m).some((k) => k.length === n.length && levenshtein(n, k) <= (n.length >= 4 ? 2 : 1) && keyOf(hit).some((hk) => k.endsWith(hk))));   // 「게틴벤젠」→에틸벤젠 (뒤 「벤젠」이 같고 앞 두 글자만 틀림)
@@ -1340,6 +1358,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (/^(물질명|오염물질|측정항목|대기오염물질|항목)(\(.*\))?$/.test(t) || (/물질명|오염물질|측정항목/.test(t) && t.length <= 12) || (geo.ocr && /물질|오염물|측정항/.test(t) && t.length <= 10)) { if (cell.y2 - top < (bottom - top) * 0.6) { nameCol = ci; headerBottom = cell.y2; break; } }
       }
     }
+    // 머리글 「오염물질」 한 칸이 아래 두 열([구분|이름]·[이름|기호])에 걸친 표: 글자가 두 열에 나뉘어 읽힘 → 물질목록 이름이 더 많은 열이 물질 열
+    let spanOther = -1;
+    if (nameCol < 0) for (let ci = 0; ci + 1 < cols.length && nameCol < 0; ci++) {
+      const a = cols[ci].cells[0], b = cols[ci + 1].cells[0]; if (!a || !b || Math.abs(a.y1 - top) > 2 || Math.abs(b.y1 - a.y1) > 2 || Math.abs(b.y2 - a.y2) > 2 || a.y2 - top >= (bottom - top) * 0.6) continue;
+      if (geo.vs.some((v) => Math.abs(v.x - cols[ci].x2) < 2.5 && Math.min(v.y2, a.y2) - Math.max(v.y1, a.y1) > (a.y2 - a.y1) * 0.5)) continue;
+      if (!/^(물질명|오염물질|측정항목|대기오염물질|항목)$/.test((a.text + b.text).replace(/\s/g, ''))) continue;
+      const cnt = (c) => c.cells.filter((cell) => cell.y1 >= a.y2 - 0.5 && cell.text.trim() && matchMaster(cell.text, DEFAULT_MASTER)).length, na = cnt(cols[ci]), nb = cnt(cols[ci + 1]);
+      if (!na && !nb) continue;
+      nameCol = nb > na ? ci + 1 : ci; spanOther = nb > na ? ci : ci + 1; headerBottom = a.y2;
+    }
     if (geo.ocr && nameCol < 0) {
       let best = -1, bestN = 1, firstY = null;
       cols.forEach((c, ci) => { let n = 0, fy = null; c.cells.forEach((cell) => { const z = cell.text.replace(/\s/g, ''); if (Math.abs(cell.y1 - top) < 2) return; if (z.length >= 2 && z.length <= 30 && /[가-힣]{2}/.test(z) && matchMasterFuzzy(z, DEFAULT_MASTER)) { n++; if (fy == null || cell.y1 < fy) fy = cell.y1; } }); if (n > bestN) { bestN = n; best = ci; firstY = fy; } });
@@ -1353,7 +1381,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     cols.forEach((c) => c.cells.forEach((cell) => { if (cell.y1 < headerBottom - 0.5 && cell.y2 > headerBottom + 0.5 && cell.y2 - headerBottom < 40 && /배출기준|기준|단위|비고/.test(cell.text.replace(/\s/g, ''))) headerBottom = Math.max(headerBottom, cell.y2); }));
     const headerText = (c) => c.cells.filter((cell) => cell.y2 <= headerBottom + 0.5).map((cell) => cell.text).join('\n');
     const headerAlt = (c) => c.cells.filter((cell) => cell.y2 <= headerBottom + 0.5).map((cell) => cell.alt || '').join('\n');
-    const roles = cont ? hint.roles.slice() : cols.map((c) => {
+    const roles = cont ? hint.roles.slice() : cols.map((c, ci) => {
+      if (spanOther >= 0 && ci === nameCol) return 'name'; if (ci === spanOther) return 'other';
       let t = headerText(c).replace(/\s/g, '');
       // 머리글 아래 칸선이 없는 열(「TMS NO.」 칸이 본문과 한 칸): 머리글 높이 안의 글자로
       if (!t) t = joinLines(items.filter((it) => it.x + it.w / 2 >= c.x1 && it.x + it.w / 2 < c.x2 && it.y > top + 0.5 && it.y <= headerBottom + 0.5)).replace(/\s/g, '');
@@ -1415,8 +1444,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const capList = headTms || upL.some((l) => new RegExp(TMS_K + '(?:\\(?TMS\\)?)?의?(?:부착|설치|운영|측정|관리|대상)*(?:현황|내역|목록|항목|배출구|시설)(?!포함|제외|외)', 'i').test(tmsNorm(l, geo.ocr)));
     if (!valueCols.some((v) => v.role === 'value' || v.role === 'freq') && !capList) return null;
     const limitUnsure = geo.ocr && ((!vals.some(isLimit) && valueCols.filter((v) => v.role === 'value').length > 1) || posGuess);
+    // 앞 쪽 허가배출기준 표가 머리글 없이 이어지는 쪽: 기준 열도 앞 쪽 표가 고른 열 그대로
+    if (cont && hint.kind === 'limit' && hint.valueCols) valueCols = hint.valueCols.map((v) => ({ ...v }));
     const tmsCol = roles.indexOf('tmsno');
     const unitCol = roles.indexOf('unit'), stackCol = roles.indexOf('stack'), controlCol = roles.indexOf('control'), noteCol = roles.indexOf('note');
+    // 물질 열이 나란히 둘 이상인 표(「오염물질 | 단위 | 허가배출기준 | 오염물질 | 단위 | 허가배출기준」): 묶음마다 제 단위·기준 칸으로 읽음
+    // (예전: 오른쪽 묶음의 기준이 왼쪽 물질의 두 번째 기간으로 붙고 오른쪽 물질은 빠짐)
+    const sideGroups = (() => { if (cont || unitCol < 0) return null; const ns = roles.map((r, i) => (r === 'name' && i >= nameCol ? i : -1)).filter((i) => i >= 0); if (ns.length < 2) return null;
+      const hz = (i) => headerText(cols[i]).replace(/\s/g, ''), gOf = (ci) => { let g = -1; ns.forEach((n0, k) => { if (ci > n0) g = k; }); return g; };
+      const gs = ns.map((n0, k) => ({ name: n0, end: k + 1 < ns.length ? ns[k + 1] : cols.length, vals: valueCols.filter((v) => gOf(v.col) === k) }));
+      if (!gs.every((g) => hz(g.name) === hz(nameCol) && g.vals.some((v) => v.role === 'value'))) return null;
+      gs.forEach((g) => { const inG = (r) => { const i = roles.findIndex((x, j) => x === r && j > g.name && j < g.end); return i; }; g.unit = inG('unit') >= 0 ? inG('unit') : unitCol; g.note = inG('note'); });
+      return gs; })();
+    if (sideGroups) valueCols = sideGroups[0].vals;
+    const rowsOf = (nameCol, unitCol, noteCol, valueCols) => {
     const rows = [];
     if (geo.ocr && unitCol >= 0) {
       const inCol = (ci, ya, yb) => items.filter((it) => it.x + it.w / 2 >= cols[ci].x1 && it.x + it.w / 2 < cols[ci].x2 && it.y > ya + 0.3 && it.y <= yb + 0.3);
@@ -1425,8 +1466,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (cell.y1 < headerBottom - 0.5) continue;
         const us = inCol(unitCol, cell.y1, cell.y2).filter((it) => it.s.trim()).sort((a, b) => a.y - b.y);
         if (!us.length) continue;
-        if (us.length === 1) { bands.push({ y1: cell.y1, y2: cell.y2 }); continue; }
-        let y0 = cell.y1; for (let q = 0; q < us.length; q++) { const y1b = q < us.length - 1 ? (us[q].y + (us[q + 1].y - us[q + 1].h)) / 2 : cell.y2; bands.push({ y1: y0, y2: y1b }); y0 = y1b; }
+        // 같은 줄의 단위 글자가 둘로 나뉘어 읽힌 칸(「mg/S」+「m3」)은 한 줄로 셈 (예전: 줄 가운데에서 갈라 이름 윗줄과 기준이 다른 줄이 됨)
+        { const ul = []; for (const u of us) { const l = ul[ul.length - 1]; if (l && Math.abs(l.y - u.y) <= Math.max(2.6, Math.max(l.h, u.h) * 0.6)) { if (u.h > l.h) { l.h = u.h; l.y = u.y; } } else ul.push({ y: u.y, h: u.h }); } us.length = 0; us.push(...ul); }
+        if (us.length === 1) {
+          // 단위 칸만 세로로 합친 표: 물질 칸의 가로선대로 줄을 나눔
+          const nc = cols[nameCol].cells.filter((c) => c.y1 >= cell.y1 - 1 && c.y2 <= cell.y2 + 1 && c.text.trim());
+          if (nc.length >= 2) nc.forEach((c) => bands.push({ y1: c.y1, y2: c.y2 })); else bands.push({ y1: cell.y1, y2: cell.y2 }); continue; }
+        let y0 = cell.y1; for (let q = 0; q < us.length; q++) { // 줄 사이 경계는 두 단위 글자 밑선의 가운데 (예전: 윗줄 밑선 바로 아래 → 기준 글자가 1~3pt만 낮게 찍혀도 아랫줄 물질로 넘어감: 납의 기준이 카드뮴으로)
+          const y1b = q < us.length - 1 ? (us[q].y + us[q + 1].y) / 2 : cell.y2; bands.push({ y1: y0, y2: y1b }); y0 = y1b; }
       }
       for (const b of bands) {
         const name = joinLines(inCol(nameCol, b.y1, b.y2)); if (!name.trim()) continue;
@@ -1435,9 +1482,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const getC = (ci) => (ci >= 0 ? (cellAt(cols[ci], yc) || {}).text || '' : '');
         const confs = [unitCol, ...valueCols.filter((v) => v.role === 'value').map((v) => v.col)].flatMap((ci) => inCol(ci, b.y1, b.y2).map((it) => (it.c == null ? 100 : it.c)));
         const row = { conf: confs.length ? Math.min(...confs) : 100, name, unit: getB(unitCol).replace(/\s+/g, ''), stack: getC(stackCol), control: getC(controlCol), note: getB(noteCol).replace(/\s+/g, ''), tmsNo: getC(tmsCol),
-          values: valueCols.map((vc) => getB(vc.col).replace(/\s+/g, '').replace(/이하$/, '')) };
+          values: valueCols.map((vc) => getB(vc.col).replace(/\s+/g, '').replace(/이하$/, '')), ya: b.y1, yb: b.y2 };
         if (/^(물질명|오염물질|측정항목)$/.test(row.name.replace(/\s/g, ''))) continue;
-        rows.push(row);
+        row.y = yc; rows.push(row);
       }
     }
     if (!rows.length) for (const cell of cols[nameCol].cells) {
@@ -1454,11 +1501,35 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           return (lm ? (lm[1] || lm[2]) + ' ' : '') + c.text.trim(); }).join(' / '); };
       const row = {
         name: cell.text, unit: get(unitCol).replace(/\s+/g, ''), stack: get(stackCol), control: get(controlCol), note: get(noteCol).replace(/\s+/g, ''), tmsNo: get(tmsCol),
-        values: valueCols.map((vc) => getV(vc.col).replace(/\s+/g, '').replace(/이하$/, '')),
+        values: valueCols.map((vc) => getV(vc.col).replace(/\s+/g, '').replace(/이하$/, '')), ya: cell.y1, yb: cell.y2,
       };
       if (/^(물질명|오염물질|측정항목)$/.test(row.name.replace(/\s/g, ''))) continue;
-      rows.push(row);
+      row.y = yc; rows.push(row);
     }
+    // 줄 사이 가로선이 없어 한 칸에 물질 이름 여럿이 줄마다 쌓인 표(「납 / 카드뮴 / 베릴륨」): 이름 줄의 높이대로 나눠 같은 높이의 단위·기준을 그 물질에 붙임
+    // (예전: 칸 전체가 한 줄 → 여러 이름 가운데 물질목록 순서로 하나(한 글자 「납」은 빼고)에 기준이 붙어 납의 기준이 카드뮴으로 감)
+    const out = [], strict = (x) => { const z = normName(x), zb = z.replace(/화합물$/, ''); if (!z) return null; return DEFAULT_MASTER.find((m) => [m.name, ...(m.aliases || [])].map(normName).some((k) => k === z || k.replace(/화합물$/, '') === zb)) || null; };
+    for (const r of rows) { const ya = r.ya, yb = r.yb; delete r.ya; delete r.yb;
+      const inC = (ci, a, b) => (ci >= 0 ? items.filter((it) => it.s.trim() && it.x + it.w / 2 >= cols[ci].x1 && it.x + it.w / 2 < cols[ci].x2 && it.y > a + 0.3 && it.y <= b + 0.3) : []);
+      const ns = inC(nameCol, ya, yb).sort((a, b) => a.y - b.y), lines = [];
+      for (const it of ns) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - it.y) <= Math.max(2.6, Math.max(l.h, it.h) * 0.45)) l.its.push(it); else lines.push({ y: it.y, h: it.h, its: [it] }); }
+      lines.forEach((l) => { l.text = joinLines(l.its).replace(/\n/g, ' '); });
+      for (let i = lines.length - 1; i > 0; i--) if (/^\s*\(/.test(lines[i].text)) { lines[i - 1].its.push(...lines[i].its); lines[i - 1].text += lines[i].text; lines[i - 1].y2 = lines[i].y2 || lines[i].y; lines.splice(i, 1); }   // 「(Pb로서)」 줄은 윗줄 이름의 꼬리
+      const ids = lines.map((l) => { const m = strict(l.text); return m ? m.id : ''; });
+      if (unitCol < 0 || lines.length < 2 || !ids.every(Boolean) || new Set(ids).size !== lines.length) { out.push(r); continue; }   // 단위 열이 있는 표(허가배출기준 표)만: 자가측정 표의 「먼지⏎황산화물」 한 칸은 그대로
+      // 기준이 한 줄뿐이고 이름 묶음의 한가운데 높이에 있으면(세로 가운데 맞춤) 어느 물질 것인지 분명하지 않음:
+      // 이름 줄 사이(짝수 줄의 가운데)면 어느 물질에도 붙이지 않고, 가운데 이름 줄과 같은 높이면 그 물질에 붙이되 확인 표시
+      const mid = (lines[0].y + lines[lines.length - 1].y) / 2, gap = (lines[lines.length - 1].y - lines[0].y) / (lines.length - 1);
+      const centered = (ci) => { const ys = cluster(inC(ci, ya, yb).map((it) => it.y), 2.6); return ys.length === 1 && Math.abs(ys[0] - mid) <= Math.max(1.2, gap * 0.15); };
+      const unsure = (ci) => centered(ci) && lines.length % 2 === 0, lineCheck = valueCols.some((vc) => vc.role === 'value' && centered(vc.col));
+      lines.forEach((l, i) => { const a = i ? (lines[i - 1].y + l.y) / 2 : ya, b = i + 1 < lines.length ? (l.y + lines[i + 1].y) / 2 : yb, tx = (ci) => (unsure(ci) ? '' : joinLines(inC(ci, a, b)));
+        out.push({ ...r, name: l.text, unit: (cluster(inC(unitCol, ya, yb).map((it) => it.y), 2.6).length === 1 ? r.unit : joinLines(inC(unitCol, a, b)).replace(/\s+/g, '')), values: valueCols.map((vc) => tx(vc.col).replace(/\s+/g, '').replace(/이하$/, '')), note: tx(noteCol).replace(/\s+/g, ''), y: r.y + i * 0.01, lineCheck }); }); }
+    return out; };
+    let rows = rowsOf(nameCol, unitCol, noteCol, valueCols);
+    if (sideGroups) { const fit = (r, k) => { let j = 0; r.values = valueCols.map((v) => (v.role === 'value' ? (r.values[j++] || '') : '')); r.side = k; return r; };
+      rows.forEach((r) => { r.side = 0; });
+      sideGroups.slice(1).forEach((g, k) => { rows = rows.concat(rowsOf(g.name, g.unit, g.note, g.vals.filter((v) => v.role === 'value')).map((r) => fit(r, k + 1))); });
+      rows = rows.map((r, i) => [r, i]).sort((a, b) => (Math.abs(a[0].y - b[0].y) > 1.5 ? a[0].y - b[0].y : a[0].side - b[0].side || a[1] - b[1])).map((x) => x[0]); }
     if (!rows.length) return null;
     // 단위·주기 열이 없는 표는 허가배출기준 표가 아님. 제목·머리글에 TMS가 적힌 「TMS 부착 현황」 표(배출구 → 측정항목)만 따로 (kind 'tms')
     if (unitCol < 0 && !valueCols.some((v) => v.role === 'freq')) return capList && stackCol >= 0 && !notAir ? { valueCols, rows, kind: 'tms', region: { y1: top, y2: bottom }, roles, xs } : null;
@@ -1579,7 +1650,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function ocrPageTables(res, page) {
     const out = [];
     if (res && res.rulings && res.rulings.hs && res.rulings.hs.length >= 3 && res.rulings.vs.length >= 3) {
-      try { const useCells = res.cellWords && res.cellWords.length; const geo = ocrGeometry(useCells ? res.cellWords : res.words, res.rulings); if (useCells) geo.altItems = ocrGeometry(res.words, res.rulings).items; parsePageTables(geo).forEach((tb, k) => { if (!tb.rows.length) return; tb.rows.forEach((r) => { const raw = String(r.unit || '').replace(/\s/g, ''); r.unit = /^(p\s*p|pp|m\s*g|mg|ng|ug|µ|㎍|㎎|%|S)/i.test(raw) || /m[3³]|㎥/.test(raw) ? canonUnit(raw) : ''; if (r.unit === 'ng/Sm³') { const hm = matchMasterFuzzy(String(r.name || '').replace(/\s/g, ''), DEFAULT_MASTER); if (!hm || !/^ng/.test(hm.unit || '')) r.unit = 'mg/Sm³'; } r.values = r.values.map((v) => fixValueToken(String(v || ''))); r.stack = fixOcrStack(r.stack); }); out.push({ page, tableNo: k + 1, ...tb, ocr: true, grid: true }); }); } catch (e) { /* 아래 방식으로 */ }
+      try { const useCells = res.cellWords && res.cellWords.length; const geo = ocrGeometry(useCells ? res.cellWords : res.words, res.rulings); if (useCells) geo.altItems = ocrGeometry(res.words, res.rulings).items; parsePageTables(geo).forEach((tb, k) => { if (!tb.rows.length) return; tb.rows.forEach((r) => { const raw = String(r.unit || '').replace(/\s/g, ''); r.unit = /^(p\s*p|pp|m\s*g|mg|ng|ug|µ|㎍|㎎|%|S)/i.test(raw) || /m[3³]|㎥/.test(raw) ? canonUnit(raw) : ''; if (r.unit === 'ng/Sm³') { const hm = matchMasterFuzzy(String(r.name || '').replace(/\s/g, ''), DEFAULT_MASTER); if (!hm || !/^ng/.test(hm.unit || '')) r.unit = 'mg/Sm³'; } r.values = r.values.map((v) => fixValueToken(String(v || '').replace(/\((?:(?:O\s*2|O₂|산소(?:농도)?)[:：]?)?(\d+(?:\.\d+)?)%?\)/gi, '($1)'))); r.stack = fixOcrStack(r.stack); }); out.push({ page, tableNo: k + 1, ...tb, ocr: true, grid: true }); }); } catch (e) { /* 아래 방식으로 */ }
     }
     const limitRows = out.filter((x) => x.kind === 'limit').reduce((s, x) => s + x.rows.length, 0);
     if (!limitRows) { const lt = parseWordsLoose((res && res.words) || []); if (lt && lt.rows.length) out.push({ page, ...lt }); }
@@ -1596,9 +1667,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   // OCR 오타를 허용하는 매칭: 정확/별칭 → 편집거리(길이 4 이상은 2까지, 그 외 1)
   function matchMasterFuzzy(name, master) {
     const hit = matchMaster(name, master); if (hit) return hit;
+    if (namesIn(name, master.filter((m) => m.active !== false)).length >= 2) return null;   // 한 칸에 물질 이름 여럿: 맞추지 않음
     // OCR이 괄호를 { [ < 」 등으로, 따옴표·역슬래시를 끼워 읽는 경우 정리
     const cleaned = String(name || '').replace(/[{［\[「<]/g, '(').replace(/[}］\]」>]/g, ')').replace(/["'`\\]/g, '');
-    const n = normName(cleaned.replace(/\(.*$/, '')); if (n.length < 2 || GENERIC_NAMES.has(n)) return null;
+    const n = normName(cleaned.replace(/\(.*$/, ''));
+    // 한 글자 이름(「납」)을 받침만 다르게 읽은 스캔 글자(「남」「낭」「날」): 한 글자 이름이 물질목록에 하나뿐일 때 그 물질 (assemblePermit 이 확인 표시를 붙임)
+    if (/^[가-힣]$/.test(n)) { const one = master.filter((m) => m.active !== false && [m.name, ...(m.aliases || [])].map(normName).some((k) => /^[가-힣]$/.test(k) && jamo(k).slice(0, 2) === jamo(n).slice(0, 2) && levenshtein(jamo(k), jamo(n)) <= 1)); return one.length === 1 ? one[0] : null; }
+    if (n.length < 2 || genericFrag(n)) return null;
+    // 여러 물질 이름에 똑같이 들어 있는 조각(「수소」「뮴화합물」「소화합물」)은 어느 물질인지 알 수 없음 → 맞추지 않음
+    if (master.filter((m) => m.active !== false && [m.name, ...(m.aliases || [])].map(normName).some((k) => k !== n && k.includes(n))).length >= 2) return null;
     // 괄호가 깨져 뒤에 숫자·영문이 붙은 경우(예: 질소산화룰040,로서): 앞쪽 한글 이름만으로도 비교
     const lead = normName((cleaned.match(/^[가-힣\s]+/) || [''])[0]);
     const tries = [n]; if (lead.length >= 2 && lead !== n && !GENERIC_NAMES.has(lead)) tries.push(lead);
@@ -1609,6 +1686,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         tries.forEach((q) => { const d = levenshtein(q, kb); const lim = Math.max(q.length, kb.length) >= 4 ? 2 : 1;
           // 글자 수로 비기면(「겸화수소」: 염화수소·황화수소 둘 다 한 글자 차이) 자모가 더 가까운 쪽
           const jd = () => levenshtein(jamo(q), jamo(kb));
+          // 한 글자 줄기(「납」화합물)는 글자가 통째로 다르면 다른 말(「그 화합물」) → 자모 하나 차이까지만
+          if (d && /^[가-힣]화합물$/.test(kb) && q.length === kb.length && q.slice(1) === kb.slice(1) && levenshtein(jamo(q[0]), jamo(kb[0])) > 1) return;
           if (d <= lim && (d < bestD || (d === bestD && best && best !== m && jd() < bestJ0))) { bestD = d; best = m; bestJ0 = jd(); } });
       });
     });
@@ -1807,20 +1886,31 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const numericOk = (t) => { if (t.ocr || !t.rows.length) return true; const vi = t.valueCols.map((v, i) => v.role === 'value' ? i : -1).filter((i) => i >= 0);
       // 「-」(기준 없음, 우려항목) 줄도 기준표 줄로 셈 — 숫자 기준은 한 줄 이상 있어야 함 (먼지 30 + 「-」 세 줄씩인 쪽)
       const isNum = (r) => vi.some((i) => LIMV.test(String(r.values[i] || '')) && /\d/.test(String(r.values[i] || '')));
-      return t.rows.some(isNum) && t.rows.filter((r) => vi.some((i) => LIMV.test(String(r.values[i] || '')))).length >= Math.max(1, t.rows.length * 0.3); };
+      // 기준 칸이 빈 줄(기준 없는 물질)은 세지 않음: 여러 물질 가운데 하나만 기준이 있는 표도 허가배출기준 표 (예전: 표 전체를 버림)
+      const filled = t.rows.filter((r) => vi.some((i) => String(r.values[i] || '').trim()));
+      return t.rows.some(isNum) && filled.filter((r) => vi.some((i) => LIMV.test(String(r.values[i] || '')))).length >= Math.max(1, filled.length * 0.3); };
+    // 표준산소농도 괄호 표기를 한 가지로: 「0.016(12%)」「0.016(O2 12%)」「0.016 (12)」 → 「0.016(12)」
+    const o2Norm = (v) => String(v == null ? '' : v).replace(/\(\s*(?:(?:O\s*2|O₂|산소(?:농도)?)\s*[:：]?\s*)?(\d+(?:\.\d+)?)\s*%?\s*\)/gi, '($1)').replace(/(\d)\s+\((?=\d)/g, '$1(');
+    tables.forEach((t) => { if (t.kind === 'limit' && !t.ocr) t.rows.forEach((r) => { r.values = (r.values || []).map((v) => (/\d\s*\(|\(\s*\d/.test(String(v || '')) || /\((?:O|산소)/i.test(String(v || '')) ? o2Norm(v) : v)); }); });
     const limitTables = tables.filter((t) => t.kind === 'limit' && t.valueCols.length && numericOk(t));
     const freqTables = tables.filter((t) => t.kind === 'freq');
     const stacks = [];
     const skipped = [];
     let periods = [];
-    let lastStackText = '', lastLettered = ''; const stackAlias = new Map();
+    let lastStackText = '', lastLettered = ''; const stackAlias = new Map(); let prevIt = null;
     for (const t of limitTables) {
       const cols = t.valueCols.filter((v) => v.role === 'value');
       if (!periods.length) { periods = cols.map((c) => ({ label: c.label, group: c.group, ...parsePeriodLabel(c.label) })); if (t.ocr) { periods = repairOcrPeriods(periods); if (periods.length === 1 && !/\d/.test(periods[0].label || '')) periods[0] = Object.assign({}, periods[0], { label: '허가배출기준', raw: periods[0].label }); } }
       const tPeriods = cols.map((c) => c.label);
       for (const r of t.rows) {
         const hit0 = normName(r.name).length > 40 ? null : (t.ocr ? matchMasterFuzzy(r.name, master) : matchMaster(r.name, master));
-        if (!hit0) { const nm0 = cleanDisplayName(r.name); const junk = t.ocr && (!/[가-힣]{2,}/.test(nm0) || !r.values.some((v) => /\d/.test(String(v || '')))); if (!junk) skipped.push({ page: t.page, name: nm0, values: r.values.filter(Boolean).join(' / ') }); if (r.stack && r.stack.trim()) lastStackText = r.stack; continue; }
+        if (!hit0) { const nm0 = cleanDisplayName(r.name);
+          // 두 줄로 접힌 이름의 아랫줄(「화합물」「(Pb로서)」)만 따로 읽힌 스캔 줄: 바로 윗줄 물질의 기준이 비어 있으면 이 줄의 기준은 그 물질 것
+          if (t.ocr && prevIt && prevIt.t === t && genericFrag(normName(r.name)) && !(r.stack && r.stack.trim() && r.stack !== prevIt.stack) && prevIt.it.limits.every((v) => !v) && r.values.some((v) => /\d/.test(String(v || '')))) {
+            const vals = t.valueCols.map((vc, i) => ({ vc, v: r.values[i] })).filter((x) => x.vc.role === 'value').map((x) => x.v);
+            prevIt.it.limits = periods.map((p, i) => String(vals[i] || '').trim()); prevIt.it.needsCheck = true; prevIt.it.checkReason = [String(prevIt.it.checkReason || '').split(', ').filter((x) => x && !/기준값 인식 실패/.test(x)).join(', '), '이름이 두 줄로 읽힘 (허가증과 대조)'].filter(Boolean).join(', '); prevIt = null; continue; }
+          const one = /^[가-힣]$/.test(nm0.replace(/[^가-힣A-Za-z]/g, '')) && r.values.some((v) => LIMV.test(String(v || '')) && /\d/.test(String(v || '')));   // 한 글자 이름(「납」을 잘못 읽은 글자)에 숫자 기준이 있는 줄은 숨기지 않음
+          const junk = t.ocr && !one && (!/[가-힣]{2,}/.test(nm0) || !r.values.some((v) => /\d/.test(String(v || '')))); if (!junk) skipped.push({ page: t.page, name: nm0, values: r.values.filter(Boolean).join(' / ') }); if (r.stack && r.stack.trim()) lastStackText = r.stack; prevIt = null; continue; }
         const DEL = (x) => /\(삭제\)/.test(x || '') && !/#/.test(x || '');
         const curSt = () => stacks.find((s0) => s0.code === stackCode(lastStackText)) || stacks[stacks.length - 1];
         const dupHere = () => { const c = curSt(); return !!(c && hit0 && c.items.some((it) => it.masterId === hit0.id)); };
@@ -1867,8 +1957,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const limits = periods.map((p, i) => String(vals[i] || '').replace(/주\s*\d{1,2}\)|[①-⑳]/g, '').trim());   // 각주 「34.3(4)주3)」「⑥63」
         const hit = hit0;
         const reasons = [];
+        if (r.lineCheck) reasons.push('한 칸에 물질 여럿 (기준이 어느 줄인지 허가증과 대조)');
         if (t.ocr) {
           if (!hit) reasons.push('물질명 인식 실패');
+          { const z = normName(String(r.name || '').replace(/\(.*$/, '')); if (hit && /^[가-힣]$/.test(z) && ![hit.name, ...(hit.aliases || [])].map(normName).includes(z)) reasons.push(`스캔 글자 「${z}」를 「${hit.name}」로 봄`); }
           if (!r.unit && hit && hit.unit) { r.unit = hit.unit; reasons.push('단위 추정(물질목록)'); } else if (!r.unit) reasons.push('단위 인식 실패');
           if (limits.every((v) => !v)) reasons.push('기준값 인식 실패');
           else if (limits.some((v) => !v)) reasons.push('기준값 일부 누락');
@@ -1887,6 +1979,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           limits, note: r.note, masterId: hit ? hit.id : null, matched: !!hit, page: t.page, ocr: !!t.ocr,
           needsCheck: reasons.length > 0, checkReason: reasons.join(', '),
         });
+        prevIt = { t, it: st.items[st.items.length - 1], stack: r.stack };
       }
     }
     // 자가측정 표: 측정주기·비고에서 TMS(연속측정) 항목 파악. 한 칸에 여러 물질이 쉼표로 묶인 경우도 처리.
@@ -2014,7 +2107,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const page = await doc.getPage(p);
       const geo = await pageGeometry(pdfjs, page);
       allText += joinLines(geo.items) + '\n';
-      const ts = parsePageTables(geo, lastF[p - 1]); lastF[p] = ts.length && ts[ts.length - 1].kind === 'freq' ? ts[ts.length - 1] : null;
+      const ts = parsePageTables(geo, lastF[p - 1]); lastF[p] = ts.length && (ts[ts.length - 1].kind === 'freq' || ts[ts.length - 1].kind === 'limit') ? ts[ts.length - 1] : null;   // 머리글 없이 다음 쪽으로 이어지는 표(자가측정·허가배출기준)의 열 자리
       notes.push({ page: p, text: outsideText(geo) });
       ts.forEach((t, k) => tables.push({ page: p, tableNo: k + 1, ...t }));
       if (!ts.length && geo.items.length < 20) needOcr.push({ page, p });

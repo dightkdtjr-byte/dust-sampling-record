@@ -1,6 +1,7 @@
 // 저장이 도는 중에 배출구를 바꿔도 공유 폴더가 섞이지 않는가 (가짜 공유 폴더 = OPFS, 이름은 모두 지어낸 것)
 //   node verify_js/switch_race.cjs work/rounds/final/시험기록부.html
 //   #1 줄에 값을 넣고 자동 저장이 시작된 순간 #2 줄에 값을 넣음 → #1 폴더·측정.json 은 #1 것, #2 폴더·측정.json 은 #2 것
+require('./_keepxl.cjs');   // 폴더에 기록부 엑셀이 있는 상태로 (runx 없이 돌려도 같게)
 const H = require('./_fold.cjs');
 let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; console.log((c ? '✓ ' : '✕ ') + m + (c || x === undefined ? '' : ' → ' + JSON.stringify(x).slice(0, 700))); };
 (async () => {

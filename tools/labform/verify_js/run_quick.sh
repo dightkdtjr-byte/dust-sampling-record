@@ -27,7 +27,7 @@ case "${1:-a}" in
  s) run work_design "$LV"; run day_limit "$LV"; run drop_zone "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
  t) run wording;;   # 화면 글 지킴이(원본만 읽음): 「서버」·느낌표 없음 · 이어서 하기/고르기/읽기/삭제/자동으로 한 가지 말 · 성적서 알림 글 · 사용법.txt
  u) runx std_history3 "$(mktemp -d "$T/sh3.XXXXXX")"; run home_state "$LV";;   # 표준물질 연혁: 두 PC가 같은 줄을 번갈아 고치면 세 건 · 첫 화면 상태 글: 배출구마다 한 줄·바로 넣은 값도 셈·결과 n/m·발급완료 날짜·1280 폭 이름·단계마다 같은 제목 위치
- v) run folder_loss "$LV"; run folder_multi "$LV"; run folder_why "$LV";;   # 폴더에 넣은 사람의 파일을 잃지 않음(채취일·사업장명·항목 제외·엑셀로 열어 둠·확인 필요) · 뒤에서 읽기: 기기 자료·성적서 결과·다시 읽기·여는 사이·다른 PC
+ v) run folder_loss "$LV"; run folder_multi "$LV"; run folder_why "$LV"; run speed_drop "$LV"; run busy_del "$LV";;   # 폴더에 넣은 사람의 파일을 잃지 않음(채취일·사업장명·항목 제외·엑셀로 열어 둠·확인 필요) · 뒤에서 읽기: 기기 자료·성적서 결과·다시 읽기·여는 사이·다른 PC
  w) run step_keys "$LV"; run rep_use "$R";;   # 단계 화면: 다음 칸·배출구끼리 같은 기본정보·항목 순서·실측산소·검증에서 그 칸으로 · 성적서: 초과·산소 어긋남·발급 전 묻기·알림 거두기·저장 시각
  x) run repno_late "$LV"; run repno_home "$LV";;   # 성적서 번호가 나중에 정해짐: 기본정보·성적서·첫 화면 어디서 넣어도 세 곳이 같은 번호 · 다른 PC·발급완료·열린 파일·끊김
  z) run skip_entry "$LV"; run flow_skip "$LV"; run limit_text "$LV";;   # 제외한 항목은 채취기록부를 넣어도 안 살아남 · 프로그램에서 입력과 최종값 입력을 오감
@@ -37,6 +37,6 @@ case "${1:-a}" in
  A) run flow_truth "$LV"; run frame "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV"; run flow_switch "$LV"; run dilution "$LV"; run print_all "$LV"; run raw_print "$LV"; run volume "$LV"; run lag "$H";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
  C) run cal_layout "$LV"; run cal_rule "$LV"; run cal_flow "$LV"; run cal_now "$LV"; run conv_keep "$LV"; run conv_home "$LV"; run conv_rep "$LV"; run conv_go "$LV"; run conv_rev "$LV"; run home_due "$LV"; run cal_speed "$LV"; run word_new "$LV"; run word_old "$LV";;   # 달력: 업체명 전체·채취일이 정해진 측정만·느린 드라이브에서 속도 · 「분석 전」(예전 「채취 전 …」 폴더도)
  D) run fw_perf "$LV"; run fw_multi "$LV"; run nav_click "$LV"; run nav_hist "$LV"; run nav_work "$LV"; run fw_keys "$LV"; run fw_names "$LV"; run work_speed "$LV"; run names_two "$LV"; run forms_print "$LV"; run del_trace "$LV"; run fb_many "$LV";;   # 폴더 화면: 측정 260개 + 느린 드라이브에서 속도·들어가기·뒤로·글쇠·탐색기에서 만든 이름
- H) run limit_map "$LV"; run limit_cell "$LV"; run as_gas_curve "$LV"; run frame_sel "$LV";;   # 양식: 허가배출기준이 물질마다 제 자리·기준 없으면 빈칸 · 기준 한 칸 · 비소 가스상 검정곡선 · 고른 물질에 따라 테두리
- E) run tms_read "$R"; run tms_pages "$H" "$(mktemp -d "$T/tp.XXXXXX")";;   # TMS 표시: 표 모양 64가지·고르지 않은 쪽·추측하지 않음
+ H) run limit_map "$LV"; run limit_cell "$LV"; run limit_follow "$LV"; run limit_sum "$LV"; run as_gas_curve "$LV"; run frame_sel "$LV";;   # 양식: 허가배출기준이 물질마다 제 자리·기준 없으면 빈칸 · 기준 한 칸 · 넣은 값이 없으면 허가증 값을 따름 · 요약표가 물질 장의 기준을 따라감 · 비소 가스상 검정곡선 · 고른 물질에 따라 테두리
+ E) run tms_read "$R"; run tms_pages "$H" "$(mktemp -d "$T/tp.XXXXXX")"; run permit_metal "$R";;   # TMS 표시: 표 모양 64가지·고르지 않은 쪽·추측하지 않음 · 허가증 중금속: 물질마다 제 기준(납·카드뮴·베릴륨), 이름 조각·한 칸에 이름 여럿·물질 열 나란히
 esac

@@ -1264,9 +1264,9 @@ function permitInfo(r) { const m = INFO[r.file]; return m && m.permit ? m.permit
 function permitFiles() { const s = new Set([...(info.files || []), ...Object.keys(info.permit).map(k => k.split('|')[0])]); for (const [f, a] of Object.entries(info.sel)) if (a.length) s.add(f); return FILE_LIST.filter(f => s.has(f)); }
 function permitField(r, k) {
   const pi = permitInfo(r); if (!pi) return '';
-  if (pi.formula) { const src = DATA.find(x => x.file === r.file && permitInfo(x) && !permitInfo(x).formula); return `<div class="field"><label>허가배출기준${src ? `<i>${chem(itemLabel(src, cur(src)))} 값을 따름</i>` : ''}</label><input disabled value="${esc(src ? info.permit[key(src)] ?? '' : '')}"></div>`; }
-  const v = info.permit[k] ?? '';
-  return `<div class="field"><label>허가배출기준${cur(r).unit ? `<i>${chem(unitTxt(cur(r).unit))}</i>` : ''}</label><input data-b="permit" class="${v !== '' ? 'changed' : ''} ${limitOk(v) ? '' : 'invalid'}" placeholder="${r.o2 ? '예: 20(12)' : '예: 20'}" value="${esc(v)}"><span class="hint">${RD && pi.ex ? '비우면 빈칸 (기준 없음)' : '비우면 양식 예시 값'}</span>${noO2Hint(r, v)}</div>`;
+  if (pi.formula) { const src = DATA.find(x => x.file === r.file && permitInfo(x) && !permitInfo(x).formula); return `<div class="field"><label>허가배출기준${src ? `<i>${chem(itemLabel(src, cur(src)))} 값을 따름</i>` : ''}</label><input disabled value="${esc(src ? limOf(src) : '')}"></div>`; }
+  const v = limOf(r);
+  return `<div class="field"><label>허가배출기준${cur(r).unit ? `<i>${chem(unitTxt(cur(r).unit))}</i>` : ''}</label><input data-b="permit" class="${v !== '' ? 'changed' : ''} ${limitOk(v) ? '' : 'invalid'}" placeholder="${r.o2 ? '예: 20(12)' : '예: 20'}" value="${esc(v)}"><span class="hint">${permitFollow(r) ? '비우면 허가증 값' : RD && pi.ex ? '비우면 빈칸 (기준 없음)' : '비우면 양식 예시 값'}</span>${noO2Hint(r, v)}</div>`;
 }
 // 산소 보정 칸이 없는 양식(사이안화수소·페놀·알데하이드·총탄화수소·PAHs·CS2·이황화메틸·VOCs)에 표준산소 (n)이 붙은 허가배출기준: 결과에 보정이 안 들어감을 알림
 function noO2Hint(r, v) {
@@ -1381,7 +1381,7 @@ async function putText(t) {   // 글자 복사: 파일로 연 화면에서는 �
 }
 function pmCopy(code, kind, k) {   // 물질명 · 허가배출기준 복사 (표 순서대로 한 줄에 하나, 둘 다면 탭으로 나눔)
   const S = pm.permit && pm.permit.stacks.find(s => s.code === code); if (!S) return; const on = !!(RD && RD.stacks.includes(code)), at = on ? withJob(code, () => pmPidx()) : pmPidx();
-  const sup = s => plain(chem(s)).replace(/m3\b/g, 'm³'), nm = i => SGS.toSubscriptText(String(i.name || i.rawName || '')), lim = i => { const v = String((i.limits || [])[at] ?? (i.limits || [])[0] ?? '').trim(); return v && i.unit && /\d/.test(v) ? `${v} ${sup(unitTxt(i.unit))}` : v; };
+  const sup = s => plain(chem(s)).replace(/m3\b/g, 'm³'), nm = i => SGS.toSubscriptText(String(i.name || i.rawName || '')), lim = i => { const v = String(pmLim(i, at)).trim(); return v && i.unit && /\d/.test(v) ? `${v} ${sup(unitTxt(i.unit))}` : v; };
   const L = k === undefined ? S.items.filter(i => !i.skip) : [S.items[k]].filter(Boolean), t = L.map(i => (kind === 'name' ? [nm(i)] : kind === 'lim' ? [lim(i)] : [nm(i), lim(i)]).join('\t')).join('\r\n'); if (!t.trim()) { toast('복사할 내용이 없습니다'); return; }
   putText(t).then(ok => toast(!ok ? '복사하지 못했습니다' : k !== undefined ? `「${t}」 복사했습니다` : `${code} ${{ name: '물질명', lim: '허가배출기준', both: '물질명과 허가배출기준' }[kind]} ${L.length}개를 복사했습니다`));
 }
@@ -1510,9 +1510,9 @@ async function readPermit(files, opt) {   // opt.fresh: 「새 측정」에서 �
     await quickSettle();   // 앞 측정의 마지막 값을 먼저 저장
     shPermitSave(list, c);
     const fresh = !!(opt && opt.fresh); if (!rdPermitAsk(c, fresh)) { pm.state = pm.permit ? 'ready' : 'idle'; if (!route()) render(); return; }
-    pm.permit = c; pm.period = -1; pm.state = 'ready'; savePermit(); pmView.sel = '';
+    const pmWas = pm.permit; pm.permit = c; pm.period = -1; pm.state = 'ready'; savePermit(); pmView.sel = '';
     await pmSrcSet(list); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {}
-    rdFromPermit(c, true, fresh);
+    rdFromPermit(c, true, fresh, pmWas);
     toast(`배출구 ${c.stacks.length}개를 읽었습니다. 옆의 허가증과 대조하세요.`); if (!route()) render(); return;
   } catch (err) { console.error(err); pm.state = pm.permit ? 'ready' : 'idle'; if (pmFail('허가증을 읽지 못했습니다. 파일이 깨지지 않았는지 확인하세요')) return; }
   if (!route()) render();
@@ -1535,12 +1535,15 @@ const ALIAS = { '황산화물': ['SO2', 'SOx', '아황산가스'], '일산화탄
   '벤조(a)피렌': ['다환방향족탄화수소류', '다환방향족탄화수소', 'PAHs'], '베릴륨화합물': ['베릴륨', 'Be'], '이황화메틸': ['디메틸디설파이드', 'DMDS'] };
 const normName = s => String(s ?? '').replace(/[₀-₉]/g, c => String(c.charCodeAt(0) - 0x2080)).replace(/\([^()]*로서\)|\(as [^()]*\)/gi, '').replace(/[\s·ㆍ,.\-–—()\[\]{}'’"]/g, '').replace(/및그화합물/g, '화합물').toLowerCase();
 const NAME_IX = (() => { const m = {}; for (const it of new Set(DATA.map(r => r.item))) { m[normName(it)] = it; m[normName(it).replace(/화합물$/, '')] = m[normName(it).replace(/화합물$/, '')] || it; for (const a of ALIAS[it] || []) m[normName(a)] = it; } return m; })();
-function itemOf(pi) { const it = pi.masterId && MID[pi.masterId]; if (it) return it; const n = normName(pi.name || pi.rawName); return NAME_IX[n] || NAME_IX[n.replace(/화합물$/, '')] || null; }
+function itemOf(pi) { const it = pi.masterId && MID[pi.masterId]; if (it) return it; const at = s => { const n = normName(s); return NAME_IX[n] || NAME_IX[n.replace(/화합물$/, '')] || null; }, raw = String(pi.name || pi.rawName || '').normalize('NFKC'), hit = at(raw); if (hit) return hit;
+  const PAR = /[(\[]([^()\[\]]*)[)\]]/g, ins = [...raw.matchAll(PAR)].map(m => at(m[1])), out = ins.length ? at(raw.replace(PAR, '')) : null;   // 「납(Pb)」「카드뮴화합물(Cd)」: 괄호 안이 같은 물질의 다른 이름일 때만
+  return out && ins.every(x => x === out) ? out : null; }
 // 단위: 허가증 단위가 기록부 단위와 다르면 같은 계열(질량농도·부피비) 안에서만 바꾼다
 const UNIT_F = { 'mg/sm3': ['m', 1e6], 'μg/sm3': ['m', 1e3], 'ng/sm3': ['m', 1], 'ppm': ['v', 1e3], 'ppb': ['v', 1] };
-const unitNorm = u => String(u ?? '').trim().toLowerCase().replace(/³/g, '3').replace(/㎥/g, 'm3').replace(/^[uµ]g/, 'μg').replace(/\s/g, '').replace(/^(m|μ|n)g\/n?m3$/, '$1g/sm3');   // 허가증 mg/㎥·mg/Nm³ = 표준상태 mg/Sm³
+const unitNorm = u => String(u ?? '').normalize('NFKC').toLowerCase().replace(/[\s^]/g, '').replace(/^[uµ]g/, 'μg').replace(/^(m|μ|n)g\/n?m3$/, '$1g/sm3');   // 허가증 mg/㎥·mg/Nm³ = 표준상태 mg/Sm³
+const pmLim = (pi, pidx) => { const a = pi && Array.isArray(pi.limits) ? pi.limits : []; return a[pidx] ?? a[0] ?? ''; };   // 그 시기 값. 시기별로 나뉘지 않은(값이 하나뿐인) 물질은 그 값 (허가증 대조 화면·복사와 같은 규칙)
 function limitFor(text, fromUnit, toUnit) {   // 돌려줌: { v } 또는 { skip: 까닭 }
-  let t = String(text ?? '').trim().replace(/\(\s*(\d+(?:\.\d+)?)\s*%\s*\)/, '($1)');
+  let t = String(text ?? '').normalize('NFKC').trim().replace(/\s*이\s*하$/, '').replace(/\(\s*(?:O2|산소)?\s*(\d+(?:\.\d+)?)\s*%?\s*\)$/i, '($1)');   // 한 글자 단위·전각 괄호(㎎ · （12）) · 「이하」 · (12 %) · (O2 12%)
   if (t === '' || /^[-–—]$/.test(t)) return { skip: '' };
   if (t === '해당없음') return { v: t };
   if (!LIMIT_RE.test(t)) return { skip: `「${t}」 숫자 아님` };
@@ -1564,7 +1567,7 @@ function importFrom(permit, stack, period) {
   for (const pi of src) {
     const it = itemOf(pi); const rows = it ? DATA.filter(r => r.item === it && permitInfo(r) && !permitInfo(r).formula) : [];
     if (!rows.length) { none.push(pi.name || pi.rawName || '?'); continue; }
-    const lim = Array.isArray(pi.limits) ? pi.limits[pidx] ?? '' : '';
+    const lim = pmLim(pi, pidx);
     if (pi.needsCheck) notes.push(`${it}: 인식 확인 필요 (허가증과 대조)`);
     { const n = src.indexOf(pi) + 1; for (const f of new Set(rows.map(r => r.file))) { const a = next.ord[f] = next.ord[f] || []; if (!a.includes(n)) a.push(n); } }   // 성적서(허가증) 순 번호 → 기록부 파일 이름 앞
     for (const r of rows) {
@@ -1581,6 +1584,17 @@ function importFrom(permit, stack, period) {
   next.notes = notes; next.none = [...new Set(none)];
   return next;
 }
+// 허가배출기준은 허가증을 따름: 기본정보에 그 물질의 값이 없으면 이 측정 허가증의 그 배출구·시기 값 (importFrom 과 같은 이름·단위 규칙). 허가증에 그 물질이 없거나 제외했으면 빈 값
+var WJ = null;   // withJob 으로 잠깐 보는 배출구
+function rdPermit() { return RD && pm.permit && rdCodeKey(pm.permit.site) === rdCodeKey(RD.site) ? pm.permit : null; }   // 이 측정의 허가증 (다른 사업장 허가증을 불러 둔 때는 쓰지 않음)
+function permitFollow(r) {
+  const pi0 = permitInfo(r), P = pi0 && !pi0.formula ? rdPermit() : null, S = P && P.stacks.find(x => x.code === (WJ || RD.cur)); if (!S) return '';
+  const pidx = pm.period >= 0 ? pm.period : pickPeriod(P.periods, info.sample); let v = '';
+  for (const pi of S.items) { if (pi.skip || itemOf(pi) !== r.item) continue; const L = limitFor(pmLim(pi, pidx), pi.unit, cur(r).unit); if (L.v !== undefined) v = String(L.v); }
+  return v;
+}
+function limOf(r) { const v = info.permit[key(r)]; return v !== undefined && v !== null && String(v).trim() !== '' ? String(v) : permitFollow(r); }   // 이 물질 줄의 허가배출기준: 넣은 값, 없으면 허가증 값
+function limAll() { const o = Object.assign({}, info.permit); for (const r of DATA) if (o[key(r)] === undefined) { const v = permitFollow(r); if (v) o[key(r)] = v; } return o; }
 // 시험성적서 번호 예시: 채취일의 연도 + 공유 폴더의 그해 다음 측정 번호 (이 배출구 폴더가 이미 있으면 그 번호). 공유 폴더를 못 읽으면 01
 const REPNO_EX = { y: '', n: 0, key: '', at: 0 };
 function repnoEx() {
@@ -1602,8 +1616,8 @@ function dateNote() { const w = []; if (info.sample && info.receipt && info.rece
 function infoPanel(slim) {
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis', 'reqdate', 'ana1', 'ana2'].includes(f) && info[f] && !dateOk(info[f]));
   const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
-  const limN = {}; for (const k of Object.keys(info.permit)) { const r = DATA.find(x => key(x) === k); if (r) limN[cur(r).item] = (limN[cur(r).item] || 0) + 1; }   // 이름이 겹칠 때만 시트 이름을 붙임
-  const lims = Object.entries(info.permit).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(limN[cur(r).item] > 1 ? itemLabel(r, cur(r)) : cur(r).item)}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
+  const LM = limAll(), limN = {}; for (const k of Object.keys(LM)) { const r = DATA.find(x => key(x) === k); if (r) limN[cur(r).item] = (limN[cur(r).item] || 0) + 1; }   // 이름이 겹칠 때만 시트 이름을 붙임
+  const lims = Object.entries(LM).map(([k, v]) => { const r = DATA.find(x => key(x) === k); return r ? `<span class="chip">${chem(limN[cur(r).item] > 1 ? itemLabel(r, cur(r)) : cur(r).item)}<b>${esc(v)}</b> ${esc(unitShow(cur(r).unit))}</span>` : ''; }).join('');
   const sels = Object.entries(info.sel).filter(([f]) => INFO[f] && INFO[f].tabs).map(([f, a]) => `<span class="chip">${chem(title(f))} 분석 항목<b>${a.length}</b>종</span>`).join('');
   return `<section class="panel info${slim ? ' slim' : ''}" id="infoPanel">
     <div class="info-h"><h2>기본정보</h2><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
@@ -1632,7 +1646,7 @@ const pmPidx = () => { const P = pm.permit; return !P ? 0 : pm.period >= 0 ? pm.
 function compareRows(S, pidx) {
   return (S.items || []).map(pi => {
     const it = itemOf(pi), rows = it ? DATA.filter(r => r.item === it && permitInfo(r) && !permitInfo(r).formula) : [];
-    const lim = Array.isArray(pi.limits) ? pi.limits[pidx] ?? '' : '';
+    const lim = pmLim(pi, pidx);
     let st = 'na', txt = '기록부 없음', got = '';
     if (pi.skip) txt = '뺌 (측정 안 함)';
     else if (rows.length) {
@@ -3196,8 +3210,9 @@ function entryHash(f) {   // 이 기록부 계산에 들어가는 것 전부의 
 function permitOf(r) {
   const own = v => v !== undefined && v !== null && String(v).trim() !== '';
   if (own(info.permit[key(r)])) return { t: String(info.permit[key(r)]).trim(), tpl: false };
-  let pi = permitInfo(r);
-  if (pi && pi.formula) { const src = DATA.find(x => x.file === r.file && permitInfo(x) && !permitInfo(x).formula); if (src) { if (own(info.permit[key(src)])) return { t: String(info.permit[key(src)]).trim(), tpl: false }; pi = permitInfo(src); } }
+  let pi = permitInfo(r), at = r;
+  if (pi && pi.formula) { const src = DATA.find(x => x.file === r.file && permitInfo(x) && !permitInfo(x).formula); if (src) { if (own(info.permit[key(src)])) return { t: String(info.permit[key(src)]).trim(), tpl: false }; pi = permitInfo(src); at = src; } }
+  { const v = permitFollow(at).trim(); if (v) return { t: v, tpl: false }; }   // 넣은 값이 없으면 허가증 값
   if (RD && pi && pi.ex) return { t: '', tpl: true };   // 측정: 양식의 예시 기준값은 이 물질의 기준이 아님 (엑셀에서도 그 칸을 비움: infoWrites)
   const t = pi ? tplVal(r.file, `${pi.sheet}!${pi.cell}`) : null; return { t: t === null || t === undefined ? '' : String(t), tpl: true };
 }
@@ -3989,10 +4004,10 @@ async function rdUse(code) {   // 배출구 바꿈: 지금 값 저장 → 그 �
 }
 function withJob(code, fn) {   // 다른 배출구 값으로 잠깐 계산 (화면 그리기용, 동기만)
   if (!RD || code === RD.cur || !RD.jobs[code]) return fn();
-  const J = RD.jobs[code], kI = info, kE = entry, kC = Object.assign({}, CALC);
+  const J = RD.jobs[code], kI = info, kE = entry, kC = Object.assign({}, CALC), kW = WJ; WJ = code;
   info = J._info || (J._info = cleanInfo(J.info || {})); entry = J._entry || (J._entry = cleanEntry(J.entry || emptyEntry()));
   for (const k in CALC) delete CALC[k]; Object.assign(CALC, J.calc || {});
-  try { return fn(); } finally { info = kI; entry = kE; for (const k in CALC) delete CALC[k]; Object.assign(CALC, kC); }
+  try { return fn(); } finally { WJ = kW; info = kI; entry = kE; for (const k in CALC) delete CALC[k]; Object.assign(CALC, kC); }
 }
 const rdOldFrom = P => !RD && FILE_LIST.some(isStarted) ? P.stacks.find(s => rdCodeKey(s.code) && rdCodeKey(s.code) === rdCodeKey(info.stack)) : null;
 const rdSameSite = P => !!(RD && rdCodeKey(RD.site) && rdCodeKey(RD.site) === rdCodeKey(P.site));
@@ -4004,7 +4019,7 @@ function rdPermitAsk(P, fresh) {   // 지금 측정을 닫아도 되는지: 허�
   if (!RD && FILE_LIST.some(isStarted)) return confirm('지금 넣던 측정 값을 지우고 이 허가증으로 새 측정을 시작할까요? 공유 폴더에 저장된 것은 남습니다.');
   return !(RD && RD.stacks.length) || confirm(`지금 측정(${RD.site || '사업장 없음'} · 배출구 ${RD.stacks.length}곳)을 닫고 새 측정을 시작할까요? 공유 폴더에 저장된 값은 남습니다.`);
 }
-function rdFromPermit(P, asked, fresh) {   // 허가증을 읽으면: 같은 사업장 회차면 허가증만 바꾸고, 아니면 새 회차
+function rdFromPermit(P, asked, fresh, pmWas) {   // 허가증을 읽으면: 같은 사업장 회차면 허가증만 바꾸고, 아니면 새 회차
   if (!asked && !rdPermitAsk(P, fresh)) return false;
   const same = rdSameSite(P) && !rdFresh(fresh), old = rdOldFrom(P);
   if (old) {   // 회차 전(v2.6)에 넣던 측정: 그 배출구로 이어서
@@ -4018,7 +4033,7 @@ function rdFromPermit(P, asked, fresh) {   // 허가증을 읽으면: 같은 사
     RD = { v: 1, id: 'R' + Date.now().toString(36), site: P.site || '', permit: P.fileName || '', stacks: [], cur: null, jobs: {}, at: new Date().toISOString(), autoDay: (!hadRD && keep.sample) ? '' : todayISO() };
     entry = emptyEntry(); _saveEntry(); for (const k in CALC) delete CALC[k]; for (const k in RAWG) delete RAWG[k]; SP_KEEP.length = 0; shSetPath(null);
     info = cleanInfo(Object.assign(emptyInfo(), { client: keep.client, sample: (!hadRD && keep.sample) || todayISO(), hour: hadRD ? '' : keep.hour, tester: keep.tester, manager: keep.manager, reqno: hadRD ? '' : keep.reqno || '', reqdate: hadRD ? '' : keep.reqdate || '' })); _saveInfo();
-  } else { RD.permit = P.fileName || RD.permit; RD.site = P.site || RD.site; }
+  } else { RD.permit = P.fileName || RD.permit; RD.site = P.site || RD.site; if (pmWas !== undefined) rdPermitSwap(pmWas, P); }
   if (P.stacks.length === 1 && !RD.stacks.length) rdToggle(P.stacks[0].code);
   rdSave(); return true;
 }
@@ -4027,7 +4042,7 @@ async function lvUsePermit(raw, prev) {   // prev: 그 사업장의 가장 최�
   const c = cleanPermit(raw); if (!c) { toast('허가증 값을 읽지 못했습니다'); return false; }
   await quickSettle();   // 앞 측정의 마지막 값을 먼저 저장 (저장이 도는 중에 비우면 그 값이 없어짐)
   if (!rdPermitAsk(c, true)) { render(); return false; }
-  pm.permit = c; pm.state = 'ready'; pm.stack = ''; savePermit(); savePick(); pmSrcOff(); pmView.sel = ''; pmSrc.dir = true; const r = rdFromPermit(c, true, true); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {}
+  const pmWas = pm.permit; pm.permit = c; pm.state = 'ready'; pm.stack = ''; savePermit(); savePick(); pmSrcOff(); pmView.sel = ''; pmSrc.dir = true; const r = rdFromPermit(c, true, true, pmWas); rdStep = 'pm'; try { sessionStorage.setItem(RSTEP, 'pm'); } catch (e) {}
   if (r && prev && RD && !(RD.stacks.length > (c.stacks.length === 1 ? 1 : 0))) await rdLikePrev(prev);
   location.hash = ''; render(); return r;
 }
@@ -4265,6 +4280,7 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
       if (lack.length) ps.push({ lv: 'bad', msg: x.res.length > 1 && lack.length < x.res.length ? `로우데이터 없음 ${lack.length}개 물질` : '로우데이터 없음' }); if (no.length > lack.length) ps.push({ lv: 'bad', msg: '결과 계산 안 됨' });
       for (const r of x.res) if (r.st === 'over') ps.push({ lv: 'warn', msg: `${plain(chem(r.label)) || plain(x.name)} 허가배출기준 초과 (${r.text.replace(' (초과)', '')}${r.limit ? ' / 기준 ' + r.limit + (r.unit ? ' ' + unitTxt(r.unit) : '') : ''})` });
       if (!lack.length && x.rawN && x.raw < x.rawN) ps.push({ lv: 'warn', msg: `로우데이터 ${x.raw}/${x.rawN}` }); }
+    { const no = x.none ? [] : x.res.filter(r => !String(r.limit || '').trim()).map(r => plain(chem(r.label)) || plain(x.name)); if (no.length) ps.push({ lv: 'warn', msg: `허가배출기준 없음: ${[...new Set(no)].join(', ')}` }); }   // 고른 물질에 넣은 기준도 허가증 값도 없음
     return { x, ps }; });
   const all = [...top, ...rows.flatMap(r => r.ps)];
   return { top, rows, bad: all.filter(q => q.lv === 'bad').length, warn: all.filter(q => q.lv === 'warn').length };
@@ -4289,7 +4305,7 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
   const P = pm.permit, n = RD ? RD.stacks.length : 0;
   if (!pmView.sel || !P.stacks.some(s => s.code === pmView.sel)) { const S0 = P.stacks.find(s => RD && RD.cur === s.code) || P.stacks.find(s => RD && RD.stacks.includes(s.code)) || P.stacks[0]; pmView.sel = (S0 || {}).code || ''; if (S0) pmView.page = pmStackPage(S0); }   // 처음: 고른 배출구의 쪽
   const secs = P.stacks.map(S => { const on = !!(RD && RD.stacks.includes(S.code)), pidx = on ? withJob(S.code, () => pmPidx()) : pmPidx(), per = P.periods.length > 1 && P.periods[pidx] ? P.periods[pidx].label : '';
-    const rows = S.items.map((i, k) => { const lim = (i.limits || [])[pidx] ?? (i.limits || [])[0] ?? '', nm = i.name || i.rawName || '?';
+    const rows = S.items.map((i, k) => { const lim = pmLim(i, pidx), nm = i.name || i.rawName || '?';
       return `<div class="pmc-r${i.skip ? ' off' : ''}${i.needsCheck ? ' chk' : ''}" data-pm-pg="${i.page || ''}"><span class="pmc-n"><i>${esc(nm)}</i><button type="button" class="pmc-ci" data-pm-cp="${esc(S.code)}|name|${k}" data-tip="물질명 복사" aria-label="${esc(nm)} 물질명 복사">${RVI(RV.copy)}</button></span>
         <span class="pmc-l"><input data-pm-lim="${esc(S.code)}|${k}|${pidx}" value="${esc(String(lim))}" aria-label="${esc(nm)} 허가배출기준" autocomplete="off"><em>${i.unit ? chem(unitTxt(i.unit)) : ''}</em>${String(lim).trim() ? `<button type="button" class="pmc-ci" data-pm-cp="${esc(S.code)}|lim|${k}" data-tip="허가배출기준 복사" aria-label="${esc(nm)} 허가배출기준 복사">${RVI(RV.copy)}</button>` : ''}</span>
         <span class="pmc-g">${i.tms ? `<button type="button" class="pmc-tag tms" data-pm-pg="${i.tmsPage || i.selfPage || ''}" title="${PM_TMS[i.tmsSrc] || PM_TMS.freq}">TMS</button>` : i.tmsAsk ? `<button type="button" class="pmc-tag tms" data-pm-pg="${i.tmsPage || i.selfPage || ''}" title="측정주기 「연속측정」 · TMS라고 적힌 곳은 읽지 못함">TMS 확인</button>` : ''}${i.needsCheck ? `<button type="button" class="pmc-tag ck" data-pm-ok="${esc(S.code)}|${k}" title="${esc(i.checkReason || '허가증과 대조한 뒤 누르세요')}">확인 필요</button>` : ''}</span>
@@ -4301,19 +4317,35 @@ function pmStepHtml() {   // 1단계: 왼쪽 대조표(배출구 · 물질 · �
   return `<div class="pmc"><div class="pmc-list">${secs}</div><div class="pmv">${pmViewHtml()}</div></div>
     <div class="pmc-ft"><span>${n ? `측정할 배출구 ${n}곳` : '측정할 배출구를 고르세요'}</span><span class="grow"></span><label class="rv-b ghost">허가증 다시 읽기<input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label><button type="button" class="rv-b pri" id="rdStepNext"${n ? '' : ' disabled'}>다음</button></div>`;
 }
-function rdReimport(code) {   // 허가증 값이 바뀜 → 그 배출구 기본정보(허가배출기준·기록부)를 허가증에서 다시
+function rdReimport(code, was, it) {   // 허가증 값이 바뀜 → 그 배출구 기본정보(허가배출기준·기록부)를 허가증에서 다시
+  // was: 바뀌기 전 허가증으로 낸 값(importFrom) → 그것과 다른 값(손으로 넣은 기준·손이나 채취기록부로 고른 물질 줄)은 그대로 둠. null: 전 허가증을 모름 → 있는 값은 두고 빈 것만 채움. 안 주면 허가증 값으로 모두 바꿈
+  // it: 대조 화면에서 방금 기준을 고친 물질 → 그 물질은 고친 값으로
   const S = rdStackOf(code); if (!S || !RD || !(code === RD.cur || RD.jobs[code])) return;
-  const pick = f => ({ permit: f.permit, sel: f.sel, files: f.files, notes: f.notes, ord: f.ord });   // 번호(ord)도 다시: 앞 물질을 제외하면 뒤 물질 번호가 당겨짐 (3번째 → 01.)
-  if (code === RD.cur) { const f = importFrom(pm.permit, S, pm.period); info = cleanInfo(Object.assign({}, info, pick(f))); _saveInfo(); }
-  else { const J = RD.jobs[code]; let f = null; withJob(code, () => { f = importFrom(pm.permit, S, pm.period); }); J.info = cleanInfo(Object.assign({}, J.info, pick(f))); delete J._info; }
+  const pick = (f, I) => { const o = { permit: f.permit, sel: f.sel, files: f.files, notes: f.notes, ord: f.ord, none: f.none || [] };   // 번호(ord)도 다시: 앞 물질을 제외하면 뒤 물질 번호가 당겨짐 (3번째 → 01.)
+    if (was === undefined) return o; const W = was || { permit: {}, sel: I.sel || {}, files: [] }, itemAt = k => (DATA.find(r => key(r) === k) || {}).item;
+    o.permit = Object.assign({}, f.permit); for (const [k, v] of Object.entries(I.permit || {})) if ((!was || String(v) !== String(W.permit[k] ?? '')) && !(it && itemAt(k) === it)) o.permit[k] = v;
+    o.sel = Object.assign({}, f.sel); for (const [F, now] of Object.entries(I.sel || {})) { const w = (W.sel || {})[F] || [], n = f.sel[F] || [], gone = w.filter(x => !now.includes(x)); o.sel[F] = !was ? now : [...n.filter(x => !gone.includes(x)), ...now.filter(x => !w.includes(x) && !n.includes(x))]; }
+    o.files = [...new Set([...f.files, ...(I.files || []).filter(x => !was || !(W.files || []).includes(x))])]; return o; };
+  if (code === RD.cur) { const f = importFrom(pm.permit, S, pm.period); info = cleanInfo(Object.assign({}, info, pick(f, info))); _saveInfo(); }
+  else { const J = RD.jobs[code]; let f = null; withJob(code, () => { f = importFrom(pm.permit, S, pm.period); }); J.info = cleanInfo(Object.assign({}, J.info, pick(f, J.info || {}))); delete J._info; }
   rdSave();
+}
+function rdImportWas(code, P) {   // 허가증을 바꾸기 전에: 지금 허가증으로 낸 그 배출구 값 (rdReimport 의 was)
+  const S = P && P.stacks.find(x => x.code === code); if (!S || !RD || !(code === RD.cur || RD.jobs[code])) return null;
+  return withJob(code, () => importFrom(P, S, pm.period));
+}
+function rdPermitSwap(old, P) {   // 같은 사업장 허가증을 다시 읽음: 제외한 물질은 그대로 제외, 고른 배출구마다 허가배출기준·물질을 새 허가증으로 (손으로 넣은 값은 둠)
+  const same = !!old && old !== P && rdCodeKey(old.site) === rdCodeKey(P.site), nm = i => rdCodeKey(i.name || i.rawName || '');
+  if (same) for (const S of P.stacks) { const o = old.stacks.find(x => x.code === S.code); if (o) for (const i of S.items) if (o.items.some(x => x.skip && (x.masterId && i.masterId ? x.masterId === i.masterId : nm(x) && nm(x) === nm(i)))) i.skip = true; }
+  for (const c of RD.stacks) if (RD.jobs[c] || c === RD.cur) rdReimport(c, same ? rdImportWas(c, old) : null);
+  savePermit(); if (RD.cur) rdResend(RD.cur);
 }
 function rdResend(code) {   // 허가증 대조가 바뀜(제외·기준): 그 배출구 묶음을 성적서로 다시 보내고 공유 폴더도 다시 씀
   setTimeout(async () => { try { if (RD && code !== RD.cur && RD.jobs[code]) await rdUse(code); if (RD && code === RD.cur) { for (const c in CALC) delete CALC[c]; autoSend(); if (typeof shAuto === 'function') shAuto(); } } catch (e) { console.warn(e); } }, 0);
 }
 function rdSkip(code, k) {   // 물질 하나 빼기·다시 넣기
   const S = rdStackOf(code), it = S && S.items[k]; if (!it) return;
-  it.skip = !it.skip; savePermit(); rdReimport(code); rdResend(code);
+  const was = rdImportWas(code, pm.permit); it.skip = !it.skip; savePermit(); rdReimport(code, was); rdResend(code);
   render(); toast(`${code} ${it.name || it.rawName || ''} 항목을 ${it.skip ? '제외했습니다' : '다시 넣었습니다'}`);
 }
 // 채취기록부를 배출구별로 나눠 넣기: 파일마다 배출구(굴뚝명) → 이번 측정 배출구. 하나씩 차례로 「스택파일럿 자료 확인」
@@ -4388,7 +4420,7 @@ async function rdNext() {   // 배출구마다 차례로. 고를 것이 있어 �
 document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
   if (t.dataset && t.dataset.rdFile !== undefined) { const fs = Array.from(t.files || []); const c = t.dataset.rdFile; t.value = ''; rdDropTo(c, fs); return; }
-  if (t.dataset && t.dataset.pmLim !== undefined) { const [c, k, pi] = t.dataset.pmLim.split('|'), S = rdStackOf(c), it = S && S.items[+k]; if (it) { it.limits = it.limits || []; it.limits[+pi] = cut(t.value.trim(), 200); savePermit(); rdReimport(c); rdResend(c); } return; }
+  if (t.dataset && t.dataset.pmLim !== undefined) { const [c, k, pi] = t.dataset.pmLim.split('|'), S = rdStackOf(c), it = S && S.items[+k]; if (it) { const was = rdImportWas(c, pm.permit); it.limits = it.limits || []; it.limits[+pi] = cut(t.value.trim(), 200); savePermit(); rdReimport(c, was, itemOf(it)); rdResend(c); } return; }
   if (t.dataset && t.dataset.rdQ !== undefined) { rdQuickSet(t.dataset.rdQ, t.value); return; }
   if (!t.id) return;
   if (t.id === 'rdPermitFile') { const fs = Array.from(t.files || []); t.value = ''; readPermit(fs); }
@@ -4505,7 +4537,7 @@ function quickNum(f, row, v) { const m = /^([\d.,]+(?:e[-+]?\d+)?)\s*([^\d\s.,].
 function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, text, value, warn, o2 }
   const q = quickOf(f + '|' + row), R = rowOf(f, row); if (!q || !R) return null;
   const raw = String(q.v).trim(), c = cur(R), P = permitOf(R), pp = parsePermit(P.t), p = parseNum(raw);
-  if (p.blank) return null; if (p.bad && QND.test(raw)) { const z = evaluate(c, 0, P.t, '', '10'); return z && z.nd ? { st: 'nd', text: '불검출', value: '', warn: '', o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: String(quickO2(f, row).v ?? '').trim() } : null, limit: String(info.permit[key(R)] ?? '').trim(), P } : { st: 'bad', text: '검출한계 없는 항목, 숫자로 입력' }; }   // 「불검출」·ND 로 적은 값
+  if (p.blank) return null; if (p.bad && QND.test(raw)) { const z = evaluate(c, 0, P.t, '', '10'); return z && z.nd ? { st: 'nd', text: '불검출', value: '', warn: '', o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: String(quickO2(f, row).v ?? '').trim() } : null, limit: String(limOf(R)).trim(), P } : { st: 'bad', text: '검출한계 없는 항목, 숫자로 입력' }; }   // 「불검출」·ND 로 적은 값
   if (p.bad) return { st: 'bad', text: '숫자만 입력' };
   if (!digitOk(c.calc) || !digitOk(c.final)) return { st: 'bad', text: '자릿수 기준 확인' };
   const cd = Number(c.calc), fd = Number(c.final), d = ((raw.replace(/,/g, '').split(/e/i)[0].split('.')[1]) || '').length, mo = quickO2(f, row).v;
@@ -4513,7 +4545,7 @@ function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, 
   if (ev.need) return { st: 'o2', text: String(mo ?? '').trim() ? '실측산소 값 확인' : '실측산소 입력' };
   let x = p.n; const corr = c.o2 && pp.O2 !== null; if (corr) x = x * ((21 - pp.O2) / (21 - num(mo)));
   const ex = /e/i.test(raw), at = `${d ? `소수 ${d}자리로` : '정수로'} 입력`, warn = ex || d === cd ? '' : d > cd ? `${at} · ${dgAt(cd)}까지만 씀` : `${at} · ${dgAt(cd)}까지 적어야 함`, v = trunc(x, cd), nd = corr || ex ? cd : Math.min(d, cd);   // 자릿수가 하나라도 다르면 알림. 성적서에는 적은 자릿수 그대로 (0.0000 → 0.0000)
-  return { st: ev.nd ? 'nd' : ev.over ? 'over' : 'ok', text: ev.text, value: v < 0 ? (ev.nd ? '' : fixDec(0, nd)) : fixDec(v, nd), warn, o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: corr ? String(mo).trim() : '' } : null, limit: String(info.permit[key(R)] ?? '').trim(), P };
+  return { st: ev.nd ? 'nd' : ev.over ? 'over' : 'ok', text: ev.text, value: v < 0 ? (ev.nd ? '' : fixDec(0, nd)) : fixDec(v, nd), warn, o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: corr ? String(mo).trim() : '' } : null, limit: String(limOf(R)).trim(), P };
 }
 function quickRule(f, row) { try { const R = rowOf(f, row), c = R && cur(R); if (!c || !digitOk(c.calc) || !digitOk(c.final)) return ''; return Number(c.calc) === Number(c.final) ? `${dgAt(c.final)}까지 적음` : `${dgAt(c.calc)}까지 자르고 ${dgAt(c.final)}로 표기`; } catch (e) { return ''; } }
 const isDeep = f => { const w = entry.wb[f]; return isLive(f) && !!(w.src || Object.keys(w.vals || {}).length || Object.keys(w.raw || {}).length); };   // 기록부 화면·엑셀로 값을 넣은 기록부 (채취기록부 값만 들어간 것은 아님)
@@ -4553,7 +4585,7 @@ function sendRows() {
         } else why.push('값 확인 필요');
       }
       const o2 = pp.O2 !== null ? { std: plainDec(pp.O2), meas: measO2(f, x.row) } : null;
-      out.push({ k: f + '|' + x.row, f, row: x.row, item: r.item, label: itemLabel(r, cur(r)), unit: cur(r).unit, text: res ? res.d.trim() : '', value, limit: String(info.permit[key(r)] ?? '').trim(), ptxt: P.t, ptpl: P.tpl, o2, ok: !why.length, why: why.join(' · '), gone: !!res && !['ok', 'over', 'nd'].includes(res.st) });   // gone: 결과 자체가 없음 (입력 빠짐·실측산소·잘못된 값)
+      out.push({ k: f + '|' + x.row, f, row: x.row, item: r.item, label: itemLabel(r, cur(r)), unit: cur(r).unit, text: res ? res.d.trim() : '', value, limit: String(limOf(r)).trim(), ptxt: P.t, ptpl: P.tpl, o2, ok: !why.length, why: why.join(' · '), gone: !!res && !['ok', 'over', 'nd'].includes(res.st) });   // gone: 결과 자체가 없음 (입력 빠짐·실측산소·잘못된 값)
     }
   }
   return out;
@@ -4735,7 +4767,7 @@ function infoWrites(name) {   // 돌려줌: { 시트: [[칸, 값, 글자로?]] }
   }
   if (S !== null && /먼지/.test(name)) for (const c of ['B8', 'C8', 'E8', 'F8']) put('계산과정', c, '', true);   // 먼지 칭량 날짜·시간: 양식의 예시는 남기지 않음
   for (const r of DATA.filter(x => x.file === name)) {
-    const pi = permitInfo(r), v = permitCellVal(pi, info.permit[key(r)]);
+    const pi = permitInfo(r), v = permitCellVal(pi, limOf(r));
     if (!pi || pi.formula) continue;   // 중금속·VOCs는 첫 장 입력 표 칸 (물질 시트가 가져감)
     if (v) put(pi.sheet, pi.cell, v[0], v[1]);
     else if (RD && pi.ex) put(pi.sheet, pi.cell, '', true);   // 측정: 기준을 넣지 않은 물질에 양식의 예시 기준값(납 0.8 등)이 그 물질의 기준처럼 남지 않게 비움
@@ -5773,7 +5805,9 @@ async function shOpenRound(h, j, d, took) {   // LABVAULT 서버 회차\시험�
   const permit = R && R.permit ? cleanPermit(R.permit) : null;
   if (permit) { pm.permit = permit; pm.state = 'ready'; pm.period = -1; savePermit(); }
   const wasId = RD && RD.id; RD = { v: 1, id: (R && typeof R.id === 'string' && R.id) || (typeof d.round === 'string' && d.round) || 'R' + Date.now().toString(36), site: (R && R.site) || (d.head && d.head.site) || '', permit: permit ? permit.fileName : '', stacks: [], cur: null, jobs: {}, at: new Date().toISOString() };
-  for (const [dir, m] of stacks) { const c = code(m) || dir; if (RD.jobs[c]) continue; fsTake(m.seen); RD.stacks.push(c);
+  { const sn = stacks.map(([dir, m]) => [dir, m.seen && typeof m.seen === 'object' ? m.seen : {}, String(m.saved || '')]);   // 파일 지문: 측정.json 마다 회차 것이 통째로 들어 있고 배출구마다 저장한 때가 다름 → 먼저 저장한 것부터 받고, 배출구 폴더의 파일은 그 배출구의 측정.json 것으로 (옛 지문이 남으면 이미 읽은 엑셀을 다시 읽어 그 뒤에 화면에서 고친 값을 되돌림)
+    for (const [, o] of sn.slice().sort((x, y) => x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : 0)) fsTake(o); for (const [dir, o] of sn) fsTake(Object.fromEntries(Object.entries(o).filter(([k]) => k.split('/')[3] === dir))); }
+  for (const [dir, m] of stacks) { const c = code(m) || dir; if (RD.jobs[c]) continue; RD.stacks.push(c);
     RD.jobs[c] = { info: cleanInfo(m.info || {}), entry: qaOpened(cleanEntry(m.entry)), calc: {}, sh: { path: [...rp, '시험기록부', dir], id: typeof m.id === 'string' ? m.id : shNewId(), saved: m.files && typeof m.files === 'object' ? m.files : {}, seen: typeof m.saved === 'string' ? m.saved : null } }; }
   const order = R && Array.isArray(R.stacks) ? R.stacks : []; RD.stacks.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b, 'ko', { numeric: true }));
   const want = code(d) || j.path[3]; RD.cur = null;
@@ -5983,7 +6017,7 @@ if (/#test\b/.test(location.hash) || window.__LABFORM_TEST === true) {   // LABV
   })();
   window.__labTest = { folderScan: rdFolderScan, ENTRY, FILES, DATA, prepareZip, buildFile, baseBytes, computeFile, calcNow, resultCells, recalc, CW, rawDb, probe,
     parseSP, mergeSP, applySP, undoSP, readBook, detectSP, spValue, cellValue, isStarted, cleanEntry, itemOf, SP_ROWS, SP_OPEN, buildPayload, sendPayload, sendRows, autoSend, outbox2, rdUse, calcNow, calcOf, issuesOf, unitsOf, unitVal, entryWrites, entryHash, isLive, sampleFor, parseNum, permitOf, loadTpl, render, infoWrites, MID, judgeAt: (f, row, x) => { const r = DATA.find(d => d.file === f && d.row === row), c = cur(r), jd = judgeDigits(c); return { jd, vj: rhu(trunc(x, Number(c.calc)), jd) }; },   // v2.5 스택파일럿 가져오기 · 값 넣기 · 보내기
-    entry: () => clone(entry), setEntry: o => { entry = cleanEntry(o); for (const k of Object.keys(RAWG)) delete RAWG[k]; saveEntry(); }, tplSheet: (f, s) => TPLV[f] && TPLV[f].sheets[s], step: v => rdSetStep(v), pmSrc: () => ({ kind: pmSrc.kind, n: pmSrc.n, page: pmView.page }), setPermit: p => { pm.permit = cleanPermit(p); pm.state = 'ready'; savePermit(); const r = rdFromPermit(pm.permit); render(); return r; }, rd: () => RD && JSON.parse(rdJSON()), rdUse, rdSpFiles, colNo, sheetPath, rawSet, rawGet, putGrid, spOpen, spState: () => spState && { picks: spState.picks, m: spState.m },
+    entry: () => clone(entry), setEntry: o => { entry = cleanEntry(o); for (const k of Object.keys(RAWG)) delete RAWG[k]; saveEntry(); }, tplSheet: (f, s) => TPLV[f] && TPLV[f].sheets[s], step: v => rdSetStep(v), pmSrc: () => ({ kind: pmSrc.kind, n: pmSrc.n, page: pmView.page }), setPermit: p => { const old = pm.permit; pm.permit = cleanPermit(p); pm.state = 'ready'; savePermit(); const r = rdFromPermit(pm.permit, false, false, old); render(); return r; }, rd: () => RD && JSON.parse(rdJSON()), rdUse, rdSpFiles, colNo, sheetPath, rawSet, rawGet, putGrid, spOpen, spState: () => spState && { picks: spState.picks, m: spState.m },
     parseB64: (name, b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return parseSP(name, a); },
     info: () => clone(info), setInfo: o => { info = cleanInfo(Object.assign(emptyInfo(), o)); saveInfo(); }, setEdits: o => { edits = cleanEdits(o); save(); } };
 }
