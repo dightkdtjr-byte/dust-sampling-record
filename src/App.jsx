@@ -1491,7 +1491,7 @@ const RECOMMENDED_ROWS_PER_POINT = { 1: 6, 2: 4, 3: 4, 4: 3, 5: 3 };
 //    (ES 01525.1a 5.2.3 "5 분 단위로 흡입유량을 조사하여 등속흡입이 되도록"), 그 뒤는 한 시간에 다섯 줄쯤, 줄 사이 20분 이하
 //  - 그 밖의 기록부(먼지·금속·수은·유량): 1분 단위. 지점 수별 권장 줄 수(RECOMMENDED_ROWS_PER_POINT)는 그대로 두고,
 //    앞쪽 절반은 짧은 간격으로, 뒤쪽 절반은 그 두 배쯤 되는 간격으로 둔다
-// 유량: 시료를 빨아들이는 것이 아니라 측정점마다 동압·온도를 한 번 읽으면 되므로 지점당 한 줄만 만든다
+// 유량: 시료를 빨아들이는 것이 아니라 측정점마다 동압·온도를 한 번 읽으면 되므로 지점당 한 줄만 만든다. 채취 시간(분)도 없다
 const TIMED_ROWS_BY_SHEET = { pahs: { step: 5, rowsPerHour: 5, maxGapMinutes: 20 }, flow: { step: 1, once: true } };
 const TIMED_ROWS_DEFAULT = { step: 1, rowsPerPoint: RECOMMENDED_ROWS_PER_POINT };
 // rest 분을 count 줄로 나눈다 (step 단위, 남는 시간은 뒤쪽 줄에 붙여 뒤로 갈수록 간격이 같거나 길다)
@@ -1514,12 +1514,10 @@ const buildTimedRowSchedule = (pointCount, totalMinutes, rule) => {
   let denseInterval;
   let denseCount;
   if (rule.once) {
-    // 지점마다 한 번만 재는 기록부(유량): 총 시간을 지점 수로 나눈 시각에 한 줄씩
-    perPoint = Math.max(step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
-    denseInterval = perPoint;
-    denseCount = 1;
-    offsets.push(perPoint);
-  } else if (rule.rowsPerPoint) {
+    // 지점마다 한 번만 재는 기록부(유량): 지점당 한 줄, 시간은 적지 않는다
+    return { total: totalMinutes, perPoint: 0, rows: Array.from({ length: points }, (_, k) => ({ time: null, point: k + 1 })), denseInterval: 0, denseCount: 1, rowsPerPoint: 1, untimed: true };
+  }
+  if (rule.rowsPerPoint) {
     // 지점당 줄 수가 정해진 기록부
     const rowsPerPoint = rule.rowsPerPoint[points] || 3;
     perPoint = Math.max(rowsPerPoint * step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
@@ -1701,8 +1699,8 @@ const buildPointSlotSequence = (pointCount, slotCount = DEFAULT_MEASURE_ROW_COUN
 const createGasMeterRowsBySchedule = (schedule, labels = []) => {
   const blank = { stackTemp: '', dp: '', sp: '', pressure: '', volume: '', tmIn: '', tmOut: '', vacuum: '', impingerTemp: '' };
   return [
-    { id: 0, pointNum: '시작', time: '0', ...blank },
-    ...schedule.map((row, idx) => ({ id: idx + 1, pointNum: String(labels[row.point - 1] || row.point), time: String(row.time), ...blank })),
+    { id: 0, pointNum: '시작', time: schedule.some((row) => row.time === null) ? '' : '0', ...blank },
+    ...schedule.map((row, idx) => ({ id: idx + 1, pointNum: String(labels[row.point - 1] || row.point), time: row.time === null ? '' : String(row.time), ...blank })),
   ];
 };
 const createGasMeterRowsByPoints = (pointCount, slotCount = DEFAULT_MEASURE_ROW_COUNT, slotMinutes = DEFAULT_SLOT_MINUTES, totalMinutes = null) => {
@@ -6972,7 +6970,7 @@ export default function App() {
       denseCount: schedule.denseCount,
       // 화면에 보여 줄 한 줄 설명
       summary: schedule.rowsPerPoint === 1
-        ? `측정점마다 한 번씩 · ${pointCount}지점 × ${schedule.perPoint}분 = 총 ${schedule.total}분`
+        ? `측정점마다 한 번씩 · ${pointCount}지점 (채취 시간 없음)`
         : `지점을 옮긴 뒤 ${schedule.denseCount}줄은 ${schedule.denseInterval}분마다, 그 뒤는 띄엄띄엄 · ${pointCount}지점 × 지점당 ${schedule.rowsPerPoint}줄(${schedule.perPoint}분) = 총 ${schedule.total}분`,
     };
   };
@@ -7461,6 +7459,8 @@ export default function App() {
   };
 
   const getSamplingMinutes = () => {
+    // 유량은 시료를 채취하지 않으므로 채취 시간(분)이 없다
+    if (isFlowRecordSheet) return 0;
     // 엑셀 B28 = MAX(B17:B27): 누적 시간의 최댓값. 미리 채워진 계획 행은 빼고 실제 측정한 행까지만 본다
     const lastMeasured = getLastMeasuredMeterIdx(formData.gasMeters);
     const times = formData.gasMeters
