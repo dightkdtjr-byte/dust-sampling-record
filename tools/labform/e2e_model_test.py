@@ -8,6 +8,7 @@ warnings.filterwarnings('ignore'); import openpyxl
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from tplkit import Book
 import lo_pool
+import limit_cell
 G, MASTER, W = sys.argv[1:4]; NC = int(sys.argv[4]) if len(sys.argv) > 4 else 6
 random.seed(16)
 rows = json.load(open(MASTER, encoding='utf8'))
@@ -107,7 +108,7 @@ def case():
         for i in range(3):
             rs, rc = raw_ref(f, sh, f'{col}{5 + i}'); S.append((f, rs, rc, sv[i])); rs, rc = raw_ref(f, sh, f'{col}{9 + i}'); S.append((f, rs, rc, bv[i]))
         mm += (mean(sv) - mean(bv)) * vol
-    put(f, sh, {'E17': V, 'E18': t, 'E19': dH, 'E20': Pa, 'E22': m}); put(f, '시험기록부(As)', {'K18': s})
+    put(f, sh, {'E17': V, 'E18': t, 'E19': dH, 'E20': Pa, 'E22': m}); put(f, '시험기록부(As)', {limit_cell.o2_ref(WB[f]['시험기록부(As)'], 'K18'): s})   # 표준산소 칸 (한 칸으로 합친 양식이면 Y27)
     E.append((f, '시험기록부(As)', corr(mm / (Vs(V, t, Pa, dH / 13.6) * 1000), s, m) * 22.41 / 74.92))
     # 중금속 7종 (ES 01405.2 등): (시료 − 바탕) 농도(μg/mL) × 100 mL / Vs(L)
     f = '시험기록부_중금속.xlsm'; ws = WB[f]['계산과정']; V, t, Pa, dH = round(U(0.8, 1.4), 4), round(U(10, 30), 1), random.randint(745, 772), round(U(5, 60), 2); m_ = round(U(5, 18), 2)
@@ -116,7 +117,7 @@ def case():
         sv = [round(U(0.005, 0.4), 4) for _ in range(3)]; bv = [round(U(0, 0.002), 4) for _ in range(3)]; s = random.choice([None, 6, 12])
         for i in range(3):
             rs, rc = raw_ref(f, '계산과정', f'{col}{11 + i}'); S.append((f, rs, rc, sv[i])); rs, rc = raw_ref(f, '계산과정', f'{col}{6 + i}'); S.append((f, rs, rc, bv[i]))
-        put(f, name, {'K17': s}); E.append((f, name, corr((mean(sv) - mean(bv)) * 100 / (Vs(V, t, Pa, dH / 13.6) * 1000), s, m_)))
+        put(f, name, {limit_cell.o2_ref(WB[f][name], 'K17'): s}); E.append((f, name, corr((mean(sv) - mean(bv)) * 100 / (Vs(V, t, Pa, dH / 13.6) * 1000), s, m_)))
     # VOCs 12종 (ES 01511.1 등): 기기 농도(ppb) × 200/주입량 − 바탕, 시료 3개 평균, ppm
     f = '시험기록부_VOCs.xlsm'
     for (ff, sh), _ in [(k, v) for k, v in CR.items() if k[0] == f]:

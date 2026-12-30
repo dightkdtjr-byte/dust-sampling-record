@@ -74,6 +74,11 @@ def _sid(path, sheet, ref, _cache={}):
     return _cache[(path, sheet)].get(ref)   # 없는 칸은 None (서식을 옮기지 않음)
 
 
+def example_limit(v):
+    """허가배출기준 칸의 양식 값이 숫자 예시(4, 0.8, '16 (12)')인가. '해당없음' 같은 글이나 빈칸·수식은 아님"""
+    return not _isf(v) and v is not None and bool(re.match(r'\s*\d', str(v)))
+
+
 def build(golden, rows):
     """rows: master_checked.json 줄. 돌려줌: {파일: {sheets, permit, tabs}}"""
     warnings.simplefilter('ignore')
@@ -127,6 +132,7 @@ def build(golden, rows):
             c = wb[e['sheet']][e['cell']]
             m = re.fullmatch(r'0(?:\.(0+))?(?:_ ?.*)?', str(c.number_format).strip())
             e['dec'] = len(m.group(1) or '') if m else None      # 숫자 서식의 소수 자리 (General 등은 None)
+            e['ex'] = example_limit(c.value)                    # 양식에 적힌 예시 기준값인가 (측정에서 기준이 없는 물질은 이 칸을 비움)
         if tabs:   # 요약표 줄마다 허가배출기준 칸 서식(물질마다 소수 자리가 다름): 줄을 옮길 때 서식도 같이
             st, lab = {}, {}
             for i in range(tabs['first'], tabs['last'] + 1):

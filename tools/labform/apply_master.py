@@ -305,7 +305,7 @@ def link_o2(b, permits, log):
             refd.add(((m.group(1) or m.group(2) or sh).replace("''", "'"), f'{m.group(3)}{m.group(4)}'))
     first_sheet = next(iter(permits))
     first_P = next(iter(permits[first_sheet].values()))
-    # 기준값 바로 오른쪽 칸(단위 앞)이 비어 있고 수식이 참조하면 = 표준산소 칸 (중금속 K17, 비소 K18)
+    # 기준값 바로 오른쪽 칸(단위 앞)이 비어 있고 수식이 참조하면 = 표준산소 칸 (중금속 K17, 비소 K18) — rebuild_from_built.py 의 limit_cell.py 가 뒤에 한 칸으로 합침 (숫자는 AE32 · Y27)
     side = {}
     for sh, d in permits.items():
         for res, P in d.items():

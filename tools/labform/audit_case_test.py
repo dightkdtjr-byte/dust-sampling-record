@@ -6,6 +6,7 @@ from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
 warnings.filterwarnings('ignore')
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 import openpyxl
+import limit_cell
 
 G, W = sys.argv[1], sys.argv[2]
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
@@ -15,7 +16,9 @@ def case(name, f, sets):
     p = glob.glob(os.path.join(G, f'시험기록부_{f}.xls*'))[0]
     wb = openpyxl.load_workbook(p, keep_vba=p.endswith('m'))
     for sh, ref, v in sets:
-        (wb[sh] if sh else wb.worksheets[0])[ref].value = v
+        ws = wb[sh] if sh else wb.worksheets[0]
+        if sh == '시험기록부(As)' and ref == 'K18': ref = limit_cell.o2_ref(ws, ref)   # 허가배출기준이 한 칸(J18:K18)이면 표준산소 숫자는 Y27 (limit_cell.py)
+        ws[ref].value = v
     wb.save(os.path.join(W, name + os.path.splitext(p)[1]))
 
 

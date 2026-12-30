@@ -195,7 +195,8 @@ def check(tag, d, names, info, expect_files):
         if tb and sel is not None:
             a = cells(sheet_xml(src, tb['summary'])); every_ = [x for x in tb['sheets'] if x['row'] in sel] + [x for x in tb['sheets'] if x['row'] not in sel]
             for i, x in enumerate(every_):
-                for col, st in (x.get('style') or {}).items():
+                # 겉 테두리: 보이는 끝 줄은 굵은 밑선 모양(end, form_frame.summary 가 만든 칸 지도에만 있음), 나머지는 가운데 줄 모양(style)
+                for col, st in ((i == len([y for y in tb['sheets'] if y['row'] in sel]) - 1 and x.get('end')) or x.get('style') or {}).items():
                     got = (re.search(r'\ss="(\d+)"', a.get(f'{col}{tb["first"] + i}', '')) or [None, '0'])[1]
                     chk(f'{tag} {f} 요약표 {col}{tb["first"] + i} 서식 = {x["sheet"]} 줄', got == st, f'{got} != {st}')
             # 범위 밖 줄은 숨김·글자 그대로

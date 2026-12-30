@@ -37,5 +37,6 @@ case "${1:-a}" in
  A) run flow_truth "$LV"; run frame "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV"; run flow_switch "$LV"; run dilution "$LV"; run print_all "$LV"; run raw_print "$LV"; run volume "$LV"; run lag "$H";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
  C) run cal_layout "$LV"; run cal_rule "$LV"; run cal_flow "$LV"; run cal_now "$LV"; run conv_keep "$LV"; run conv_home "$LV"; run conv_rep "$LV"; run conv_go "$LV"; run conv_rev "$LV"; run home_due "$LV"; run cal_speed "$LV"; run word_new "$LV"; run word_old "$LV";;   # 달력: 업체명 전체·채취일이 정해진 측정만·느린 드라이브에서 속도 · 「분석 전」(예전 「채취 전 …」 폴더도)
  D) run fw_perf "$LV"; run fw_multi "$LV"; run nav_click "$LV"; run nav_hist "$LV"; run nav_work "$LV"; run fw_keys "$LV"; run fw_names "$LV"; run work_speed "$LV"; run names_two "$LV"; run forms_print "$LV"; run del_trace "$LV"; run fb_many "$LV";;   # 폴더 화면: 측정 260개 + 느린 드라이브에서 속도·들어가기·뒤로·글쇠·탐색기에서 만든 이름
+ H) run limit_map "$LV"; run limit_cell "$LV"; run as_gas_curve "$LV"; run frame_sel "$LV";;   # 양식: 허가배출기준이 물질마다 제 자리·기준 없으면 빈칸 · 기준 한 칸 · 비소 가스상 검정곡선 · 고른 물질에 따라 테두리
  E) run tms_read "$R"; run tms_pages "$H" "$(mktemp -d "$T/tp.XXXXXX")";;   # TMS 표시: 표 모양 64가지·고르지 않은 쪽·추측하지 않음
 esac

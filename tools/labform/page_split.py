@@ -90,7 +90,7 @@ def anchors(b, sh, fn):   # 그림·그래프 자리 (0부터 세는 줄, EMU)
 def fix(name, data, log=None):
     key = re.sub(r'^시험기록부_|\.xls\w$', '', name); done = []
     if key not in UP and key not in OPEN and key not in DOWN and key not in [k for k, _ in TIGHT]: return data
-    b = Book(data); was = {sh: breaks(b.get(sh)) for sh, _ in b.order}; area = {sh: b.area(i) for i, (sh, _) in enumerate(b.order)}; total = lambda x, a, z: sum(height(x, r) for r in range(a, z + 1) if ROW(r).search(x))
+    b = Book(data); was = {sh: breaks(b.get(sh)) for sh, _ in b.order}; opened = {}; area = {sh: b.area(i) for i, (sh, _) in enumerate(b.order)}; total = lambda x, a, z: sum(height(x, r) for r in range(a, z + 1) if ROW(r).search(x))
     if key in UP:
         sh = b.order[0][0]; x = b.get(sh); r1, r2, less = UP[key]; assert f'<mergeCell ref="A{r1}:{col(area[sh][2])}{r2}"/>' in x, key
         for r, h in less.items(): x = height(x, r, h)
@@ -100,12 +100,12 @@ def fix(name, data, log=None):
     if key in OPEN or key in DOWN: z = blank_style(b)
     for sh, r in OPEN.get(key, []):
         x = b.get(sh); assert r in breaks(x) and not height(x, r), (sh, r); left = FULL - total(x, 1, r - 1); assert left >= 36, (sh, left)
-        b.put(sh, put_blank(x, r, area[sh][2], z, int(min(left, 90)))); done.append(sh)
+        b.put(sh, put_blank(x, r, area[sh][2], z, int(min(left, 90)))); done.append(sh); opened.setdefault(sh, []).append(r)
     for (k, sh), (rows, r) in TIGHT.items():
         if k != key: continue
         x = b.get(sh); c2 = area[sh][2]
         for q, h in rows.items(): assert height(x, q) >= h, (sh, q); x = height(x, q, h)
-        if not height(x, r): left = FULL - total(x, 1, r - 1); assert left >= 34, (sh, left); x = put_blank(x, r, c2, z, int(min(left, 90)))
+        if not height(x, r): left = FULL - total(x, 1, r - 1); assert left >= 34, (sh, left); x = put_blank(x, r, c2, z, int(min(left, 90))); opened.setdefault(sh, []).append(r)
         else:   # 수은: 첫 식 그림을 줄인 줄에 맞춰 올림
             rp = re.sub(r'([^/]+)$', r'_rels/\1.rels', b.sheets[sh]); p = 'xl/' + re.search(r'Target="(?:\.\./|/xl/)(drawings/drawing\d+\.xml)"', b.text(rp))[1]
             t, n = re.subn(r'(<xdr:oneCellAnchor><xdr:from>(?:(?!</xdr:from>).)*<xdr:row>11</xdr:row><xdr:rowOff>)\d+', lambda m: m[1] + str(8 * 12700), b.text(p), flags=re.S); assert n == 1, n; b.parts[p] = t.encode('utf8')
@@ -130,6 +130,8 @@ def fix(name, data, log=None):
         for r in was[sh]:
             r += lo <= r <= hi
             if r not in breaks(x): x = soften(x, r, area[sh][2], st)
+        for r in opened.get(sh, []):   # 숨긴 줄을 여백으로 연 자리: 그 윗줄은 이제 쪽 끝이 아님 (숨긴 줄 대신 받아 둔 굵은 밑선이 여백 위에 남던 것)
+            assert height(x, r) and height(x, r - 1) and r - 1 not in breaks(x), (sh, r); x = soften(x, r - 1, area[sh][2], st)
         b.put(sh, x)
     st.save()
     ss = 'xl/sharedStrings.xml'
