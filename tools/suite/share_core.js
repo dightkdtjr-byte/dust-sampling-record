@@ -80,7 +80,7 @@
   }
   async function ready0(ask) {   // 쓸 수 있는 폴더 또는 null. ask: 허락 창을 띄워도 됨 (단추 누른 뒤)
     const h = await getDir0(); if (!homeOk(h)) return null;
-    return (await perm(h, ask)) === 'granted' ? h : null;
+    return (await perm(h, ask)) === 'granted' ? keep(h) : null;
   }
 
   // ── 서버의 실제 폴더 배치 ↔ 프로그램이 쓰는 경로 (v3.0) ──
@@ -92,6 +92,7 @@
   const dayTag = d => { const m = String(d || '').match(/^\d{2}(\d{2})-(\d{2})-(\d{2})/); return m ? `채취 ${m[1]}. ${m[2]}. ${m[3]}.` : '분석 전'; }, DAYRE = /^(?:분석 전|채취 (?:전|\d{2}\. \d{2}\. \d{2}\.)) /, NODAY = /^(?:분석|채취) 전 /, NORE = /^\d+\. /;   // 번호가 없는 측정 폴더의 앞머리
   const PK = k => k === '로우데이터' ? ['시험기록부', '로우데이터'] : [k];
   const VR = new WeakMap();
+  let R1 = null; const keep = async h => { if (!h || h instanceof NetDir || h === R1) return h; try { if (R1 && await R1.isSameEntry(h)) return R1; } catch (e) {} return R1 = h; };
   const V = h => { if (!h || h.__lv) return h; let v = VR.get(h); if (!v) VR.set(h, v = vroot(h)); return v; };
   const raw = h => (h && h.__raw) || h;
   // 이 PC의 기본 프로그램으로 열기 (도우미가 있을 때만 됨). parts = 실제 경로
@@ -106,7 +107,7 @@
   function vroot(R) {
     const X = { items: null, at: 0, g: '', p: null }, NM = new Map();
     const nf = () => nerr('NotFoundError'), C = o => !!(o && o.create);
-    const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); if (create) made(parts); return d; };
+    const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); if (create && parts.length) { try { return await rsub(parts, false); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } } let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); if (create) made(parts); return d; };
     const rjson = async (parts, name) => { try { return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
     const wjson = async (parts, name, v) => { const w = await (await (await rsub(parts, true)).getFileHandle(name, { create: true })).createWritable(); await w.write(JSON.stringify(v, null, 1)); await w.close(); };
     const there = async parts => { try { await rsub(parts, false); return true; } catch (e) { if (e && /^(NotFoundError|TypeMismatchError)$/.test(e.name)) return false; throw e; } };   // 있나 · 없나. 드라이브가 대답하지 않으면 던짐 (모르는 것을 없다고 하지 않음)
@@ -364,19 +365,23 @@
     return t || '_'; };
   // 있는 폴더를 찾을 때는 적힌 이름 그대로 먼저 찾음: 탐색기에서 만든 이름(빈칸 둘 · 80자가 넘음 · 끝이 점)도 열리게
   const gone = e => !!e && /^(NotFoundError|TypeMismatchError|TypeError)$/.test(e.name);
-  async function sub(h, parts, create = true) { if (h instanceof NetDir && !create) { const q = parts.map(safe); if (q.join('/') !== parts.join('/')) { try { return await h.at(parts); } catch (e) { if (!gone(e)) throw e; } } return h.at(q); }
+  async function sub(h, parts, create = true) { if (create && parts.length && !(h && h.__lv) && parts.every(p => safe(p) === p)) { try { return await sub(h, parts, false); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } }
+    if (h && h.__lv && !create) { const d = await quick(h, parts); if (d) return d; } if (h instanceof NetDir && !create) { const q = parts.map(safe); if (q.join('/') !== parts.join('/')) { try { return await h.at(parts); } catch (e) { if (!gone(e)) throw e; } } return h.at(q); }
     let d = h; for (const p of parts) { const q = safe(p); if (q !== p && (!create || !(h && h.__lv) && !/[\\/:*?"<>|\u0000-\u001f]/.test(p) && p !== '.' && p !== '..')) { try { d = await d.getDirectoryHandle(p); continue; } catch (e) { if (!gone(e)) throw e; } } d = await d.getDirectoryHandle(q, { create }); } if (create && !(h && h.__lv) && parts.length) made(parts.map(safe)); return d; }
+  const RP = p => p.length >= 4 && /^\d{4}-\d{2}-\d{2}/.test(p[1]) && RKINDS.includes(p[2]) && !/^_/.test(p[3]) && !/^[_.]/.test(p[0]) || p.length > 0 && /^[_.]/.test(p[0]);   // 실제 경로를 바로 알 수 있는 길
+  async function quick(h, parts) { if (!(h.__raw instanceof NetDir) || !parts.length) return null; const q = parts.map(safe); if (!RP(q) || q.join('/') !== parts.join('/')) return null; const a = await h.phys(q); if (!a) throw nerr('NotFoundError'); return h.__raw.at(a); }
+  async function qpath(h, parts) { const v = h && h.__lv, r = v ? h.__raw : h; if (!(r instanceof NetDir)) return null; const q = parts.map(safe); if (q.join('/') !== parts.join('/') || v && !RP(q)) return null; if (!v) return [...r.path, ...q]; const a = await h.phys(q); if (!a) throw nerr('NotFoundError'); return [...r.path, ...a]; }   // 도우미: 폴더가 있는지 묻지 않고 바로 읽을 실제 길
   async function write(h, parts, name, data) {   // data: string | Blob | Uint8Array
     const d = await sub(h, parts, true), f = await d.getFileHandle(safe(name), { create: true }), w = await f.createWritable();
     await w.write(data instanceof Blob || typeof data === 'string' ? data : new Blob([data])); await w.close();
   }
-  async function readText(h, parts, name) { try { const d = await sub(h, parts, false); return await (await (await d.getFileHandle(safe(name))).getFile()).text(); } catch (e) { return null; } }
+  async function readText(h, parts, name) { try { const a = await qpath(h, parts); if (a) return await (await new NetFile([...a, safe(name)]).getFile()).text(); const d = await sub(h, parts, false); return await (await (await d.getFileHandle(safe(name))).getFile()).text(); } catch (e) { return null; } }
   async function readJSON(h, parts, name) { const t = await readText(h, parts, name); if (t == null) return null; try { return JSON.parse(t); } catch (e) { return null; } }
   // 파일의 날짜·크기만 (내용은 받지 않음): { name, lastModified, size }. 내용이 있어야 하면 whole 로 받음
   async function peek(x) { if (x instanceof NetFile) { if (!x.mod) { const j = await (await ncall('stat', x.path)).json(); if (j.mod) { x.mod = j.mod; x.size = j.size; } } if (x.mod) return { name: x.name, lastModified: x.mod, size: x.size, peek: x }; } return x.getFile(); }
   const whole = async f => (f && f.peek ? f.peek.getFile() : f);
   async function list(h, parts, strict) {   // [{name, kind, handle}] (없으면 []). strict: 폴더가 없을 때만 [], 읽지 못하면 던짐 (덮거나 지우기 전에 볼 때. 못 읽은 것을 빈 폴더로 보지 않게). 'must': 없어도 던짐 (방금 본 폴더)
-    const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) { if (strict && (strict === 'must' || !gone(e) || e.name === 'TypeError')) throw e; }   // TypeError = 도우미에 닿지 못함
+    const out = []; try { const a = await qpath(h, parts), d = a ? new NetDir(a) : await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) { if (strict && (strict === 'must' || !gone(e) || e.name === 'TypeError')) throw e; }   // TypeError = 도우미에 닿지 못함
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
   // 이름만 바꿈 → true · 그 길이 없음 → false (부르는 쪽이 복사로). 엑셀로 열려 있거나 옛 이름이 이미 없으면 던짐 (복사하다 만 폴더가 둘 남지 않게)

@@ -1485,9 +1485,9 @@ function fwGuess(R, hint) {   // 파일에 적힌 것 → 측정. { m, sure }
 const fwMsName = m => `${fwNm(m.dir)} (${mday(roundDate(m.round))})`;
 async function fwAuto(files, path, rest = [], step) {   // rest: 폴더를 짚어 함께 놓은 다른 파일 · 돌려줌: { ask } = 사람이 골라야 함
   if (!step) { const r = await LVShare.busy('파일 넣는 중', s => { s(0, 20, files[0].name); return fwAuto(files, path, rest, s.part(.02, 1)); }); if (r && r.ask) fwAsk(r.ask[0], r.ask[1]); return; }
-  step(0, 8, files[0].name); const w = await winOf('labform', x => typeof x.lvSniff === 'function', 90000); if (!w) { toast('파일을 확인하지 못했습니다'); return; }
+  step(0, 8, files[0].name); const sn = x => typeof x.lvSniff === 'function', on = () => { try { const x = frames.labform && frames.labform.contentWindow; return !!x && x.document.readyState === 'complete' && sn(x); } catch (e) { return false; } }, lf = on(), w = (!lf && await workWin().catch(() => null)) || await winOf('labform', sn, 90000), wk = !lf && !!workF && w === workF.contentWindow;   // 시험기록부 화면이 아직 없으면 뒤에서 읽는 창으로 (어차피 띄울 창이라 두 번 기다리지 않음) if (!w) { toast('파일을 확인하지 못했습니다'); return; }
   const hint = fwMs(path), xs = [];
-  for (const [i, f] of files.entries()) { step(1 + i / files.length, 8, f.name); let R = null; try { const src = new Uint8Array(await f.arrayBuffer()), u8 = new w.Uint8Array(src.length); u8.set(src); R = await w.lvSniff(f.name, u8); } catch (e) {} R = R || { kind: 'none' }; xs.push(Object.assign({ f, R }, R.kind === 'form' || R.kind === 'sp' ? fwGuess(R, hint) : { m: null, sure: false })); }
+  for (const [i, f] of files.entries()) { step(1 + i / files.length, 8, f.name); let R = null; try { const src = new Uint8Array(await f.arrayBuffer()), u8 = new w.Uint8Array(src.length); u8.set(src); R = await (wk ? workRun(w.lvSniff(f.name, u8)) : w.lvSniff(f.name, u8)); } catch (e) {} R = R || { kind: 'none' }; xs.push(Object.assign({ f, R }, R.kind === 'form' || R.kind === 'sp' ? fwGuess(R, hint) : { m: null, sure: false })); }
   const known = xs.filter(x => x.R.kind === 'form' || x.R.kind === 'sp'), odd = xs.filter(x => !known.includes(x));
   if (path.length > 1) { rest = [...rest, ...odd.map(x => x.f)]; odd.length = 0; } if (rest.length) await fwDrop(rest, path, step.part(.25, .35));   // 폴더를 짚어 놓은 다른 엑셀은 그 폴더에 그대로
   if (known.every(x => x.sure) && !odd.length) { if (known.length) await fwPlace(known, step.part(.3, 1)); return; }
@@ -1889,14 +1889,14 @@ const newsMine = m => { const R = RD(); return !!R && ((!!m.rid && m.rid === R.i
 async function newsOf(h, m) {   // 이 측정 폴더의 새 엑셀 [{ k: 프로그램 길, tag: 때:크기 }] · ask = 사람이 볼 파일이 남아 있음
   const j = await LVShare.readJSON(h, [m.y, m.dir, '시험기록부', LVShare.P], '측정.json').catch(() => null); if (!j || !j.entry) return null;
   const done = readLS(NDONE, {}), sk = s => String(s).normalize('NFC'), tail = {}, out = [], ask = []; for (const [k, v] of Object.entries(j.seen || {})) { const q = k.split('/'); if (ckey(q[3]) === ckey(m.stack)) tail[sk([q[2], ...q.slice(4)].join('/'))] = v; }
-  let mk = false; const look = async (dir, deep) => { for (const e of await LVShare.list(h, [m.y, m.dir, ...dir]).catch(() => [])) {
-    if (/^[_.~]/.test(e.name)) continue; if (e.kind !== 'file') { if (deep && /^\d{2}\./.test(e.name)) await look([...dir, e.name], false); continue; }
+  let mk = false; const ls = dir => LVShare.list(h, [m.y, m.dir, ...dir]).catch(() => []), look = async (dir, deep, L) => { L = await L; const sub = new Map(); if (deep) for (const e of L) if (e.kind !== 'file' && /^\d{2}\./.test(e.name)) sub.set(e.name, ls([...dir, e.name])); for (const e of L) {   // 항목 폴더 목록은 함께 물음
+    if (/^[_.~]/.test(e.name)) continue; if (e.kind !== 'file') { if (sub.has(e.name)) await look([...dir, e.name], false, sub.get(e.name)); continue; }
     if (!/\.(xlsx|xlsm)$/i.test(e.name)) continue; let f; try { f = await LVShare.peek(e.handle); } catch (x) { continue; }
     const rel = sk([...dir, e.name].join('/')), k = m.y + '/' + m.dir + '/' + rel, tag = f.lastModified + ':' + f.size, was = String(done[k] || ''), sig = tail[rel];
     if (was.startsWith(tag + '|') && !(was.endsWith('?') && sig)) { if (was.endsWith('?')) ask.push(rel); continue; }
     if (sig && +String(sig).split('|')[0].split(':')[1] === f.size) { let u8; try { u8 = new Uint8Array(await (await LVShare.whole(f)).arrayBuffer()); } catch (x) { continue; } if (String(sig).startsWith(fnv8(u8) + '|')) { done[k] = tag + '|ok'; mk = true; continue; } }
     out.push({ k, tag, rel }); } };
-  await look(['채취기록부'], true); await look(['시험기록부'], true); if (mk) writeLS(NDONE, Object.assign(readLS(NDONE, {}), done)); return { out, ask: ask.length ? ask : null };
+  { const a = ls(['채취기록부']), b = ls(['시험기록부']); await look(['채취기록부'], true, a); await look(['시험기록부'], true, b); } if (mk) writeLS(NDONE, Object.assign(readLS(NDONE, {}), done)); return { out, ask: ask.length ? ask : null };
 }
 const newsKey = (m, x) => [m.site, m.round, x.rel.split('/')[0], m.stack, ...x.rel.split('/').slice(1)].join('/').normalize('NFC');
 function newsWhy(xs, o, m) { const w = readLS(NWHY, {}), q = nfcKeys(o); for (const x of xs) { const s = q[newsKey(m, x)]; if (s) w[x.k] = String(s).slice(0, 200); else delete w[x.k]; } const ks = Object.keys(w); for (const k of ks.slice(0, Math.max(0, ks.length - 300))) delete w[k]; writeLS(NWHY, w); }   // 넣지 않은 까닭
@@ -1922,12 +1922,15 @@ async function workHtml() {
   if (r.f) { let F = null; try { F = frames.labform && frames.labform.contentWindow.eval('FILES'); } catch (e) {} window.__lvForms = F || JSON.parse(r.f); }
   return workSrc = r.t;
 }
-async function workWin() {   // 저장소가 따로인 시험기록부 창 (이 PC 설정·표준물질·QA/QC 는 베껴 가고, 하던 측정은 가져가지 않음)
+let workP = null; const workWin = () => workP || (workP = workWin1().finally(() => { workP = null; }));   // 함께 부르면 한 창만
+function workWarm() { workWin().then(() => { if (NEWS.busy) return; clearTimeout(workT); workT = setTimeout(() => { if (!NEWS.busy) workOff(); }, WORKKEEP); }).catch(() => {}); }   // 파일을 끌고 들어오면 미리 띄움
+document.addEventListener('dragenter', e => { const t = e.dataTransfer; if (t && [...t.types].includes('Files') && FW.open && where().v === 'home' && VS.st === 'ok' && !workF && !workP && !NEWS.busy) workWarm(); }, true);
+async function workWin1() {   // 저장소가 따로인 시험기록부 창 (이 PC 설정·표준물질·QA/QC 는 베껴 가고, 하던 측정은 가져가지 않음)
   clearTimeout(workT); if (!workF) { const html = await workHtml(); if (!html) return null;
     const shim = `<script>(() => { const mk = src => { const m = new Map(); if (src) for (let i = 0; i < src.length; i++) { const k = src.key(i); if (!/^(labform-(round|entry|info|permit|calc|sp|share|sent|raw)|suite-results|report-)/.test(k)) m.set(k, src.getItem(k)); } return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
       const L = mk(window.localStorage), S = mk(null); try { const k = window.sessionStorage.getItem('lv-net-key'); if (k) S.setItem('lv-net-key', k); } catch (e) {} Object.defineProperty(window, 'localStorage', { value: L }); Object.defineProperty(window, 'sessionStorage', { value: S }); window.__lvWorker = true; const o = indexedDB.open.bind(indexedDB); indexedDB.open = (n, v) => o(/^labform-/.test(n) ? n + '-work' : n, v); })();<\/script>`;
     const f = document.createElement('iframe'); f.dataset.work = '1'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px;border:0;visibility:hidden'; f.srcdoc = html.replace(/<head>/i, m => m + shim); document.body.appendChild(f); workF = f; }
-  for (let t = 0; t < 90000; t += 100) { try { const w = workF && workF.contentWindow; if (w && w.document.readyState === 'complete' && w.__lvWorker && lfReady(w) && typeof w.lvWork === 'function') return w; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  for (let t = 0; t < 90000; t += 100) { try { const w = workF && workF.contentWindow; if (w && w.document.readyState === 'complete' && w.__lvWorker && lfReady(w) && typeof w.lvWork === 'function') return w; } catch (e) {} await new Promise(r => setTimeout(r, 25)); }
   workOff(); return null;
 }
 async function newsLook(ms) { for (const m of ms) if (!NEWS.q.some(x => x.y === m.y && x.dir === m.dir)) NEWS.q.push(m); if (NEWS.busy) return; NEWS.busy = true;
@@ -1948,17 +1951,17 @@ async function newsRead(m, step = () => {}) {
   NEWS.files[key] = N.ask || []; if (!N.out.length) { set(N.ask ? 'ask' : ''); return; }
   if (fwIssued(m, fwMeta(m)) === 2 && !NEWS.go[key]) { NEWS.files[key] = [...(N.ask || []), ...N.out.map(x => x.rel)]; set('ask'); NEWS.wait[key] = Date.now() + 60000; return; } delete NEWS.go[key];   // 발급완료한 측정: 저절로 읽지 않고 표시만
   if (newsMine(m)) {   // 지금 하던 측정: 시험기록부 화면이 읽음
-    const w = await winOf('labform', lfReady); if (!w) return; const modal = () => w.document.querySelector('#modal.open'); if (modal()) { set('ask'); return; } set('read'); let left = N.out, S = {};
-    for (let i = 0; i < 24 && left.length; i++) { step(1 + i, 12, '값 읽는 중'); await w.rdFolderScan(); if (modal()) break; await new Promise(x => setTimeout(x, 500)); try { S = nfcKeys(w.eval('FSEEN')); } catch (e) {} left = N.out.filter(x => !String(S[newsKey(m, x)] || '').startsWith(x.tag + '|') && S[newsKey(m, x)] !== 'own'); }
-    if (modal()) { set('ask'); toast(`${fwNm(m.dir)}: 새 파일 확인 필요`); return; }
+    const w = await winOf('labform', lfReady); if (!w) return; const modal = () => w.document.querySelector('#modal.open'); if (modal()) { set('ask'); return; } set('read'); let left = N.out, S = {}; const rh = where().v !== 'work' && /^#f=/.test(w.location.hash) ? w.location.hash : ''; if (rh) { inHash(w, '#'); await new Promise(x => setTimeout(x, 80)); }   // 기록부 화면을 연 채 홈으로 온 때: 그 화면에서는 폴더를 읽지 않으므로 잠깐 나갔다 돌아옴
+    for (let i = 0; i < 24 && left.length; i++) { step(1 + i, 12, '값 읽는 중'); await w.shSettle(); await w.rdFolderScan(); if (modal()) break; try { S = nfcKeys(w.eval('FSEEN')); } catch (e) {} left = N.out.filter(x => !String(S[newsKey(m, x)] || '').startsWith(x.tag + '|') && S[newsKey(m, x)] !== 'own'); if (left.length) await new Promise(x => setTimeout(x, 500)); else { step(11, 12, '저장하는 중'); await w.calcRest(); await w.shSettle(); } }   // 저장(4초 뒤)을 기다리지 않고 바로
+    if (rh && !modal()) inHash(w, rh); if (modal()) { set('ask'); toast(`${fwNm(m.dir)}: 새 파일 확인 필요`); return; }
     try { newsWhy(N.out, w.eval('FWHY'), m); } catch (e) {} newsMark(N.out, S, m); if (left.length) later(); else NEWS.bad[key] = 0; set(N.ask || N.out.some(x => /\|(wait|bad)$/.test(S[newsKey(m, x)] || '')) ? 'ask' : ''); NEWS.files[key] = [...(N.ask || []), ...N.out.filter(x => /\|(wait|bad)$/.test(S[newsKey(m, x)] || '')).map(x => x.rel)]; delete FW.meta[key]; if (FW.open) await fwLoad(); else if (where().v === 'cal') calLoad(); return; }
-  for (const i of (FW.ms || []).filter(i => i.site === m.site && i.round === m.round)) if (LVShare.lockedBy(await LVShare.readJSON(h, [i.y, i.dir, '시험기록부', LVShare.P], '편집중.json').catch(() => null), LVShare.LIVE_MS)) { set('busy'); NEWS.wait[key] = Date.now() + 60000; return; }   // 다른 PC가 열어 둔 측정: 그 PC가 읽음
+  if ((await Promise.all((FW.ms || []).filter(i => i.site === m.site && i.round === m.round).map(i => LVShare.readJSON(h, [i.y, i.dir, '시험기록부', LVShare.P], '편집중.json').catch(() => null)))).some(o => LVShare.lockedBy(o, LVShare.LIVE_MS))) { set('busy'); NEWS.wait[key] = Date.now() + 60000; return; }   // 다른 PC가 열어 둔 측정: 그 PC가 읽음
   set('read'); let r = null; const free = () => !(NEWS.hold === rk && Date.now() < NEWS.holdT) && !newsMine(m);
   try { step(1, 6, '값 읽는 중'); const w = await workWin(); if (!free()) { set(''); return; } step(2, 6, '값 읽는 중'); if (w) { NEWS.now = rk; r = await workRun(w.lvWork([m.site, m.round, '시험기록부', m.stack], (k, n, s) => step(2 + 3.6 * k / n, 6, s || '값 읽는 중'))); } } catch (e) { console.warn(e); } finally { NEWS.now = ''; }
   if (!r || !r.ok) { set(r && r.busy ? 'busy' : ''); later(); if (!(r && r.busy)) workOff(); return; }
   newsWhy(N.out, r.why, m); if (newsMark(N.out, nfcKeys(r.st), m).length) later(); else NEWS.bad[key] = 0; try { newsSend(JSON.parse(r.send || '[]')); } catch (e) { console.warn(e); }
-  step(5.7, 6, '목록 읽는 중'); const again = await newsOf(h, m).catch(() => null), ask = r.ask || (again && again.ask); NEWS.files[key] = (again && again.ask) || []; set(ask ? 'ask' : '');
-  if (r.n || r.say.length) toast(`${fwNm(m.dir)}: ${r.say.filter(Boolean).slice(-1)[0] || `새 파일 ${r.n}개를 읽었습니다`}`); delete FW.meta[key]; if (FW.open) await fwLoad(); else if (where().v === 'cal') calLoad(); try { schedLoad(); } catch (e) {}
+  step(5.7, 6, '목록 읽는 중'); delete FW.meta[key]; const [again] = await Promise.all([newsOf(h, m).catch(() => null), FW.open ? fwLoad() : null]), ask = r.ask || (again && again.ask); NEWS.files[key] = (again && again.ask) || []; set(ask ? 'ask' : '');
+  if (r.n || r.say.length) toast(`${fwNm(m.dir)}: ${r.say.filter(Boolean).slice(-1)[0] || `새 파일 ${r.n}개를 읽었습니다`}`); if (!FW.open && where().v === 'cal') calLoad(); try { schedLoad(); } catch (e) {}
 }
 async function fwGet(p) {   // 항목 폴더의 「받기」: 그 시험기록부 엑셀을 내 PC로
   const m = fwMs(p), k = JSON.stringify(p); if (!m || FW.getting.has(k)) return; FW.getting.add(k); fwPaint(); let r = null;

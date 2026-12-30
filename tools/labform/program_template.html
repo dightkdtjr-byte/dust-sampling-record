@@ -5604,8 +5604,9 @@ async function rdFolderScan() {
     if (SHV.path && !SHV.msg && !(await LVShare.readJSON(h, [...SHV.path, LVShare.P], '측정.json')) && await shAlive(h) && await shGoneMark(h)) { shGoneStop(); return 0; }   // 가만히 열어 둔 측정을 다른 PC가 삭제함: 저장할 때까지 기다리지 않고 알림
     let back = RD.cur; const spBy = [], pend = [], pics = [], misfit = [], offday = [], bads = [], notes = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
     const seenK = new Set(), tops = [], bad = [];
+    const ahead = new Map(), look = d => { const k = d.join('/'), p = ahead.get(k); ahead.delete(k); return p || LVShare.list(h, d, true); }, pre = d => { if (!window.__lvWorker) return; const p = LVShare.list(h, d, true); p.catch(() => {}); ahead.set(d.join('/'), p); };   // 뒤에서 읽는 창: 폴더 목록을 여럿 함께 물어 둠 (화면을 쓰는 창은 그 사이 저장이 끼어들 수 있어 하나씩)
     const take = async (dir, code0, depth = 0, raw = false) => {   // 폴더 하나: 새로 들어왔거나 고쳐 저장한 엑셀만 읽음 (code0 없음 = 파일의 배출구로 맞춤)
-      const dk = dir.join('/') + '/'; let L; try { L = await LVShare.list(h, dir, true); } catch (e) { bad.push(dk); return; } if (!depth) tops.push(dk); for (const x of L) if (x.kind === 'file') seenK.add(dk + x.name);
+      const dk = dir.join('/') + '/'; let L; try { L = await look(dir); } catch (e) { bad.push(dk); return; } if (code0 && depth < 1) for (const x of L) if (x.kind === 'directory' && /^\d{2}\./.test(x.name)) pre([...dir, x.name]); if (!depth) tops.push(dk); for (const x of L) if (x.kind === 'file') seenK.add(dk + x.name);
       for (const x of L) {
         if (x.kind === 'directory' && code0 && depth < 1 && /^\d{2}\./.test(x.name)) { await take([...dir, x.name], code0, depth + 1, raw); continue; }   // 항목 폴더 「01. 먼지」 안
         const isPic = depth === 1 && !!code0 && PIC_FILE.test(x.name);   // 항목 폴더에 넣은 그림·PDF = 그 항목의 로우데이터
@@ -5656,10 +5657,11 @@ async function rdFolderScan() {
       const ck = LVShare.kindPath(path, '채취기록부'), now = path.join('/'), olds = (RD.fd[code] || []).filter(x => x !== now).map(x => x.split('/'));
       try { await LVShare.sub(h, path, true); if (ck) await LVShare.sub(h, ck, true); if (path.length === 4) await LVShare.sub(h, [path[0], path[1], '성적서'], true); } catch (e) { continue; }   // 폴더를 미리 만들어 둠
       if (!(RD.fd[code] || []).includes(now)) { RD.fd[code] = [...(RD.fd[code] || []), now].slice(-4); rdSave(); }
+      const rp0 = LVShare.kindPath(path, '로우데이터'); for (const dir of [path, ck, ...olds, rp0].filter(Boolean)) pre(dir);
       for (const dir of [path, ck, ...olds].filter(Boolean)) await take(dir, code);   // olds: 채취일이 바뀌기 전 폴더에 넣은 파일도
       { const rp = LVShare.kindPath(path, '로우데이터'); if (rp) await take(rp, code, 0, true); }   // 로우데이터\항목 폴더에 넣은 그림·PDF
     }
-    if (rootP) for (const dir of [rootP, [...rootP, '시험기록부'], [...rootP, '채취기록부']]) await take(dir, '');   // 배출구 폴더 밖에 넣은 파일
+    if (rootP) { const ds = [rootP, [...rootP, '시험기록부'], [...rootP, '채취기록부']]; ds.forEach(pre); for (const dir of ds) await take(dir, ''); }   // 배출구 폴더 밖에 넣은 파일
     for (const k of Object.keys(FSIG)) if (seenK.has(k)) FGONE.delete(k); else if (tops.some(t => k.startsWith(t)) && !bad.some(t => k.startsWith(t))) FGONE.add(k);
     if (pend.length || spBy.length || pics.length) for (let i = 0; i < 300 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100));   // 저장이 끝나기를 기다리는 동안은 화면을 잠그지 않음
     { if (!RD || SHV.busy || (root.inert && !shAllBusy) || typingNow() || $('#modal').classList.contains('open')) { late = true; pend.length = 0; spBy.length = 0; pics.length = 0; }   // 읽는 사이에 배출구를 바꾸는 중이거나 쓰기 시작함: 다음에 넣음
@@ -5684,7 +5686,7 @@ async function rdFolderScan() {
     const readMsg = got || sp || np ? `폴더에서 읽었습니다: ${[got ? `시험기록부 ${got}개` : '', np ? `로우데이터 그림 ${np}장` : '', sp ? `시료채취기록부 ${sp}개` : ''].filter(Boolean).join(' · ')}` : '';
     if (notes.length) toast([readMsg, ...notes].filter(Boolean).join(' / '), { label: '확인', fn() {} }); else if (readMsg) toast(readMsg);
     FB.at = null; fbLoad();
-    if (fsUnread && !late) { fsUnread = false; for (const k of fsWait) fsTry[k] = (fsTry[k] || 0) + 1; fsWait.clear(); shAllSoon(true); shAuto(300); }   // 읽기를 기다리던 기록부를 이제 다시 저장
+    rdFolderScan.late = late; if (fsUnread && !late) { fsUnread = false; for (const k of fsWait) fsTry[k] = (fsTry[k] || 0) + 1; fsWait.clear(); shAllSoon(true); shAuto(300); }   // 읽기를 기다리던 기록부를 이제 다시 저장
   } catch (e) { console.warn(e); } finally { fsBusy = false; if (held) root.inert = false; keep(); }
   return got + sp;
 }
@@ -5693,24 +5695,26 @@ if (!window.__lvWorker) { setInterval(() => { rdFolderScan(); }, 15000); setTime
   setInterval(async () => { try { if (!RD || !SHV.path || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || Date.now() - act > 30 * 60e3) return; const q = [...SHV.path, LVShare.P], h = await LVShare.ready(false), o = h && await LVShare.readJSON(h, q, '편집중.json'); if (o && o.dev === LVShare.dev() && !o.work) await LVShare.write(h, q, '편집중.json', LVShare.lockOf(shMe())); } catch (e) {} }, 4 * 60e3); }
 // 뒤에서 읽는 창(LABVAULT 첫 화면이 띄움): 열어 두지 않은 측정의 폴더에 넣은 엑셀을 읽어 그 측정에 저장. 브라우저 저장소를 따로 써서 지금 하던 측정은 건드리지 않음
 //   돌려줌: { ok, n: 읽은 파일 수, say: 알림 글, st: { 길/이름: 때:크기|상태 }, send: 성적서로 보낼 묶음 } · 다른 PC가 열어 둔 측정이면 { busy: true } (그 PC가 읽음)
+const lvMark = c => { const J = RD.jobs[c] || {}, cur = c === RD.cur, d = ((cur ? SHV : J.sh || {}).path || rdFoldPath(c) || []).join('/').split('/'); return JSON.stringify([cur ? info : cleanInfo(J.info || {}), cur ? entry : cleanEntry(J.entry || emptyEntry()), Object.entries(FSIG).filter(([k]) => { const q = k.split('/'); return q[0] === d[0] && q[1] === d[1] && q[3] === d[3]; })]); };   // 이 배출구의 값과 읽은 파일 표시: 달라졌을 때만 저장
 async function lvWork(path, step = () => {}) {   // step(한 일, 모두, 글): 첫 화면의 진행 창
   step(0, 10, '측정 여는 중');
   const id = window.__lvWorkId = Math.random().toString(36).slice(2, 10);   // 이 창이 쓴 「편집 중」 표시를 가리는 이름
-  lvWork.say = []; window.confirm = () => true; window.prompt = () => null; const wait = async (fn, ms) => { for (let t = 0; t < ms; t += 200) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }, idle = () => !SHV.busy && !SHV.pending && !fsBusy && !shAllBusy;
+  lvWork.say = []; window.confirm = () => true; window.prompt = () => null; const wait = async (fn, ms) => { for (let t = 0; t < ms; t += 200) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }, idle = async () => { await wait(() => !fsBusy && !shAllBusy, 60000); await shSettle(); };
   if (!(await wait(() => SHV.st === 'ok', 20000))) return { ok: false }; const h = await LVShare.ready(false); if (!h) return { ok: false };
   const base = [path[0], path[1], '시험기록부'], codes = (await LVShare.list(h, base)).filter(x => x.kind === 'directory' && !/^_/.test(x.name)).map(x => x.name), lk = c => LVShare.readJSON(h, [...base, c, LVShare.P], '편집중.json'), held = {};
-  for (const c of codes) { const o = await lk(c); if (LVShare.lockedBy(o)) return { ok: false, busy: true }; held[c] = o; }
+  for (const [i, o] of (await Promise.all(codes.map(lk))).entries()) { if (LVShare.lockedBy(o)) return { ok: false, busy: true }; held[codes[i]] = o; }
   window.__lvRead = true; await shOpenPath(path); window.__lvRead = false; if (!RD || (SHV.path || []).slice(0, 2).join('/') !== path.slice(0, 2).join('/')) return { ok: false };
-  lvWork.say = []; let n = 0, ask = false; const send = []; step(3, 10, '값 읽는 중'); await wait(idle, 60000);
-  for (let i = 0; i < 4 && !ask; i++) { step(3 + i, 10, '값 읽는 중'); const g = await rdFolderScan(); n += g || 0; ask = $('#modal').classList.contains('open'); await wait(idle, 60000); if (!g) break; }
+  lvWork.say = []; let n = 0, ask = false; const send = []; step(3, 10, '값 읽는 중'); await idle(); const was = {}; for (const c of RD.stacks) was[c] = lvMark(c);
+  for (let i = 0; i < 4 && !ask; i++) { step(3 + i, 10, '값 읽는 중'); rdFolderScan.late = true; const g = await rdFolderScan(); n += g || 0; ask = $('#modal').classList.contains('open'); if (ask || (!rdFolderScan.late && !fsUnread)) break; await idle(); if (!g) break; }   // 읽는 사이에 바뀐 파일이 있을 때만 한 번 더 봄
   if (ask) { spState = null; closeModal(); }
-  step(7, 10, '저장하는 중'); await shSettle(); for (const [i, c] of RD.stacks.slice().entries()) { step(7 + 2.5 * i / RD.stacks.length, 10, '저장하는 중'); await rdUse(c); await rawLoadAll().catch(() => {}); await calcRest(); shAuto(0); await shSettle();
+  step(7, 10, '저장하는 중'); let fail = !!(SHV.err || SHV.msg); const todo = RD.stacks.filter(c => n || was[c] !== lvMark(c)).sort((a, b) => (b === RD.cur) - (a === RD.cur)); if (!todo.includes(RD.cur)) await shSettle();   // 보던 배출구부터: 셈을 마친 뒤 한 번만 씀
+  for (const [i, c] of todo.entries()) { step(7 + 2.5 * i / todo.length, 10, '저장하는 중'); await rdUse(c); await rawLoadAll().catch(() => {}); await calcRest(); if (SHV.pending || was[c] !== lvMark(c)) { shAuto(0); await shSettle(); if (SHV.err || SHV.msg) fail = true; }   // 바뀐 배출구만 다시 씀
     if (n) try { for (const f of FILE_LIST.filter(isLive)) await calcNow(f); const all = sendRows(), rows = all.filter(r => r.ok); if (rows.length) send.push(rdBatch(c, rows, all)); } catch (e) { console.warn(e); } }   // 읽은 값을 성적서에도: 부른 쪽이 보냄
   try { if (qaDirtySet.size) await qaPush(); } catch (e) {}
   window.__lvRead = true;   // 읽고 바로 닫음: 더 쓰지 않음. 이 창이 쓴 편집 중 표시만 읽기 전으로 되돌림 (그 사이 사람이 연 표시는 그대로)
-  for (const c of codes) { const q = [...base, c, LVShare.P], o = await lk(c); if (!o || o.work !== id) continue; if (held[c] && !held[c].work) await LVShare.write(h, q, '편집중.json', JSON.stringify(held[c], null, 1)); else await LVShare.remove(h, q, '편집중.json').catch(() => {}); }
+  await Promise.all(codes.map(async c => { const q = [...base, c, LVShare.P], o = await lk(c); if (!o || o.work !== id) return; if (held[c] && !held[c].work) await LVShare.write(h, q, '편집중.json', JSON.stringify(held[c], null, 1)); else await LVShare.remove(h, q, '편집중.json').catch(() => {}); }));
   const pre = path.slice(0, 2).join('/') + '/', st = {}; for (const [k, v] of Object.entries(FSEEN)) if (k.startsWith(pre)) st[k] = String(v);
-  return { ok: !SHV.err && !SHV.msg, n, ask, say: lvWork.say.slice(), st, why: Object.assign({}, FWHY), send: JSON.stringify(send) };
+  return { ok: !fail && !SHV.err && !SHV.msg, n, ask, say: lvWork.say.slice(), st, why: Object.assign({}, FWHY), send: JSON.stringify(send) };
 }
 lvWork.say = [];
 async function lvForm(path, stack, dir) {   // LABVAULT 첫 화면의 「받기」: 항목 폴더의 시험기록부 엑셀 하나 (지금까지의 값·기본정보 포함). path 있음 = 뒤에서 읽는 창이 그 측정을 읽기만 함
@@ -5738,7 +5742,7 @@ async function rdGoStack(c) { await rdUse(c); if (RD && RD.cur === c) { if (rdSt
 async function shOpenRound(h, j, d, took) {   // LABVAULT 서버 회차\시험기록부\배출구들 → RD (배출구마다 측정.json) → 고른 배출구로
   const P = LVShare.P, rp = j.path.slice(0, 2), R = await LVShare.readJSON(h, [...rp, P], '회차.json');
   const stacks = [];
-  for (const x of await LVShare.list(h, [...rp, '시험기록부'])) if (x.kind === 'directory') { const m = x.name === j.path[3] ? d : await LVShare.readJSON(h, [...rp, '시험기록부', x.name, P], '측정.json'); if (m && m.entry) stacks.push([x.name, m]); }
+  { const xs = (await LVShare.list(h, [...rp, '시험기록부'])).filter(x => x.kind === 'directory'), ms = await Promise.all(xs.map(x => x.name === j.path[3] ? d : LVShare.readJSON(h, [...rp, '시험기록부', x.name, P], '측정.json'))); xs.forEach((x, i) => { if (ms[i] && ms[i].entry) stacks.push([x.name, ms[i]]); }); }
   if (!stacks.length) { toast('측정을 읽지 못했습니다'); return; }
   await shSettle();
   clearTimeout(shTimer); SHV.pending = false; SP_KEEP.length = 0;
