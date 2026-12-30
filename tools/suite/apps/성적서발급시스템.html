@@ -105,6 +105,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-c
 button:disabled,select:disabled,input:disabled{cursor:not-allowed}
 tr.click td input:not([type=checkbox]),tr.click td textarea{cursor:text}
 label .sugg{display:inline-flex;gap:2px;margin-left:6px;vertical-align:baseline}
+label .sugg [data-fill], #btnFillReqDate{display:none !important}   /* 「채우기」 단추는 뺌: 빈 칸에서 Tab·두 번 누르기로 회색 제안값이 들어감 */
 .linkbtn{border:0;background:transparent;color:var(--accent);font-size:11.5px;padding:0 4px;font-weight:600;cursor:pointer}
 .linkbtn:hover{text-decoration:underline}
 button.issued{background:var(--good-soft);color:var(--good);border-color:var(--good);font-weight:600}
@@ -5076,7 +5077,7 @@ window.__lvIssueNo=(id,no,at,solo)=>{ no=String(no||'').trim().slice(0,60); if(!
   return true; };
 window.__lvDropPermit=async(site)=>{ const k=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase(); let n=0;   // 측정과 함께 허가증을 지움: 남은 성적서가 쓰는 허가증은 둠
   for(const p of Object.values(state.permits)){ if(!p || !site || k(p.site)!==k(site) || Object.values(state.reports).some(r=>r && r.permitId===p.id)) continue; await Store.del('permits',p.id); for(const pg of (p.imagePages||[])){ try{ await Store.del('permitImages', `${p.id}_p${pg}`); }catch(_){} } delete state.permits[p.id]; n++; }
-  if(n){ try{ renderPermits(); }catch(e){} } return n; };
+  if(n){ try{ renderPermits(); const s=$('#f-permit'); if(s) [...s.options].forEach(o=>{ if(o.value && !state.permits[o.value]) o.remove(); }); }catch(e){} } return n; };
 window.__lvDropRound=async(id,stack,all)=>{ if(!id) return 0; let n=0; for(const x of Object.values(state.reports)){ if(x && x.labRound===id && (all || !x.issued) && (!stack || inboxKey(x.stackCode)===inboxKey(stack))){ if(stack) repGone(x); await Store.del('reports', x.id); delete state.reports[x.id]; if(state.cur && state.cur.id===x.id){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } n++; } } if(n){ try{ renderReports(); }catch(e){} } return n; };
 window.__lvNoTop=(t)=>{ const was=JSON.stringify(window.__lvTop||{}); window.__lvTop=t; if(was!==JSON.stringify(t) && state.cur && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(state.cur.id)||'발급번호'; } };
 window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(const r of [state.reports[id], state.cur && state.cur.id===id ? state.cur : null]) if(r && r.folderNo!==n){ r.folderNo=n; hit=true; } if(hit && state.cur && state.cur.id===id && !state.cur.issueNo){ const el=$('#f-issueNo'); if(el) el.placeholder=suggestIssueNo(id)||'발급번호'; } return hit; };

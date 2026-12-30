@@ -291,7 +291,7 @@
         try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it]); } catch (e) {} }
       if (gone.length) { if (rid) marks.push([rid, null]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
         for (const [id, it] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no } : {})); } catch (e) {} } }
-      for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) continue;   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
+      for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) { const c = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(g.site, g.round), '성적서', P]; if (!all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round && c(i.stack) === c(g.stack))) try { const d = await rsub(rp, false), xs = []; for await (const [n, x] of d.entries()) if (x.kind !== 'directory' && /^성적서_.*\.json$/.test(n)) { const q = await rjson(rp, n), r = q && q.report; if (r && c(r.stackCode) === c(g.stack)) xs.push(n); } for (const n of xs) await d.removeEntry(n); } catch (e) {} continue; }   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return gone.length; });
     // 측정을 지운 뒤 남은 빈 자리: 그 회차에 측정이 없으면 회차 자료, 사업장에 측정이 없으면 비어 있는 기타·허가증 폴더 (파일이 하나라도 있으면 둠)
@@ -693,7 +693,7 @@
   L.busy = async (title, fn) => { if (window.__lvWorker) return fn(mute()); const q = up(); if (q) { const a = document.activeElement; try { return await q.busy(title, fn); } finally { try { window.focus(); if (a && a.isConnected && a !== document.body) a.focus({ preventScroll: true }); } catch (e) {} } } const top = !B; if (top) open(title); const b = B; b.n++; const st = top ? mk(b, 0, 1) : mk(b, b.p, b.nx); try { return await fn(st); } finally { if (!--b.n && B === b) shut(); } };
   L.busyOn = () => { if (window.__lvWorker) return false; const q = up(); return q ? q.busyOn() : !!B; };
   // 처리하는 동안 글쇠·놓기·붙여넣기도 막음 (맨 바깥 창에 듣는 글쇠 기능이 돌지 않게, 놓은 파일로 화면이 넘어가지 않게)
-  const stop = e => { if (!B || e.type.startsWith('key') && e.target.closest && e.target.closest('#lvBusy .bx')) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.dataTransfer && e.type === 'dragover') e.dataTransfer.dropEffect = 'none'; };
+  const stop = e => { if (!L.busyOn() || e.target.closest && e.target.closest(e.type.startsWith('key') ? '#lvBusy .bx, dialog[open]:not(#lvBusy)' : 'dialog[open]:not(#lvBusy)')) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.dataTransfer && e.type === 'dragover') e.dataTransfer.dropEffect = 'none'; };
   for (const k of ['keydown', 'keypress', 'keyup', 'dragenter', 'dragover', 'drop', 'paste', 'copy', 'cut', 'contextmenu']) window.addEventListener(k, stop, true);
   window.addEventListener('beforeunload', e => { if (B && !B.el.classList.contains('q')) { e.preventDefault(); e.returnValue = ''; } });
   // ── 끌어서 여러 개 고르기 (탐색기처럼): 줄의 이름이 아닌 자리나 빈 곳을 누르고 끌면 네모에 닿은 것을 고름. Ctrl·Shift 를 누르고 끌면 고른 것에 더함

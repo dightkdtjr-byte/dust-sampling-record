@@ -4142,7 +4142,7 @@ function qKeep() {   // 화면을 다시 그린 뒤 커서를 있던 최종값 �
   const go = () => { const b = document.activeElement; if (keyAt !== t0 || document.documentElement.inert || (b && b !== document.body)) return; const n = [...document.querySelectorAll(w ? '[data-rd-when]' : '[data-rd-q]')].find(e => (w ? e.dataset.rdWhen : e.dataset.rdQ) === k); if (n) { n.focus({ preventScroll: true }); if (!w) n.select(); } };
   return () => { go(); setTimeout(go, 400); }; }
 async function shAllStacks() {
-  if (shAllBusy || !shAllWant || !RD || !RD.cur || !window.LVShare || SHV.st !== 'ok' || fsBusy || SHV.busy || SHV.pending || route()) return;
+  if (shAllBusy || !shAllWant || !RD || !RD.cur || !window.LVShare || LVShare.busyOn() || SHV.st !== 'ok' || fsBusy || SHV.busy || SHV.pending || route()) return;
   if (RD.stacks.length < 2) { shAllWant = ''; return; }
   if ($('#modal').classList.contains('open') || document.documentElement.inert) return; if (typingNow()) return; const keep = qKeep();   // 쓰는 중이면 미룸
   rdStash(); const back = RD.cur, others = RD.stacks.filter(c => c !== back && RD.jobs[c]);
@@ -4158,13 +4158,13 @@ async function rdMakeFolders1(step) {   // 기본정보 저장: 고른 배출구
   if (!window.LVShare || !RD || !RD.stacks.length) return 0; const h = await LVShare.ready(false).catch(() => null); if (!h) return 0;
   const H = shHead(), site = String(RD.site || H.site || '').trim(), round = rdRoundDate(); if (!site || !round) return 0;
   await shSettle(); if (!RD) return 0;
-  rdStash(); let n = 0, dupAt = ''; rdMaking = true; const L = RD.stacks.length, all = L * 3 + 2; let k0 = 0; step(0, all, site);
+  rdStash(); let n = 0, dupAt = ''; rdMaking = true; const R0 = RD, L = RD.stacks.length, all = L * 3 + 2; let k0 = 0; step(0, all, site);
   try {
     for (const code of RD.stacks) { const sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {}; if (Array.isArray(sh.path) || withJob(code, hasVals)) continue;   // 아무것도 쓰기 전에: 같은 사업장·채취일·배출구의 측정이 공유 폴더에 이미 있으면 그 측정을 이어서 엶
       const q0 = LVShare.jobPath(round, site, code, '시험기록부', round), o = await LVShare.readJSON(h, [...q0, LVShare.P], '측정.json');
       if (o && o.id && o.id !== sh.id && !LVShare.lockedBy(await LVShare.readJSON(h, [...q0, LVShare.P], '편집중.json'))) { if (RD.cur !== code) await rdUse(code); SHV.msg = 'dup'; SHV.dup = { path: q0, who: o.who || '', saved: o.saved || '' }; rdMaking = false; await shDupOpen(true); return 0; } }
     RD.made = true; rdStash(); rdSave();
-    for (const code of RD.stacks) { step(++k0, all, `${code} 측정 폴더`); try { const no = +((String(withJob(code, () => info.repno) || '').match(/(\d+)\s*$/) || [])[1] || 0), sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {};
+    for (const code of R0.stacks) { if (RD !== R0) return 0; step(++k0, all, `${code} 측정 폴더`); try { const no = +((String(withJob(code, () => info.repno) || '').match(/(\d+)\s*$/) || [])[1] || 0), sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {};
         const q0 = LVShare.jobPath(round, site, code, '시험기록부', round), op = sh.path;
         if (Array.isArray(op) && op.length === 4 && op[0] === q0[0] && op[3] === q0[3] && op[1] !== q0[1] && h.moveRound) {   // 채취일을 고친 뒤 다시 만들기: 새 폴더를 만들지 않고 있던 폴더의 회차만 바꿈
           const o1 = await LVShare.readJSON(h, [...op, LVShare.P], '측정.json'); if (o1 && o1.id === sh.id && await h.moveRound(q0[0], op[1], q0[1], q0[3])) { sh.path = q0; if (code === RD.cur) shKeep(); else rdSave(); } }
@@ -4172,7 +4172,7 @@ async function rdMakeFolders1(step) {   // 기본정보 저장: 고른 배출구
         for (const k of ['채취기록부', '시험기록부', '성적서']) { const q = LVShare.jobPath(round, site, code, k, round); if (no && h.wantNo) h.wantNo(q[0], q[1], q[3], no); else if (h.wantDay) h.wantDay(q[0], q[1], q[3], rdRealDay(code)); await LVShare.sub(h, q, true); if (no && h.setNo && k === '성적서') { try { await h.setNo(q[0], q[1], q[3], no); } catch (e) {} } } n++; } catch (e) {} }
     // 배출구마다 시험기록부 안에 항목 폴더(「01. 먼지」)를 만듦
     let files = 0;   // files = 항목 폴더 수
-    for (const code of RD.stacks) { step(k0 += 2, all, `${code} 항목 폴더`); try { await rdUse(code); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); if (SHV.msg === 'dup' && SHV.dup && !dupAt) dupAt = code; files += Object.keys(SHV.saved || {}).filter(k => !/^(채취|로우):/.test(k)).length; rdStash(); } catch (e) {} }
+    for (const code of R0.stacks) { if (RD !== R0) return 0; step(k0 += 2, all, `${code} 항목 폴더`); try { await rdUse(code); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); if (SHV.msg === 'dup' && SHV.dup && !dupAt) dupAt = code; files += Object.keys(SHV.saved || {}).filter(k => !/^(채취|로우):/.test(k)).length; rdStash(); } catch (e) {} }
     if (dupAt) { if (RD.cur !== dupAt) await rdUse(dupAt); }   // 공유 폴더에 같은 측정이 있음: 그 배출구에서 이어서 엶
     else if (RD.stacks[0] && RD.cur !== RD.stacks[0]) await rdUse(RD.stacks[0]);   // 화면 맨 위 배출구부터
     step(all - 1, all, '목록 읽는 중'); if (n) { try { if (h.rescan) await h.rescan(); } catch (e) {} try { window.parent !== window && window.parent.fwLoad && window.parent.fwLoad(); } catch (e) {} if (!dupAt) toast(`측정 폴더 ${n}개와 항목 폴더 ${files}개를 만들었습니다`); }
@@ -5649,6 +5649,7 @@ async function rdFolderScan() {
       if (LVShare.lockedBy(await LVShare.readJSON(h, [...path, LVShare.P], '편집중.json'))) {   // 다른 PC가 연 배출구: 그 PC 프로그램이 쓴 파일은 넘기고(지문을 받아 둠) 사람이 고친 엑셀만 읽음
         const m = await LVShare.readJSON(h, [...path, LVShare.P], '측정.json'), ck0 = LVShare.kindPath(path, '채취기록부'), pre = [path, ck0, LVShare.kindPath(path, '로우데이터')].filter(Boolean).map(q => q.join('/') + '/');
         if (m && m.seen && typeof m.seen === 'object') fsTake(Object.fromEntries(Object.entries(m.seen).filter(([k]) => pre.some(q => k.startsWith(q))))); }
+      { const sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {}; if (sh.id && !shGoneOk.has(sh.id) && !(await LVShare.readJSON(h, [...path, LVShare.P], '측정.json')) && await LVShare.readJSON(h, [LVShare.P, '삭제'], sh.id + '.json')) continue; }   // 다른 PC가 삭제한 측정: 폴더를 다시 만들지 않음
       { const sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {};   // 올려 둔 측정 폴더가 공유 폴더에서 지워짐: 기록부를 모두 다시 올림
         if (Array.isArray(sh.path) && sh.path.join('/') === path.join('/') && Object.keys(sh.saved || {}).length && !SHV.err && !SHV.busy && !SHV.pending && !(await LVShare.readJSON(h, [...path, LVShare.P], '측정.json')) && await shAlive(h)) {
           sh.saved = {}; if (code === RD.cur) { shKeep(); shAuto(300); } else rdSave(); continue; } }   // 다른 배출구는 그 배출구를 열 때 다시 올림
@@ -5916,7 +5917,7 @@ window.__lvDropStack = async code => {   // LABVAULT 첫 화면에서 배출구 
   if (RD.cur === code) { clearTimeout(shTimer); SHV.pending = false; SHV.path = null; SHV.id = null; SHV.saved = {}; await rdUse(nx); }
   RD.stacks = RD.stacks.filter(c => c !== code); delete RD.jobs[code]; if (RD.sent) delete RD.sent[code]; rdSave();
   out(); render(); return true; };
-window.__lvDropRound = () => { clearTimeout(shTimer); SHV.pending = false; SHV.path = null; SHV.id = null; SHV.saved = {}; RD = null; rdSave(); newJob(true); info = Object.assign(emptyInfo(), { tester: info.tester, manager: info.manager }); saveInfo(); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); rdStep = 'in'; try { sessionStorage.removeItem(RSTEP); } catch (e) {} location.hash = ''; render(); };   // LABVAULT 홈의 「삭제」: 진행 중인 측정을 이 PC에서 비움 (다시 저장하지 않음)
+window.__lvDropRound = () => { clearTimeout(shTimer); SHV.pending = false; SHV.path = null; SHV.id = null; SHV.saved = {}; RD = null; rdSave(); newJob(true); info = Object.assign(emptyInfo(), { tester: info.tester, manager: info.manager }); saveInfo(); pm.permit = null; pm.state = 'idle'; pm.stack = ''; savePermit(); savePick(); try { pmSrcOff(); pmSrcSave(); } catch (e) {} rdStep = 'in'; try { sessionStorage.removeItem(RSTEP); } catch (e) {} location.hash = ''; render(); };   // LABVAULT 홈의 「삭제」: 진행 중인 측정을 이 PC에서 비움 (다시 저장하지 않음)
 // ── 시험용 (주소 끝에 #test 일 때만): 저장·Worker 시험 결과를 콘솔과 window.__labTest.probe 에 ──
 if (/#test\b/.test(location.hash) || window.__LABFORM_TEST === true) {   // LABVAULT 틀(srcdoc)에는 주소 #이 없어 시험 도구가 이 값을 미리 넣음
   const b64bytes = t => { const s = atob(t), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
