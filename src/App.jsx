@@ -440,6 +440,153 @@ const svgToWidePngBase64 = (svg, aspect, height = 798) => new Promise((resolve, 
   img.onerror = () => reject(new Error('그림을 읽지 못했습니다.'));
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 });
+// 유량 기록부의 기록지 시트를 공정시험기준 ES 01114의 '배출가스 유량 측정표'(표 3) 꼴로 바꾼다.
+// 양식의 기록지는 먼지 시료 채취용(가스미터·오리피스 칸)이라 유량에는 맞지 않는다 → 머리칸의 먼지 전용 항목을 유량 항목으로 바꾸고,
+// 아래 표를 '측정점 번호 · 동압 h · 온도 θs · 정압 Ps(mmHg) · √h'로 새로 짠다. 값은 모두 노즐산정의 측정점 표를 가리키는 수식이다.
+// 내보내기의 맨 끝(노즐산정 지점 표를 늘린 뒤)에 한다. labels: 측정점 이름들(1줄 이상), is1f: 2026 개정 양식인지(머리칸 자리가 다르다)
+const reshapeFlowRecordSheet = async (zip, sheetPath, labels, is1f) => {
+  const sheetFile = zip.file(sheetPath); const stylesFile = zip.file('xl/styles.xml');
+  if (!sheetFile || !stylesFile) return;
+  let xml = await sheetFile.async('string'); let styles = await stylesFile.async('string');
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // ── 서식 만들기: 테두리와 표시 형식을 정해 새 서식 번호를 받는다 ──
+  const listOf = (tag) => { const m = styles.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`)); return m ? m[1] : ''; };
+  const countOf = (tag, item) => (listOf(tag).match(new RegExp(`<${item}\\b`, 'g')) || []).length;
+  const appendTo = (tag, item, node) => {
+    const index = countOf(tag, item);
+    styles = styles.replace(new RegExp(`(<${tag}\\b[^>]*>)([\\s\\S]*?)(</${tag}>)`), (full, open, body, close) => `${open.replace(/count="\d+"/, `count="${index + 1}"`)}${body}${node}${close}`);
+    return index;
+  };
+  const xfList = listOf('cellXfs').match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || [];
+  const styleOfCell = (ref) => { const m = xml.match(new RegExp(`<c r="${ref}"([^>]*)`)); const sm = m && m[1].match(/\bs="(\d+)"/); return sm ? Number(sm[1]) : 0; };
+  const fmtId = (code) => {
+    if (code === 'General') return 0;
+    const found = styles.match(new RegExp(`<numFmt numFmtId="(\\d+)" formatCode="${code.replace(/\./g, '\\.')}"`));
+    if (found) return Number(found[1]);
+    const used = [...styles.matchAll(/<numFmt numFmtId="(\d+)"/g)].map((m) => Number(m[1]));
+    const id = Math.max(200, ...used) + 1;
+    if (/<numFmts\b/.test(styles)) appendTo('numFmts', 'numFmt', `<numFmt numFmtId="${id}" formatCode="${code}"/>`);
+    else styles = styles.replace(/<fonts\b/, `<numFmts count="1"><numFmt numFmtId="${id}" formatCode="${code}"/></numFmts><fonts`);
+    return id;
+  };
+  const side = (name, kind) => (kind ? `<${name} style="${kind}"><color indexed="64"/></${name}>` : `<${name}/>`);
+  const borderCache = new Map(); const xfCache = new Map();
+  const borderId = (l, r, t, b) => {
+    const key = [l, r, t, b].join('|');
+    if (!borderCache.has(key)) borderCache.set(key, appendTo('borders', 'border', `<border>${side('left', l)}${side('right', r)}${side('top', t)}${side('bottom', b)}<diagonal/></border>`));
+    return borderCache.get(key);
+  };
+  // base: 글꼴·맞춤을 물려받을 서식 번호. 채움은 없앤다
+  const makeStyle = (base, { fmt = null, border = null } = {}) => {
+    const key = `${base}|${fmt}|${border ? border.join(',') : ''}`;
+    if (xfCache.has(key)) return xfCache.get(key);
+    let xf = xfList[base] || xfList[0];
+    const setAttr = (name, value) => { xf = new RegExp(`\\b${name}="[^"]*"`).test(xf) ? xf.replace(new RegExp(`\\b${name}="[^"]*"`), `${name}="${value}"`) : xf.replace(/^<xf\b/, `<xf ${name}="${value}"`); };
+    setAttr('fillId', 0);
+    if (fmt !== null) { setAttr('numFmtId', fmtId(fmt)); setAttr('applyNumberFormat', 1); }
+    if (border) { setAttr('borderId', borderId(...border)); setAttr('applyBorder', 1); }
+    const index = appendTo('cellXfs', 'xf', xf);
+    xfCache.set(key, index);
+    return index;
+  };
+  // ── 칸 쓰기 ──
+  const cellXml = (ref, style, value) => {
+    if (value === null || value === undefined || value === '') return `<c r="${ref}" s="${style}"/>`;
+    if (typeof value === 'object' && value.formula) return `<c r="${ref}" s="${style}"><f>${esc(value.formula)}</f></c>`;
+    if (typeof value === 'number') return `<c r="${ref}" s="${style}"><v>${value}</v></c>`;
+    return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
+  };
+  // 머리칸의 칸 하나를 바꾼다 (서식은 그대로 두거나 style로 바꾼다)
+  const setCell = (ref, value, style = null) => {
+    const pattern = new RegExp(`<c r="${ref}"(?:\\s[^>]*?)?(?:/>|>[\\s\\S]*?</c>)`);
+    if (!pattern.test(xml)) return;
+    const next = cellXml(ref, style === null ? styleOfCell(ref) : style, value);
+    xml = xml.replace(pattern, () => next);
+  };
+  const count = Math.max(1, labels.length);
+  const first = 17; const last = first + count - 1; const avgRow = last + 1; const noteRow = avgRow + 1;
+  const numBase = styleOfCell(is1f ? 'C12' : 'C11'); // 머리칸의 숫자 칸 (산소량 칸: 가운데 맞춤)
+  const thinBox = ['thin', 'thin', 'thin', 'thin'];
+  const numStyle = (fmt) => makeStyle(numBase, { fmt, border: thinBox });
+  const velocity = (density) => ({ formula: `IFERROR(J5*SQRT(2*9.81*C${avgRow}/${density}),"")` });
+  setCell('A1', '배출가스 유량 측정표');
+  setCell('A10', ' 배출가스 밀도 (kg/m³) :'); setCell('C10', { formula: 'IFERROR(노즐산정!$K$15+0,"")' }, numStyle('0.000'));
+  if (is1f) {
+    // 2026 개정 양식: 기압 칸이 둘(J7 측정공, J8 건식가스미터) → J8에 굴뚝 단면적을 적는다
+    setCell('H7', ' 기압 (mmHg) :');
+    setCell('H8', ' 굴뚝 단면적 (㎡) :'); setCell('J8', { formula: 'IFERROR(M5+0,"")' }, numStyle('0.000'));
+    setCell('A11', ' 배출가스 유속 (m/s) :'); setCell('C11', velocity('C10'), numStyle('0.00'));
+    setCell('A13', ' 배출가스 정압 (mmHg) :'); setCell('C13', { formula: 'IFERROR(J13/13.6,"")' }, numStyle('0.00'));
+    setCell('H10', ' 피토관 길이 (m) :');
+    setCell('H12', ' 측정점 수 :'); setCell('J12', { formula: `COUNT(C${first}:C${last})` }, numStyle('General'));
+    setCell('H14', ' 비 고 :'); setCell('J14', '', numStyle('General'));
+  } else {
+    // 이전 양식: 단면적·정압(mmHg) 칸은 이미 있다 → 먼지 전용 칸(오리피스·K factor·등속흡인계수·노즐·여과지)만 바꾼다
+    setCell('A12', ' 배출가스 유속 (m/s) :'); setCell('C12', velocity('C10'), numStyle('0.00'));
+    setCell('A13', ' √h 평균 :'); setCell('C13', { formula: `IFERROR(H${avgRow}+0,"")` }, numStyle('0.000'));
+    setCell('H10', ' 피토관 길이 (m) :');
+    setCell('H11', ' 측정점 수 :'); setCell('J11', { formula: `COUNT(C${first}:C${last})` }, numStyle('General'));
+    setCell('H13', ' 비 고 :'); setCell('J13', '', numStyle('General'));
+    ['C14', 'D14', 'E14', 'F14'].forEach((ref) => setCell(ref, ''));
+  }
+  // ── 아래 표: 15행부터 새로 짠다 ──
+  const headBase = styleOfCell('D15'); const bodyBase = numBase;
+  const docRowMatch = xml.match(/<row r="38"[\s\S]*?<\/row>/);
+  const groups = [['A', 'B'], ['C', 'D'], ['E', 'F'], ['G'], ['H', 'I'], ['J', 'K']];
+  const allCols = groups.flat();
+  // 표의 바깥 둘레는 굵은 선(양식과 같게), 안쪽은 가는 선
+  const edge = (col, top, bottom) => [col === 'A' ? 'medium' : 'thin', col === 'K' ? 'medium' : 'thin', top, bottom];
+  const rowXml = (r, height, base, formats, values, top = 'thin', bottom = 'thin') => {
+    const cells = allCols.map((col) => {
+      const g = groups.findIndex((group) => group[0] === col);
+      const gi = groups.findIndex((group) => group.includes(col));
+      return cellXml(`${col}${r}`, makeStyle(base, { fmt: formats[gi], border: edge(col, top, bottom) }), g >= 0 ? values[g] : null);
+    }).join('');
+    return `<row r="${r}" ht="${height}" customHeight="1">${cells}</row>`;
+  };
+  const general = groups.map(() => 'General');
+  const formats = ['General', '0.00', '0.0', '0.00', '0.000', '0.0'];
+  const rows = [];
+  rows.push(rowXml(15, 30.6, headBase, general, ['측정점\n번호', '배출가스 동압 h\n(mmH2O)', '배출가스 온도 θs\n(℃)', '배출가스 정압 Ps\n(mmHg)', '√h', '배출가스 정압\n(mmH2O)']));
+  rows.push(rowXml(16, 24.75, headBase, general, []));
+  for (let i = 0; i < count; i++) {
+    const r = first + i; const src = `노즐산정!$%$${r}`; const pick = (col) => ({ formula: `IF(${src.replace('%', col)}="","",${src.replace('%', col)})` });
+    const label = String(labels[i] ?? i + 1).trim();
+    rows.push(rowXml(r, 24, bodyBase, formats, [
+      /^\d+$/.test(label) ? Number(label) : label,
+      pick('J'), pick('G'),
+      { formula: `IF(J${r}="","",J${r}/13.6)` },
+      { formula: `IFERROR(IF(C${r}="","",SQRT(C${r})),"")` },
+      pick('I'),
+    ]));
+  }
+  const avg = (col) => ({ formula: `IFERROR(AVERAGE(${col}${first}:${col}${last}),"")` });
+  rows.push(rowXml(avgRow, 27.75, bodyBase, formats, ['평균', avg('C'), avg('E'), avg('G'), avg('H'), avg('J')], 'thin', 'medium'));
+  rows.push(`<row r="${noteRow}" ht="24" customHeight="1">${cellXml(`A${noteRow}`, makeStyle(bodyBase, { fmt: 'General', border: [null, null, null, null] }), '[주 1] 배출시설의 조업 및 가동상태는 별지에 기록')}</row>`);
+  // 문서번호 줄(양식의 38행)은 표 아래로: 표가 길어지면 함께 내려간다
+  const docRow = Math.max(38, noteRow + 1);
+  if (docRowMatch) rows.push(docRowMatch[0].replace(/<row r="38"/, `<row r="${docRow}"`).replace(/(<c r="[A-Z]+)38"/g, `$1${docRow}"`));
+  xml = xml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, (full, r) => (Number(r) >= 15 ? '' : full));
+  xml = xml.replace('</sheetData>', () => `${rows.join('')}</sheetData>`);
+  // 병합: 15행부터의 옛 병합을 지우고 새로 묶는다
+  const merges = [...xml.matchAll(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"\/>/g)].filter((m) => Number(m[2]) < 15).map((m) => `${m[1]}${m[2]}:${m[3]}${m[4]}`);
+  groups.forEach((group) => merges.push(`${group[0]}15:${group[group.length - 1]}16`));
+  for (let r = first; r <= avgRow; r++) groups.forEach((group) => { if (group.length > 1) merges.push(`${group[0]}${r}:${group[1]}${r}`); });
+  merges.push(`A${noteRow}:K${noteRow}`, `A${docRow}:K${docRow}`);
+  xml = xml.replace(/<mergeCells\b[\s\S]*?<\/mergeCells>/, () => `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`);
+  xml = xml.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:Q${docRow}"/>`);
+  // 측정점이 많아 한 쪽을 넘으면 인쇄 배율을 줄여 한 쪽에 담는다
+  if (docRow > 38) xml = xml.replace(/(<pageSetup\b[^>]*\bscale=")(\d+)"/, (full, head, scale) => `${head}${Math.max(40, Math.floor(Number(scale) * 38 / docRow) - 1)}"`);
+  zip.file(sheetPath, xml); zip.file('xl/styles.xml', styles);
+  // 통합 문서: 시트를 보이게 하고, 인쇄 영역을 표 끝까지, 이름 Pa(건식가스미터 기압 칸)는 기압 칸으로 옮긴다 (그 칸에 굴뚝 단면적을 적었다)
+  const wbFile = zip.file('xl/workbook.xml');
+  if (wbFile) {
+    let wb = await wbFile.async('string');
+    wb = wb.replace(/(<definedName name="_xlnm\.Print_Area"[^>]*>기록지!\$A\$1:\$K\$)\d+(<\/definedName>)/, `$1${docRow}$2`)
+      .replace(/(<definedName name="Pa"[^>]*>)기록지!\$J\$8(<\/definedName>)/, '$1기록지!$J$7$2');
+    zip.file('xl/workbook.xml', wb);
+  }
+};
 // 시트 이름 바꾸기: 통합 문서의 시트 목록, 이름 정의, 모든 시트의 수식에서 그 시트를 가리키는 곳을 함께 바꾼다.
 // pairs: [[옛 이름, 새 이름], …]. 새 이름은 따옴표가 필요 없는 이름(한글·영문·숫자)만 쓴다. 내보내기의 맨 마지막에 한다
 const renameWorkbookSheets = async (zip, pairs) => {
@@ -10291,13 +10438,6 @@ export default function App() {
       } catch (error) { console.error('중복 묶음 삭제 실패:', error); }
       // 시트 이름 정리: 모든 처리가 끝난 뒤 맨 마지막에 (앞의 처리는 양식의 시트 이름으로 찾는다)
       try { await renameWorkbookSheets(zip, EXPORT_SHEET_RENAMES); } catch (error) { console.error('시트 이름 정리 실패:', error); }
-      // 유량 기록부: 시료 채취 기록이 없으므로 기록지 시트는 숨긴다 (다른 시트의 수식이 이 시트의 기압·정압·내경 칸을 읽으므로 지우지는 않는다)
-      if (exportSheetId === 'flow') {
-        try {
-          const wbNow = await zip.file('xl/workbook.xml').async('string');
-          zip.file('xl/workbook.xml', wbNow.replace(/<sheet\b([^>]*\bname="기록지"[^>]*?)\s*\/>/, (full, attrs) => (/\bstate="/.test(attrs) ? full : `<sheet${attrs} state="hidden"/>`)));
-        } catch (error) { console.error('유량 기록지 숨기기 실패:', error); }
-      }
       // 먼지 기록부가 아니면 계산식 시트의 인쇄 범위 아래에 남는 먼지농도 계산 묶음은 해당이 없으므로 숨긴다
       // (여과지 무게가 없어 0이나 #DIV/0!가 보인다). 유량은 위에서 중복 묶음을 지운 뒤라 92행부터, 나머지는 93행부터다
       if (exportSheetId !== 'dust') {
@@ -10375,6 +10515,12 @@ export default function App() {
         const nozzlePath = sheetPathMap.get('노즐산정');
         if (nozzlePath) await boxSheetRanges(zip, [{ path: nozzlePath, range: `G17:K${21 + Math.max(0, nozzleExtraPointRows)}` }], { top: 'thin' });
       } catch (error) { console.error('노즐산정 지점 표 테두리 긋기 실패:', error); }
+      // 유량 기록부: 기록지 시트를 공정시험기준 ES 01114의 '배출가스 유량 측정표'(표 3) 꼴로 바꾼다 (노즐산정 지점 표를 늘린 뒤라 줄 번호가 확정되어 있다)
+      if (exportSheetId === 'flow') {
+        try {
+          await reshapeFlowRecordSheet(zip, sheetPathMap.get(recordSheet), sourcePoints.slice(0, Math.max(1, nozzlePointCount)).map((point, index) => pointLabelOf(point, index)), is1f);
+        } catch (error) { console.error('유량 측정표 만들기 실패:', error); }
+      }
       await dotDateFormats(zip); // 모든 날짜 칸을 "26. 10. 21." 꼴로
       const output = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       const blob = new Blob([output], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' });
