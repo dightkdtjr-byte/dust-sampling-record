@@ -36,6 +36,6 @@ case "${1:-a}" in
  G) for n in 1 2 3; do run keep_files "$LV" $n; done; for n in permit digits after; do run permit_more "$LV" $n; done;;   # 사람의 파일을 잃지 않음 · 허가증 쪽과 자릿수의 드문 경우
  A) run flow_truth "$LV"; run frame "$LV"; run flow_del_cur "$LV"; run flow_holiday "$LV"; run flow_motion "$LV"; run flow_details "$LV";; B) run flow_reload "$LV"; run flow_back "$LV"; run flow_anim "$LV"; run flow_conv "$LV"; run flow_switch "$LV"; run dilution "$LV"; run print_all "$LV"; run raw_print "$LV"; run volume "$LV"; run lag "$H";;   # 넣지 않은 결과는 성적서에 안 감 · 이틀 채취 · 하고 있는 측정의 폴더 삭제
  C) run cal_layout "$LV"; run cal_rule "$LV"; run cal_flow "$LV"; run cal_now "$LV"; run conv_keep "$LV"; run conv_home "$LV"; run conv_rep "$LV"; run conv_go "$LV"; run conv_rev "$LV"; run home_due "$LV"; run cal_speed "$LV"; run word_new "$LV"; run word_old "$LV";;   # 달력: 업체명 전체·채취일이 정해진 측정만·느린 드라이브에서 속도 · 「분석 전」(예전 「채취 전 …」 폴더도)
- D) run fw_perf "$LV"; run nav_click "$LV"; run nav_hist "$LV"; run nav_work "$LV"; run fw_keys "$LV"; run fw_names "$LV"; run work_speed "$LV"; run names_two "$LV";;   # 폴더 화면: 측정 260개 + 느린 드라이브에서 속도·들어가기·뒤로·글쇠·탐색기에서 만든 이름
+ D) run fw_perf "$LV"; run fw_multi "$LV"; run nav_click "$LV"; run nav_hist "$LV"; run nav_work "$LV"; run fw_keys "$LV"; run fw_names "$LV"; run work_speed "$LV"; run names_two "$LV";;   # 폴더 화면: 측정 260개 + 느린 드라이브에서 속도·들어가기·뒤로·글쇠·탐색기에서 만든 이름
  E) run tms_read "$R"; run tms_pages "$H" "$(mktemp -d "$T/tp.XXXXXX")";;   # TMS 표시: 표 모양 64가지·고르지 않은 쪽·추측하지 않음
 esac

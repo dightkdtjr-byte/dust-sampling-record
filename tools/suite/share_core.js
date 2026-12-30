@@ -666,3 +666,44 @@
   }
   window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
+// ── 처리하는 동안(삭제·옮기기·복사·넣기·만들기) 진행 창(%)을 띄우고 다른 일을 막음. 틀 안에서 불러도 맨 바깥 창이 띄움
+//   LVShare.busy('파일 삭제', async step => { step(done, total, 글); … })  돌려주는 값과 오류는 그대로 · 끝나면(오류여도) 반드시 닫힘
+//   step.part(a, b) = 전체의 a~b(0~1)만 쓰는 step · 하는 중에 또 부르면 같은 창을 이어서 씀
+(() => {
+  const L = window.LVShare; let B = null; const HIDE = 160, STUCK = 60000;   // HIDE: 금방 끝나는 일은 창을 보이지 않음 (누르는 것은 바로 막힘)
+  const up = () => { try { const p = window.parent; if (p !== window && p.LVShare && p.LVShare.busy) return p.LVShare; } catch (e) {} return null; };
+  const css = `#lvBusy{width:min(400px,calc(100vw - 40px));padding:22px 24px 20px;border:1px solid #d9d8d2;border-radius:8px;background:#fff;color:#1f1f1c;font-family:inherit;cursor:progress;outline:none}#lvBusy::backdrop{background:rgba(0,0,0,.28);cursor:progress}#lvBusy.q{opacity:0}#lvBusy.q::backdrop{background:none}
+#lvBusy .bh{display:flex;align-items:baseline;gap:12px;font-size:16px;font-weight:700}#lvBusy .bh span{margin-left:auto;font-variant-numeric:tabular-nums}#lvBusy .bb{height:6px;margin:14px 0 12px;background:#ecebe6;border-radius:3px;overflow:hidden}#lvBusy .bb i{display:block;height:100%;width:0;background:#1668e3}#lvBusy p{margin:0;min-height:20px;font-size:13.5px;line-height:20px;color:#6b6a64;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lvBusy .bx{display:flex;justify-content:flex-end;margin-top:12px}#lvBusy .bx[hidden]{display:none}#lvBusy .bx button{padding:7px 14px;border:1px solid #d9d8d2;border-radius:6px;background:#fff;font:inherit;font-size:13.5px;cursor:pointer}`;
+  const paint = () => { if (!B) return; const t = Date.now(), dt = (t - B.at) / 1000, v = Math.min(.995, B.p + (B.nx - B.p) * .9 * (1 - Math.exp(-dt / 4)));   // 한 단계가 길면 그 단계 안에서 조금씩 (다음 단계는 넘지 않음)
+    B.v = Math.max(B.v, B.p >= 1 ? 1 : v); const n = Math.floor(B.v * 100), d = B.el; d.querySelector('.bh b').textContent = B.title; d.querySelector('.bh span').textContent = n + '%'; d.querySelector('.bb i').style.width = B.v * 100 + '%'; d.querySelector('p').textContent = B.text; d.setAttribute('aria-valuenow', n);
+    if (d.classList.contains('q') && t - B.t0 > HIDE) d.classList.remove('q'); d.querySelector('.bx').hidden = t - B.at < STUCK; };
+  const open = title => { const d = document.createElement('dialog'); d.id = 'lvBusy'; d.className = 'q'; d.tabIndex = -1; d.setAttribute('role', 'progressbar'); d.setAttribute('aria-label', title); d.setAttribute('aria-valuemin', 0); d.setAttribute('aria-valuemax', 100);
+    d.innerHTML = '<div class="bh"><b></b><span></span></div><div class="bb"><i></i></div><p></p><div class="bx" hidden><button type="button">기다리지 않고 닫기</button></div>'; if (!document.getElementById('lvBusyCss')) { const s = document.createElement('style'); s.id = 'lvBusyCss'; s.textContent = css; document.head.appendChild(s); }
+    B = { el: d, title, text: '', p: 0, nx: .5, v: 0, t0: Date.now(), at: Date.now(), n: 0 }; const b = B; d.addEventListener('cancel', e => e.preventDefault()); d.addEventListener('close', () => { if (B === b) d.showModal(); }); d.querySelector('.bx button').onclick = () => { if (B === b) shut(); };
+    document.body.appendChild(d); d.showModal(); d.focus(); paint(); b.tm = setInterval(paint, 90); };
+  const shut = () => { const b = B; if (!b) return; B = null; clearInterval(b.tm); b.el.close(); b.el.remove(); };
+  const mk = (b, lo, hi) => { const s = (k, n, text) => { if (B !== b) return; const f = x => lo + (hi - lo) * Math.max(0, Math.min(1, x)); n = Math.max(1, n || 1); const p = f(k / n); if (text !== undefined) b.text = String(text || ''); b.nx = Math.max(p, f((k + 1) / n)); if (p > b.p || !b.moved) { b.p = Math.max(b.p, p); } b.moved = true; b.at = Date.now(); paint(); };
+    s.part = (a, z) => mk(b, lo + (hi - lo) * a, lo + (hi - lo) * z); s.title = t => { if (B === b) { b.title = t; paint(); } }; return s; };
+  const mute = () => { const s = () => {}; s.part = () => s; s.title = s; return s; };   // 뒤에서 읽는 창(사람이 보지 않음)에서는 창을 띄우지 않음
+  L.busy = async (title, fn) => { if (window.__lvWorker) return fn(mute()); const q = up(); if (q) return q.busy(title, fn); const top = !B; if (top) open(title); const b = B; b.n++; const st = top ? mk(b, 0, 1) : mk(b, b.p, b.nx); try { return await fn(st); } finally { if (!--b.n && B === b) shut(); } };
+  L.busyOn = () => { if (window.__lvWorker) return false; const q = up(); return q ? q.busyOn() : !!B; };
+  // 처리하는 동안 글쇠·놓기·붙여넣기도 막음 (맨 바깥 창에 듣는 글쇠 기능이 돌지 않게, 놓은 파일로 화면이 넘어가지 않게)
+  const stop = e => { if (!B || e.type.startsWith('key') && e.target.closest && e.target.closest('#lvBusy .bx')) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.dataTransfer && e.type === 'dragover') e.dataTransfer.dropEffect = 'none'; };
+  for (const k of ['keydown', 'keypress', 'keyup', 'dragenter', 'dragover', 'drop', 'paste', 'copy', 'cut', 'contextmenu']) window.addEventListener(k, stop, true);
+  window.addEventListener('beforeunload', e => { if (B && !B.el.classList.contains('q')) { e.preventDefault(); e.returnValue = ''; } });
+  // ── 끌어서 여러 개 고르기 (탐색기처럼): 줄의 이름이 아닌 자리나 빈 곳을 누르고 끌면 네모에 닿은 것을 고름. Ctrl·Shift 를 누르고 끌면 고른 것에 더함
+  //   o = { box: 스크롤 상자, row: 고를 줄, free(e, 상자): 여기서 시작해도 되나, start(), pick(닿은 줄들, 더하기), end() }
+  L.rubber = o => { let d = null, at = 0;
+    const calc = () => { const { b } = d, r = b.getBoundingClientRect(), L0 = r.left + b.clientLeft, T0 = r.top + b.clientTop, x1 = d.x - L0 + d.sx, y1 = d.y - T0 + d.sy, x2 = Math.max(L0, Math.min(L0 + b.clientWidth, d.cx)) - L0 + b.scrollLeft, y2 = Math.max(T0, Math.min(T0 + b.clientHeight, d.cy)) - T0 + b.scrollTop;
+      const l = Math.min(x1, x2), t = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1), sl = l - b.scrollLeft + L0, st = t - b.scrollTop + T0, cl = Math.max(sl, L0), ct = Math.max(st, T0); Object.assign(d.el.style, { left: cl + 'px', top: ct + 'px', width: Math.max(0, Math.min(sl + w, L0 + b.clientWidth) - cl) + 'px', height: Math.max(0, Math.min(st + h, T0 + b.clientHeight) - ct) + 'px' });
+      const hit = [...b.querySelectorAll(o.row)].filter(x => { const q = x.getBoundingClientRect(), ql = q.left - L0 + b.scrollLeft, qt = q.top - T0 + b.scrollTop; return ql < l + w && ql + q.width > l && qt < t + h && qt + q.height > t; }); o.pick(hit, d.add); };
+    const tick = () => { if (!d || !d.on) return; const r = d.b.getBoundingClientRect(), g = 26, v = d.cy > r.bottom - g ? (d.cy - r.bottom + g) / 2 : d.cy < r.top + g ? (d.cy - r.top - g) / 2 : 0; if (v) d.b.scrollTop += Math.max(-22, Math.min(22, v)); calc(); d.raf = requestAnimationFrame(tick); };
+    const off = ok => { const q = d; d = null; if (!q || !q.on) return; cancelAnimationFrame(q.raf); q.el.remove(); document.documentElement.classList.remove('lv-rub'); if (ok) at = Date.now(); o.end(ok); };
+    if (!document.getElementById('lvRubCss')) { const s = document.createElement('style'); s.id = 'lvRubCss'; s.textContent = '.lv-rubber{position:fixed;z-index:8000;border:1px solid #1668e3;background:rgba(22,104,227,.1);pointer-events:none}.lv-rub,.lv-rub *{user-select:none!important;cursor:default!important}'; document.head.appendChild(s); }
+    document.addEventListener('mousedown', e => { off(false); if (e.button !== 0 || !e.target.closest || L.busyOn()) return; const b = e.target.closest(o.box); if (!b) return; const r = b.getBoundingClientRect(); if (e.clientX >= r.left + b.clientLeft + b.clientWidth || e.clientY >= r.top + b.clientTop + b.clientHeight || !o.free(e, b)) return;   // 스크롤 막대는 뺌
+      d = { b, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, sx: b.scrollLeft, sy: b.scrollTop, add: e.ctrlKey || e.metaKey || e.shiftKey, on: false }; });
+    document.addEventListener('mousemove', e => { if (!d) return; if (!(e.buttons & 1)) { off(true); return; } d.cx = e.clientX; d.cy = e.clientY; if (d.on || Math.abs(d.cx - d.x) + Math.abs(d.cy - d.y) < 6) return;
+      d.on = true; d.el = document.createElement('div'); d.el.className = 'lv-rubber'; document.body.appendChild(d.el); document.documentElement.classList.add('lv-rub'); try { getSelection().removeAllRanges(); } catch (x) {} o.start(d.add); tick(); });
+    document.addEventListener('mouseup', () => { if (d && d.on) calc(); off(true); }, true); window.addEventListener('blur', () => off(true));
+    window.addEventListener('click', e => { if (at && Date.now() - at < 60) { e.preventDefault(); e.stopImmediatePropagation(); } at = 0; }, true); };   // 끌고 난 뒤의 누름은 누름으로 치지 않음
+})();

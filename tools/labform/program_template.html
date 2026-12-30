@@ -5642,17 +5642,18 @@ if (!window.__lvWorker) { setInterval(() => { rdFolderScan(); }, 15000); setTime
   setInterval(async () => { try { if (!RD || !SHV.path || SHV.st !== 'ok' || SHV.busy || SHV.pending || SHV.msg || Date.now() - act > 30 * 60e3) return; const q = [...SHV.path, LVShare.P], h = await LVShare.ready(false), o = h && await LVShare.readJSON(h, q, '편집중.json'); if (o && o.dev === LVShare.dev() && !o.work) await LVShare.write(h, q, '편집중.json', LVShare.lockOf(shMe())); } catch (e) {} }, 4 * 60e3); }
 // 뒤에서 읽는 창(LABVAULT 첫 화면이 띄움): 열어 두지 않은 측정의 폴더에 넣은 엑셀을 읽어 그 측정에 저장. 브라우저 저장소를 따로 써서 지금 하던 측정은 건드리지 않음
 //   돌려줌: { ok, n: 읽은 파일 수, say: 알림 글, st: { 길/이름: 때:크기|상태 }, send: 성적서로 보낼 묶음 } · 다른 PC가 열어 둔 측정이면 { busy: true } (그 PC가 읽음)
-async function lvWork(path) {
+async function lvWork(path, step = () => {}) {   // step(한 일, 모두, 글): 첫 화면의 진행 창
+  step(0, 10, '측정 여는 중');
   const id = window.__lvWorkId = Math.random().toString(36).slice(2, 10);   // 이 창이 쓴 「편집 중」 표시를 가리는 이름
   lvWork.say = []; window.confirm = () => true; window.prompt = () => null; const wait = async (fn, ms) => { for (let t = 0; t < ms; t += 200) { if (fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; }, idle = () => !SHV.busy && !SHV.pending && !fsBusy && !shAllBusy;
   if (!(await wait(() => SHV.st === 'ok', 20000))) return { ok: false }; const h = await LVShare.ready(false); if (!h) return { ok: false };
   const base = [path[0], path[1], '시험기록부'], codes = (await LVShare.list(h, base)).filter(x => x.kind === 'directory' && !/^_/.test(x.name)).map(x => x.name), lk = c => LVShare.readJSON(h, [...base, c, LVShare.P], '편집중.json'), held = {};
   for (const c of codes) { const o = await lk(c); if (LVShare.lockedBy(o)) return { ok: false, busy: true }; held[c] = o; }
   window.__lvRead = true; await shOpenPath(path); window.__lvRead = false; if (!RD || (SHV.path || []).slice(0, 2).join('/') !== path.slice(0, 2).join('/')) return { ok: false };
-  lvWork.say = []; let n = 0, ask = false; const send = []; await wait(idle, 60000);
-  for (let i = 0; i < 4 && !ask; i++) { const g = await rdFolderScan(); n += g || 0; ask = $('#modal').classList.contains('open'); await wait(idle, 60000); if (!g) break; }
+  lvWork.say = []; let n = 0, ask = false; const send = []; step(3, 10, '값 읽는 중'); await wait(idle, 60000);
+  for (let i = 0; i < 4 && !ask; i++) { step(3 + i, 10, '값 읽는 중'); const g = await rdFolderScan(); n += g || 0; ask = $('#modal').classList.contains('open'); await wait(idle, 60000); if (!g) break; }
   if (ask) { spState = null; closeModal(); }
-  await shSettle(); for (const c of RD.stacks.slice()) { await rdUse(c); await rawLoadAll().catch(() => {}); await calcRest(); shAuto(0); await shSettle();
+  step(7, 10, '저장하는 중'); await shSettle(); for (const [i, c] of RD.stacks.slice().entries()) { step(7 + 2.5 * i / RD.stacks.length, 10, '저장하는 중'); await rdUse(c); await rawLoadAll().catch(() => {}); await calcRest(); shAuto(0); await shSettle();
     if (n) try { for (const f of FILE_LIST.filter(isLive)) await calcNow(f); const all = sendRows(), rows = all.filter(r => r.ok); if (rows.length) send.push(rdBatch(c, rows, all)); } catch (e) { console.warn(e); } }   // 읽은 값을 성적서에도: 부른 쪽이 보냄
   try { if (qaDirtySet.size) await qaPush(); } catch (e) {}
   window.__lvRead = true;   // 읽고 바로 닫음: 더 쓰지 않음. 이 창이 쓴 편집 중 표시만 읽기 전으로 되돌림 (그 사이 사람이 연 표시는 그대로)
