@@ -1,4 +1,4 @@
-// 첫 화면의 상태 글: 왼쪽 칸 「진행 중인 측정」은 배출구마다 한 줄 · 값 칸에 바로 넣은 결과도 「값을 넣은 시험기록부」로 셈 · 일부만 넣었으면 「결과 n/m」
+// 첫 화면의 상태 글: 왼쪽 칸 「측정 목록」은 배출구마다 한 줄 · 값 칸에 바로 넣은 결과도 「값을 넣은 시험기록부」로 셈 · 일부만 넣었으면 「결과 n/m」
 //   · 발급완료한 측정은 목록·미리보기·왼쪽 칸에 「발급완료 날짜」, 단추는 「열어 보기」 · 1280 폭에서도 측정 폴더 이름이 잘리지 않음
 //   node verify_js/home_state.cjs <LABVAULT.html> [화면 그림 앞글자]
 const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot = process.argv[3];
@@ -6,7 +6,7 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
   const snap = async n => { if (shot) await p.screenshot({ path: `${shot}${n}.png` }); };
   const home = async sel => { await p.evaluate(() => { location.hash = ''; }); await p.waitForSelector('#fw.dock:not([hidden])'); await p.waitForTimeout(800);
     await p.evaluate(async () => { await schedLoad(); FW.meta = {}; FW.path = []; FW.site = ''; FW.dsel = null; FW.file = null; await fwLoad(); }); await p.waitForTimeout(1200);
-    const root = await p.evaluate(() => ({ pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: (document.querySelector('#fwPv .fp-go') || {}).textContent, side: [...document.querySelectorAll('#sideCur .si.job')].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sh: [...document.querySelectorAll('#sideCur .sh')].map(e => e.innerText.trim()), sch: [...document.querySelectorAll('#sideCur .hm-sch')].map(e => e.innerText.replace(/\s+/g, ' ').trim()) }));
+    await p.evaluate(() => { const n = document.querySelector('#sideCur [data-node="done"]:not(.open) [data-side-fold]'); if (n) n.click(); }); await p.waitForTimeout(200); const root = await p.evaluate(() => ({ pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: (document.querySelector('#fwPv .fp-go') || {}).textContent, side: [...document.querySelectorAll('#sideCur .si.job')].map(e => e.innerText.replace(/\s+/g, ' ').trim()), sh: [...document.querySelectorAll('#sideCur .sh')].map(e => e.innerText.trim()), sch: [...document.querySelectorAll('#sideCur .hm-sch')].map(e => e.innerText.replace(/\s+/g, ' ').trim()) }));
     await p.evaluate(async () => { FW.path = ['2026']; await fwLoad(); }); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /단계|발급/.test(e.textContent)), null, { timeout: 20000 }).catch(() => {});
     await p.locator('#fwMain .fw-row[data-fw-p]').filter({ hasText: sel }).first().click(); await p.waitForTimeout(900);
     const dir = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#fwMain .fw-row.d')].map(e => e.innerText.replace(/\s+/g, ' ')), cut: [...document.querySelectorAll('#fwMain .fw-row.d .n')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: (document.querySelector('#fwPv .fp-go') || {}).textContent, bar: [...document.querySelectorAll('#fwPv .fp-steps i')].map(e => e.className).join() }));
@@ -18,7 +18,7 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     const cur = await f.evaluate(() => RD.cur); if (cur !== '#1') { await f.evaluate(() => rdUse('#1')); await p.waitForTimeout(1500); await T.idle(f); }
     // (1) 값 넣기 전
     let s = await home('51. 견본산업');
-    R.chk(s.root.side.length === 2 && /견본산업\(주\) #1/.test(s.root.side[0]) && /견본산업\(주\) #2/.test(s.root.side[1]) && s.root.side.every(t => /3단계 시료채취|결과 없음/.test(t)) && s.root.sh.join() === '진행 중인 측정', '왼쪽 칸: 배출구마다 한 줄 (이름 + 단계) · 같은 측정이 여러 번 나오지 않음', s.root);
+    R.chk(s.root.side.length === 2 && /#1/.test(s.root.side[0]) && /#2/.test(s.root.side[1]) && s.root.side.every(t => /3단계 시료채취|결과 없음/.test(t)) && /^측정 목록/.test(s.root.sh.join()), '왼쪽 칸: 배출구마다 한 줄 (이름 + 단계) · 같은 측정이 여러 번 나오지 않음', s.root);
     R.chk(/값을 넣은 시험기록부 0 \/ 2/.test(s.dir.pv) && s.dir.go === '이어서 하기', '값 넣기 전: 0 / 2 · 「이어서 하기」', s.dir.pv);
     R.chk(!s.dir.cut.length && s.dir.rows.some(t => /^51\. 견본산업\(주\) #1 /.test(t)), '1280 폭에서도 측정 폴더 이름이 배출구까지 다 보임', [s.dir.cut, s.dir.rows]);
     await snap('before');

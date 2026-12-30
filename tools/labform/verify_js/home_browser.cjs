@@ -44,15 +44,15 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
         pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: !!document.querySelector('#fwPv .fp-go[data-go="labform"]'), del: !!document.querySelector('#fwPv [data-cur-del]'), fills: [...document.querySelectorAll('.btn.fill')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.trim()), title: document.querySelector('#fwTitle').textContent, foot: document.querySelector('#fwFoot').innerText.replace(/\s+/g, ' ') }; });
     ok(s1.order && s1.view === 'list', '② 3분할: 왼쪽 칸 · 파일 목록 · 미리보기 (처음에는 목록 보기)', s1.view);
     ok(s1.rows.includes('2026') && s1.rows.includes('기타') && s1.title === '전체 폴더' && /전체 폴더/.test(s1.foot) && /\d+개 항목/.test(s1.foot), '② 맨 위 폴더 목록 · 제목 · 아래 경로 줄', [s1.rows, s1.title, s1.foot]);
-    ok(/진행 중인 측정/.test(s1.cur) && /가람산업\(주\)/.test(s1.cur) && /(?:\d단계|결과)/.test(s1.cur) && /\(주\)가나다 #3/.test(s1.cur) && /LV-26-077/.test(s1.cur) && /D-\d|오늘/.test(s1.cur), '② 왼쪽 칸: 하던 측정(단계) · 발급 전 성적서 기한', s1.cur);
-    ok(s1.tree[0] === '전체 폴더' && s1.tree.includes('2026') && s1.tree.includes('가람산업(주)') && s1.tree.includes('기타'), '② 왼쪽 칸: 폴더 나무 (연도 › 사업장)', s1.tree);
+    ok(/측정 목록/.test(s1.cur) && /가람산업\(주\)/.test(s1.cur) && /(?:\d단계|결과)/.test(s1.cur) && /\(주\)가나다 #3/.test(s1.cur) && /LV-26-077/.test(s1.cur) && /D-\d|오늘/.test(s1.cur), '② 왼쪽 칸: 하던 측정(단계) · 발급 전 성적서 기한', s1.cur);
+    ok(s1.tree.join() === '전체 폴더', '② 왼쪽 칸: 폴더 나무 없이 「전체 폴더」 하나', s1.tree);
     ok(['QA/QC', '표준물질', '성적서 목록', '허가증', '설정'].every(x => s1.menu.includes(x)) && s1.menu[s1.menu.length - 1] === '설정' && s1.setY < 900 && s1.setY > 780, '② 왼쪽 칸: 바로가기 (QA/QC · 표준물질 · 성적서 목록 · 허가증) · 「설정」은 맨 아래에 늘 보임', [s1.menu, s1.setY]);
     ok(s1.moreOff && ['물질목록', '공정시험기준 개정 이력', '시험기록부 내려받기'].every(x => s1.more.includes(x)), '② 덜 쓰는 메뉴 셋은 「더 보기」 안에 접혀 있음', [s1.moreOff, s1.more]);
     ok(/하던 측정/.test(s1.pv) && /가람산업\(주\)/.test(s1.pv) && /#1/.test(s1.pv) && /#2/.test(s1.pv) && s1.go && s1.del, '② 고른 것이 없으면 미리보기에 하던 측정 · 「이어서 하기」 · 「측정 삭제」', s1.pv);
     ok(s1.fills.join() === '새 측정', '② 채운 단추는 「새 측정」 하나', s1.fills);
     await snap('root');
     // ③ 폴더를 고르면 측정 요약, 두 번 누르면 들어감
-    await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); await p.waitForFunction(() => FW.path.join() === '2026' && document.querySelectorAll('#fwMain .fw-row.d').length >= 2); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /(?:\d단계|결과)/.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
+    await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; FW.file = null; return fwLoad(); }); await p.waitForFunction(() => FW.path.join() === '2026' && document.querySelectorAll('#fwMain .fw-row.d').length >= 2); await p.waitForFunction(() => [...document.querySelectorAll('#fwMain .fw-row.d .t')].some(e => /(?:\d단계|결과)/.test(e.textContent)), null, { timeout: 15000 }).catch(() => {});
     const row = n => p.locator('#fwMain .fw-row[data-fw-p]').filter({ hasText: n }).first();
     await row('29. 가람산업(주) #1').click(); await p.waitForTimeout(500);
     const s2 = await p.evaluate(() => ({ path: FW.path.join('/'), dsel: FW.dsel, on: [...document.querySelectorAll('#fwMain .fw-row.on .n')].map(e => e.textContent), st: [...document.querySelectorAll('#fwMain .fw-row.d')].map(e => e.innerText.replace(/\s+/g, ' ')), pv: document.querySelector('#fwPv').innerText.replace(/\s+/g, ' '), go: document.querySelector('#fwPv .fp-go').textContent, steps: document.querySelectorAll('#fwPv .fp-steps i').length, foot: document.querySelector('#fwFoot').innerText.replace(/\s+/g, ' '), hd: document.querySelector('#fwMain .fw-row.hd').innerText.replace(/\s+/g, ' ') }));
@@ -99,11 +99,11 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await p.locator('#fwMain .fw-list').click({ position: { x: 300, y: 500 } }); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !FW.file && !document.querySelector('#fwMain .fw-row.on')), '⑦ 빈 곳을 누르면 고른 것이 풀림');
     // ⑧ 왼쪽 칸에서 사업장을 고르면 그 사업장 측정만 · 찾기
-    await p.click('#sideTree [data-fw-site="가람산업(주)"]'); await p.waitForFunction(() => FW.site === '가람산업(주)' && document.querySelectorAll('#fwMain .fw-row.d').length === 2);
-    ok(await p.evaluate(() => document.querySelector('#fwTitle').textContent === '2026 가람산업(주)' && [...document.querySelectorAll('#fwMain .fw-row.d .n')].every(e => /가람산업/.test(e.textContent)) && document.querySelector('#sideTree [data-fw-site][aria-current="page"]') !== null), '⑧ 사업장을 고르면 그 사업장의 측정 폴더만 (허가증 폴더는 빠짐)');
+    await p.click('#sideCur [data-fw-site="가람산업(주)"]'); await p.waitForFunction(() => FW.site === '가람산업(주)' && document.querySelectorAll('#fwMain .fw-row.d').length === 2);
+    ok(await p.evaluate(() => document.querySelector('#fwTitle').textContent === '2026 가람산업(주)' && [...document.querySelectorAll('#fwMain .fw-row.d .n')].every(e => /가람산업/.test(e.textContent)) && document.querySelector('#sideCur [data-fw-site][aria-current="page"]') !== null), '⑧ 사업장을 고르면 그 사업장의 측정 폴더만 (허가증 폴더는 빠짐)');
     await p.fill('#fwQ', '시험기록부.xlsx'); await p.waitForSelector('#fwMain .fw-row.hit'); ok(await p.locator('#fwMain .fw-row.hit').count() === 3, '⑧ 찾기: 아래 폴더까지', await p.locator('#fwMain .fw-row.hit').count()); await p.fill('#fwQ', ''); await p.waitForFunction(() => !document.querySelector('#fwMain .fw-row.hit'));
     // ⑧ 보기 바꾸기: 칸 보기(누르면 바로 들어감) · 아이콘 보기(한 번 누르면 고름)
-    await p.click('#sideTree [data-fw-go=\'["2026"]\']:not([data-fw-site])'); await p.waitForFunction(() => !FW.site && document.querySelectorAll('#fwMain .fw-row.d').length === 3);
+    await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; FW.file = null; return fwLoad(); }); await p.waitForFunction(() => !FW.site && document.querySelectorAll('#fwMain .fw-row.d').length === 3);
     await p.click('[data-fw-view="cols"]'); await p.waitForSelector('#fwMain .fw-col'); await p.locator('#fwMain .fw-col').nth(1).locator('[data-fw-p]').filter({ hasText: '29. 가람산업(주) #1' }).click(); await p.waitForFunction(() => FW.path.length === 2 && document.querySelectorAll('#fwMain .fw-col').length === 3);
     const v1 = await p.evaluate(() => ({ pv: /배출구 #1/.test(document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')) && !!document.querySelector('#fwPv .fp-go'), cur: document.querySelectorAll('#fwMain .fw-it.par.cur').length })); await snap('cols');
     await p.click('[data-fw-up="1"]'); await p.waitForFunction(() => FW.path.length === 1); await p.click('[data-fw-view="icons"]'); await p.waitForSelector('#fwMain .fw-grid .fw-it'); await p.locator('#fwMain .fw-grid .fw-it').filter({ hasText: '분석 전 가람산업(주) #2' }).click(); await p.waitForTimeout(400);
@@ -125,11 +125,11 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     // ⑩ 「이어서 하기」 · 메뉴
     await p.click('#fwPv .fp-go[data-fw-act="job"]'); await p.waitForFunction(() => location.hash === '#work', null, { timeout: 30000 }); await p.waitForTimeout(1500);
     ok(await p.evaluate(() => document.body.classList.contains('app') && document.querySelector('#fw').hidden && JSON.parse(localStorage.getItem('labform-round-v1')).cur === '#1'), '⑩ 「이어서 하기」: 그 측정(배출구 #1)의 측정 화면으로');
-    await p.click('.menuBtn').catch(() => {}); await p.click('.side [data-std-open]'); await p.waitForFunction(() => location.hash === '#std'); ok(true, '⑩ 왼쪽 칸 「표준물질」');
-    await p.click('.menuBtn').catch(() => {}); await p.click('#sideTree [data-fw-go=\'["기타"]\']'); await p.waitForSelector('#fw:not(.dock):not([hidden]) .fw-row.tx'); await snap('float');
+    await p.click('.menuBtn'); await p.waitForTimeout(300); await p.click('.side [data-std-open]'); await p.waitForFunction(() => location.hash === '#std'); ok(true, '⑩ 왼쪽 칸 「표준물질」');
+    await p.click('.menuBtn'); await p.waitForTimeout(300); await p.evaluate(() => fwOpen(['기타'])); await p.waitForSelector('#fw:not(.dock):not([hidden]) .fw-row.tx'); await snap('float');
     ok(await p.evaluate(() => { const f = document.querySelector('#fw'), vis = q => { const e = f.querySelector(q); return !!e && e.getBoundingClientRect().width > 0; }; return location.hash === '#std' && FW.path.join() === '기타' && vis('#fwX') && vis('#fwPath') && !vis('#newDrop') && !vis('#fwBack') && vis('#fwFoot [data-fw-do="new"]'); }), '⑩ 다른 화면에서 왼쪽 칸의 폴더를 누르면 뜨는 창으로 (화면은 그대로)');
     await p.click('#fwX'); await p.waitForFunction(() => document.querySelector('#fw').hidden);
-    await p.click('.menuBtn').catch(() => {}); await p.click('#sideTree [data-fw-go="[]"]'); await p.waitForSelector('#fw.dock:not([hidden]) .fw-row[data-fw-p]');
+    if (await p.evaluate(() => document.body.classList.contains('sideoff'))) await p.click('.menuBtn'); await p.waitForTimeout(300); await p.click('#sideTree [data-fw-go="[]"]'); await p.waitForSelector('#fw.dock:not([hidden]) .fw-row[data-fw-p]');
     ok(await p.evaluate(() => location.hash === '' && FW.path.length === 0 && document.querySelector('#fwTitle').textContent === '전체 폴더'), '⑩ 다른 화면에서 「전체 폴더」를 누르면 첫 화면으로');
     // ⑪ 맨 위 폴더에 허가증을 끌어 놓으면 새 측정 (폴더 안에 놓으면 그 폴더에 넣음)
     await row('기타').dblclick(); await p.waitForFunction(() => FW.path.join() === '기타');

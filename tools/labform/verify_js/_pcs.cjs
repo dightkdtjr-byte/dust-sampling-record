@@ -26,7 +26,7 @@ function startServer(root) {
   return { srv, url: () => `http://localhost:${srv.address().port}/?k=${KEY}`, plain: () => `http://localhost:${srv.address().port}/`, root, qdir: path.join(root, '_공통', 'QAQC') };
 }
 async function pc(b, S, { share = true, name = 'PC' } = {}) {
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); await ctx.addInitScript(() => { try { localStorage.setItem('lv-side', 'show'); } catch (e) {} });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); await ctx.addInitScript(() => { setInterval(() => { if (typeof sideToggle === 'function' && document.body && document.body.classList.contains('sideoff')) sideToggle(); }, 80); });
   const o = { ctx, errs: [], name };
   o.open = async () => { if (o.p) await o.p.close(); const p = o.p = await ctx.newPage(); p.on('pageerror', e => o.errs.push(String(e))); p.on('dialog', d => d.accept('시험자'));
     await p.goto(share ? S.url() : S.plain()); await p.waitForSelector('#newDrop', { timeout: 60000 }); return p; };

@@ -290,10 +290,15 @@
         const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue; if (at && (it.y !== at.y || it.dir !== at.dir)) { twin.push(j && j.id); continue; }   // at: 고른 폴더 하나만 (같은 측정의 옛 폴더·복사본은 둠)
         try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it]); } catch (e) {} }
       if (gone.length) { if (rid) marks.push([rid, null]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
-        for (const [id, it] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { site: it.site, round: it.round, stack: it.stack, no: it.no } : {})); } catch (e) {} } }
+        for (const [id, it] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no } : {})); } catch (e) {} } }
       for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) continue;   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return gone.length; });
+    // 측정을 지운 뒤 남은 빈 자리: 그 회차에 측정이 없으면 회차 자료, 사업장에 측정이 없으면 비어 있는 기타·허가증 폴더 (파일이 하나라도 있으면 둠)
+    root.wipe = (site, round) => one(async () => { const all = await scan(), none = async d => { for await (const [, x] of d.entries()) if (x.kind === 'file' || !(await none(x))) return false; return true; };
+      const rm = async (parts, bare) => { try { if (bare && !(await none(await rsub(parts, false)))) return; await (await rsub(parts.slice(0, -1), false)).removeEntry(parts[parts.length - 1], { recursive: true }); } catch (e) {} };
+      if (round && !all.some(i => nk(i.site) === nk(site) && i.round === round)) await rm(base(site, round));
+      if (!all.some(i => nk(i.site) === nk(site))) { await rm(['기타', safe(site)], true); const q = await permit(site, false).catch(() => null); if (q) await rm(q, true); } });
     // 측정 폴더에 「이 측정이 만든 폴더」 표식을 남김 (이미 다른 측정 것이면 그대로 둠)
     root.own = (site, round, stack, rid) => { if (!rid) return null; TAG.set(wkey(site, round, stack), rid);
       return one(async () => { const it = (await items()).find(same(site, round, stack)); if (!it || it.rid) return it || null; const m = await rjson([it.y, it.dir, P], MF); if (!m || m.rid) return it;
@@ -685,7 +690,7 @@
   const mk = (b, lo, hi) => { const s = (k, n, text) => { if (B !== b) return; const f = x => lo + (hi - lo) * Math.max(0, Math.min(1, x)); n = Math.max(1, n || 1); const p = f(k / n); if (text !== undefined) b.text = String(text || ''); b.nx = Math.max(p, f((k + 1) / n)); if (p > b.p || !b.moved) { b.p = Math.max(b.p, p); } b.moved = true; b.at = Date.now(); paint(); };
     s.part = (a, z) => mk(b, lo + (hi - lo) * a, lo + (hi - lo) * z); s.title = t => { if (B === b) { b.title = t; paint(); } }; return s; };
   const mute = () => { const s = () => {}; s.part = () => s; s.title = s; return s; };   // 뒤에서 읽는 창(사람이 보지 않음)에서는 창을 띄우지 않음
-  L.busy = async (title, fn) => { if (window.__lvWorker) return fn(mute()); const q = up(); if (q) return q.busy(title, fn); const top = !B; if (top) open(title); const b = B; b.n++; const st = top ? mk(b, 0, 1) : mk(b, b.p, b.nx); try { return await fn(st); } finally { if (!--b.n && B === b) shut(); } };
+  L.busy = async (title, fn) => { if (window.__lvWorker) return fn(mute()); const q = up(); if (q) { const a = document.activeElement; try { return await q.busy(title, fn); } finally { try { window.focus(); if (a && a.isConnected && a !== document.body) a.focus({ preventScroll: true }); } catch (e) {} } } const top = !B; if (top) open(title); const b = B; b.n++; const st = top ? mk(b, 0, 1) : mk(b, b.p, b.nx); try { return await fn(st); } finally { if (!--b.n && B === b) shut(); } };
   L.busyOn = () => { if (window.__lvWorker) return false; const q = up(); return q ? q.busyOn() : !!B; };
   // 처리하는 동안 글쇠·놓기·붙여넣기도 막음 (맨 바깥 창에 듣는 글쇠 기능이 돌지 않게, 놓은 파일로 화면이 넘어가지 않게)
   const stop = e => { if (!B || e.type.startsWith('key') && e.target.closest && e.target.closest('#lvBusy .bx')) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.dataTransfer && e.type === 'dragover') e.dataTransfer.dropEffect = 'none'; };
