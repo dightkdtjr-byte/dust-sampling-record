@@ -4112,6 +4112,7 @@ function resultMismatch(it){
   return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `${dec ? `소수 ${dec}자리로` : '정수로'} 입력됨. ${digitsLabel(want)}까지 적어야 합니다` };
 }
 function dispOf(it, r){ const d=dispResult(it, r), {mismatch, why}=resultMismatch(it), over=!!d && itOver(it); return { text:(d||'\u00a0')+(over?' (초과)':''), cls:'disp'+(mismatch?' mismatch':'')+(d==='불검출'?' nd':'')+(over?' over':''), why }; }   // 화면의 표기값 칸 (인쇄 값은 dispResult 그대로)
+function labKept(cur, v){ if(v===undefined) return false; const c=String(cur??'').trim(), a=String(v??'').trim(); return c===a || (/\d/.test(a) && c.length>a.length && c.startsWith(a) && (a.includes('.') ? /^0+$/ : /^\.0+$/).test(c.slice(a.length))); }   // 시험기록부가 넣은 값 그대로이거나 끝자리 0만 더 적음 (0 → 0.0000): 값을 고친 것이 아님
 function labDiff(it, r){ const v=r.labVals && r.labVals[it.id]; return v!==undefined && String(v).trim()!=='' && String(resultInputOf(it)??'').trim()!==String(v).trim() ? String(v).trim() : ''; }   // 성적서에서 고쳐 시험기록부 값과 달라진 결과
 function dispSync(tr, it, r){ const D=dispOf(it, r), sp=$('.disp',tr), lv=$('.labv',tr); if(lv){ const v=labDiff(it,r); lv.textContent=v?`시험기록부 ${v}`:''; lv.hidden=!v; } if(!sp) return; sp.textContent=D.text; sp.className=D.cls; sp.title=D.why; }
 const ES_TIP = '벤조(a)피렌(ES 01525.1a)은 ng/Sm³로 입력합니다. 1 000 ng/Sm³ 미만은 ng/Sm³ 소수점 첫째 자리, 그 이상은 mg/Sm³ 소수점 셋째 자리로 표기합니다.';
@@ -4960,7 +4961,7 @@ async function inboxAutoOne(p, only){
     r.labSkipped=Array.isArray(r.labSkipped) ? r.labSkipped : [];
     const back=r.labSkipped.filter(it=>!p.skips.some(k=>hitOf(it,k)));
     if(back.length){ r.labSkipped=r.labSkipped.filter(it=>!back.includes(it)); back.forEach(it=>{ if(!(r.items||[]).some(x=>x.id===it.id)) (r.items=r.items||[]).push(it); }); extra=true; }
-    for(const k of p.skips){ const i=(r.items||[]).findIndex(it=>hitOf(it,k) && (String(it.result??'').trim()==='' || (r.labVals[it.id]!==undefined && String(it.result??'').trim()===String(r.labVals[it.id]).trim()))); if(i>=0){ r.labSkipped.push(r.items[i]); r.items.splice(i,1); extra=true; } }   // 제외 한 건에 항목 하나만
+    for(const k of p.skips){ const i=(r.items||[]).findIndex(it=>hitOf(it,k) && (String(it.result??'').trim()==='' || labKept(it.result, r.labVals[it.id]))); if(i>=0){ r.labSkipped.push(r.items[i]); r.items.splice(i,1); extra=true; } }   // 제외 한 건에 항목 하나만
     if(!r.labSkipped.length) delete r.labSkipped; }
   { r.labMeta=(r.labMeta && typeof r.labMeta==='object') ? r.labMeta : {};   // 의뢰문서·분석기간: 비어 있거나 전에 시험기록부가 넣은 그대로일 때만
     const put=(o, k, v, mk)=>{ if(!v) return; if(o[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(o[k]??'').trim()==='' || o[k]===r.labMeta[mk]){ o[k]=v; r.labMeta[mk]=v; extra=true; } };
@@ -4983,17 +4984,16 @@ async function inboxAutoOne(p, only){
   const { rows, miss }=inboxRows(p, r, pageId);
   const lost=only ? [] : inboxLost(p, r, miss);   // 성적서에 없는 물질의 결과: 버리지 않고 알림
   const mine=(x)=>{ const v=r.labVals[x.it.id]; return v!==undefined && String(x.cur).trim()===String(v).trim(); };   // 전에 시험기록부가 넣은 값 그대로 (손으로 안 고침)
-  const zeros=(x)=>{ const v=String(r.labVals[x.it.id]??'').trim(), c=String(x.cur).trim(); return /\d/.test(v) && c.length>v.length && c.startsWith(v) && (v.includes('.') ? /^0+$/ : /^\.0+$/).test(c.slice(v.length)); };   // 성적서에서 끝자리 0만 더 적음 (0 → 0.0000): 값을 고친 것이 아니라 새 값을 받음
-  const picks=rows.filter(x=>!x.hard.length && (x.kind==='new' || (x.kind==='chg' && (mine(x) || zeros(x)))));
+  const picks=rows.filter(x=>!x.hard.length && (x.kind==='new' || (x.kind==='chg' && labKept(x.cur, r.labVals[x.it.id]))));
   const left=rows.filter(x=>x.kind!=='none' && x.kind!=='same' && !picks.includes(x)).concat(lost);
   picks.forEach(x=>{ const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; });
-  { const U=r.labO2Used=(r.labO2Used && typeof r.labO2Used==='object') ? r.labO2Used : {}; rows.filter(x=>picks.includes(x) || (x.kind==='same' && mine(x))).forEach(x=>{ const m=x.pi.o2 && x.pi.o2.meas!=='' ? +x.pi.o2.meas : NaN; if(!isNaN(m)) U[x.it.id]=m; else delete U[x.it.id]; }); if(!Object.keys(U).length) delete r.labO2Used; }   // 이 결과를 계산한 실측산소
-  rows.forEach(x=>{ if(x.kind!=='same' || x.hard.length) return; const v0=r.labVals[x.it.id]; if(String(x.cur)===String(x.val)){ if(v0!==undefined && String(v0)!==String(x.val)){ r.labVals[x.it.id]=x.val; extra=true; } return; }   // 손으로 0.0000으로 고쳐 두었는데 시험기록부도 0.0000이 됨: 다시 시험기록부 값을 따라감
-    if(!mine(x)) return; const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; extra=true; });   // 값은 같고 자릿수만 다름 (전에 받은 0 → 0.0000)
+  rows.forEach(x=>{ if(x.kind!=='same' || x.hard.length) return; const v0=r.labVals[x.it.id]; if(v0!==undefined && String(v0)!==String(x.val) && String(x.cur)===String(x.val)){ r.labVals[x.it.id]=x.val; extra=true; } });   // 손으로 0.0000으로 고쳐 두었는데 시험기록부도 0.0000이 됨: 다시 시험기록부 값을 따라감
+  { const U=r.labO2Used=(r.labO2Used && typeof r.labO2Used==='object') ? r.labO2Used : {}, u0=JSON.stringify(U); rows.filter(x=>picks.includes(x) || (x.kind==='same' && mine(x))).forEach(x=>{ const m=x.pi.o2 && x.pi.o2.meas!=='' ? +x.pi.o2.meas : NaN; if(!isNaN(m)) U[x.it.id]=m; else delete U[x.it.id]; }); if(JSON.stringify(U)!==u0) extra=true; if(!Object.keys(U).length) delete r.labO2Used; }   // 이 결과를 계산한 실측산소
+  rows.forEach(x=>{ if(x.kind!=='same' || x.hard.length || String(x.cur)===String(x.val) || !mine(x)) return; const it=(r.items||[]).find(k=>k.id===x.it.id); if(!it) return; if(!esSet(it, x.val)) it.result=x.val; r.labVals[it.id]=x.val; extra=true; });   // 값은 같고 자릿수만 다름 (전에 받은 0 → 0.0000)
   let gone=0;   // 기록부에서 결과가 없어진 물질: 전에 프로그램이 넣은 값 그대로일 때만 비움 (손으로 넣거나 고친 값은 그대로)
   if(Array.isArray(p.blank) && p.blank.length){ const first=((r.pages||[])[0]||{}).id, got=new Set(rows.map(x=>x.it.id));
     for(const k of p.blank){ const n=SGS.normName(k.item||''), it=(r.items||[]).find(x=>(x.pageId||first)===pageId && !got.has(x.id) && ((k.masterId && x.masterId===k.masterId) || (n && SGS.normName(x.name)===n)));
-      if(!it) continue; got.add(it.id); const v=r.labVals[it.id]; if(v===undefined || String(resultInputOf(it)).trim()!==String(v).trim()) continue;
+      if(!it) continue; got.add(it.id); if(!labKept(resultInputOf(it), r.labVals[it.id])) continue;
       if(!esSet(it, '')) it.result=''; delete r.labVals[it.id]; gone++; } if(gone) extra=true; }
   let o2=inboxO2(rows, r, pageId);
   const sd0=pg ? SGS.toISODate(pg.sampleDate)||'' : '';
@@ -5085,7 +5085,7 @@ window.__lvFolderNo=(id,n)=>{ n=+n; if(!n) return false; let hit=false; for(cons
 window.__lvPermitNeed=async(id)=>{ const r=state.reports[id], pm=r && state.permits[r.permitId]; if(!pm) return null; const have=[]; for(const pg of (pm.imagePages||[])){ try{ const d=await Store.getDoc('permitImages', `${pm.id}_p${pg}`); if(d && d.dataUrl) have.push(pg); }catch(e){} }   // 쪽 번호만 남고 그림이 없으면(측정을 지웠다 다시 함 · 다른 PC에서 만든 성적서) 다시 받음
   if(!pm.fromLab && have.length) return null; return { id:pm.id, site:pm.site, permitNo:pm.permitNo, stack:r.stackCode, have, src:pm.imageSrc||'' }; };
 window.__lvPermitImages=async(o)=>{ try{ const pm=o && state.permits[o.id]; if(!pm || !Array.isArray(o.images)) return false; if(pm.imageSrc && pm.imageSrc!==o.src) delete pm.handPages; else if(Array.isArray(o.site) && pm.handPages) o.site=[...new Set([...o.site, ...pm.handPages])].sort((a,b)=>a-b); if(!o.images.length && !(Array.isArray(o.site) && o.site.join()!==(pm.sitePages||[]).join())) return false;
-  const old=pm.imageSrc && pm.imageSrc!==o.src ? (pm.imagePages||[]) : []; if(pm.imageSrc!==o.src) pm.imagePages=[]; const st=(pm.stacks||[]).find(s=>inboxKey(s.code)===inboxKey(o.stack));
+  const old=pm.imageSrc && pm.imageSrc!==o.src ? (pm.imagePages||[]) : []; if(pm.imageSrc!==o.src) pm.imagePages=(pm.handPages||[]).slice(); const st=(pm.stacks||[]).find(s=>inboxKey(s.code)===inboxKey(o.stack));
   for(const it of (st&&st.items)||[]){ const h=(o.pages||[]).find(x=>(it.masterId && x.masterId===it.masterId) || SGS.normName(x.name)===SGS.normName(it.name||'')); if(h){ it.page=h.page||0; it.selfPage=h.selfPage||0; } }
   for(const im of o.images){ if(!/^data:image\/jpeg;base64,/.test(im.dataUrl)) continue; await Store.set('permitImages', `${pm.id}_p${im.page}`, { permitId:pm.id, page:im.page, dataUrl:im.dataUrl }); pm.imagePages=[...new Set([...(pm.imagePages||[]), im.page])].sort((a,b)=>a-b); }
   for(const pg of old) if(!pm.imagePages.includes(pg)) await Store.del('permitImages', `${pm.id}_p${pg}`).catch(()=>{});

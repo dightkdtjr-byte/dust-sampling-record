@@ -1320,7 +1320,8 @@ async function fwDo(act, t) {
     const dm = !!M && await fwDropM(h, M).catch(() => false);
     if (M && !dm) { const e = await LVShare.sub(R, [M.y, M.dir], false).then(() => null, x => x); if (e && fwNone(e)) { const n = await fwNowM(h, M); if (n) { toast('폴더 이름이 바뀌었습니다. 다시 삭제하세요'); await fwAfter(); return; } } else if (e) { toast('삭제하지 못했습니다. 연결을 확인하세요'); return; } }   // 다른 이름으로 남아 있는데 지웠다고 하지 않음
     const ok = dm || await LVShare.remove(R, t.path, t.name, true); if (!ok) { toast('삭제하지 못했습니다. 엑셀로 열려 있으면 닫으세요'); return; }
-    await fwGone([...t.path, t.name]); if (mc) await mc.drop();   // 폴더가 지워진 뒤에만 진행 값을 비움
+    await fwGone([...t.path, t.name]); if (!M) try { const w = await winOf('labform', x => typeof x.lvForget === 'function', 3000); if (w) await w.lvForget(t.path.slice(), t.name); } catch (e) {}
+    if (mc) await mc.drop();   // 폴더가 지워진 뒤에만 진행 값을 비움
     else if (M && M.rid && !(FW.ms || []).some(i => i !== M && !(i.y === M.y && i.dir === M.dir) && i.rid === M.rid && ckey(i.stack) === ckey(M.stack))) { try { const rw = await winOf('report', repReady, 20000); if (rw && rw.__lvDropRound) await rw.__lvDropRound(M.rid, M.stack); } catch (e) {} }   // 하던 측정이 아니어도 발급 전 성적서 초안은 함께 지움
     if (M) setTimeout(schedLoad, 100);
     if (isDir && FW.path.slice(0, t.path.length + 1).join('/') === [...t.path, t.name].join('/')) FW.path = t.path.slice();
@@ -1332,7 +1333,7 @@ async function fwDo(act, t) {
       if (await LVShare.rename(R, t.path, t.name, n)) { /* 이름만 바꿈 */ }
       else { if (isDir) await fwCopyTree(await par.getDirectoryHandle(t.name), await par.getDirectoryHandle(n, { create: true }));
       else { const w = await (await par.getFileHandle(n, { create: true })).createWritable(); await w.write(await (await par.getFileHandle(t.name)).getFile()); await w.close(); }
-        await par.removeEntry(t.name, isDir ? { recursive: true } : undefined); }
+        try { await par.removeEntry(t.name, isDir ? { recursive: true } : undefined); } catch (e) { if (!isDir) await par.removeEntry(n).catch(() => {}); throw e; } }   // 앞의 파일이 남았으면 사본을 치움
       if (isDir) fwRenamed([...t.path, t.name], [...t.path, n]);
       if (isDir && FW.path.slice(0, t.path.length + 1).join('/') === [...t.path, t.name].join('/')) FW.path = [...t.path, n, ...FW.path.slice(t.path.length + 1)];
       toast(`이름을 「${n}」로 바꿨습니다`); await fwAfter(); if (FW.view !== 'cols') fwShow(JSON.stringify([...t.path, n])); } catch (e) { toast('이름을 바꾸지 못했습니다. 엑셀로 열려 있으면 닫으세요'); } }
