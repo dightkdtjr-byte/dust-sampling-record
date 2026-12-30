@@ -45,12 +45,19 @@ const N = require('./_nav.cjs');
       console.log(`     (지연 200 ms · 들어가기) 제목·경로 ${tT === undefined ? '안 바뀜' : tT - t0 + ' ms'} · 목록 ${tL === undefined ? '3.6초 안에 안 그려짐' : tL - t0 + ' ms'} · 그 사이 옛 목록이 보인 시간 ${old.length ? old[old.length - 1].t - t0 + ' ms' : '0 ms'}`);
       R.chk(i0 >= 0 && tT !== undefined && tT - t0 <= 150, '③ 들어가면 150 ms 안에 제목·경로가 그 폴더로 바뀜 (지연 200 ms)', { '제목·경로': tT === undefined ? null : tT - t0 });
       R.chk(i0 >= 0 && !old.length && !lie.length, '③ 읽는 동안 옛 폴더의 목록·「빈 폴더」·개수가 보이지 않음', { 옛목록: old.length, 거짓표시: lie.slice(0, 2) });
-      const w = af.filter(x => x.wait), ws = af.find(x => x.wait === 's'); R.chk(w.length && w[0].wait === 'h' && !!ws && ws.t - t0 >= 300 && ws.t - t0 <= 700, '③ 조용한 「읽는 중」: 처음에는 비어 있다가 0.4초쯤 뒤에 글이 보임', { 처음: (w[0] || {}).wait, '글이 보인 때': ws && ws.t - t0 });
+      const w = af.filter(x => x.wait), ws = af.find(x => x.wait === 's'), fast = tL !== undefined && tL - t0 < 380;   // 측정 목록을 다시 읽지 않게 된 뒤로는 지연 200 ms 에서 0.4초 안에 읽힘: 그때는 글이 아예 뜨지 않아야 함 (늦게 읽히는 경우는 아래 지연 600 ms 에서)
+      R.chk(w.length && w[0].wait === 'h' && (fast ? !ws : !!ws && ws.t - t0 >= 300 && ws.t - t0 <= 700), '③ 조용한 「읽는 중」: 처음에는 비어 있고, 0.4초 안에 읽히면 글이 깜박이지 않음 (지연 200 ms)', { 처음: (w[0] || {}).wait, '글이 보인 때': ws && ws.t - t0, 목록: tL === undefined ? null : tL - t0 });
       R.chk(tL !== undefined && tL - t0 <= 2500 && (await T.shown(p)) === k, '③ 읽히면 그 폴더의 목록 (2.5초 안)', { 목록: tL === undefined ? null : tL - t0 }); await T.settle(p, m, 6000); }
     // ③ 읽어 둔 폴더로 (뒤로 → 경로 단추): 바로 보임
     { await probe(700); await p.click('#fwBack'); let o = await probed(), i0 = o.findIndex(x => x.path === '2026'), tL = i0 < 0 ? undefined : (o.slice(i0).find(x => x.at === '2026' && x.title === '2026') || {}).t;
       R.chk(tL !== undefined && tL - o[i0].t <= 150, '③ 읽어 둔 폴더로 뒤로 가면 150 ms 안에 목록이 보임 (지연 200 ms)', { 목록: tL === undefined ? null : tL - o[i0].t }); await p.waitForTimeout(1500);
       const s = await T.st(p); R.chk((await T.shown(p)) === '2026' && s.rows >= 40 && s.on === JSON.stringify(M(12)), '③ 다 읽은 뒤에도 그 폴더의 목록 그대로 · 나온 폴더가 골라져 있음', { 줄: s.rows, 고름: s.on }); }
+
+    // ③ 지연 600 ms: 0.4초가 넘게 걸리는 폴더 → 처음에는 비어 있다가 0.4초쯤 뒤에 「읽는 중」, 읽히면 목록
+    await T.settle(p, ['2026']); await T.lat(p, 600);
+    { const m = M(18), k = m.join('/'); await probe(3600); await T.dbl(p, m, 110, 70); const o = await probed(), i0 = o.findIndex(x => x.path === k), t0 = i0 < 0 ? 0 : o[i0].t, af = i0 < 0 ? [] : o.slice(i0), tL = (af.find(x => x.at === k) || {}).t, w = af.filter(x => x.wait), ws = af.find(x => x.wait === 's'), lie = af.filter(x => x.at !== k && (/빈 폴더|폴더가 없습니다/.test(x.empty) || /\d+개 항목/.test(x.cnt)));
+      console.log(`     (지연 600 ms · 들어가기) 「읽는 중」 ${ws ? ws.t - t0 + ' ms' : '안 보임'} · 목록 ${tL === undefined ? '3.6초 안에 안 그려짐' : tL - t0 + ' ms'}`);
+      R.chk(i0 >= 0 && w.length && w[0].wait === 'h' && !!ws && ws.t - t0 >= 300 && ws.t - t0 <= 700 && tL !== undefined && tL > ws.t && !lie.length, '③ 조용한 「읽는 중」: 처음에는 비어 있다가 0.4초쯤 뒤에 글이 보이고, 읽히면 목록 (지연 600 ms)', { 처음: (w[0] || {}).wait, '글이 보인 때': ws && ws.t - t0, 목록: tL === undefined ? null : tL - t0, 거짓표시: lie.slice(0, 2) }); await T.settle(p, m, 8000); }
 
     // ④ 지연 150 ms: 2026 을 읽는 중에 2025 로
     await T.lat(p, 0); await home(); await T.lat(p, 150);

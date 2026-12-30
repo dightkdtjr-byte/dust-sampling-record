@@ -2159,20 +2159,20 @@ async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저
     const metas = async list => { let k = 0; await LVShare.pool(list.filter(old), 8, async m => { if (!go() || !old(m)) return; k++; if (await fwMetaRead(raw, m)) calSoon(); }); return k; };
     const dues = async list => { const HK = CAL.hk, rs = new Map();
       for (const m of list) { const M = fwMeta(m), k = key(m); if (!M) continue; const days = calDays(m, M); if (!days.length) continue;
-        const iss = fwIssued(m, M) === 2, sig = calSig(days, M, iss), c = CAL.due[k]; if (c && c.s === sig && c.h === HK && Date.now() - c.t < (iss && !c.open ? 864e5 : 600000) || CAL.fail[k] === sig && Date.now() - CAL.failT < 50000) continue;
+        const iss = fwIssued(m, M) === 2, sig = calSig(days, M, iss), c = CAL.due[k]; if (c && c.s === sig && c.h === HK && Date.now() - c.t < (iss && !c.open ? 864e5 : 600000) || CAL.fail[k] === m.round + sig && Date.now() - CAL.failT < 50000) continue;
         const rk = m.site + '/' + m.round; (rs.get(rk) || rs.set(rk, []).get(rk)).push({ m, M, k, days, sig }); }
       await LVShare.pool([...rs.values()], 6, async g => { if (!go()) return; const { site, round } = g[0].m, by = {}, gone = {}; let bad = false, rj = null, B = null;
-        try { const bp = await LVShare.phys(h, [site, round]); B = await dirIn(bp.slice(0, -1), bp[bp.length - 1]); } catch (e) { if (!e || e.name !== 'NotFoundError') bad = true; }   // 회차 자리(실제 폴더)를 한 번만 찾고, 회차.json 과 성적서들을 함께 읽음
+        try { const bp = await LVShare.phys(h, [site, round]); B = await dirIn(bp.slice(0, -1), bp[bp.length - 1]); } catch (e) { if (!e || e.name !== 'NotFoundError') bad = true; else lost = true; }   // 회차 자리(실제 폴더)를 한 번만 찾고, 회차.json 과 성적서들을 함께 읽음
         if (B) await Promise.all([(async () => { try { rj = await txt(await (await LVShare.sub(B, [LVShare.P], false)).getFileHandle('회차.json')); } catch (e) {} })(), (async () => { const fs = [];
           try { for await (const [n, x] of (await LVShare.sub(B, ['성적서', LVShare.P], false)).entries()) if (x.kind === 'file' && /^(?:삭제|성적서)_.*\.json$/.test(n)) fs.push([n, x]); } catch (e) { if (!e || e.name !== 'NotFoundError') bad = true; }
           for (const [n, j] of await Promise.all(fs.map(async ([n, x]) => [n, await txt(x).catch(() => null)]))) { if (/^삭제_/.test(n)) { if (j && j.id) gone[j.id] = String(j.at || ''); continue; }
             const r = j && j.report; if (!r) { bad = true; continue; } if (!by[r.id] || String(by[r.id].updatedAt || '') < String(r.updatedAt || '')) by[r.id] = r; } })()]);
         for (const x of g) { const mine = Object.values(by).filter(r => ckey(r.stackCode) === ckey(x.m.stack) && !(gone[r.id] && gone[r.id] >= String(r.updatedAt || '')));
-          if (bad || !rj && !mine.length) { CAL.fail[x.k] = x.sig; CAL.failT = Date.now(); continue; }   // 못 읽은 것은 저장하지 않고 다음에 다시
+          if (bad || !rj && !mine.length) { CAL.fail[x.k] = round + x.sig; CAL.failT = Date.now(); continue; }   // 못 읽은 것은 저장하지 않고 다음에 다시
           const st = (((rj && rj.permit) || {}).stacks || []).find(s => ckey(s.code) === ckey(x.m.stack)), it = ((st && st.items) || []).filter(i => i && !i.skip).map(i => ({ id: i.masterId || '', name: i.name || i.rawName || '' })), reps = mine.map(r => ({ id: r.id, d: w.__lvDue({ report: r }), iss: !!r.issued, at: String(r.updatedAt || '') }));
           CAL.due[x.k] = { t: Date.now(), s: x.sig, h: HK, reps, open: reps.some(r => !r.iss), d: reps.length || !it.length ? '' : w.__lvDue({ days: x.days, receipt: x.M.info.receipt || '', hour: x.M.info.hour ?? '', items: it }) }; }
         calSoon(); }); };
-    let n = 0, stop = false;
+    let n = 0, stop = false, lost = false;   // lost: 회차 자료 폴더가 없음 = 알고 있는 측정 목록이 예전 것일 수 있음 (채취일이 바뀌어 회차 이름이 바뀐 바로 뒤)
     const keep = () => { if (n) metaKeep(); const s = JSON.stringify(CAL.due); if (s !== CAL.kept) { CAL.kept = s; try { localStorage.setItem('lv-cal-due-v2', s); } catch (e) {} } };   // 바뀐 것이 있을 때만 이 PC에 적음
     const part = async list => { if (stop || !list.length || !go()) return; const had = !!w; if (had) await dues(list); const k = await metas(list); n += k; if (!w && !(await wp)) { stop = true; return; } if (k || !had) await dues(list); const v = waits(); if (v !== CAL.wait) { CAL.wait = v; calSoon(); } };   // 읽어 둔 상태로 기한 먼저 → 오래된 상태를 다시 읽음 → 바뀐 것만 기한 다시
     const nr = ms.filter(near).sort(late), v0 = calIso(new Date(Date.parse(mon0 + '-01') - 7 * 864e5)), vis = nr.filter(m => span(m).slice(-1)[0] >= v0), pre = nr.filter(m => !vis.includes(m));
@@ -2182,11 +2182,12 @@ async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저
     if (!stop && go() && (w || await wp)) { await part(ms.filter(m => !near(m) && more(m)).sort(late));
       const f0 = calIso(new Date(Date.parse(W.from) - 31 * 864e5)); const ahead = ms.filter(m => { const d = span(m).slice(-1)[0]; return d < W.from && d >= f0 && miss(m); }).sort(late); if (!stop && go() && ahead.length) { n += await metas(ahead.filter(m => !fwMeta(m))); await dues(ahead); } }   // 앞 달로 넘겼을 때 빈 채로 기다리지 않게, 그 달에 걸리는 기한 가운데 아직 없는 것만 미리 읽어 둠
     { const cur = FW.ms || []; if (cur.length) { const ks = new Set(cur.map(key)); for (const k of Object.keys(CAL.due)) if (!ks.has(k)) delete CAL.due[k]; } } keep();
+    if (lost && go() && h.measures) { const l = await h.measures(true).catch(() => null); if (l && l.length && JSON.stringify(l) !== JSON.stringify(FW.ms) && go()) { await fwLoad(); CAL.again = true; } }   // 목록이 정말 바뀌었으면 새 목록으로 한 번 더 (기한이 1분 뒤에야 나오지 않게)
   } catch (e) { console.warn(e); } finally { CAL.busy = CAL.wait = false; CAL.took = Date.now() - t0; calPaint(); if (CAL.again || where().v === 'cal' && calMon() !== mon0) { CAL.again = false; setTimeout(calLoad, 0); } }
 }
 async function calTick() {   // 켜 두는 동안: 측정 목록이 바뀌었을 때만 폴더를 다시 읽음 (드라이브가 느리면 덜 자주)
   if (where().v !== 'cal' || document.hidden || VS.st !== 'ok' || CAL.busy || CAL.tick || !FW.ms || Date.now() < (CAL.next || 0)) return; CAL.tick = true; const t = Date.now();
-  try { const h = await LVShare.ready(false), l = h && h.measures ? await h.measures() : null; if (l && l.length && JSON.stringify(l) !== JSON.stringify(FW.ms)) await fwLoad(); await calLoad(); } catch (e) {} finally { CAL.tick = false; CAL.next = Date.now() + Math.max(55000, (Date.now() - t) * 8); }
+  try { const h = await LVShare.ready(false), l = h && h.measures ? await h.measures(true) : null; if (l && l.length && JSON.stringify(l) !== JSON.stringify(FW.ms)) await fwLoad(); await calLoad(); } catch (e) {} finally { CAL.tick = false; CAL.next = Date.now() + Math.max(55000, (Date.now() - t) * 8); }
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-cal]')) { CAL.day = ''; location.hash = '#cal'; return; }
