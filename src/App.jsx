@@ -1483,7 +1483,8 @@ const RECOMMENDED_ROWS_PER_POINT = { 1: 6, 2: 4, 3: 4, 4: 3, 5: 3 };
 //    (ES 01525.1a 5.2.3 "5 분 단위로 흡입유량을 조사하여 등속흡입이 되도록"), 그 뒤는 한 시간에 다섯 줄쯤, 줄 사이 20분 이하
 //  - 그 밖의 기록부(먼지·금속·수은·유량): 1분 단위. 지점 수별 권장 줄 수(RECOMMENDED_ROWS_PER_POINT)는 그대로 두고,
 //    앞쪽 절반은 짧은 간격으로, 뒤쪽 절반은 그 두 배쯤 되는 간격으로 둔다
-const TIMED_ROWS_BY_SHEET = { pahs: { step: 5, rowsPerHour: 5, maxGapMinutes: 20 } };
+// 유량: 시료를 빨아들이는 것이 아니라 측정점마다 동압·온도를 한 번 읽으면 되므로 지점당 한 줄만 만든다
+const TIMED_ROWS_BY_SHEET = { pahs: { step: 5, rowsPerHour: 5, maxGapMinutes: 20 }, flow: { step: 1, once: true } };
 const TIMED_ROWS_DEFAULT = { step: 1, rowsPerPoint: RECOMMENDED_ROWS_PER_POINT };
 // rest 분을 count 줄로 나눈다 (step 단위, 남는 시간은 뒤쪽 줄에 붙여 뒤로 갈수록 간격이 같거나 길다)
 const splitRestIntoOffsets = (start, rest, count, step) => {
@@ -1504,7 +1505,13 @@ const buildTimedRowSchedule = (pointCount, totalMinutes, rule) => {
   let perPoint;
   let denseInterval;
   let denseCount;
-  if (rule.rowsPerPoint) {
+  if (rule.once) {
+    // 지점마다 한 번만 재는 기록부(유량): 총 시간을 지점 수로 나눈 시각에 한 줄씩
+    perPoint = Math.max(step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
+    denseInterval = perPoint;
+    denseCount = 1;
+    offsets.push(perPoint);
+  } else if (rule.rowsPerPoint) {
     // 지점당 줄 수가 정해진 기록부
     const rowsPerPoint = rule.rowsPerPoint[points] || 3;
     perPoint = Math.max(rowsPerPoint * step, Math.ceil(totalMinutes / (points * step) - 1e-9) * step);
@@ -6956,7 +6963,9 @@ export default function App() {
       denseInterval: schedule.denseInterval,
       denseCount: schedule.denseCount,
       // 화면에 보여 줄 한 줄 설명
-      summary: `지점을 옮긴 뒤 ${schedule.denseCount}줄은 ${schedule.denseInterval}분마다, 그 뒤는 띄엄띄엄 · ${pointCount}지점 × 지점당 ${schedule.rowsPerPoint}줄(${schedule.perPoint}분) = 총 ${schedule.total}분`,
+      summary: schedule.rowsPerPoint === 1
+        ? `측정점마다 한 번씩 · ${pointCount}지점 × ${schedule.perPoint}분 = 총 ${schedule.total}분`
+        : `지점을 옮긴 뒤 ${schedule.denseCount}줄은 ${schedule.denseInterval}분마다, 그 뒤는 띄엄띄엄 · ${pointCount}지점 × 지점당 ${schedule.rowsPerPoint}줄(${schedule.perPoint}분) = 총 ${schedule.total}분`,
     };
   };
 
@@ -11771,7 +11780,7 @@ export default function App() {
     ? `${samplingPointCount}|${tableTotalMinutes}|${formData.planSamplingTime}`
     : '';
   useEffect(() => {
-    if (!autoTablePlanKey || meterTableHasEntries || isFlowSheet) return;
+    if (!autoTablePlanKey || meterTableHasEntries) return;
     applySamplingPointsToTable({ silent: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoTablePlanKey]);
