@@ -1341,7 +1341,7 @@ function pmSrcShow() {   // 원본을 뒤늦게 읽으면: 고른 배출구의 �
 window.__lvPermitPages = async (code, had) => {
   const P = pm.permit, st = P && P.stacks.find(s => s.code === code); if (!st || !P.fileName) return null;
   await pmSrcLoad(); if (!pmSrc.kind || pmSrc.id !== pmIdOf(P)) return null;
-  const n = await pmvCount(), C = await pmCover(), site = [...C.front, ...C.chg, C.guess].filter(Boolean).slice(0, 8), pages = [...new Set([...st.items.flatMap(i => [i.page, i.selfPage, i.tmsPage]).filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), ...site])].sort((a, b) => a - b), images = [], src = `${pmSrc.name}|${n}|${pmSrc.kind === 'pdf' ? pmSrc.buf.length : pmSrc.imgs.reduce((a, x) => a + x.size, 0)}`;
+  const n = await pmvCount(), C = await pmCover(), site = [...C.front, ...C.chg, C.guess].filter(Boolean).slice(0, 8), pages = [...new Set([...[...new Set(st.items.flatMap(i => [i.page, i.selfPage, i.tmsPage]))].filter(x => x && x <= n).sort((a, b) => a - b).slice(0, 12), ...site])].sort((a, b) => a - b), images = [], src = `${pmSrc.name}|${n}|${pmSrc.kind === 'pdf' ? pmSrc.buf.length : pmSrc.imgs.reduce((a, x) => a + x.size, 0)}`;
   for (const pg of pages) { if (had && had.src === src && had.have.includes(pg)) continue; const cv = await pmPaint(pg, 1500, true);
     images.push({ page: pg, dataUrl: cv.toDataURL('image/jpeg', .82) }); }
   return { src, stack: code, images, site, pages: st.items.map(i => ({ name: i.name, masterId: i.masterId, page: i.page, selfPage: i.selfPage })) };
@@ -1352,7 +1352,8 @@ async function pmvCount() {
   return pmSrc.n;
 }
 async function pmCover() {   // 첫 장(검토 결과서)과 변경사항 쪽. 쪽 고르기는 성적서와 같은 코드(SGS)로
-  if (pmSrc.kind !== 'pdf') return { front: pmSrc.n ? [1] : [], chg: [], guess: 0 }; if (pmSrc.cov && pmSrc.cov.doc === pmSrc.doc) return pmSrc.cov.v;
+  if (pmSrc.kind !== 'pdf') return { front: pmSrc.n && !pm.permit.stacks.some(s => s.items.some(i => [i.page, i.selfPage, i.tmsPage].includes(1))) ? [1] : [], chg: [], guess: 0 };   // 사진: 첫 사진이 기준표를 찍은 것이면 검토 결과서가 아님
+  if (pmSrc.cov && pmSrc.cov.doc === pmSrc.doc) return pmSrc.cov.v;
   const own = pmSrc.doc, doc = await own, tx = {}, n = Math.min(300, doc.numPages); for (let p = 1; p <= n; p++) tx[p] = await doc.getPage(p).then(q => q.getTextContent()).then(t => t.items.map(i => i.str).join('').replace(/\s+/g, '')).catch(() => '');
   const v = SGS.permitCoverPages(tx, n); pmSrc.cov = { doc: own, v }; return v;
 }
@@ -1694,7 +1695,7 @@ function openForms() {   // LABVAULT 「시험기록부 내려받기 › 하나�
   $('#modalBody').innerHTML = `<div class="onel">${L.map(f => `<div><b>${chem(title(f))}</b><span>${on.has(f) ? (RD && RD.cur ? esc(RD.cur) + ' 측정 물질' : '허가 물질') : ''}</span><button type="button" class="btn sm" data-dl="${esc(f)}">받기</button></div>`).join('')}</div>`;
   $('#modal').classList.add('open'); $('#modalClose').focus();
 }
-function closeModal() { $('#modal').classList.remove('open'); $('#modalBody').innerHTML = ''; if (typeof rdNext === 'function' && rdNext.go) { const f = rdNext.go; rdNext.go = null; setTimeout(f, 0); } if (pmAskEnd) { const f = pmAskEnd; pmAskEnd = null; f(); } }
+function closeModal() { $('#modal').classList.remove('open'); $('#modalBody').innerHTML = ''; if (typeof rdNext === 'function' && rdNext.go) { const f = rdNext.go; rdNext.go = null; setTimeout(f, 0); } if (pmAskEnd) { const f = pmAskEnd; pmAskEnd = null; f(); } formStop(); }
 
 // ── 스택파일럿 가져오기 (v2.5.0): 스택파일럿 엑셀(통합 기록부·먼지·금속·수은·유량 기록지)을 읽어 기록부별 채취 값으로 둔다 ──
 //   값은 칸이 아니라 기록부·묶음(slot)별 기록(entry.samp)으로 저장하고, 칸에는 ENTRY 로 바꿔 쓴다 (값 넣기 화면이 아직 없는 기록부도 값은 남음)
@@ -3802,7 +3803,11 @@ async function lvSniff(name, buf) {   // 첫 화면에 놓은 엑셀이 무엇�
   if (P && P.ok) return { kind: 'sp', label: '', site: P.company || '', stack: String(P.code || P.stack || ''), dates: [...new Set([P.date, ...(P.days || []).map(d => d.date)].filter(d => d && dateOk(d)))].sort() };
   return { kind: R && R.form ? 'bad' : 'none', err: R && R.form ? (R.detail && R.detail[0]) || R.err || '' : '' };
 }
-let formQ = [];   // 넣기를 기다리는 파일 [{ R, code }]
+let formQ = [], formBusy = false;   // 넣기를 기다리는 파일 [{ R, code, at0: 놓은 때의 배출구 }] · formBusy: 앞 파일을 넣는 중
+function formStop() {   // 「닫기」로 창을 닫음: 묻던 파일은 넣지 않음. 양식이 맞지 않다는 창이었으면 나머지 파일을 이어서 물음
+  if (formBusy) return; if (formFiles.after) { const fn = formFiles.after; formFiles.after = null; setTimeout(fn, 0); return; }
+  formQ = []; const r = formFiles.rest; formFiles.rest = null; if (r) r();
+}
 // 글 a 안에 배출구 이름 b 가 있나. 숫자 중간은 치지 않음 (「#11」 안의 「#1」)
 function codeIn(a, b, end) { for (let i = a.indexOf(b); i >= 0; i = a.indexOf(b, i + 1)) { const p = a[i - 1] || '', n = a[i + b.length] || ''; if (!(/\d/.test(b[0]) && /\d/.test(p)) && !(/\d/.test(b[b.length - 1]) && /\d/.test(n)) && (!end || i + b.length === a.length)) return true; } return false; }
 function formStack(R) {   // 파일의 대상(사업장 배출구) → 이번 측정의 배출구. 못 맞추면 ''
@@ -3811,13 +3816,14 @@ function formStack(R) {   // 파일의 대상(사업장 배출구) → 이번 �
 }
 function formAskHtml(x) {
   const R = x.R, n = R.vals.filter(v => v[1] !== '').length, warn = [];
-  if (RD && R.target && !x.code) warn.push(`파일에 적힌 대상 「${esc(R.target)}」 과 맞는 배출구가 없어 지금 배출구(${esc(RD.cur || '')})에 넣습니다`);
+  const cd = x.code || x.at0 || (RD && RD.cur) || '', of = fn => RD && cd && RD.jobs[cd] ? withJob(cd, fn) : fn();
+  if (RD && !x.code && (R.target || RD.stacks.length > 1)) warn.push(R.target ? `파일에 적힌 대상 「${esc(R.target)}」 과 맞는 배출구가 없어 지금 배출구(${esc(cd)})에 넣습니다` : `파일의 대상 칸이 비어 있어 배출구 ${esc(cd)}에 넣습니다`);
   if (!RD && R.target && info.site && !formTxt(R.target).includes(formTxt(info.site))) warn.push(`파일의 대상 「${esc(R.target)}」 이 기본정보 사업장(${esc(info.site)})과 다름`);
   if (R.chk.bad.length) warn.push(`이름표 ${R.chk.bad.length}곳이 양식과 다름: ${R.chk.bad.slice(0, 3).map(b => esc(`${b.c} 「${b.got || '빈칸'}」`)).join(', ')}${R.chk.bad.length > 3 ? ' 외' : ''}`);
-  { const ds = RD ? rdSetDates(x.code || RD.cur, R.f) : []; if (R.date && dateOk(R.date) && ds.length && ds.every(d => Math.abs(Date.parse(R.date) - Date.parse(d)) > 6 * 86400e3)) warn.push(`채취일 ${esc(dots(R.date))} 이 지금 측정(${esc(dots(ds[0]))})과 다릅니다. 넣으면 측정 날짜가 바뀝니다`); }
+  { const ds = RD ? rdSetDates(cd, R.f) : []; if (R.date && dateOk(R.date) && ds.length && ds.every(d => Math.abs(Date.parse(R.date) - Date.parse(d)) > 6 * 86400e3)) warn.push(`채취일 ${esc(dots(R.date))} 이 지금 측정(${esc(dots(ds[0]))})과 다릅니다. 넣으면 측정 날짜가 바뀝니다`); }
   if (R.same) warn.push(`양식의 예시 값이 그대로인 칸 ${R.same}개. 지우지 않은 예시인지 확인하세요`);
   if (R.badNum.length) warn.push(`숫자가 아닌 값 ${R.badNum.length}칸: ${R.badNum.slice(0, 3).map(esc).join(', ')}`);
-  if (isStarted(R.f)) warn.push('이 기록부에 넣어 둔 값은 파일 값으로 바뀝니다');
+  if (of(() => isStarted(R.f))) warn.push('이 기록부에 넣어 둔 값은 파일 값으로 바뀝니다');
   return `<div class="formv"><p><b>${chem(title(R.f))}</b> 시험기록부로 읽음${x.code ? ` · 배출구 <b>${esc(x.code)}</b>` : ''}${R.date ? ` · 채취일 ${esc(dots(R.date))}` : ''}</p>
     <p class="hint">${esc(R.name)} · 값 ${n}칸${R.raws.length ? ` · 기기 자료 ${R.raws.length}개` : ''}${R.pics && R.pics.length ? ` · 로우데이터 그림 ${R.pics.length}장` : ''}</p>${R.picBad ? `<p class="hint">읽지 못하는 형식의 그림 ${R.picBad}장은 빠집니다. 엑셀에서 그 그림을 복사해 「그림, PDF」 칸에 붙여넣으세요.</p>` : ''}
     ${warn.length ? `<ul class="formw">${warn.map(w => `<li>${w}</li>`).join('')}</ul>` : ''}
@@ -3828,23 +3834,25 @@ function formBadHtml(list) {
     <div class="acts"><button class="btn fill tall" id="formNo">확인</button></div></div>`;
 }
 function formNext() {
-  const x = formQ[0]; if (!x) { closeModal(); const r = formFiles.rest; formFiles.rest = null; if (r) r(); return; }
+  formBusy = false; const x = formQ[0]; if (!x) { closeModal(); return; }   // 나머지 파일(스택파일럿)은 closeModal 이 이어 줌 (formStop)
   $('#modalTitle').textContent = '시험기록부 엑셀 넣기'; $('#modalBody').innerHTML = formAskHtml(x); $('#modal').classList.add('open'); const b = $('#formGo'); if (b) b.focus();
 }
-async function formStore(f, R) {   // 창에 넣은 시험기록부 엑셀을 공유 폴더의 그 항목 폴더(「02.~05. 금속화합물」)에도 둠
-  if (!R.u8 || !window.LVShare || !RD || !RD.cur || SHV.st !== 'ok' || rdLeftOut(f)) return false; const code = RD.cur;
-  await shSettle(); if (!RD || RD.cur !== code || !SHV.path || SHV.path.length !== 4 || rdIssued(code) === true) return false;
+const formNow = async R => { if (!R.at || !R.sg) return ''; try { return fsSig(new Uint8Array(await (await fsFile(LVShare.raw(await LVShare.ready(false)), R.at, R.name)).arrayBuffer())); } catch (e) { return ''; } };   // 폴더에서 끌어온 파일의 지금 내용 지문 (읽지 못하면 '')
+async function formStore(f, R) {   // 창에 넣은 시험기록부 엑셀을 공유 폴더의 그 항목 폴더(「02.~05. 금속화합물」)에도 둠 → true · 저장하지 않은 까닭(글) · '' = 폴더가 아직 없음
+  if (!R.u8 || !window.LVShare || !RD || !RD.cur || rdLeftOut(f)) return ''; const code = RD.cur; if (SHV.st !== 'ok') return '공유 폴더에 연결되지 않아 폴더에는 저장하지 않았습니다';
+  await shSettle(); if (!RD || RD.cur !== code || !SHV.path || SHV.path.length !== 4) return ''; if (rdIssued(code) === true) return '발급완료한 측정이라 폴더에는 저장하지 않았습니다';
   try { const h = await LVShare.ready(false), dir = [...SHV.path, outDir(f)].filter(Boolean), n = LVShare.safe(R.name), sg = fsSig(R.u8), k = [...dir, n].join('/'); let was = null; try { was = new Uint8Array(await (await fsFile(h, dir, n)).arrayBuffer()); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
     if (was && fsSig(was) !== sg && !/\|(own|read)$/.test(String(FSIG[k] || '').startsWith(fsSig(was) + '|') ? FSIG[k] : '')) await fsAside(h, dir, n, 'old');   // 같은 이름의, 프로그램이 모르는 파일은 (2)로 남김
     const b4 = [FSIG[k], FSEEN[k]]; FSIG[k] = sg + '|read'; FSEEN[k] = 'own'; try { await LVShare.write(h, dir, n, R.u8); } catch (e) { [FSIG[k], FSEEN[k]] = b4; if (b4[0] === undefined) fsForget(k); throw e; }   // 쓰기 전에 표시: 폴더 읽기가 새 파일로 다시 읽지 않게
     FSEEN[k] = fsStamp(await fsFile(h, dir, n)) + '|read'; const pp = await LVShare.phys(h, dir), pr = LVShare.kindPath(SHV.path, '시험기록부') && await LVShare.phys(h, SHV.path);
-    if (pp) { FB.xp.add(pp.join('/')); if (R.at && pr && R.at.join('/') !== pp.join('/') && (R.at.join('/') + '/').startsWith(pr.join('/') + '/')) { fsForget(fbKey(R.at, R.name)); await LVShare.remove(LVShare.raw(h), R.at, R.name); } }   // 같은 측정의 다른 폴더에 있던 파일을 끌어다 넣음: 항목 폴더로 옮긴 것
+    if (pp) { FB.xp.add(pp.join('/')); if (R.at && pr && R.at.join('/') !== pp.join('/') && (R.at.join('/') + '/').startsWith(pr.join('/') + '/') && await formNow(R) === sg) { fsForget(fbKey(R.at, R.name)); await LVShare.remove(LVShare.raw(h), R.at, R.name); } }   // 같은 측정의 다른 폴더에 있던 파일을 끌어다 넣음: 항목 폴더로 옮긴 것
     fsKeep(); FB.at = null; fbLoad(); return true;
-  } catch (e) { console.warn(e); toast(`${plain(title(f))} 엑셀을 폴더에 넣지 못했습니다. 엑셀에서 열려 있으면 닫고 다시 넣으세요`); return false; }
+  } catch (e) { console.warn(e); return '폴더에는 저장하지 못했습니다. 엑셀에서 열려 있으면 닫고 다시 넣으세요'; }
 }
 async function formApply(x) {
-  const R = x.R, f = R.f;
-  if (RD && x.code && RD.cur !== x.code) await rdUse(x.code);
+  const R = x.R, f = R.f, to = x.code || x.at0;
+  { const now = await formNow(R); if (now && now !== R.sg) { toast(`「${R.name}」 파일이 그 사이에 바뀌었습니다. 다시 끌어 놓으세요`); return; } }   // 창이 떠 있는 동안 엑셀에서 고쳐 저장함: 옛 값을 넣지 않음
+  if (RD && to && RD.jobs[to] && RD.cur !== to) await rdUse(to);
   if (x.picOnly || picsOnly(R)) { const n = await picsFrom(f, R); if (R.sg) fsSettled(R.sg); if (typeof rdTouch === 'function') rdTouch(); render(); toast(n ? `${plain(title(f))}: 로우데이터 그림 ${n}장 넣음` : '이미 넣은 그림입니다'); return; }   // 값은 그대로
   const w = wbOf(f); w.vals = {}; w.gone = {};
   for (const [c, v] of R.vals) if (!qaKnown(f, c, v)) entSet(f, c, v, 't');
@@ -3855,7 +3863,7 @@ async function formApply(x) {
   if (typeof rdTouch === 'function') rdTouch();
   render(); if (route() === f && routeIn()) scheduleCalc(f, 0); else if (typeof boardIdle === 'function') boardIdle();
   const put = await formStore(f, R);
-  toast(`${plain(title(f))}: 엑셀 값 ${R.vals.filter(v => v[1] !== '').length}칸 넣음${put && outDir(f) ? `, 「${outDir(f)}」 폴더에 저장` : ''}`, { label: '열기', fn: () => openEntry(f) });
+  toast(`${plain(title(f))}: 엑셀 값 ${R.vals.filter(v => v[1] !== '').length}칸 넣음${put === true ? (outDir(f) ? `, 「${outDir(f)}」 폴더에 저장` : '') : put ? '. ' + put : ''}`, { label: '열기', fn: () => openEntry(f) });
 }
 async function formFiles(files, opt) {   // 파일들 가운데 채운 시험기록부를 골라 넣고, 나머지(스택파일럿 등)를 돌려줌
   const rest = [], bad = [];
@@ -3863,7 +3871,7 @@ async function formFiles(files, opt) {   // 파일들 가운데 채운 시험기
     if (file.__noForm || !/\.(xlsx|xlsm)$/i.test(file.name || '')) { rest.push(file); continue; }
     let R = null; try { const u8 = new Uint8Array(await file.arrayBuffer()); R = await formRead(file.name, u8); if (R) { R.sg = fsSig(u8); if (R.ok) { R.u8 = u8; R.at = file.__lvAt || null; } } } catch (e) { console.error(e); }
     if (R && R.ok && opt && opt.only && R.f !== opt.only) bad.push({ name: R.name, err: `이 파일은 ${plain(title(R.f))} 시험기록부입니다. ${plain(title(opt.only))} 줄에는 첨부할 수 없습니다.` });
-    else if (R && R.ok) { const st = formStack(R), at = (opt && opt.code) || ''; if (st && at && st !== at) toast(`${st} 파일이라 ${st}에 넣습니다`); const cd = st || at, po = picsNew(R) && (!RD || RD.jobs[cd]) && !withJob(cd || (RD && RD.cur), () => isDeep(R.f)) && await formBlank({ ...R, raws: R.raws }, cd || (RD && RD.cur)).catch(() => false); formQ.push({ R, code: cd, picOnly: po }); }   // 파일에 적힌 배출구 먼저, 그다음 놓은 자리
+    else if (R && R.ok) { const st = formStack(R), at = (opt && opt.code) || ''; if (st && at && st !== at) toast(`${st} 파일이라 ${st}에 넣습니다`); const cd = st || at, po = picsNew(R) && (!RD || RD.jobs[cd]) && !withJob(cd || (RD && RD.cur), () => isDeep(R.f)) && await formBlank({ ...R, raws: R.raws }, cd || (RD && RD.cur)).catch(() => false); formQ.push({ R, code: cd, at0: cd ? '' : (RD && RD.cur) || '', picOnly: po }); }   // 파일에 적힌 배출구 먼저, 그다음 놓은 자리
     else if (R && R.form) bad.push(R); else { try { file.__noForm = true; } catch (e) {} rest.push(file); }
   }
   if (bad.length) { $('#modalTitle').textContent = '양식이 맞지 않음'; $('#modalBody').innerHTML = formBadHtml(bad); $('#modal').classList.add('open'); formFiles.after = formQ.length ? formNext : null; }
@@ -3874,7 +3882,7 @@ async function formFiles(files, opt) {   // 파일들 가운데 채운 시험기
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('#formGo, #formNo'); if (!t) return;
   if (formFiles.after) { const fn = formFiles.after; formFiles.after = null; fn(); return; }
-  const x = formQ.shift(); if (t.id === 'formGo' && x) { t.disabled = true; formApply(x).then(formNext, err => { console.error(err); toast('넣지 못했습니다'); formNext(); }); } else formNext();
+  const x = formQ.shift(); if (t.id === 'formGo' && x) { formBusy = true; t.disabled = true; t.textContent = '넣는 중'; { const no = $('#formNo'); if (no) no.disabled = true; } formApply(x).then(formNext, err => { console.error(err); toast('넣지 못했습니다'); formNext(); }); } else formNext();
 });
 function openNewJob() {
   $('#modalTitle').textContent = '새 측정';
@@ -5245,7 +5253,7 @@ async function fsIsOwn(h, parts, name) {   // 프로그램이 쓴 그대로인 �
   try { const key = [...parts, LVShare.safe(name)].join('/'), sg = fsSig(new Uint8Array(await (await fsFile(h, parts, name)).arrayBuffer())), known = FSIG[key]; return known ? known === sg + '|own' : FSEEN[key] === 'own'; } catch (e) { return false; } }
 async function fsAside(h, parts, name, st) {   // 사람의 파일을 「이름 (2)」로 비켜 둠 → 새 이름 (파일이 없으면 '')
   let f; try { f = await fsFile(h, parts, name); } catch (e) { if (e && e.name === 'NotFoundError') return ''; throw e; }
-  const u8 = new Uint8Array(await f.arrayBuffer()), n = fsFree((await LVShare.list(h, parts)).map(x => x.name), LVShare.safe(name)), b = [...parts, n].join('/'); await LVShare.write(h, parts, n, u8);
+  const u8 = new Uint8Array(await f.arrayBuffer()), n = fsFree((await LVShare.list(h, parts, true)).map(x => x.name), LVShare.safe(name)), b = [...parts, n].join('/'); await LVShare.write(h, parts, n, u8);
   FSIG[b] = fsSig(u8) + '|' + st; FSEEN[b] = fsStamp(await fsFile(h, parts, n)) + '|' + st; fsForget([...parts, LVShare.safe(name)].join('/')); return n; }
 function fsMoveKeys(a, b) {   // 측정 폴더의 회차가 바뀜: 파일 표시도 새 길로 (옛 파일을 새 파일로 다시 읽어 화면에서 고친 값을 되돌리지 않게)
   for (const M of [FSEEN, FSIG, fsMine, fsTry, fsAt]) for (const k of Object.keys(M)) { const q = k.split('/'); if (q[0] !== a[0] || q[1] !== a[1] || (q.length > 4 && q[3] !== a[3])) continue; const v = M[k]; if (q.length > 4) delete M[k]; q[0] = b[0]; q[1] = b[1]; if (q.length > 4) q[3] = b[3]; M[q.join('/')] = v; }
@@ -5259,21 +5267,26 @@ async function fsEdited(h, parts, name) {   // 폴더의 이 파일이 프로그
     if (String(FSEEN[key] || '').startsWith(file.lastModified + ':' + file.size + '|')) return false;   // 폴더 읽기가 이미 본 파일
     const sg = fsSig(new Uint8Array(await file.arrayBuffer())); return known ? !known.startsWith(sg + '|') : FSEEN[key] !== 'own' && !Object.values(FSIG).includes(sg + '|own'); } catch (e) { return false; } }   // 모르는 파일: 프로그램이 쓴 것(폴더를 옮긴 것 포함)이 아니면 사람이 넣은 것
 async function fsCarry(h, from, to, deep) {   // 사람이 넣은 파일을 다른 폴더로 옮김 → 옮기지 못한 수. 읽은 표시도 따라감. deep = 안의 폴더까지 복사만 함 (예전 폴더는 부른 쪽이 통째로 지움)
-  let left = 0;
-  for (const x of await LVShare.list(h, from)) {
+  let left = 0, L; try { L = await LVShare.list(h, from, true); } catch (e) { console.warn(e); return 1; }   // 읽지 못한 폴더를 빈 폴더로 보면 부른 쪽이 안의 파일까지 지움
+  for (const x of L) {
     if (x.kind === 'directory') { if (deep && x.name !== LVShare.P) left += await fsCarry(h, [...from, x.name], [...to, x.name], true); continue; }
     if (/^~\$/.test(x.name)) { left++; continue; } if (x.name === '측정정보.txt') continue;   // ~$ = 엑셀로 열어 둠
     try { if (await fsIsOwn(h, from, x.name)) { if (!deep) await LVShare.remove(h, from, x.name); continue; }
-      const f = await x.handle.getFile(), u8 = new Uint8Array(await f.arrayBuffer()), sg = fsSig(u8), had = (await LVShare.list(h, to)).filter(y => y.kind === 'file'), a = [...from, x.name].join('/'); let n = '';
+      const f = await x.handle.getFile(), u8 = new Uint8Array(await f.arrayBuffer()), sg = fsSig(u8), had = (await LVShare.list(h, to, true)).filter(y => y.kind === 'file'), a = [...from, x.name].join('/'); let n = '';
       for (const y of had) { const g = await y.handle.getFile(); if (g.size === f.size && fsSig(new Uint8Array(await g.arrayBuffer())) === sg) { n = y.name; break; } }   // 같은 내용이 이미 있으면 또 만들지 않음
       const dup = !!n; if (!dup) { n = fsFree(had.map(y => y.name), x.name); await LVShare.write(h, to, n, u8); }
-      if (!deep && !(await LVShare.remove(h, from, x.name))) { if (!dup) await LVShare.remove(h, to, n); left++; continue; }   // 엑셀로 열어 두어 지우지 못함: 사본을 치우고 다음 저장 때 다시
+      if (!deep && !(await LVShare.remove(h, from, x.name))) { const w = await LVShare.there(h, from, x.name); if (w !== false) { if (w && !dup) await LVShare.remove(h, to, n); left++; continue; } }   // 엑셀로 열어 두어 지우지 못함: 사본을 치우고 다음 저장 때 다시
       const b = [...to, n].join('/'), st = String(FSEEN[a] || '').split('|')[1]; if (FSIG[a] && !FSIG[b]) FSIG[b] = FSIG[a]; if (st && !FSEEN[b]) FSEEN[b] = fsStamp(await fsFile(h, to, n)) + '|' + st; if (!deep) fsForget(a);
     } catch (e) { console.warn(e); left++; } }
-  if (!deep) try { if (!(await LVShare.list(h, from)).length) await LVShare.remove(h, from.slice(0, -1), from[from.length - 1]); } catch (e) {}
+  if (!deep) try { if (!(await LVShare.list(h, from, true)).length) await LVShare.remove(h, from.slice(0, -1), from[from.length - 1]); } catch (e) {}
   return left;
 }
 function fsForget(k) { delete FSEEN[k]; delete FSIG[k]; }
+function fsRekey(a, b) {   // 파일이나 폴더의 이름이 바뀜: 읽은 표시도 새 이름으로 (이미 읽은 파일을 다시 읽어 화면에서 고친 값을 되돌리지 않게). 프로그램이 쓴 표시(own)는 읽음으로: 사람이 이름을 붙인 파일은 지우지 않음
+  if (a !== b) for (const k of new Set([...Object.keys(FSIG), ...Object.keys(FSEEN)])) if (k === a || k.startsWith(a + '/')) { const n = b + k.slice(a.length), s = FSEEN[k]; if (FSIG[k]) FSIG[n] = FSIG[k].replace(/\|own$/, '|read'); if (s && s !== 'own') FSEEN[n] = s.replace(/\|own$/, '|read'); fsForget(k); } fsKeep(); }
+async function fsWas(h, key, sg) {   // 처음 보는 파일인데 이 배출구에서 이미 읽은 파일과 내용이 같고 그 파일은 없어짐 = 탐색기나 첫 화면에서 이름을 바꿨거나 옮긴 것 → 그 표시
+  const q = key.split('/'); for (const [k, v] of Object.entries(FSIG)) { if (k === key || !v.startsWith(sg + '|') || !/\|(own|read|same|old)$/.test(v)) continue; const p = k.split('/'); if (p[0] !== q[0] || p[1] !== q[1] || p[3] !== q[3]) continue;
+    if (PIC_FILE.test(key) && rawNoNum(p[p.length - 2]) !== rawNoNum(q[q.length - 2])) continue; if (await LVShare.there(h, p.slice(0, -1), p[p.length - 1]) === false) { fsForget(k); return v.split('|')[1].replace('own', 'read'); } } return ''; }
 function fsSeenOf(path) { const pre = (path.length === 4 ? path.slice(0, 2) : path).join('/') + '/', o = {}; for (const [k, v] of Object.entries(FSIG)) if (k.startsWith(pre) && FSIG_OK.test(v)) o[k] = v; return o; }   // 이 회차 폴더의 지문 (측정.json 에 넣음)
 function fsTake(o) { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) if (typeof v === 'string' && FSIG_OK.test(v)) FSIG[k] = v; fsKeep(); }   // 서버에서 연 측정의 지문: 값과 같은 파일에 들어 있어 서로 맞음
 function rdSetDates(skipCode, skipF) {   // 이번 회차에 실제로 정해진 채취일들 (기록부·채취기록부 날짜, 사람이 넣은 기본정보 채취일). 새 측정이 저절로 넣은 오늘 날짜는 뺌
@@ -5356,8 +5369,8 @@ function rdTreeHtml() {
   const crumbs = [LVShare.HOME_NAME, ...rel].map((t, k, a) => `<span class="sg">${k ? '<i>›</i>' : ''}${k === a.length - 1 ? `<span class="cur">${FOLD}${esc(t)}</span>` : `<button type="button" data-fb-go="${k}">${esc(t)}</button>`}</span>`).join('');   // 꺾쇠는 다음 토막 앞에 붙여 줄 끝에 홀로 남지 않게
   const vals = {}, val = x => { const c = x.dir && FB.oc[x.at.join('/')]; if (!c) return null; if (!vals[c]) { vals[c] = {}; const m = {}; withJob(c, () => { for (const f of Object.keys(FILES)) { try { const d = outDir(f); if (d) m[f] = d; } catch (e) {} } }); for (const y of rdState(c).items) if (!y.none && m[y.f]) vals[c][m[y.f]] = y; } return vals[c][x.name] || null; };   // 항목 폴더 옆에 그 항목의 값
   const pvOn = document.body.classList.contains('rd-pvon');
-  const rows = FB.items.map((x, k) => { const pad = ` style="padding-left:${8 + Math.min(x.d, 6) * 15 + (x.dir ? 0 : 12)}px"`; if (x.nil) return `<p class="fb-nil"${pad}>빈 폴더</p>`; const I = val(x), r0 = I && I.res.length === 1 ? I.res[0] : null, iv = I ? (r0 && ['ok', 'over', 'nd'].includes(r0.st) ? r0.text : '') || (I.done ? '완료' : '값 없음') : ''; const w = String(FSEEN[fbKey(x.at, x.name)] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
-    return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...x.at, x.name].join('/') && pvOn ? ' sel' : ''}${x.open ? ' op' : ''}${I && I.done ? ' ok' : ''}"${pad} data-fb-i="${k}"${x.dir && x.at.length > 1 ? ` aria-expanded="${!!x.open}"` : ''} role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : FILEI(x.name)}<i>${esc(x.name)}</i><em class="${r0 && r0.st === 'over' ? 'over' : ''}">${x.dir ? esc(iv) : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button><button type="button" class="fb-rn del" data-fb-del="${k}" title="삭제" aria-label="${esc(x.name)} 삭제">${RVI('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button></div>`; }).join('');
+  const rows = (FB.dom = FB.items).map((x, k) => { const pad = ` style="padding-left:${8 + Math.min(x.d, 6) * 15 + (x.dir ? 0 : 12)}px"`; if (x.nil) return `<p class="fb-nil"${pad} data-fb-p="${esc(x.at.join('/') + '/')}">빈 폴더</p>`; const I = val(x), r0 = I && I.res.length === 1 ? I.res[0] : null, iv = I ? (r0 && ['ok', 'over', 'nd'].includes(r0.st) ? r0.text : '') || (I.done ? '완료' : '값 없음') : ''; const w = String(FSEEN[fbKey(x.at, x.name)] || ''), st = w === 'own' ? 'own' : w.split('|')[1] || '', xl = /\.(xlsx|xlsm|xls)$/i.test(x.name);
+    return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...x.at, x.name].join('/') && pvOn ? ' sel' : ''}${x.open ? ' op' : ''}${I && I.done ? ' ok' : ''}"${pad} data-fb-i="${k}" data-fb-p="${esc([...x.at, x.name].join('/'))}"${x.dir && x.at.length > 1 ? ` aria-expanded="${!!x.open}"` : ''} role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : FILEI(x.name)}<i>${esc(x.name)}</i><em class="${r0 && r0.st === 'over' ? 'over' : ''}">${x.dir ? esc(iv) : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button><button type="button" class="fb-rn del" data-fb-del="${k}" title="삭제" aria-label="${esc(x.name)} 삭제">${RVI('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button></div>`; }).join('');
   return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1] || LVShare.HOME_NAME)}</span><span class="grow"></span><button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><div class="fb-hd"><span>이름</span><span>상태</span></div>
       <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '빈 폴더' : '여는 중…'}</p>`}</div>
@@ -5400,13 +5413,20 @@ document.addEventListener('focusin', e => { const t = e.target; if (!t || !t.dat
   const go = (b, ms) => { if (b === on) return; off(); if (!b) return; on = b; T = setTimeout(() => show(b), ms); }, at = e => e.target.closest ? e.target.closest('[data-tip]') : null;
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') go(at(e), 120); }); document.addEventListener('focusin', e => { const b = at(e); if (b && b.matches(':focus-visible')) go(b, 0); }); for (const k of ['pointerdown', 'focusout', 'keydown', 'wheel']) document.addEventListener(k, off, { capture: true, passive: true }); document.documentElement.addEventListener('pointerleave', off); setInterval(() => { if (on && !on.isConnected) off(); }, 300); }
 let fbHold = 0; const fbFree = () => { if (!fbHold) return; fbHold = 0; setTimeout(rdFoldPaint, 0); };   // 줄을 누르고 있거나 끄는 동안에는 나무를 다시 그리지 않음 (끌던 줄이 사라져 끌기가 끊김)
-function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el || !bar || !RD || !RD.stacks.length || Date.now() - fbHold < 20000) return; const h = rdTreeHtml(); if (rdFoldPaint.h !== h) { rdFoldPaint.h = h; bar.remove(); el.outerHTML = h; } }
+function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el || !bar || !RD || !RD.stacks.length ) return; if (Date.now() - fbHold < 20000) { if (FBD && FB.path && FB.at === FB.path.join('/')) fbGrow(el); return; } const h = rdTreeHtml(); if (rdFoldPaint.h !== h) { rdFoldPaint.h = h; bar.remove(); el.outerHTML = h; } }
+const fbRow = k => k && typeof k === 'object' ? k : (FB.dom || FB.items)[k];   // 화면에 그려진 줄의 파일 (뒤에서 목록을 새로 읽어도 화면과 어긋나지 않게)
+function fbGrow(el) {   // 끄는 동안: 있는 줄은 그대로 두고 새 줄만 끼움 (끌던 줄을 다시 그리면 끌기가 끊김)
+  const box = el.querySelector('.fb-list'), t = document.createElement('template'); if (!box) return; t.innerHTML = rdTreeHtml(); rdFoldPaint.h = '';
+  const was = new Map([...box.children].map(x => [x.dataset.fbP, x])); let at = box.firstElementChild;
+  for (const n of [...t.content.querySelectorAll('.fb-list > *')]) { const o = was.get(n.dataset.fbP); if (!o) { box.insertBefore(n, at); continue; } was.delete(n.dataset.fbP); const over = o.classList.contains('over'); o.className = n.className; o.classList.toggle('over', over); for (const k of ['data-fb-i', 'aria-expanded']) n.hasAttribute(k) ? o.setAttribute(k, n.getAttribute(k)) : o.removeAttribute(k); at = o.nextElementSibling; }
+  for (const o of was.values()) { if (FBD && o.dataset.fbP === [...FBD.at, FBD.name].join('/')) o.dataset.fbI = '-1'; else o.remove(); }
+}
 function fbGo(p) { FB.path = p; FB.auto = false; FB.items = []; FB.at = null; rdFoldPaint.h = ''; rdFoldPaint(); }
 async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 서버 폴더에 그대로 (엑셀은 곧 자동으로 읽음)
   const list = Array.from(files || []).filter(f => f && f.name); if (!list.length) return; let n = 0;
   try { const h = await LVShare.ready(false); if (!h) { toast('공유 폴더에 먼저 연결하세요'); return; }
-    { let had = []; try { had = (await LVShare.list(LVShare.raw(h), dir)).filter(y => y.kind === 'file').map(y => y.name.normalize('NFC').toLowerCase()); } catch (e) {}   // 같은 이름이 있으면 덮기 전에 한 번만 물음
-      const dup = list.filter(f => f.size <= 60e6).map(f => LVShare.safe(f.name)).filter(y => had.includes(y.normalize('NFC').toLowerCase()));
+    { const had = (await LVShare.list(LVShare.raw(h), dir, true)).filter(y => y.kind === 'file').map(y => LVShare.low(y.name));   // 같은 이름이 있으면 덮기 전에 한 번만 물음 (폴더를 읽지 못하면 넣지 않음)
+      const dup = list.filter(f => f.size <= 60e6).map(f => LVShare.safe(f.name)).filter(y => had.includes(LVShare.low(y)));
       if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
     for (const f of list) { if (f.size > 60e6) { toast(`${f.name}: 60MB가 넘어 넣을 수 없습니다`); continue; } await LVShare.write(LVShare.raw(h), dir, f.name, new Uint8Array(await f.arrayBuffer())); fsForget(fbKey(dir, LVShare.safe(f.name))); n++; }
   } catch (e) { console.error(e); toast('파일을 넣지 못했습니다'); }
@@ -5437,7 +5457,7 @@ async function fbOpen(dir, name) {   // 파일 열기: 엑셀 = 오른쪽 미리
   } catch (e) { console.warn(e); toast('파일을 열지 못했습니다'); }
 }
 async function fbDelete(k) {   // 왼쪽 폴더 창에서 바로 지움 (물어본 뒤 서버에서 삭제)
-  const x = FB.items[k], root = fbRoot(); if (!x || x.nil || !root) return; const dir = x.at.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
+  const x = fbRow(k), root = fbRoot(); if (!x || x.nil || !root) return; const dir = x.at.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
   if (x.dir && (LVShare.RKINDS.includes(x.name) || !dir.length || /^_/.test(x.name))) { toast('프로그램이 쓰는 폴더는 삭제할 수 없습니다'); return; }
   if (!dir.length) { toast('맨 위 폴더의 파일은 삭제할 수 없습니다'); return; }
   if (!confirm(`「${x.name}」${x.dir ? ' 폴더와 그 안의 파일을 모두' : ' 파일을'} 삭제할까요?\n\n공유 폴더에서 지워지며 되돌릴 수 없습니다.`)) return;
@@ -5447,25 +5467,25 @@ async function fbDelete(k) {   // 왼쪽 폴더 창에서 바로 지움 (물어�
 }
 function fbMenuClose() { const m = document.getElementById('fbMenu'); if (m) m.remove(); }
 document.addEventListener('contextmenu', e => { const t = e.target.closest && e.target.closest('#rdTree'); if (!t || !fbRoot()) return; e.preventDefault(); fbMenuClose();
-  const r = e.target.closest('.fb-r[data-fb-i]'), k = r ? +r.dataset.fbI : -1, x = FB.items[k];
-  const m = document.createElement('div'); m.id = 'fbMenu'; m.innerHTML = (x ? `<button type="button" data-m="open">열기</button>${x.dir ? '' : '<button type="button" data-m="path">경로 복사</button>'}<button type="button" data-m="rename">이름 바꾸기</button><button type="button" class="d" data-m="del">삭제</button>` : '') + `<button type="button" data-m="new">새 폴더</button>`; m.__k = k;
+  const r = e.target.closest('.fb-r[data-fb-i]'), k = r ? +r.dataset.fbI : -1, x = fbRow(k);
+  const m = document.createElement('div'); m.id = 'fbMenu'; m.innerHTML = (x ? `<button type="button" data-m="open">열기</button>${x.dir ? '' : '<button type="button" data-m="path">경로 복사</button>'}<button type="button" data-m="rename">이름 바꾸기</button><button type="button" class="d" data-m="del">삭제</button>` : '') + `<button type="button" data-m="new">새 폴더</button>`; m.__x = x;
   document.body.appendChild(m); m.style.left = Math.min(e.clientX, innerWidth - 170) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px'; });
-document.addEventListener('click', e => { const m = document.getElementById('fbMenu'); if (!m) return; const b = e.target.closest && e.target.closest('#fbMenu [data-m]'), k = m.__k; fbMenuClose(); if (!b) return; e.stopPropagation(); const x = FB.items[k], a = b.dataset.m;
-  if (a === 'rename') fbRename(k); else if (a === 'path' && x) fbExcel(x.at.slice(), x.name); else if (a === 'del') fbDelete(k); else if (a === 'open' && x) { x.dir ? fbGo([...x.at, x.name]) : fbSys(x.at.slice(), x.name); }
+document.addEventListener('click', e => { const m = document.getElementById('fbMenu'); if (!m) return; const b = e.target.closest && e.target.closest('#fbMenu [data-m]'), x = m.__x; fbMenuClose(); if (!b) return; e.stopPropagation(); const a = b.dataset.m;   // 메뉴를 연 줄 그대로 (그 사이 목록이 바뀌어도 다른 파일을 지우지 않음)
+  if (a === 'rename') fbRename(x); else if (a === 'path' && x) fbExcel(x.at.slice(), x.name); else if (a === 'del') fbDelete(x); else if (a === 'open' && x) { x.dir ? fbGo([...x.at, x.name]) : fbSys(x.at.slice(), x.name); }
   else if (a === 'new') LVShare.ready(false).then(h => h && LVShare.mkdir(LVShare.raw(h), x && x.dir ? [...x.at, x.name] : x ? x.at : FB.path, toast)).then(n => { if (n) { if (x && x.dir) FB.xp.add([...x.at, x.name].join('/')); FB.at = null; fbLoad(); } }); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fbMenuClose(); if (e.key === 'Delete' && e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]')) { e.preventDefault(); fbDelete(+e.target.closest('.fb-r').dataset.fbI); } });
 async function fbRename(k) {
-  const x = FB.items[k], root = fbRoot(); if (!x || x.nil || !root) return; const dir = x.at.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
+  const x = fbRow(k), root = fbRoot(); if (!x || x.nil || !root) return; const dir = x.at.slice(), vh = await LVShare.ready(false), h = LVShare.raw(vh); if (!h) return;
   if (x.dir && (LVShare.RKINDS.includes(x.name) || (!dir.length && /^(\d{4}|허가증|기타)$/.test(x.name)))) { toast('프로그램이 쓰는 폴더는 이름을 바꿀 수 없습니다'); return; }
   const raw = prompt('새 이름', x.name); if (raw == null) return; let nn = LVShare.safe(String(raw).trim()); if (!nn || nn === x.name) return;
   const ext = x.dir ? '' : (x.name.match(/\.[^.]+$/) || [''])[0]; if (ext && !nn.toLowerCase().endsWith(ext.toLowerCase())) nn += ext;
   const lc = s => String(s).normalize('NFC').toLowerCase();   // 윈도 폴더는 대소문자를 가리지 않음: 대소문자만 다른 이름으로 복사하면 같은 파일을 덮고 지우게 됨
   if (lc(nn) === lc(x.name)) { toast('대소문자만 다른 이름으로는 바꿀 수 없습니다'); return; }
   if (FB.items.some(y => y.at.join('/') === dir.join('/') && lc(y.name) === lc(nn))) { toast('같은 이름이 이미 있습니다'); return; }
-  try { const par = await LVShare.sub(h, dir, false); let ex = false; try { await par.getFileHandle(nn); ex = true; } catch (e) { try { await par.getDirectoryHandle(nn); ex = true; } catch (e2) {} } if (ex) { toast('같은 이름이 이미 있습니다'); FB.at = null; fbLoad(); return; } } catch (e) {}   // 다른 PC가 방금 만든 이름
+  { const ex = await LVShare.there(h, dir, nn); if (ex !== false) { toast(ex ? '같은 이름이 이미 있습니다' : '폴더를 읽지 못해 이름을 바꾸지 않았습니다'); FB.at = null; fbLoad(); return; } }   // 다른 PC가 방금 만든 이름
   const copy = async (from, to, name, isDir) => { if (!isDir) { const d = await LVShare.sub(h, from.slice(0, -1), false), f = await (await d.getFileHandle(from[from.length - 1])).getFile(); await LVShare.write(h, to.slice(0, -1), name, new Uint8Array(await f.arrayBuffer())); return; }
-    await LVShare.sub(h, to, true); for (const y of await LVShare.list(h, from)) await copy([...from, y.name], [...to, y.name], y.name, y.kind === 'directory'); };
-  try { await copy([...dir, x.name], [...dir, nn], nn, x.dir); await LVShare.remove(h, dir, x.name, x.dir); fsForget(fbKey(dir, x.name)); if (x.dir && vh.rescan) await vh.rescan(); toast(`이름을 바꿨습니다: ${nn}`); } catch (e) { console.error(e); toast('이름을 바꾸지 못했습니다'); }
+    await LVShare.sub(h, to, true); for (const y of await LVShare.list(h, from, true)) await copy([...from, y.name], [...to, y.name], y.name, y.kind === 'directory'); };
+  try { if (!(await LVShare.rename(h, dir, x.name, nn))) { await copy([...dir, x.name], [...dir, nn], nn, x.dir); await LVShare.remove(h, dir, x.name, x.dir); } fsRekey(fbKey(dir, x.name), fbKey(dir, nn)); if (x.dir && vh.rescan) await vh.rescan(); toast(`이름을 바꿨습니다: ${nn}`); } catch (e) { console.error(e); toast('이름을 바꾸지 못했습니다'); }
   FB.at = null; fbLoad();
 }
 document.addEventListener('click', e => { const C = q => e.target.closest && e.target.closest(q); if (!C('#rdTree, #rdTreeBar')) return; const root = fbRoot(); if (!root) return;
@@ -5475,33 +5495,39 @@ document.addEventListener('click', e => { const C = q => e.target.closest && e.t
   { const t = C('[data-fb-go]'); if (t) { fbGo(FB.path.slice(0, +t.dataset.fbGo)); return; } }
   if (C('[data-fb-up]')) { if (FB.path.length) fbGo(FB.path.slice(0, -1)); return; }
   if (C('[data-fb-new]')) { LVShare.ready(false).then(h => h && LVShare.mkdir(LVShare.raw(h), FB.path, toast)).then(n => { if (n) { FB.at = null; fbLoad(); } }); return; }
-  { const t = C('.fb-r.dir'); if (t) { const x = FB.items[+t.dataset.fbI]; if (x && x.at.length > 1) { if (e.detail < 2) fbTog(x); return; } if (x) { FB.sel = x.name; document.querySelectorAll('#rdTree .fb-r.sel').forEach(y => y.classList.remove('sel')); t.classList.add('sel'); } return; } }   // 측정 폴더 안은 한 번 눌러 펼치고 접음 · 그 위는 한 번 = 고름, 두 번 = 엶
-  { const t = C('.fb-r.open'); if (t) { const x = FB.items[+t.dataset.fbI]; if (!x) return; if (e.detail >= 2) { if (!e.target.closest('.fb-rn') && fbDbl()) fbSys(x.at.slice(), x.name, true); return; } fbOpen(x.at.slice(), x.name); } } });   // 둘째 누름은 새 탭을 또 열지 않고 원래 프로그램으로
-document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); if (!t || e.target.closest('.fb-rn') || !fbRoot()) return; const x = FB.items[+t.dataset.fbI]; if (!x) return; e.preventDefault();
+  { const t = C('.fb-r.dir'); if (t) { const x = fbRow(+t.dataset.fbI); if (x && x.at.length > 1) { if (e.detail < 2) fbTog(x); return; } if (x) { FB.sel = x.name; document.querySelectorAll('#rdTree .fb-r.sel').forEach(y => y.classList.remove('sel')); t.classList.add('sel'); } return; } }   // 측정 폴더 안은 한 번 눌러 펼치고 접음 · 그 위는 한 번 = 고름, 두 번 = 엶
+  { const t = C('.fb-r.open'); if (t) { const x = fbRow(+t.dataset.fbI); if (!x) return; if (e.detail >= 2) { if (!e.target.closest('.fb-rn') && fbDbl()) fbSys(x.at.slice(), x.name, true); return; } fbOpen(x.at.slice(), x.name); } } });   // 둘째 누름은 새 탭을 또 열지 않고 원래 프로그램으로
+document.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); if (!t || e.target.closest('.fb-rn') || !fbRoot()) return; const x = fbRow(+t.dataset.fbI); if (!x) return; e.preventDefault();
   if (x.dir) { if (x.at.length < 2) fbGo([...x.at, x.name]); return; } if (fbDbl()) fbSys(x.at.slice(), x.name, true); });
-document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.fb-r.dir'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const x = FB.items[+t.dataset.fbI]; if (x) x.at.length > 1 ? fbTog(x) : fbGo([...x.at, x.name]); } if (e.key === 'F2' && e.target.closest && e.target.closest('.fb-r')) { e.preventDefault(); fbRename(+e.target.closest('.fb-r').dataset.fbI); } });
+document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('.fb-r.dir'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const x = fbRow(+t.dataset.fbI); if (x) x.at.length > 1 ? fbTog(x) : fbGo([...x.at, x.name]); } if (e.key === 'F2' && e.target.closest && e.target.closest('.fb-r')) { e.preventDefault(); fbRename(+e.target.closest('.fb-r').dataset.fbI); } });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'fbPick') { const fs = Array.from(e.target.files || []); e.target.value = ''; if (FB.path) fbPut(fs, FB.path.slice()); } });
 { const hot = e => fbRoot() && e.target.closest && e.target.closest('#rdTree'), clear = () => document.querySelectorAll('#rdTree.over, .fb-r.over').forEach(x => x.classList.remove('over'));
-  document.addEventListener('dragover', e => { const t = hot(e); if (!t) return; e.preventDefault(); if (FBD) e.dataTransfer.dropEffect = 'move'; clear(); const r = e.target.closest('.fb-r.dir'), rx = r && FB.items[+r.dataset.fbI]; (r || t).classList.add('over');
+  document.addEventListener('dragover', e => { const t = hot(e); if (!t) return; e.preventDefault(); if (FBD) e.dataTransfer.dropEffect = 'move'; clear(); const r = e.target.closest('.fb-r.dir'), rx = r && fbRow(+r.dataset.fbI); (r || t).classList.add('over');
     const sk = rx && rx.at.length > 1 && !rx.open ? [...rx.at, rx.name].join('/') : ''; if (sk !== FB.sk) { FB.sk = sk; clearTimeout(FB.st); if (sk) FB.st = setTimeout(() => { if (FB.sk === sk && document.querySelector('#rdTree .fb-r.over')) { FB.xp.add(sk); fbLoad(); } }, 700); } });   // 접힌 폴더 위에 잠깐 머물면 펼침
   document.addEventListener('dragleave', e => { const t = hot(e); if (t && !t.contains(e.relatedTarget)) clear(); });
-  document.addEventListener('drop', e => { const t = hot(e); if (!t) return; e.preventDefault(); clear(); const r = e.target.closest('.fb-r'), x = r && FB.items[+r.dataset.fbI], to = x ? x.dir ? [...x.at, x.name] : x.at.slice() : FB.path.slice(), D = FBD; FBD = null; FB.sk = ''; if (D) { fbMove(D, to); return; } FB.xp.add(to.join('/')); fbPut(e.dataTransfer.files, to); }); }
+  document.addEventListener('drop', e => { const t = hot(e); if (!t) return; e.preventDefault(); clear(); const r = e.target.closest('.fb-r'), x = r && fbRow(+r.dataset.fbI), to = x ? x.dir ? [...x.at, x.name] : x.at.slice() : FB.path.slice(), D = FBD; FBD = null; FB.sk = ''; if (D) { fbMove(D, to); return; } FB.xp.add(to.join('/')); fbPut(e.dataTransfer.files, to); }); }
 // 폴더 창 안에서 끌기: 다른 폴더에 놓으면 옮기고, 측정값 칸에 놓으면 그 파일을 읽음
 let FBD = null; const fbMov = x => !!x && !x.nil && x.at.length > 1 && !(x.dir && (LVShare.RKINDS.includes(x.name) || /^[_.]/.test(x.name) || /^\d{2}\./.test(x.name)));   // 프로그램이 쓰는 폴더는 끌지 못함
-document.addEventListener('mousedown', e => { const r = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); FBD = null; fbHold = r && e.button === 0 ? Date.now() : 0; if (r) r.draggable = fbRoot() && !e.target.closest('.fb-rn') && fbMov(FB.items[+r.dataset.fbI]); });
-document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'), x = r && FB.items[+r.dataset.fbI]; if (!fbMov(x)) return; FBD = { at: x.at.slice(), name: x.name, dir: x.dir }; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', x.name); });
+document.addEventListener('mousedown', e => { const r = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'); FBD = null; fbHold = r && e.button === 0 ? Date.now() : 0; if (r) r.draggable = fbRoot() && !e.target.closest('.fb-rn') && fbMov(fbRow(+r.dataset.fbI)); });
+document.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('#rdTree .fb-r[data-fb-i]'), x = r && fbRow(+r.dataset.fbI); if (!fbMov(x)) return; FBD = { at: x.at.slice(), name: x.name, dir: x.dir }; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', x.name); });
 document.addEventListener('dragend', () => { FBD = null; fbFree(); }); document.addEventListener('mouseup', fbFree, true); document.addEventListener('drop', () => { fbHold = 0; }, true);
 async function fbFile(D) { try { const h = LVShare.raw(await LVShare.ready(false)), f = await fsFile(h, D.at, D.name), g = new File([await f.arrayBuffer()], D.name, { type: f.type, lastModified: f.lastModified }); g.__lvAt = D.at.slice(); return g; } catch (e) { console.warn(e); toast('파일을 읽지 못했습니다'); return null; } }
 function fbTog(x) { const k = [...x.at, x.name].join('/'); if (!FB.xp.delete(k)) FB.xp.add(k); fbLoad(); }
 async function fbMove(D, to) {
   const a = D.at.join('/'), b = to.join('/'); if (a === b || (D.dir && (b + '/').startsWith(a + '/' + D.name + '/'))) return; if (to.length < 2 || to.some(t => /^_/.test(t))) { toast('측정 폴더 안에만 옮길 수 있습니다'); return; }
   try { const vh = await LVShare.ready(false); if (!vh) { toast('공유 폴더에 먼저 연결하세요'); return; } const r = await LVShare.move(LVShare.raw(vh), D.at, D.name, D.dir, to, n => confirm(`「${n}」이 이미 있습니다. 바꿔 넣을까요?`));
-    if (!r) { toast('옮기지 못했습니다. 엑셀로 열려 있으면 닫으세요'); FB.at = null; fbLoad(); return; } if (r.stop) { if (r.stop === 'dup') toast('같은 이름이 이미 있습니다'); return; }
+    if (!r) { toast('옮기지 못했습니다. 엑셀로 열려 있으면 닫으세요'); FB.at = null; fbLoad(); return; } if (r.stop) { if (r.stop !== 'no') toast(r.stop === 'twin' ? '폴더 안에 앞부분이 같은 긴 이름이 있어 옮기지 못했습니다. 이름을 줄이세요' : '같은 이름이 이미 있습니다'); return; }
     if (!D.dir) await lvMoved(D.at, to, D.name); FB.xp.add(b); toast(`「${D.name}」을 「${to[to.length - 1]}」 폴더로 옮겼습니다`); FB.at = null; await fbLoad(); setTimeout(rdFolderScan, 300);
   } catch (e) { console.warn(e); toast('옮기지 못했습니다'); }
 }
+async function lvPicMoved(h, from, to, name, a, b) {   // 로우데이터 그림·PDF를 다른 항목 폴더로 옮김: 앞 항목에서 빼고 표시를 지움 → 폴더 읽기가 새 항목의 것으로 읽음
+  const d0 = from[from.length - 1], d1 = to[to.length - 1], it = /^\d{2}\./, seg = a.split('/')[3]; if (!it.test(d0) || !it.test(d1) || rawNoNum(d0) === rawNoNum(d1) || a.split('/').slice(0, 2).join() !== b.split('/').slice(0, 2).join() || seg !== b.split('/')[3]) return false;
+  const code = RD.stacks.find(c => (rdFoldPath(c) || [])[3] === seg); if (!code) return false; const f = withJob(code, () => FILE_LIST.find(f => outDir(f) === d0)), E = code === RD.cur ? entry : (RD.jobs[code] || {}).entry, w = f && E && E.wb && E.wb[f];
+  if (w && w.pics) { const ks = new Set((await picRead(new File([await (await fsFile(LVShare.raw(h), to, name)).arrayBuffer()], name))).map(g => g.k)), n0 = w.pics.length; w.pics = w.pics.filter(p => !(p.from === 'folder' && ks.has(p.k))); if (w.pics.length !== n0) { if (!w.pics.length) delete w.pics; if (code === RD.cur) { saveEntry(); rdTouch(); render(); } else { delete RD.jobs[code]._entry; rdSave(); } } }
+  fsForget(a); fsKeep(); return true; }
 async function lvMoved(from, to, name) {   // 옮긴 파일의 읽은 표시: 같은 측정 안이면 따라감 (다시 읽어 화면에서 고친 값을 되돌리지 않게) · 다른 측정이면 새 파일로 봄
   try { const h = await LVShare.ready(false); if (!h || !RD || !RD.stacks.length) return; await fbMap(h); const a = fbKey(from, name), b = fbKey(to, name), st = String(FSEEN[a] || FSIG[a] || '').split('|').pop(); if (a === [...from, name].join('/')) return;
+    if (PIC_FILE.test(name) && await lvPicMoved(h, from, to, name, a, b)) return;
     if (b !== [...to, name].join('/') && a.split('/').slice(0, 2).join() === b.split('/').slice(0, 2).join() && a.split('/')[3] === b.split('/')[3] && /^(own|read|same|old)$/.test(st) && FSIG[a]) { const f = await fsFile(LVShare.raw(h), to, name); FSIG[b] = FSIG[a]; FSEEN[b] = fsStamp(f) + '|' + (st === 'own' ? 'read' : st); if (st === 'own') FSIG[b] = String(FSIG[a]).split('|')[0] + '|read'; } fsForget(a); fsKeep(); } catch (e) { console.warn(e); }
 }
 window.lvMoved = lvMoved;
@@ -5528,6 +5554,7 @@ async function rdFolderScan() {
         if (was.startsWith(stamp + '|')) { FSIG[key] = sg + '|' + was.split('|')[1]; continue; }   // 예전 판이 남긴 표시: 내용 지문만 보탬
         if (known.startsWith(sg + '|')) { put(known.split('|')[1]); continue; }   // 내용이 프로그램이 쓴 그대로이거나 이미 읽은 그대로 (다른 PC가 읽은 것 포함): 화면에서 고친 값을 옛 파일이 되돌리지 않게
         if (was === 'own' && !known) { put('own'); continue; }
+        if (!was && !known) { const st = await fsWas(h, key, sg); if (st) { put(st); continue; } }
         if (isPic) { const f = withJob(code0, () => rdFilesSafe().find(f => outDir(f) === dir[dir.length - 1])); if (!f) { put('skip'); continue; } try { const g = await picRead(new File([bytes], x.name)); if (raw && g.length === 1 && g[0].k === fnv(bytes)) g[0].fn = x.name; pics.push({ R: { f, pics: g }, code: code0, put, add: true }); } catch (e) { const why = String(e && e.message || e); put('bad', why); bads.push(`${x.name}: ${why}`); } continue; }
         let R = null; try { R = await formRead(x.name, bytes); } catch (e) {}
         if (String(FSEEN[key] || '') !== was || SHV.busy || SHV.pending) { late = true; continue; }   // 읽는 사이에 프로그램이 이 파일을 다시 썼거나 쓰는 중: 이번에는 넘기고 다음에 봄 (빈 기록부를 값으로 읽어 결과가 생기던 것)

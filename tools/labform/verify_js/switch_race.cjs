@@ -9,7 +9,7 @@ let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; co
   for (let i = 0; i < 60; i++) { await t.idle(); const up = await p.evaluate(async () => { for (const c of ['#1', '#2']) { const m = await LVShare.readJSON(await LVShare.getDir(), [...H.path(c), LVShare.P], '측정.json'); if (!m) return false; } return true; }); if (up) break; await p.waitForTimeout(1000); }
   await p.waitForTimeout(2500); await t.idle();
   const st = () => p.evaluate(async () => { const h = await LVShare.getDir(), P = LVShare.P, j = async c => { const m = await LVShare.readJSON(h, [...H.path(c), P], '측정.json'); return m ? { head: m.head && m.head.stack, info: m.info && m.info.stack, files: Object.keys(m.files || {}) } : null; };
-    const deep = async c => { const o = []; for (const d of (await H.ls(H.path(c)) || [])) if (/\/$/.test(d) && !/^_/.test(d)) for (const n of await H.ls([...H.path(c), d.replace('/', '')])) o.push(n); return o; };
+    const deep = async c => { const o = []; for (const d of (await H.ls(H.path(c)) || [])) if (/\/$/.test(d) && !/^_/.test(d)) for (const n of await H.ls([...H.path(c), d.replace('/', '')])) if (!/\/$/.test(n)) o.push(n); return o; };   // 로우데이터 안의 항목 폴더는 빼고 파일만
     return { cur: RD.cur, shv: SHV.path && SHV.path.join('/'), sh1: ((RD.jobs['#1'].sh || {}).path || []).join('/'), '#1': await deep('#1'), '#2': await deep('#2'), json1: await j('#1'), json2: await j('#2') }; });
   const q1 = p.locator('input[data-rd-q^="#1|"][data-rd-q*="황화수소"]').first(), q2 = p.locator('input[data-rd-q^="#2|"][data-rd-q*="황화수소"]').first();
   for (const turn of [1, 2]) {   // 두 번: 때에 따라 섞이던 것이라

@@ -17,36 +17,36 @@ function rawAt(f, n, old) {   // 이 항목의 이 파일이 저장된 이름표
 const rawSpot = (rp, k) => { const q = k.slice(3).split('/'), n = q.pop(); return [[...rp, ...q], n]; };
 async function rawMark(h, dir, n, u8) { const k = [...dir, LVShare.safe(n)].join('/'); FSIG[k] = fsSig(u8) + '|read'; try { FSEEN[k] = fsStamp(await fsFile(h, dir, n)) + '|read'; } catch (e) { delete FSEEN[k]; } }   // 프로그램이 둔 파일: 폴더 읽기가 새 파일로 보지 않게
 async function rawKeep(f, file) {   // 항목 줄에 놓은 기기 자료 원본도 로우데이터\항목 폴더에 둠
-  if (!RD || !RD.cur || !SHV.path || SHV.path.length !== 4) return; try { const h = await LVShare.ready(false), at = [...LVShare.kindPath(SHV.path, '로우데이터'), rawDirOf(f)], u8 = new Uint8Array(await file.arrayBuffer()), had = (await LVShare.list(h, at)).filter(x => x.kind === 'file'); let n = LVShare.safe(file.name);
-    if (had.some(x => x.name === n)) { if (fsSig(new Uint8Array(await (await fsFile(h, at, n)).arrayBuffer())) === fsSig(u8)) return; n = fsFree(had.map(x => x.name), n); } await LVShare.write(h, at, n, u8); await rawMark(h, at, n, u8); FB.at = null; fbLoad(); } catch (e) { console.warn(e); } }
+  if (!RD || !RD.cur || !SHV.path || SHV.path.length !== 4) return; try { const h = await LVShare.ready(false), at = [...LVShare.kindPath(SHV.path, '로우데이터'), rawDirOf(f)], u8 = new Uint8Array(await file.arrayBuffer()), had = (await LVShare.list(h, at, true)).filter(x => x.kind === 'file'); let n = LVShare.safe(file.name); const y = had.find(x => LVShare.low(x.name) === LVShare.low(n));   // 윈도 폴더는 대소문자를 가리지 않음
+    if (y) { if (fsSig(new Uint8Array(await (await y.handle.getFile()).arrayBuffer())) === fsSig(u8)) return; n = fsFree(had.map(x => x.name), n); } await LVShare.write(h, at, n, u8); await rawMark(h, at, n, u8); FB.at = null; fbLoad(); } catch (e) { console.warn(e); } }
 const RAWTIDY = {};
 async function rawTidy(h, rp, fs) {   // 항목 폴더를 만들고, 섞여 있던 파일과 번호가 바뀐 폴더의 파일(사람이 넣은 것도)을 제자리로 옮김
   const S = SHV.saved, dirs = [...new Set(fs.map(rawDirOf))].filter(Boolean), key = rp.join('/'), tag = dirs.join('|'), flat = Object.keys(S).some(k => k.startsWith('로우:') && !k.includes('/')); if (RAWTIDY[key] === tag && !flat) return;
-  const to = new Map(dirs.map(d => [rawNoNum(d), d])), own = new Map(), have = await LVShare.list(h, rp); let left = 0;
+  const to = new Map(dirs.map(d => [rawNoNum(d), d])), own = new Map(), have = await LVShare.list(h, rp, true); let left = 0;
   for (const f of fs) { for (const s of Object.keys((entry.wb[f] || {}).raw || {})) own.set(rawCsvName(f, s), [rawDirOf(f), rawCsvName(f, s)]); for (const p of picsOf(f)) own.set(picName(f, p), [rawDirOf(f), picFile(f, p)]); }
-  const move = async (from, x, dir, name, k0) => { try { const u8 = new Uint8Array(await (await LVShare.whole(await LVShare.peek(x.handle))).arrayBuffer()), sg = fsSig(u8), at = [...rp, dir], had = (await LVShare.list(h, at)).filter(y => y.kind === 'file'); let n = name, same = false;
-      const y = had.find(y => y.name === n); if (y) { const g = new Uint8Array(await (await LVShare.whole(await LVShare.peek(y.handle))).arrayBuffer()); same = fsSig(g) === sg; if (!same) n = fsFree(had.map(z => z.name), n); }
-      if (!same) await LVShare.write(h, at, n, u8); if (!(await LVShare.remove(h, from, x.name))) { left++; if (!same) await LVShare.remove(h, at, n); return; }
+  const move = async (from, x, dir, name, k0) => { try { const u8 = new Uint8Array(await (await LVShare.whole(await LVShare.peek(x.handle))).arrayBuffer()), sg = fsSig(u8), at = [...rp, dir], had = (await LVShare.list(h, at, true)).filter(y => y.kind === 'file'); let n = name, same = false;
+      const y = had.find(y => LVShare.low(y.name) === LVShare.low(n)); if (y) { const g = new Uint8Array(await (await LVShare.whole(await LVShare.peek(y.handle))).arrayBuffer()); same = fsSig(g) === sg; if (!same) n = fsFree(had.map(z => z.name), n); }
+      if (!same) await LVShare.write(h, at, n, u8); if (!(await LVShare.remove(h, from, x.name))) { const w = await LVShare.there(h, from, x.name); if (w !== false) { left++; if (w && !same) await LVShare.remove(h, at, n); return; } }   // 옛 파일이 정말 남아 있을 때만 새 사본을 치움 (다른 PC가 먼저 옮긴 것이면 사본이 하나 남은 파일)
       const a = [...from, x.name].join('/'), b = [...at, LVShare.safe(n)].join('/'), st = String(FSEEN[a] || '').split('|')[1]; if (FSIG[a]) FSIG[b] = FSIG[a]; if (st) try { FSEEN[b] = fsStamp(await fsFile(h, at, n)) + '|' + st; } catch (e) {} fsForget(a);
       if (S[k0] !== undefined) { if (n === name) S[`로우:${dir}/${n}`] = S[k0]; delete S[k0]; } } catch (e) { console.warn(e); left++; } };
   for (const e of have) { if (e.kind !== 'directory') { const o = own.get(e.name); if (o) await move(rp, e, o[0], o[1], '로우:' + e.name); continue; }
     if (dirs.includes(e.name) || /^[_.]/.test(e.name)) continue; const d = to.get(rawNoNum(e.name)), at = [...rp, e.name];
-    if (d) for (const x of await LVShare.list(h, at)) { if (x.kind !== 'file' || /^~\$/.test(x.name)) left++; else await move(at, x, d, x.name, `로우:${e.name}/${x.name}`); }
-    if ((d || FILE_LIST.some(f => LVShare_safe(safeName(title(f))) === rawNoNum(e.name))) && !(await LVShare.list(h, at)).length) await LVShare.remove(h, rp, e.name); }   // 비어 있는 옛 항목 폴더만 지움
+    if (d) for (const x of await LVShare.list(h, at, true)) { if (x.kind !== 'file' || /^~\$/.test(x.name)) left++; else await move(at, x, d, x.name, `로우:${e.name}/${x.name}`); }
+    if ((d || FILE_LIST.some(f => LVShare_safe(safeName(title(f))) === rawNoNum(e.name))) && !(await LVShare.list(h, at, true)).length) await LVShare.remove(h, rp, e.name); }   // 비어 있는 옛 항목 폴더만 지움
   for (const d of dirs) if (!have.some(e => e.name === d)) await LVShare.sub(h, [...rp, d], true);
   if (left) delete RAWTIDY[key]; else RAWTIDY[key] = tag;
 }
 async function rawSaveAll(h, rp, list) {   // 넣은 표(CSV)와 그림을 항목 폴더에
   const S = SHV.saved, keep = new Set(), out = Object.keys(entry.wb).filter(f => rdLeftOut(f) && hasRaw(f)), fs = [...new Set([...list, ...out])];   // out: 제외해 둔 항목의 것도 남김 (다시 포함할 때 씀)
-  await rawTidy(h, rp, fs);
+  try { await rawTidy(h, rp, fs); } catch (e) { console.warn(e); delete RAWTIDY[rp.join('/')]; }   // 폴더를 읽지 못함: 이번에는 정리하지 않고 저장만. 다음 저장 때 다시
   for (const f of fs) { const d = rawDirOf(f), at = [...rp, d];
     for (const [slot, m] of Object.entries((entry.wb[f] || {}).raw || {})) { const n = rawCsvName(f, slot), k = `로우:${d}/${n}`, was = rawAt(f, n); if (S[k] === m.h) { keep.add(k); continue; }
       const g = await rawGet(f, slot); if (!g) { if (was) keep.add(was); continue; }
       const t = '\ufeff' + g.grid.map(r => r.map(v => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n'); await LVShare.write(h, at, n, t); S[k] = m.h; keep.add(k); }
     for (const p of picsOf(f)) { const old = picName(f, p); let n = picFile(f, p), k = `로우:${d}/${n}`; const was = rawAt(f, n, old); if (String(S[k] || '').split('~')[0] === p.k) { keep.add(k); continue; }
       const u = await picGet(f, p); if (!u) { if (was) keep.add(was); continue; } let there = null; try { there = new Uint8Array(await (await fsFile(h, at, n)).arrayBuffer()); } catch (e) { if (e && e.name !== 'NotFoundError') throw e; }
-      if (there && fnv(there) !== p.k) { n = p.fn = fsFree([...(await LVShare.list(h, at)).map(x => x.name), ...picsOf(f).map(x => x.fn || '')], n); k = `로우:${d}/${n}`; there = null; }   // 같은 이름의 다른 파일: 덮지 않음
-      if (!there) await LVShare.write(h, at, n, u); S[k] = p.k + (there && p.from === 'folder' ? '~u' : ''); await rawMark(h, at, n, u); keep.add(k); } }   // ~u: 사람이 그 폴더에 넣은 원본. 화면에서 지워도 파일은 둠
+      if (there && fnv(there) !== p.k) { n = p.fn = fsFree([...(await LVShare.list(h, at, true)).map(x => x.name), ...picsOf(f).map(x => x.fn || '')], n); k = `로우:${d}/${n}`; there = null; }   // 같은 이름의 다른 파일: 덮지 않음
+      if (!there) await LVShare.write(h, at, n, u); S[k] = p.k + (there ? '~u' : ''); await rawMark(h, at, n, u); keep.add(k); } }   // ~u: 이미 그 폴더에 있던 파일(사람이 넣은 원본). 화면에서 지워도 파일은 둠
   for (const k of Object.keys(S)) if (k.startsWith('로우:') && !keep.has(k)) { if (!/~u$/.test(S[k])) { const [dir, n] = rawSpot(rp, k); await LVShare.remove(h, dir, n); fsForget([...dir, LVShare.safe(n)].join('/')); } delete S[k]; }
 }
 const u8b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };

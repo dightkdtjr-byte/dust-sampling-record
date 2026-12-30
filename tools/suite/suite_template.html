@@ -1328,8 +1328,7 @@ async function fwDo(act, t) {
   if (act === 'rename') {
     let n = prompt('새 이름', t.name); if (n == null) return; n = LVShare.safe(String(n).trim()); if (!n || n === t.name) return;
     if (!isDir) { const ext = (t.name.match(/\.[^.]+$/) || [''])[0]; if (ext && !n.toLowerCase().endsWith(ext.toLowerCase())) n += ext; if (n === t.name) return; }
-    try { const par = await LVShare.sub(R, t.path, false); let ex = false; try { isDir ? await par.getDirectoryHandle(n) : await par.getFileHandle(n); ex = true; } catch (e) {}
-      if (ex) { toast('같은 이름이 이미 있습니다'); return; }
+    try { const par = await LVShare.sub(R, t.path, false); const ex = await LVShare.there(R, t.path, n); if (ex !== false) { toast(ex ? '같은 이름이 이미 있습니다' : '폴더를 읽지 못해 이름을 바꾸지 않았습니다'); return; }
       if (await LVShare.rename(R, t.path, t.name, n)) { /* 이름만 바꿈 */ }
       else { if (isDir) await fwCopyTree(await par.getDirectoryHandle(t.name), await par.getDirectoryHandle(n, { create: true }));
       else { const w = await (await par.getFileHandle(n, { create: true })).createWritable(); await w.write(await (await par.getFileHandle(t.name)).getFile()); await w.close(); }
@@ -1472,7 +1471,7 @@ async function fwMoveTo(s, to) {
   if (to.join('/') === a) { toast(`이미 「${to[to.length - 1]}」 폴더에 있습니다`); return; }
   if (xl && m1 && m1 !== m0 && fwIssued(m1, fwMeta(m1)) === 2) { if (!confirm(`「${m1.dir}」은 발급완료한 측정입니다.\n넣은 파일의 값은 시험기록부에만 들어가고 발급한 성적서는 바뀌지 않습니다. 그래도 옮길까요?`)) return; NEWS.go[m1.y + '/' + m1.dir] = true; }
   const one = m0 && m1 && m0.y === m1.y && m0.dir === m1.dir, rel = p => String([...p.slice(2), s.name].join('/')).normalize('NFC'); let seen = false; if (one && xl) { const o = await newsOf(h, m0).catch(() => null); seen = !!o && !o.out.some(x => x.rel === rel(from)) && !(o.ask || []).includes(rel(from)); }
-  const r = await LVShare.move(h, from, s.name, dir, to, n => confirm(`「${n}」이 이미 있습니다. 바꿔 넣을까요?`)); if (!r) { toast('옮기지 못했습니다. 엑셀로 열려 있으면 닫으세요'); await fwAfter(); return; } if (r.stop) { if (r.stop === 'dup') toast('같은 이름이 이미 있습니다'); return; }
+  const r = await LVShare.move(h, from, s.name, dir, to, n => confirm(`「${n}」이 이미 있습니다. 바꿔 넣을까요?`)); if (!r) { toast('옮기지 못했습니다. 엑셀로 열려 있으면 닫으세요'); await fwAfter(); return; } if (r.stop) { if (r.stop !== 'no') toast(r.stop === 'twin' ? '폴더 안에 앞부분이 같은 긴 이름이 있어 옮기지 못했습니다. 이름을 줄이세요' : '같은 이름이 이미 있습니다'); return; }
   if (seen) try { const f = await (await (await LVShare.sub(h, to, false)).getFileHandle(r.name)).getFile(), d = readLS(NDONE, {}); d[m1.y + '/' + m1.dir + '/' + rel(to)] = f.lastModified + ':' + f.size + '|ok'; writeLS(NDONE, d); } catch (e) {}   // 같은 측정 안에서 옮긴 것: 이미 읽은 파일은 다시 읽지 않음
   if (!dir) try { const w = await winOf('labform', x => typeof x.lvMoved === 'function', 3000); if (w) await w.lvMoved(from.slice(), to.slice(), s.name); } catch (e) {}
   toast(`「${s.name}」을 「${fwNm(to[to.length - 1])}」 폴더로 옮겼습니다`); if (FW.view !== 'cols') for (let i = FW.path.length + 1; i <= to.length; i++) FW.xp.add(JSON.stringify(to.slice(0, i))); FW.file = null; FW.dsel = null; await fwAfter(); fwGot(to); if (FW.view !== 'cols') fwShow(JSON.stringify([...to, r.name]));
@@ -1480,10 +1479,10 @@ async function fwMoveTo(s, to) {
 async function fwPlace(xs) {   // 정해진 자리에 넣고 읽음. 시험기록부는 그 항목 폴더(「01. 먼지」)에: 번호는 앞 항목을 빼면 당겨지므로 이름으로 찾음
   const hv = await LVShare.ready(true).catch(() => null); if (!hv) { toast('공유 폴더에 연결해야 넣을 수 있습니다'); return; } const h = LVShare.raw(hv), put = [], key = s => LVShare.safe(s).normalize('NFC').toLowerCase();
   let lost = 0; { const all = xs.length; for (const x of xs) { const q = await fwNowAt(hv, [x.m.y, x.m.dir], x.m); if (!q) x.m = null; else if (q[1] !== x.m.dir) x.m = Object.assign({}, x.m, { y: q[0], dir: q[1] }); } xs = xs.filter(x => x.m); lost = all - xs.length; if (lost) toast('측정 폴더를 찾지 못해 넣지 않았습니다'); if (!xs.length) { FW.nos = null; fwLoad(); return; } }
-  for (const x of xs) { const base = [x.m.y, x.m.dir, x.R.kind === 'form' ? '시험기록부' : '채취기록부']; let at = base, dup = false;
+  try { for (const x of xs) { const base = [x.m.y, x.m.dir, x.R.kind === 'form' ? '시험기록부' : '채취기록부']; let at = base, dup = false;
     at = await fwSpot(h, x.m, x.R);
-    dup = (await LVShare.list(h, at).catch(() => [])).some(e => e.kind === 'file' && key(e.name) === key(x.f.name));
-    put.push({ x, at, dup }); }
+    dup = (await LVShare.list(h, at, true)).some(e => e.kind === 'file' && key(e.name) === key(x.f.name));
+    put.push({ x, at, dup }); } } catch (e) { console.warn(e); toast('폴더를 읽지 못해 넣지 않았습니다'); return; }   // 같은 이름이 있는지 모르는 채로 덮지 않음
   { const iss = [...new Set(put.map(p => p.x.m).filter(m => fwIssued(m, fwMeta(m)) === 2))]; if (iss.length && !confirm(`「${iss[0].dir}」${iss.length > 1 ? ' 등' : ''}은 발급완료한 측정입니다.\n넣은 파일의 값은 시험기록부에만 들어가고 발급한 성적서는 바뀌지 않습니다. 그래도 넣을까요?`)) return; for (const m of iss) NEWS.go[m.y + '/' + m.dir] = true; }
   const dups = put.filter(p => p.dup); if (dups.length && !confirm(`「${dups[0].x.f.name}」${dups.length > 1 ? ' 등 ' + dups.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return;
   const ok = []; for (const p of put) { try { await LVShare.write(h, p.at, p.x.f.name, p.x.f); ok.push(p); } catch (e) {} }
@@ -1496,8 +1495,8 @@ async function fwDrop(files, path) {
   const h = await LVShare.ready(true).catch(() => null); if (!h) { toast('공유 폴더에 연결해야 넣을 수 있습니다'); return; }
   if (!path.length) { toast('폴더 안에 놓아 주세요'); return; }
   { const q = await fwNowAt(h, path, fwMs(path)); if (!q) { toast('폴더를 찾지 못해 넣지 않았습니다'); FW.nos = null; fwLoad(); return; } path = q; }
-  { let had = []; try { had = (await LVShare.list(LVShare.raw(h), path)).filter(x => x.kind === 'file').map(x => x.name.normalize('NFC').toLowerCase()); } catch (e) {}   // 같은 이름이 있으면 덮기 전에 한 번만 물음
-    const dup = [...files].map(f => LVShare.safe(f.name)).filter(x => had.includes(x.normalize('NFC').toLowerCase()));
+  { let had; try { had = (await LVShare.list(LVShare.raw(h), path, true)).filter(x => x.kind === 'file').map(x => LVShare.low(x.name)); } catch (e) { toast('폴더를 읽지 못해 넣지 않았습니다'); return; }   // 같은 이름이 있으면 덮기 전에 한 번만 물음
+    const dup = [...files].map(f => LVShare.safe(f.name)).filter(x => had.includes(LVShare.low(x)));
     if (dup.length && !confirm(`「${dup[0]}」${dup.length > 1 ? ' 등 ' + dup.length + '개' : ''}가 이미 있습니다. 바꿔 넣을까요?`)) return; }
   let n = 0; const m1 = fwMs(path); for (const f of files) { try { const q = await fwNowAt(h, path, m1); if (!q) continue; path = q; await LVShare.write(LVShare.raw(h), path, f.name, f); n++; } catch (e) {} }
   toast(n ? `「${path[path.length - 1]}」 폴더에 ${n}개를 넣었습니다` : '넣지 못했습니다'); FW.nos = null; await fwLoad(); if (n) fwGot(path); if (n) { const m = fwMs(path); if (m) newsLook([m]); else watch(); homeRedraw(); }

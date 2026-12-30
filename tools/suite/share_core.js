@@ -370,19 +370,24 @@
   // 파일의 날짜·크기만 (내용은 받지 않음): { name, lastModified, size }. 내용이 있어야 하면 whole 로 받음
   async function peek(x) { if (x instanceof NetFile) { if (!x.mod) { const j = await (await ncall('stat', x.path)).json(); if (j.mod) { x.mod = j.mod; x.size = j.size; } } if (x.mod) return { name: x.name, lastModified: x.mod, size: x.size, peek: x }; } return x.getFile(); }
   const whole = async f => (f && f.peek ? f.peek.getFile() : f);
-  async function list(h, parts) {   // [{name, kind, handle}] (없으면 [])
-    const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) {}
+  async function list(h, parts, strict) {   // [{name, kind, handle}] (없으면 []). strict: 폴더가 없을 때만 [], 읽지 못하면 던짐 (덮거나 지우기 전에 볼 때. 못 읽은 것을 빈 폴더로 보지 않게)
+    const out = []; try { const d = await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) { if (strict && !gone(e)) throw e; }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
   // 이름만 바꿈 → true · 그 길이 없음 → false (부르는 쪽이 복사로). 엑셀로 열려 있거나 옛 이름이 이미 없으면 던짐 (복사하다 만 폴더가 둘 남지 않게)
   async function rename(h, parts, name, to) { const d = await sub(h, parts, false); if (!(d instanceof NetDir)) return false; try { await d.rename(name, to); fsTouch(); return true; } catch (e) { if (e.name === 'NotFoundError' && await d._stat(name)) return false; throw e; } }
+  const low = s => safe(s).normalize('NFC').toLowerCase();   // 이름 견주기: 실제로 써질 이름으로, 윈도처럼 대소문자를 가리지 않고
+  async function there(h, parts, name) {   // 그 파일이나 폴더가 있나: true · false · 알 수 없음(연결이 끊김) null
+    try { const d = await sub(h, parts, false), look = async n => { try { await d.getFileHandle(n); return true; } catch (e) { if (e && e.name === 'TypeMismatchError') return true; if (!gone(e)) throw e; return false; } }; return await look(name) || (safe(name) !== name && await look(safe(name))); } catch (e) { return gone(e) ? false : null; } }
   // 끌어 옮기기: 복사하고 크기를 확인한 뒤 앞의 것을 지움 → { name } · 같은 이름이 있어 그만둠 → { stop } · 못 옮김 → null (파일은 앞의 것이 그대로 남음)
-  async function move(h, from, name, isDir, to, ask) { const key = s => String(s).normalize('NFC').toLowerCase(), same = (await list(h, to)).find(y => key(y.name) === key(name));
+  async function move(h, from, name, isDir, to, ask) { let same; const plan = [];
+    const walk = async (a, b) => { const L = await list(h, a, true); if (new Set(L.map(x => low(x.name))).size !== L.length) throw nerr('TwinError', '줄인 이름이 겹침'); plan.push({ b }); for (const x of L) x.kind === 'directory' ? await walk([...a, x.name], [...b, x.name]) : plan.push({ a, b, n: x.name }); };   // 복사하기 전에 안의 파일을 모두 셈
+    try { same = (await list(h, to, true)).find(y => low(y.name) === low(name)); if (isDir && !same) await walk([...from, name], [...to, name]); } catch (e) { console.warn(e); return e && e.name === 'TwinError' ? { stop: 'twin' } : null; }
     if (same && (isDir || same.kind === 'directory')) return { stop: 'dup' }; if (same && !(await ask(name))) return { stop: 'no' };
     const one = async (a, b, n) => { const f = await (await (await sub(h, a, false)).getFileHandle(n)).getFile(); await write(h, b, n, f); const g = await (await (await sub(h, b, false)).getFileHandle(safe(n))).getFile(); if (g.size !== f.size) throw new Error('크기가 다름'); };
-    const tree = async (a, b) => { await sub(h, b, true); for await (const [n, x] of (await sub(h, a, false)).entries()) x.kind === 'directory' ? await tree([...a, n], [...b, n]) : await one(a, b, n); };
-    try { isDir ? await tree([...from, name], [...to, name]) : await one(from, to, name); } catch (e) { console.warn(e); if (!same) await remove(h, to, name, isDir); return null; }
-    if (!(await remove(h, from, name, isDir))) { if (!isDir && !same) await remove(h, to, name); return null; } return { name: safe(name) }; }
+    try { if (isDir) for (const q of plan) q.n ? await one(q.a, q.b, q.n) : await sub(h, q.b, true); else await one(from, to, name); } catch (e) { console.warn(e); if (!same) await remove(h, to, name, isDir); return null; }
+    if (!(await remove(h, from, name, isDir))) { const w = await there(h, from, name); if (w !== false) { if (w && !isDir && !same) await remove(h, to, name); return null; } }   // 지우지 못함: 앞의 것이 정말 남아 있을 때만 사본을 치움 (다른 PC가 먼저 옮겼으면 사본이 하나 남은 파일)
+    return { name: safe(name) }; }
   async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false), o = recursive ? { recursive: true } : undefined; if (safe(name) !== name) { try { await d.removeEntry(name, o); return true; } catch (e) { if (!gone(e)) throw e; } } await d.removeEntry(safe(name), o); return true; } catch (e) { return false; } }
   // 사업장 폴더 하나에 그 사업장 자료 전부. 측정 회차(v2.7, 2~3일 한 번 나감) = 사업장 안 「첫 채취일 회차」 폴더 하나
   //   사업장\2026-12-14 회차\시험기록부\#1\(완성 엑셀·측정정보.txt·_프로그램용)  …\채취기록부\#1\(스택파일럿 원본)  …\로우데이터\#1\(기기 자료 CSV)  …\성적서\
@@ -658,5 +663,5 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
