@@ -1198,7 +1198,8 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 @keyframes wmDrift { from { transform: none; } to { transform: translateX(4px); } }
 .wm-letter { opacity: 0; animation: wmFloat 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(0.15s + var(--i, 0) * 0.075s); }
 .wm-stack { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); opacity: 0; animation: wmRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.75s both; }
-.wm-trim { opacity: 0; animation: spSplashFade 0.5s ease-out 1.35s both; }
+/* 띠와 굴뚝 머리는 굴뚝과 한 몸으로 함께 솟는다 (나중에 따로 나타나지 않게) */
+.wm-trim { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); opacity: 0; animation: wmRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.75s both; }
 .wm-plume { opacity: 0; animation: wmPuff 1.3s cubic-bezier(0.3, 0, 0.2, 1) 1.4s both, wmDrift 2.6s ease-in-out 2.7s infinite alternate; }
 .sp-boot.is-leaving { pointer-events: none; }
 .sp-boot.is-leaving::before { animation: spSplashBg 1s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
