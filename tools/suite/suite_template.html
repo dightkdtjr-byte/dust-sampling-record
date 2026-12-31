@@ -598,9 +598,16 @@ async function pmLook(site, gone) {   // gone(i): 함께 지워질 측정 → { 
 const pmText = k => !k ? '' : k.keep ? '\n\n허가증은 같은 사업장의 다른 측정이 쓰고 있어 남깁니다.' : `\n\n이 사업장의 다른 측정이 없어 허가증도 함께 지워집니다.${k.files.length ? `\n${k.files.slice(0, 5).join('\n')}${k.files.length > 5 ? `\n외 ${k.files.length - 5}개` : ''}` : ''}`;
 async function pmDrop(site, k) {   // 물어본 대로만: 묻는 사이 다른 PC가 같은 사업장을 새로 측정했으면 남김
   if (!k || k.keep) return false; const now = await pmLook(site, () => false); if (!now || now.keep || now.files.some(n => !k.files.includes(n))) return false;
-  try { const h = await LVShare.ready(false); await (await LVShare.sub(h, [k.name], false)).removeEntry('허가증', { recursive: true }); } catch (e) { return false; }
-  return true;
+  try { const h = await LVShare.ready(false); await (await LVShare.sub(h, [k.name], false)).removeEntry('허가증', { recursive: true }); if (h.permitMark) await h.permitMark(site, true); } catch (e) { return false; }   // 표식: 이 허가증의 사본을 가진 다른 PC도 버리게 (사업장 이름은 적지 않음)
+  pmForget(site); return true;
 }
+function pmForget(site) { delete fwPm[pmKey(site)]; if (sitePermit.site && pmKey(sitePermit.site) === pmKey(site)) sitePermit.c = null; }   // 첫 화면이 읽어 둔 허가증 (20초 기억)
+// 삭제한 측정이 성적서로 보낸 결과 묶음과 그 「받음」·「미룸」 기록
+function outDrop(hit, gone) {   // gone = [[측정 표식, 배출구(없으면 모두)]…]: 묶음 이름(labform-측정-배출구-…)의 앞머리로 예전에 보낸 묶음의 기록까지
+  const o = readLS('suite-results-v2', null), ids = [], bk = c => String(c || '').normalize('NFKC').replace(/^#+/, '').replace(/[\s:：]/g, '').toLowerCase() || 'x', pre = (gone || []).filter(g => g && g[0]).map(([rid, c]) => `labform-${rid}-${c ? bk(c) + '-' : ''}`), on = x => ids.includes(x) || pre.some(q => String(x).startsWith(q));
+  if (o && Array.isArray(o.batches)) { const keep = o.batches.filter(b => { if (b && hit(b)) { if (typeof b.id === 'string') ids.push(b.id); return false; } return !!b; }); if (keep.length < o.batches.length) { o.batches = keep; writeLS('suite-results-v2', o); } }
+  if (!ids.length && !pre.length) return; for (const K of [DONE, 'report-inbox-hold-v1']) { const a = readLS(K, null); if (Array.isArray(a) && a.some(on)) writeLS(K, a.filter(x => !on(x))); }
+  try { const w = frames.report && frames.report.contentWindow; if (w && w.__lvForgetBatches) w.__lvForgetBatches(ids, pre); } catch (e) {} }
 const pmLocal = async site => { try { const w = await winOf('report', repReady, 20000); if (w && w.__lvDropPermit) await w.__lvDropPermit(site); } catch (e) {} };   // 이 PC의 허가증 목록에서도
 async function curDelete() {   // 진행 중인 측정 삭제: 이 PC의 진행 값 + 이 측정이 만든 공유 폴더의 측정 폴더 + 발급 전 성적서 초안
   let tag = null, w = null; try { w = await winOf('labform', lfReady); if (w && typeof w.__lvRoundIds === 'function') tag = w.__lvRoundIds(); } catch (e) {}   // 지우기 직전의 저장 자리·표식
@@ -614,7 +621,7 @@ async function curDelete() {   // 진행 중인 측정 삭제: 이 PC의 진행 
   step(1, 5, site); try { const h = hv = window.LVShare && await LVShare.ready(false); if (h && h.dropMine) n = await h.dropMine(tag.rid, tag.ids); } catch (e) {}   // 같은 날 다른 측정·다른 PC가 저장한 측정은 그대로 둠
   step(2, 5, '허가증'); pd = await pmDrop(site, PK).catch(() => false); step(3, 5, '성적서');
   try { const rw = await winOf('report', repReady, frames.report && frames.report.contentWindow ? 60000 : 20000); if (rw && typeof rw.__lvDropRound === 'function') await rw.__lvDropRound(R.id, '', true);   // 성적서 초안과 발급완료한 성적서
-    const o = readLS('suite-results-v2', null); if (o && Array.isArray(o.batches)) { o.batches = o.batches.filter(b => b && b.round !== R.id); writeLS('suite-results-v2', o); } } catch (e) {}
+    } catch (e) {} outDrop(b => b.round === R.id, [[R.id]]);
   if (pd) await pmLocal(site); step(4, 5, '목록 읽는 중'); await fwWipe(hv, gone.length ? gone : R.stacks.map(c => ({ y: '', dir: ' ', site, round: ((R.jobs[c] || {}).sh || {}).path ? R.jobs[c].sh.path[1] : '', stack: c, rid: R.id }))); });
   toast(pd ? '측정과 허가증을 삭제했습니다' : n ? `측정을 삭제했습니다 (측정 폴더 ${n}개)` : '측정을 삭제했습니다'); try { fwLoad(); } catch (e) {} if (where().v === 'home') homeRedraw(); else location.hash = '';
 }
@@ -887,7 +894,8 @@ async function fwLoad() {
   const wasM = fwMs(FW.path), wasD = FW.dsel && !FW.path[1] ? fwMs(fwTarget()) : null;
   const lk = () => JSON.stringify([FW.path, FW.view, FW.sort, FW.q, FW.path.length !== 1 ? '' : FW.site]), soft = !!FW.nos && fwLoad.k !== undefined && lk() !== fwLoad.k; if (!soft) fwFresh(!FW.nos);   // 자리·보기·정렬·검색만 바뀐 것이면 방금 읽은 목록을 씀. 파일을 넣거나 지운 뒤(FW.nos 를 비움)와 저절로 다시 읽을 때는 새로 읽음
   const q = FW.q.trim().toLowerCase(), p0 = FW.path.slice(), top0 = fwList(h, [], soft), curP = p0.length && !q ? fwList(h, p0, soft) : null, l0 = fwList.lost || 0, okP = p0.length ? fwDir(h, p0).then(() => null, e => e) : null;   // 맨 위와 지금 폴더의 목록 · 폴더가 있는지는 기다리지 않고 함께 읽기 시작
-  FW.err = ''; await fwNos(); try { FW.ms = hv.measures ? await hv.measures() : []; } catch (e) { FW.ms = []; }
+  FW.err = ''; await fwNos(); let msOk = true; try { FW.ms = hv.measures ? await hv.measures() : []; } catch (e) { FW.ms = []; msOk = false; }
+  if (msOk) { const ks = new Set(FW.ms.map(i => i.y + '/' + i.dir)); for (const k of Object.keys(FW.meta || {})) if (!ks.has(k)) delete FW.meta[k]; fwSweep(hv).catch(e => console.warn(e)); }   // 없어진 측정 폴더의 읽어 둔 상태는 화면 기억에서도 뺌
   if (seq !== fwSeq) return;   // 읽는 사이에 다른 폴더로 갔으면 그쪽 읽기에 맡김 (늦게 온 답이 새 자리를 바꾸지 않게)
   const nowDir = m => { if (!m || !m.rid || FW.ms.some(i => i.y === m.y && i.dir === m.dir)) return ''; const n = FW.ms.find(i => i.y === m.y && i.rid === m.rid && ckey(i.stack) === ckey(m.stack)); return n ? n.dir : ''; };   // 보고 있던 측정 폴더의 이름이 바뀌었으면 따라감
   { const a = nowDir(wasM), b = nowDir(wasD); if (a) FW.path = [FW.path[0], a, ...FW.path.slice(2)]; if (b) FW.dsel = b; }
@@ -985,7 +993,7 @@ async function fwMetaLoad(R, seq) {
   // 화면에 보이는 줄부터 넷씩 함께 읽음 (달력을 보는 동안은 달력이 보는 달부터 읽음). 읽는 동안에는 0.3초에 한 번만 그리고(달라진 줄만 고쳐짐), 읽은 것은 4초마다 이 PC에 남김 (다 읽기 전에 닫아도 다음에 바로 보이게)
   const left = (FW.ms || []).filter(i => ys.includes(i.y)).sort((a, b) => a.y === b.y ? fwLate(a, b) : a.y < b.y ? 1 : -1); let vs = null, vt = 0, pt = 0, kt = Date.now();
   const next = () => { if (Date.now() - vt > 500) { vt = Date.now(); vs = fwSeen(); } const i = left.findIndex(m => vs.has(m.y + '/' + m.dir)); return left.splice(Math.max(0, i), 1)[0]; };
-  await Promise.all([0, 1, 2, 3].map(async () => { while (left.length && seq === fwSeq && where().v !== 'cal') { const m = next(), k = m.y + '/' + m.dir, o = FW.meta[k]; const near = FW.path[0] === m.y && FW.path[1] === m.dir || FW.dsel === m.dir || FW.xp.has(JSON.stringify([m.y, m.dir])); if (o && Date.now() - o.t < (near ? 30000 : o.issued ? 1200000 : FW.metaGap || 120000)) continue;
+  await Promise.all([0, 1, 2, 3].map(async () => { while (left.length && seq === fwSeq && where().v !== 'cal') { const m = next(), k = m.y + '/' + m.dir; let o = FW.meta[k]; if (o && o.round && m.rid && o.round !== m.rid) { delete FW.meta[k]; o = null; ch = any = true; }   /* 지우고 같은 사업장·채취일·배출구로 다시 만든 측정: 예전 측정의 상태를 보이지 않음 */ const near = FW.path[0] === m.y && FW.path[1] === m.dir || FW.dsel === m.dir || FW.xp.has(JSON.stringify([m.y, m.dir])); if (o && Date.now() - o.t < (near ? 30000 : o.issued ? 1200000 : FW.metaGap || 120000)) continue;
     if (await fwMetaRead(R, m)) ch = any = true; if (ch && seq === fwSeq && Date.now() - pt > 300) { pt = Date.now(); ch = false; fwPaint(); paintSide(); } if (Date.now() - kt > 4000) { kt = Date.now(); metaKeep(); } } }));
   if (seq !== fwSeq) { metaKeep(); return; }
   metaKeep();
@@ -1372,11 +1380,48 @@ async function fwWipe(h, xs) {   // 지운 측정의 흔적: 공유 폴더에 �
   const at = xs.map(m => m.y + '/' + m.dir), hit = k => at.some(a => k === a || k.startsWith(a + '/')), cut = K => { const o = readLS(K, null); if (!o || typeof o !== 'object') return; let n = 0; for (const k of Object.keys(o)) if (hit(k)) { delete o[k]; n++; } if (n) writeLS(K, o); };
   cut(NDONE); cut(NWHY); for (const k of Object.keys(CAL.due)) if (hit(k)) delete CAL.due[k]; CAL.kept = JSON.stringify(CAL.due); writeLS('lv-cal-due-v2', CAL.due); for (const k of at) { delete FW.meta[k]; delete NEWS.st[k]; delete NEWS.files[k]; delete NEWS.bad[k]; if (NEWS.t) delete NEWS.t[k]; } FW.ms = (FW.ms || []).filter(m => !at.includes(m.y + '/' + m.dir)); metaKeep();
   const rk = xs.map(m => m.rid + '|' + ckey(m.stack)); if (rec().some(x => rk.includes(x))) { recL = rec().filter(x => !rk.includes(x)); writeLS(RECK, recL); }
-  { const o = readLS('suite-results-v2', null); if (o && Array.isArray(o.batches)) { const n = o.batches.length; o.batches = o.batches.filter(b => b && !xs.some(m => m.rid && b.round === m.rid && ckey(b.stack) === ckey(m.stack))); if (o.batches.length < n) writeLS('suite-results-v2', o); } }
+  outDrop(b => xs.some(m => m.rid && b.round === m.rid && ckey(b.stack) === ckey(m.stack)), xs.map(m => [m.rid, m.stack]));
+  { const R0 = RD(), rids = [...new Set(xs.map(m => m.rid).filter(Boolean))].filter(r => !(R0 && R0.id === r) && !FW.ms.some(m => m.rid === r)), g = readLS('report-deleted-v1', null);   // 측정이 통째로 없어졌으면 그 측정의 「지운 성적서」 기록도 두지 않음 (배출구가 남아 있으면 다른 PC에 알릴 때까지 둠)
+    if (rids.length && Array.isArray(g) && g.some(x => x && rids.includes(x.labRound))) writeLS('report-deleted-v1', g.filter(x => !(x && rids.includes(x.labRound)))); }
   try { const w = frames.labform && frames.labform.contentWindow; if (w && w.lvForgetM) w.lvForgetM(xs.map(m => [m.site, m.round, m.stack])); } catch (e) {}
   for (const m of xs) if (FW.path[0] === m.y && FW.path[1] === m.dir) FW.path = [m.y]; { const s = new Set(xs.map(m => m.site)); if (s.has(FW.site) && !FW.ms.some(m => m.site === FW.site)) FW.site = '';
-    for (const site of s) if (site && !FW.ms.some(m => pmKey(m.site) === pmKey(site))) await pmLocal(site); }   // 그 사업장의 측정이 더 없으면 이 PC 성적서 화면의 허가증 목록에서도 뺌 (남은 성적서가 쓰는 것은 둠)
+    for (const site of s) if (site && !FW.ms.some(m => pmKey(m.site) === pmKey(site))) { await pmLocal(site); pmForget(site); } }   // 그 사업장의 측정이 더 없으면 이 PC 성적서 화면의 허가증 목록에서도 뺌 (남은 성적서가 쓰는 것은 둠)
 }
+// 다른 PC가 삭제한 측정: 삭제 표식(_프로그램용\\삭제)을 보면 이 PC에 남은 그 측정의 기록(하던 값 · 성적서 초안 · 보낸 결과 · 최근 목록 · 허가증 사본)을 버림. 폴더는 다시 만들지 않음
+//   이번에 켠 뒤로 이 PC가 저장하던 측정은 버리지 않고 알림과 「다시 올리기」를 둠 (시험기록부 쪽 shGoneStop)
+const SWP = { at: 0, seen: new Map(), done: new Set(), busy: false, pm: '' };
+const idbAll = (db, st) => new Promise(r => { let q; try { q = indexedDB.open(db); } catch (e) { r([]); return; } q.onerror = () => r([]); q.onupgradeneeded = () => { try { q.transaction.abort(); } catch (e) {} };
+  q.onsuccess = () => { const b = q.result; try { if (![...b.objectStoreNames].includes(st)) { b.close(); r([]); return; } const g = b.transaction(st).objectStore(st).getAll(); g.onsuccess = () => { b.close(); r(g.result || []); }; g.onerror = () => { b.close(); r([]); }; } catch (e) { try { b.close(); } catch (x) {} r([]); } }; });
+// 새 측정 폴더를 만듦(시험기록부가 알림): 같은 사업장·채취일·배출구의 예전 측정이 폴더 없이 이 PC에만 남긴 것(탐색기에서 지운 측정의 성적서 초안 · 보낸 결과 · 최근 목록)을 버림
+window.lvFresh = async (site, round, code, rid) => { try { const day = String(round || '').slice(0, 10), h = await LVShare.ready(false); if (!h || !h.measures || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  const alive = new Set((await h.measures()).filter(m => !(pmKey(m.site) === pmKey(site) && m.round === round && ckey(m.stack) === ckey(code))).map(m => m.rid).filter(Boolean)); alive.add(rid); const R = RD(); if (R) alive.add(R.id);
+  const o = readLS('suite-results-v2', null), old = new Set(); for (const b of (o && o.batches) || []) if (b && b.round && !alive.has(b.round) && ckey(b.stack) === ckey(code) && pmKey(b.site) === pmKey(site) && b.sampleDate === day) old.add(b.round);
+  let rw = frames.report && frames.report.contentWindow; if (!(rw && rw.__lvStale) && (await idbAll('report-store', 'reports')).some(x => x && x.labRound && !x.issued && !alive.has(x.labRound) && ckey(x.stackCode) === ckey(code))) rw = await winOf('report', repReady, 30000).catch(() => null);
+  if (rw && rw.__lvStale) for (const x of await rw.__lvStale(site, day, code, [...alive])) old.add(x);
+  if (!old.size) return; outDrop(b => old.has(b.round) && ckey(b.stack) === ckey(code), [...old].map(r => [r, code]));
+  const rk = [...old].map(r => r + '|' + ckey(code)); if (rec().some(x => rk.includes(x))) { recL = rec().filter(x => !rk.includes(x)); writeLS(RECK, recL); } } catch (e) { console.warn(e); } };
+window.lvSweep = () => { SWP.at = 0; LVShare.ready(false).then(h => h && fwSweep(h)).catch(() => {}); };
+async function fwSweep(hv) {
+  if (SWP.busy || !hv || !hv.marks || LVShare.busyOn() || Date.now() - SWP.at < 6000) return; SWP.busy = true;
+  try { const ids = await hv.marks(); SWP.at = Date.now(); if (!ids.length) return;
+    const fresh = ids.filter(i => !SWP.seen.has(i) && !/^허가증_/.test(i)); for (let i = 0; i < fresh.length; i += 6) await Promise.all(fresh.slice(i, i + 6).map(async id => { const m = await hv.markOf(id).catch(() => null); if (m) SWP.seen.set(id, m); }));
+    const ms = FW.ms || [], here = (rid, c) => ms.some(m => m.rid === rid && ckey(m.stack) === ckey(c)), R = RD(); let rw = null; const repWin = async () => rw || (rw = await winOf('report', repReady, 30000).catch(() => null));
+    if (R) { const sid = c => (((R.jobs || {})[c] || {}).sh || {}).id, dead = R.stacks.filter(c => (SWP.seen.has(R.id) || (sid(c) && SWP.seen.has(sid(c)))) && !here(R.id, c));   // ① 이 PC에서 하던 측정
+      if (dead.length && !SWP.done.has(R.id + '|' + dead.join('|'))) { const whole = dead.length >= R.stacks.length, w = await winOf('labform', lfReady, 30000).catch(() => null), did = w && w.__lvGone ? await w.__lvGone(R.id, dead, whole) : [];
+        SWP.done.add(R.id + '|' + dead.join('|'));
+        if (did && did.length) { const w2 = await repWin(); if (w2 && w2.__lvDropRound) for (const c of whole ? [''] : did) await w2.__lvDropRound(R.id, c, true, true);
+          await fwWipe(hv, did.map(c => ({ y: '', dir: ' ', site: R.site, round: (((R.jobs || {})[c] || {}).sh || {}).path ? R.jobs[c].sh.path[1] : '', stack: c, rid: R.id }))); try { homeRedraw(); paintSide(); } catch (e) {} } } }
+    { const R2 = RD(), todo = [...SWP.seen].filter(([id, m]) => m && m.rid && m.stack && !SWP.done.has(id) && !(R2 && R2.id === m.rid) && !here(m.rid, m.stack));   // ② 열어 두지 않은 측정: 성적서 초안 · 보낸 결과 · 최근 목록
+      if (todo.length) { const reps = await idbAll('report-store', 'reports'), hit = todo.filter(([, m]) => reps.some(x => x && x.labRound === m.rid && ckey(x.stackCode) === ckey(m.stack)));
+        if (hit.length) { const w2 = await repWin(); if (w2 && w2.__lvDropRound) for (const [, m] of hit) await w2.__lvDropRound(m.rid, m.stack, true, true); }
+        outDrop(b => todo.some(([, m]) => b.round === m.rid && ckey(b.stack) === ckey(m.stack)), todo.map(([, m]) => [m.rid, m.stack]));
+        const rk = todo.map(([, m]) => m.rid + '|' + ckey(m.stack)); if (rec().some(x => rk.includes(x))) { recL = rec().filter(x => !rk.includes(x)); writeLS(RECK, recL); }
+        for (const [id] of todo) SWP.done.add(id); } }
+    if (SWP.pm !== ids.join()) { SWP.pm = ids.join(); const R3 = RD(), own = readLS(PSTORE, null), sites = new Set(); if (own && own.site) sites.add(String(own.site)); for (const x of await idbAll('report-store', 'permits')) if (x && x.site) sites.add(String(x.site));   // ③ 허가증까지 삭제한 사업장: 이 PC의 허가증 사본
+      for (const site of sites) { if ((R3 && pmKey(R3.site) === pmKey(site)) || ms.some(m => pmKey(m.site) === pmKey(site)) || !(await hv.permitMark(site).catch(() => null)) || await hv.permitHas(site)) continue;
+        if (own && pmKey(own.site) === pmKey(site)) { const w = await winOf('labform', lfReady, 30000).catch(() => null); if (w && w.__lvPermitGone) w.__lvPermitGone(site); }
+        await pmLocal(site); pmForget(site); } }
+  } finally { SWP.busy = false; } }
 async function fwClean(M, Ms) {   // 지운 측정의 남은 자료: 발급 전 성적서 초안 등
   if (M.rid && !(FW.ms || []).some(i => i !== M && !(i.y === M.y && i.dir === M.dir) && i.rid === M.rid && ckey(i.stack) === ckey(M.stack) && !Ms.some(x => x.M === i))) { try { const rw = await winOf('report', repReady, 20000); if (rw && rw.__lvDropRound) await rw.__lvDropRound(M.rid, M.stack, true); } catch (e) {} } }
 const fwLock = t => !!t && ((!t.path.length && !(t.kind === 'directory' && !/^(\d{4}|기타|_.*)$/.test(t.name))) || (t.kind === 'directory' && (LVShare.RKINDS.includes(t.name) || /^_/.test(t.name) || (t.path.length === 1 && t.name === '허가증'))));   // 프로그램이 쓰는 폴더
@@ -1762,7 +1807,7 @@ async function repSync() {
         if (S) { await LVShare.remove(h, dir, S.name).catch(() => {}); delete server[S.k]; delete byId[d.id]; }
         if (d.xlsx && d.stackCode) await LVShare.remove(h, [...p, '성적서', d.stackCode], d.xlsx).catch(() => {});
         if (!marks[d.id] || marks[d.id].at < String(d.at || '')) { await LVShare.write(h, dir, fn(d.id), JSON.stringify({ app: '성적서', id: d.id, at: d.at, who: LVShare.who() })); marks[d.id] = { at: String(d.at || ''), name: fn(d.id) }; }
-        GONE[d.id + d.at] = 1; }
+        GONE[d.id + d.at] = 1; try { if (w.__lvGoneDone) w.__lvGoneDone(d.id); } catch (e) {} }
       for (const id of Object.keys(marks)) { const m = marks[id], S = byId[id]; let L = null; for (const x of Object.values(st.reports || {})) if (x && x.id === id) L = x;
         if ((L && String(L.updatedAt || '') > m.at) || (S && String(S.j.report.updatedAt || '') > m.at)) { await LVShare.remove(h, dir, m.name).catch(() => {}); continue; }   // 지운 뒤에 고쳐 저장한 것이 있음: 표식을 거둠
         if (S) { await LVShare.remove(h, dir, S.name).catch(() => {}); delete server[S.k]; delete byId[id]; }
