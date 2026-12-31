@@ -37,7 +37,7 @@ async function answer(q) {
   if (u.pathname.startsWith('/app/')) { const a = (await page()).apps[u.pathname.slice(5)]; return a ? res(200, a, 'application/octet-stream') : res(404); }
   if (!u.pathname.startsWith('/__lv/')) return res(404);
   if (q.headers.get('x-lv-key') !== KEY) return res(403);
-  const op = u.pathname.slice(6), m = q.method; if (op === 'ping') return json({ ok: true, name: 'LABVAULT' });
+  const op = u.pathname.slice(6), m = q.method; if (op === 'ping') return json({ ok: true, name: 'LABVAULT', tree: 1 });
   // 읽기는 3초 안에 보인 폴더면 다시 확인하지 않음 (한 번 읽을 때마다 드라이브를 두 번 부르지 않게). 못 찾았다고 답하기 전과 쓰기 전에는 꼭 확인함
   const read = m === 'GET', near = read && !!root && Date.now() - rootAt < 3000, off = () => res(op === 'stat' || op === 'list' ? 500 : 503, '공유 폴더가 보이지 않습니다');
   if (!near && !(await findRoot())) return off();   // 드라이브 로그인 전: 아무것도 만들지 않음
@@ -49,6 +49,12 @@ async function answer(q) {
     if (op === 'list') { if (!st || !st.isDirectory()) return res(404); const xs = (await fp.readdir(f, { withFileTypes: true })).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }));
       if (u.searchParams.get('i') === '1') { const q = xs.filter(x => x.kind === 'file'); await Promise.all(Array.from({ length: Math.min(16, q.length) }, async () => { for (let x; (x = q.pop());) { try { const s = await fp.stat(path.join(f, x.name)); x.mod = Math.floor(s.mtimeMs); x.size = s.size; } catch (e) {} } })); }   // 날짜·크기: 파일을 열지 않고 알려 줌
       return json(xs); }
+    if (op === 'tree') { if (!st || !st.isDirectory()) return res(404); const dep = Math.max(0, Math.min(3, +u.searchParams.get('d') || 0));   // 폴더와 안쪽 폴더의 목록을 한 번에 (창이 폴더마다 따로 묻지 않게). 파일은 날짜·크기, 폴더는 kids
+      const walk = async (dir, lv) => { const xs = (await fp.readdir(dir, { withFileTypes: true })).map(e => ({ name: e.name, kind: e.isDirectory() ? 'directory' : 'file' })), q = xs.filter(x => x.kind === 'file');
+        await Promise.all(Array.from({ length: Math.min(16, q.length) }, async () => { for (let x; (x = q.pop());) { try { const s = await fp.stat(path.join(dir, x.name)); x.mod = Math.floor(s.mtimeMs); x.size = s.size; } catch (e) {} } }));
+        if (lv < dep) for (const x of xs) if (x.kind === 'directory') { try { x.kids = await walk(path.join(dir, x.name), lv + 1); } catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') x.gone = 1; } }
+        return xs; };
+      return json(await walk(f, 0)); }
     if (op === 'mkdir' && m === 'POST') { await fp.mkdir(f, { recursive: true }); return json({ ok: true }); }
     if (op === 'file' && m === 'GET') return st && st.isFile() ? res(200, await fp.readFile(f), 'application/octet-stream', { 'X-LV-Mtime': String(Math.floor(st.mtimeMs)) }) : res(404);
     if (op === 'file' && m === 'PUT') { const b = Buffer.from(await q.arrayBuffer()); await fp.mkdir(path.dirname(f), { recursive: true }); await fp.writeFile(f, b); return json({ ok: true }); }

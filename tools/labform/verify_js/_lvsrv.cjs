@@ -19,7 +19,10 @@ module.exports = function start(html, root, opt = {}) {
     if (opt.lost && opt.lost(u.searchParams.get('p') || '')) return send(500);
     log.push(q.method + ' ' + op + ' ' + (u.searchParams.get('p') || ''));
     try {
-      if (op === 'ping') return json({ ok: true, name: 'LABVAULT' });
+      if (op === 'ping') return json(opt.noTree ? { ok: true, name: 'LABVAULT' } : { ok: true, name: 'LABVAULT', tree: 1 });   // noTree: 예전 실행 파일의 도우미 (tree 를 모름)
+      if (op === 'tree' && !opt.noTree) { if (!fs.existsSync(f) || !fs.statSync(f).isDirectory()) return send(404); const dep = Math.max(0, Math.min(3, +u.searchParams.get('d') || 0));
+        const walk = (dir, lv) => fs.readdirSync(dir, { withFileTypes: true }).map(e => { const o = { name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }, q = path.join(dir, e.name); if (o.kind === 'file') { const s = fs.statSync(q); o.mod = Math.floor(s.mtimeMs); o.size = s.size; } else if (lv < dep) o.kids = walk(q, lv + 1); return o; });
+        return json(walk(f, 0)); }
       if (op === 'stat') { if (!fs.existsSync(f)) return send(404); const s = fs.statSync(f); return json(s.isDirectory() ? { kind: 'directory' } : { kind: 'file', mod: Math.floor(s.mtimeMs), size: s.size }); }
       if (op === 'list') { if (!fs.existsSync(f) || !fs.statSync(f).isDirectory()) return send(404); return json(fs.readdirSync(f, { withFileTypes: true }).map(e => { const o = { name: e.name, kind: e.isDirectory() ? 'directory' : 'file' }; if (u.searchParams.get('i') === '1' && o.kind === 'file') { const s = fs.statSync(path.join(f, e.name)); o.mod = Math.floor(s.mtimeMs); o.size = s.size; } return o; })); }
       if (op === 'mkdir' && q.method === 'POST') { fs.mkdirSync(f, { recursive: true }); return json({ ok: true }); }

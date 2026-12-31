@@ -38,8 +38,8 @@
     async * keys() { for await (const [n] of this.entries()) yield n; }
     async isSameEntry(o) { return !!o && o.kind === 'directory' && o.path && o.path.join('/') === this.path.join('/'); }
     async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
-  let netRoot = null, netOk = null;
-  async function netDir() { if (!NET) return null; if (netOk === null) netOk = ncall('ping', []).then(r => r.ok, () => false); if (!(await netOk)) return null; return netRoot || (netRoot = new NetDir([], HOME_NAME)); }
+  let netRoot = null, netOk = null; const NETCAP = { tree: false };   // 도우미가 할 줄 아는 것 (예전 실행 파일의 도우미는 tree 를 모름 → 폴더마다 따로 물음)
+  async function netDir() { if (!NET) return null; if (netOk === null) netOk = ncall('ping', []).then(async r => { if (!r.ok) return false; try { const j = await r.json(); NETCAP.tree = !!(j && j.tree); } catch (e) {} return true; }, () => false); if (!(await netOk)) return null; return netRoot || (netRoot = new NetDir([], HOME_NAME)); }
   async function getDir0() { const n = await netDir(); if (n) return n; try { const d = await db(); return await new Promise(ok => { const q = d.transaction('h').objectStore('h').get('dir'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
   async function putDir(h) { try { const d = await db(); await new Promise(ok => { const tx = d.transaction('h', 'readwrite'); tx.objectStore('h').put(h, 'dir'); tx.oncomplete = ok; tx.onerror = ok; }); } catch (e) {} }
   const supported = () => !!NET || location.protocol === 'file:' || !!(window.indexedDB && (window.showDirectoryPicker || window.__lvTestDir));
@@ -103,11 +103,23 @@
   const fsTouch = () => { const g = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); fsMem = g; try { localStorage.setItem(FSG, g); } catch (e) {} MADE.clear(); return g; };
   const MADE = new Set();   // 이미 있는 것을 아는 폴더 (저장할 때마다 목록을 버리지 않게)
   const made = parts => { const k = parts.join('/'); if (MADE.has(k)) return; fsTouch(); if (MADE.size > 2000) MADE.clear(); MADE.add(k); };
+  // 폴더 손잡이를 기억함 (브라우저의 폴더 연결): 깊은 폴더를 찾을 때마다 맨 위부터 한 칸씩 다시 묻지 않음. 위 폴더들의 손잡이만 기억하고 마지막 칸은 늘 드라이브에 물음 → 있나 없나는 전과 똑같이 앎
+  //   손잡이는 길(이름)로 찾는 것이라 폴더를 지웠다 다시 만들어도 맞음. 「없음」이 아닌 답(드라이브가 끊김 등)이 오면 기억을 버리고 전처럼 맨 위부터 다시 걸음
+  const HC = new WeakMap();
+  async function deep(R, parts, one) {   // one(d, 이름) → 그 아래 폴더 손잡이
+    const n = parts.length, full = async m => { let d = R; for (let k = 0; k < n; k++) { d = await one(d, parts[k]); if (m && k < n - 1) m.set(parts.slice(0, k + 1).join('/'), d); } return d; };
+    if (n < 2 || !R || typeof R !== 'object') return full(null);
+    let m = HC.get(R); if (!m) HC.set(R, m = new Map()); if (m.size > 6000) m.clear();
+    let i = n - 1, d = null; for (; i > 0; i--) if ((d = m.get(parts.slice(0, i).join('/')))) break;
+    if (!d) return full(m);
+    try { for (let k = i; k < n; k++) { d = await one(d, parts[k]); if (k < n - 1) m.set(parts.slice(0, k + 1).join('/'), d); } return d; }
+    catch (e) { if (e && e.name === 'NotFoundError') throw e; const pre = parts.slice(0, i).join('/'); for (const k of [...m.keys()]) if (k === pre || k.startsWith(pre + '/')) m.delete(k); return full(m); }
+  }
   const pool = async (xs, n, fn) => { const out = new Array(xs.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) { const k = i++; out[k] = await fn(xs[k], k); } })); return out; };
   function vroot(R) {
     const X = { items: null, at: 0, g: '', p: null }, NM = new Map();
     const nf = () => nerr('NotFoundError'), C = o => !!(o && o.create);
-    const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); if (create && parts.length) { try { return await rsub(parts, false); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } } let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: !!create }); if (create) made(parts); return d; };
+    const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); if (create && parts.length) { try { return await rsub(parts, false); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } } if (!create) return deep(R, parts, (d, q) => d.getDirectoryHandle(q)); let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: true }); made(parts); return d; };
     const rjson = async (parts, name) => { try { return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
     const wjson = async (parts, name, v) => { const w = await (await (await rsub(parts, true)).getFileHandle(name, { create: true })).createWritable(); await w.write(JSON.stringify(v, null, 1)); await w.close(); };
     const there = async parts => { try { await rsub(parts, false); return true; } catch (e) { if (e && /^(NotFoundError|TypeMismatchError)$/.test(e.name)) return false; throw e; } };   // 있나 · 없나. 드라이브가 대답하지 않으면 던짐 (모르는 것을 없다고 하지 않음)
@@ -147,9 +159,6 @@
       const mkdir = async () => { let dir = safe(`${head} ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${head} ${site} ${stack} (${k})`);
         for (const k of MKINDS) await rsub([y, dir, k], true);
         const made = new Date().toISOString(); await wjson([y, dir, P], MF, Object.assign({ site, round, stack, no, made }, tag ? { rid: tag } : {})); return { dir, made }; };
-      if (tag && !(X.items || []).some(i => nk(i.site) === nk(site) && i.round === round)) { try { const b = base(site, round), j = await rjson([...b, P], '회차.json'); let none = !j || (!!j.id && j.id !== tag);   // 탐색기에서 지운 측정의 회차 자료(허가증 사본·성적서 초안)가 같은 사업장·채취일의 새 측정에 딸려 오지 않게: 다른 측정이 남긴 것이고 그 측정 폴더가 정말 하나도 없을 때만 지움
-          if (none && await has(b)) { let d = null; try { d = await rsub([y], false); } catch (e) { if (!e || e.name !== 'NotFoundError') none = false; } if (d && none) for await (const [n, x] of d.entries()) { if (x.kind !== 'directory') continue; const m = await rjson([y, n, P], MF); if (m && nk(m.site) === nk(site) && m.round === round) { none = false; break; } }
-            if (none) await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } } catch (e) {} }
       const cur = await mkdir();
       // 다른 PC가 같은 순간에 만들었는지 다시 확인: 같은 측정이면 먼저 만든 폴더를 씀
       const later = async o => { const m = (await rjson([o.y, o.dir, P], MF)) || {}, a = String(m.made || ''); return a === cur.made ? String(o.dir) > cur.dir : a > cur.made; };
@@ -293,9 +302,9 @@
       const all = await scan(), gone = [], marks = [], twin = [];
       for (const it of all) { const m = (await rjson([it.y, it.dir, P], MF)) || {}, j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json');
         const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue; if (at && (it.y !== at.y || it.dir !== at.dir)) { twin.push(j && j.id); continue; }   // at: 고른 폴더 하나만 (같은 측정의 옛 폴더·복사본은 둠)
-        try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it, j.round || m.rid || rid || '']); } catch (e) {} }
-      if (gone.length) { if (rid) marks.push([rid, null, rid]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
-        for (const [id, it, rd] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no, stack: it.stack } : {}, rd ? { rid: rd } : {})); } catch (e) {} } }
+        try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it]); } catch (e) {} }
+      if (gone.length) { if (rid) marks.push([rid, null]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
+        for (const [id, it] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no } : {})); } catch (e) {} } }
       for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) { const c = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(g.site, g.round), '성적서', P]; if (!all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round && c(i.stack) === c(g.stack))) try { const d = await rsub(rp, false), xs = []; for await (const [n, x] of d.entries()) if (x.kind !== 'directory' && /^성적서_.*\.json$/.test(n)) { const q = await rjson(rp, n), r = q && q.report; if (r && c(r.stackCode) === c(g.stack)) xs.push(n); } for (const n of xs) await d.removeEntry(n); } catch (e) {} continue; }   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return gone.length; });
@@ -319,12 +328,6 @@
       const m = (await rjson([it.y, it.dir, P], MF)) || {}; await wjson([it.y, it.dir, P], MF, Object.assign({}, m, { site: it.site, round: to, stack: it.stack, no: it.no }));
       if (!xs.some(i => i !== it && i !== t && nk(i.site) === nk(site) && i.round === from)) { try { const a = base(site, from), b = base(site, to); await cpNew(await rsub(a, false), await rsub(b, true)); await (await rsub(a.slice(0, -1), false)).removeEntry(a[a.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return (X.items || []).find(i => i.y === it.y && i.dir === it.dir) || it; });
-    // 삭제 표식(_프로그램용\\삭제): 다른 PC가 삭제한 측정의 기록을 그 측정을 가진 PC도 버리게 함. 사업장 이름은 적지 않음 (허가증 표식은 이름을 숫자로 바꾼 것)
-    const pmTag = site => { const t = nk(site); let x = 2166136261; for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return '허가증_' + (x >>> 0).toString(16) + '_' + t.length; };
-    root.marks = async () => { const o = []; try { for await (const [n, x] of (await rsub([P, '삭제'], false)).entries()) if (x.kind === 'file' && /\.json$/.test(n)) o.push(n.slice(0, -5)); } catch (e) {} return o.sort(); };
-    root.markOf = id => rjson([P, '삭제'], safe(id) + '.json');
-    root.permitMark = async (site, on) => { if (on) { try { await wjson([P, '삭제'], pmTag(site) + '.json', { at: new Date().toISOString(), who: who() }); } catch (e) {} return true; } return rjson([P, '삭제'], pmTag(site) + '.json'); };
-    root.permitHas = async site => !!(await permit(safe(site), false).catch(() => true));
     root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(wkey(site, round, stack), n); };
     return root;
   }
@@ -377,6 +380,7 @@
   const gone = e => !!e && /^(NotFoundError|TypeMismatchError|TypeError)$/.test(e.name);
   async function sub(h, parts, create = true) { if (create && parts.length && !(h && h.__lv) && parts.every(p => safe(p) === p)) { try { return await sub(h, parts, false); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } }
     if (h && h.__lv && !create) { const d = await quick(h, parts); if (d) return d; } if (h instanceof NetDir && !create) { const q = parts.map(safe); if (q.join('/') !== parts.join('/')) { try { return await h.at(parts); } catch (e) { if (!gone(e)) throw e; } } return h.at(q); }
+    if (!create && h && !h.__lv && !(h instanceof NetDir)) return deep(h, parts, async (d, p) => { const q = safe(p); if (q !== p) { try { return await d.getDirectoryHandle(p); } catch (e) { if (!gone(e)) throw e; } } return d.getDirectoryHandle(q, { create: false }); });
     let d = h; for (const p of parts) { const q = safe(p); if (q !== p && (!create || !(h && h.__lv) && !/[\\/:*?"<>|\u0000-\u001f]/.test(p) && p !== '.' && p !== '..')) { try { d = await d.getDirectoryHandle(p); continue; } catch (e) { if (!gone(e)) throw e; } } d = await d.getDirectoryHandle(q, { create }); } if (create && !(h && h.__lv) && parts.length) made(parts.map(safe)); return d; }
   const RP = p => p.length >= 4 && /^\d{4}-\d{2}-\d{2}/.test(p[1]) && RKINDS.includes(p[2]) && !/^_/.test(p[3]) && !/^[_.]/.test(p[0]) || p.length > 0 && /^[_.]/.test(p[0]);   // 실제 경로를 바로 알 수 있는 길
   async function quick(h, parts) { if (!(h.__raw instanceof NetDir) || !parts.length) return null; const q = parts.map(safe); if (!RP(q) || q.join('/') !== parts.join('/')) return null; const a = await h.phys(q); if (!a) throw nerr('NotFoundError'); return h.__raw.at(a); }
@@ -394,20 +398,42 @@
     const out = []; try { const a = await qpath(h, parts), d = a ? new NetDir(a) : await sub(h, parts, false); for await (const [name, x] of d.infos ? d.infos() : d.entries()) out.push(x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }); } catch (e) { if (strict && (strict === 'must' || !gone(e) || e.name === 'TypeError')) throw e; }   // TypeError = 도우미에 닿지 못함
     return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
+  // 폴더와 그 안쪽 폴더(depth 단계, pick 이 고른 것만)의 목록을 한꺼번에 → Map(안쪽 길 → list 와 같은 줄들). 맨 위가 '' · 폴더가 없으면 .missing · 못 읽으면 던짐 · 안쪽 폴더 하나를 못 읽으면 그 자리에 Error
+  //   드라이브를 덜 부름: 새 도우미는 한 번(tree), 브라우저 폴더 연결은 폴더마다 한 번 (맨 위부터 길을 다시 찾지 않고 목록에서 받은 손잡이로 바로 읽음)
+  async function tree(h, parts, depth = 1, pick) {
+    const out = new Map(), srt = L => L.sort((a, b) => a.name.localeCompare(b.name, 'ko')), row = (name, x) => x.mod ? { name, kind: x.kind, handle: x, mod: x.mod, size: x.size } : { name, kind: x.kind, handle: x }, lost = e => gone(e) && e.name !== 'TypeError', none = () => { out.clear(); out.missing = true; out.set('', []); return out; };
+    let d; try { const a = await qpath(h, parts); d = a ? new NetDir(a) : await sub(h, parts, false); } catch (e) { if (!lost(e)) throw e; return none(); }
+    if (d instanceof NetDir && NETCAP.tree) { let j; try { j = await (await ncall('tree', d.path, { q: '&d=' + depth })).json(); } catch (e) { if (!lost(e)) throw e; return none(); }
+      const put = (xs, at, rel, lv) => { out.set(rel, srt(xs.map(x => { const q = [...at, x.name], g = x.kind === 'directory' ? new NetDir(q) : new NetFile(q); if (x.mod) { g.mod = x.mod; g.size = x.size; } return row(x.name, g); })));
+        if (lv < depth) for (const x of xs) if (x.kind === 'directory' && (!pick || pick(x.name, lv))) { const k = rel ? rel + '/' + x.name : x.name; if (Array.isArray(x.kids)) put(x.kids, [...at, x.name], k, lv + 1); else out.set(k, x.gone ? [] : nerr('NotAllowedError', '폴더를 읽지 못함')); } };
+      put(j, d.path, '', 0); return out; }
+    const walk = async (dir, rel, lv) => { const L = []; for await (const [name, x] of dir.infos ? dir.infos() : dir.entries()) L.push(row(name, x)); out.set(rel, srt(L));
+      if (lv < depth) for (const x of L) if (x.kind === 'directory' && (!pick || pick(x.name, lv))) { const k = rel ? rel + '/' + x.name : x.name; try { await walk(x.handle, k, lv + 1); } catch (e) { out.set(k, lost(e) ? [] : e); } } };
+    try { await walk(d, '', 0); } catch (e) { if (!lost(e)) throw e; return none(); }
+    return out;
+  }
+  const treeOk = h => { const r = h && h.__lv ? h.__raw : h; return !!r && (!(r instanceof NetDir) || NETCAP.tree); };   // tree 가 폴더마다 따로 묻는 것보다 덜 부르는가 (예전 도우미에서는 아님)
+  // 파일의 날짜·크기만 → { name, lastModified, size } (내용은 받지 않음. 도우미로 읽을 때 엑셀을 통째로 내려받지 않게). 없으면 NotFoundError
+  async function stat(h, parts, name) { const a = await qpath(h, parts), d = a ? null : await sub(h, parts, false);
+    if (a || d instanceof NetDir) { const j = await (await ncall('stat', [...(a || d.path), safe(name)])).json(); if (j.kind !== 'file') throw nerr('TypeMismatchError'); return { name: safe(name), lastModified: j.mod, size: j.size }; }
+    return (await d.getFileHandle(safe(name))).getFile(); }   // 브라우저 폴더 연결: 파일 손잡이 (내용은 읽을 때 받음)
   // 이름만 바꿈 → true · 그 길이 없음 → false (부르는 쪽이 복사로). 엑셀로 열려 있거나 옛 이름이 이미 없으면 던짐 (복사하다 만 폴더가 둘 남지 않게)
   async function rename(h, parts, name, to) { const d = await sub(h, parts, false); if (!(d instanceof NetDir)) return false; try { await d.rename(name, to); fsTouch(); return true; } catch (e) { if (e.name === 'NotFoundError' && await d._stat(name)) return false; throw e; } }
   const low = s => safe(s).normalize('NFC').toLowerCase();   // 이름 견주기: 실제로 써질 이름으로, 윈도처럼 대소문자를 가리지 않고
   async function there(h, parts, name) {   // 그 파일이나 폴더가 있나: true · false · 알 수 없음(연결이 끊김) null
     try { const d = await sub(h, parts, false), look = async n => { try { await d.getFileHandle(n); return true; } catch (e) { if (e && e.name === 'TypeMismatchError') return true; if (!gone(e) || (e.name === 'TypeError' && n === safe(n))) throw e; return false; } }; return await look(name) || (safe(name) !== name && await look(safe(name))); } catch (e) { return gone(e) && e.name !== 'TypeError' ? false : null; } }
   // 끌어 옮기기: 복사하고 크기를 확인한 뒤 앞의 것을 지움 → { name } · 같은 이름이 있어 그만둠 → { stop } · 못 옮김 → null (파일은 앞의 것이 그대로 남음)
-  async function move(h, from, name, isDir, to, ask) { let same; const plan = [];
+  //   memo(Map): 여러 개를 한꺼번에 옮길 때 넘김. 받는 폴더의 목록을 파일마다 다시 읽지 않고 한 번만 읽어 함께 씀 (옮기기로 한 이름은 바로 적어 둠 → 같은 이름 둘이 서로 덮지 않음)
+  async function move(h, from, name, isDir, to, ask, memo) { let same, L = null, mark = null; const plan = [], mk = to.join('/'), unmark = () => { const i = mark && L ? L.indexOf(mark) : -1; if (i >= 0) L.splice(i, 1); mark = null; };
     const walk = async (a, b) => { const L = await list(h, a, 'must'); if (new Set(L.map(x => low(x.name))).size !== L.length) throw nerr('TwinError', '줄인 이름이 겹침'); plan.push({ b }); for (const x of L) x.kind === 'directory' ? await walk([...a, x.name], [...b, x.name]) : plan.push({ a, b, n: x.name }); };   // 복사하기 전에 안의 파일을 모두 셈
     const count = async a => { let n = 1; for (const x of await list(h, a, 'must')) n += x.kind === 'directory' ? await count([...a, x.name]) : 1; return n; };
-    try { same = (await list(h, to, true)).find(y => low(y.name) === low(name)); if (isDir && !same) await walk([...from, name], [...to, name]); } catch (e) { console.warn(e); return e && e.name === 'TwinError' ? { stop: 'twin' } : null; }
+    try { if (memo) { let q = memo.get(mk); if (!q) { memo.set(mk, q = list(h, to, true)); q.catch(() => { if (memo.get(mk) === q) memo.delete(mk); }); } L = await q; } else L = await list(h, to, true);
+      same = L.find(y => low(y.name) === low(name)); if (memo && !same) L.push(mark = { name, kind: isDir ? 'directory' : 'file' }); if (isDir && !same) await walk([...from, name], [...to, name]); } catch (e) { console.warn(e); unmark(); return e && e.name === 'TwinError' ? { stop: 'twin' } : null; }
     if (same && (isDir || same.kind === 'directory')) return { stop: 'dup' }; if (same && !(await ask(name))) return { stop: 'no' };
-    const one = async (a, b, n) => { const f = await (await (await sub(h, a, false)).getFileHandle(n)).getFile(); await write(h, b, n, f); const g = await (await (await sub(h, b, false)).getFileHandle(safe(n))).getFile(); if (g.size !== f.size) throw new Error('크기가 다름'); };
-    try { if (isDir) for (const q of plan) q.n ? await one(q.a, q.b, q.n) : await sub(h, q.b, true); else await one(from, to, name); if (isDir && await count([...from, name]) !== plan.length) throw new Error('옮기는 사이에 파일이 늘거나 줄어듦'); } catch (e) { console.warn(e); if (!same) await remove(h, to, name, isDir); return null; }
-    if (!(await remove(h, from, name, isDir))) { const w = await there(h, from, name); if (w !== false) { if (w && !isDir && !same) await remove(h, to, name); return null; } }   // 지우지 못함: 앞의 것이 정말 남아 있을 때만 사본을 치움 (다른 PC가 먼저 옮겼으면 사본이 하나 남은 파일)
+    // 쓴 파일의 크기는 쓴 손잡이로 바로 물음 (받는 폴더를 맨 위부터 다시 찾지 않음)
+    const one = async (a, b, n) => { const f = await (await (await sub(h, a, false)).getFileHandle(n)).getFile(), d = await sub(h, b, true), fh = await d.getFileHandle(safe(n), { create: true }), w = await fh.createWritable(); await w.write(f); await w.close(); const g = await (d instanceof NetDir ? await d.getFileHandle(safe(n)) : fh).getFile(); if (g.size !== f.size) throw new Error('크기가 다름'); };
+    try { if (isDir) for (const q of plan) q.n ? await one(q.a, q.b, q.n) : await sub(h, q.b, true); else await one(from, to, name); if (isDir && await count([...from, name]) !== plan.length) throw new Error('옮기는 사이에 파일이 늘거나 줄어듦'); } catch (e) { console.warn(e); if (!same) await remove(h, to, name, isDir); unmark(); return null; }
+    if (!(await remove(h, from, name, isDir))) { const w = await there(h, from, name); if (w !== false) { if (w && !isDir && !same) { await remove(h, to, name); unmark(); } return null; } }   // 지우지 못함: 앞의 것이 정말 남아 있을 때만 사본을 치움 (다른 PC가 먼저 옮겼으면 사본이 하나 남은 파일)
     return { name: safe(name) }; }
   async function remove(h, parts, name, recursive) { try { const d = await sub(h, parts, false), o = recursive ? { recursive: true } : undefined; if (safe(name) !== name) { try { await d.removeEntry(name, o); return true; } catch (e) { if (!gone(e)) throw e; } } await d.removeEntry(safe(name), o); return true; } catch (e) { return false; } }
   // 사업장 폴더 하나에 그 사업장 자료 전부. 측정 회차(v2.7, 2~3일 한 번 나감) = 사업장 안 「첫 채취일 회차」 폴더 하나
@@ -684,7 +710,7 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, tree, treeOk, stat, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
 // ── 처리하는 동안(삭제·옮기기·복사·넣기·만들기) 진행 창(%)을 띄우고 다른 일을 막음. 틀 안에서 불러도 맨 바깥 창이 띄움
 //   LVShare.busy('파일 삭제', async step => { step(done, total, 글); … })  돌려주는 값과 오류는 그대로 · 끝나면(오류여도) 반드시 닫힘

@@ -3484,8 +3484,9 @@ function entSet(f, c, text, s) {   // 칸 하나 값 바꿈 (s: t 입력 · g �
   const t = dilText(u, String(text ?? ''));
   if (t.trim() === '') { delete w.vals[c]; delete w.gone[c]; const r = unitVal(f, u); if (r.s === 'sp' || r.s === 'rule') w.gone[c] = 1; }
   else { w.vals[c] = { v: t.length > 40 ? t.slice(0, 41) : t, s: s || 't' }; delete w.gone[c]; }   // 40자 넘으면 41자로 두어 빨강 「숫자 확인」 (저장할 때 40자로 줄임)
-  w.on = true; w.at = new Date().toISOString(); ensureJob(); saveEntry();
+  w.on = true; w.at = new Date().toISOString(); ensureJob(); if (entHold) entHold++; else saveEntry();
 }
+let entHold = 0;   // 엑셀 한 권의 칸을 잇달아 넣는 동안: 칸마다 전체를 저장하지 않고 끝에 한 번 (1 이상이면 미룸, 값은 미룬 칸 수 + 1)
 // 입력 (값 넣기 칸): 다시 그리지 않고 저장·표시만 → 0.5초 뒤 계산 (칸을 떠나거나 붙여 넣으면 바로)
 document.addEventListener('input', e => {
   const t = e.target; if (!t.dataset || e.isComposing) return;
@@ -3897,7 +3898,7 @@ async function formStore(f, R) {   // 창에 넣은 시험기록부 엑셀을 �
   try { const h = await LVShare.ready(false), dir = [...SHV.path, outDir(f)].filter(Boolean), n = LVShare.safe(R.name), sg = fsSig(R.u8), k = [...dir, n].join('/'); let was = null; try { was = new Uint8Array(await (await fsFile(h, dir, n)).arrayBuffer()); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
     if (was && fsSig(was) !== sg && !/\|(own|read)$/.test(String(FSIG[k] || '').startsWith(fsSig(was) + '|') ? FSIG[k] : '')) await fsAside(h, dir, n, 'old');   // 같은 이름의, 프로그램이 모르는 파일은 (2)로 남김
     const b4 = [FSIG[k], FSEEN[k]]; FSIG[k] = sg + '|read'; FSEEN[k] = 'own'; try { await LVShare.write(h, dir, n, R.u8); } catch (e) { [FSIG[k], FSEEN[k]] = b4; if (b4[0] === undefined) fsForget(k); throw e; }   // 쓰기 전에 표시: 폴더 읽기가 새 파일로 다시 읽지 않게
-    FSEEN[k] = fsStamp(await fsFile(h, dir, n)) + '|read'; const pp = await LVShare.phys(h, dir), pr = LVShare.kindPath(SHV.path, '시험기록부') && await LVShare.phys(h, SHV.path);
+    FSEEN[k] = fsStamp(await fsStat(h, dir, n)) + '|read'; const pp = await LVShare.phys(h, dir), pr = LVShare.kindPath(SHV.path, '시험기록부') && await LVShare.phys(h, SHV.path);
     if (pp) { FB.xp.add(pp.join('/')); if (R.at && pr && R.at.join('/') !== pp.join('/') && (R.at.join('/') + '/').startsWith(pr.join('/') + '/') && await formNow(R) === sg) { fsForget(fbKey(R.at, R.name)); await LVShare.remove(LVShare.raw(h), R.at, R.name); } }   // 같은 측정의 다른 폴더에 있던 파일을 끌어다 넣음: 항목 폴더로 옮긴 것
     fsKeep(); FB.at = null; fbLoad(); return true;
   } catch (e) { console.warn(e); return '폴더에는 저장하지 못했습니다. 엑셀에서 열려 있으면 닫고 다시 넣으세요'; }
@@ -3908,7 +3909,7 @@ async function formApply(x) {
   if (RD && to && RD.jobs[to] && RD.cur !== to) await rdUse(to);
   if (x.picOnly || picsOnly(R)) { const n = await picsFrom(f, R); if (R.sg) fsSettled(R.sg); if (typeof rdTouch === 'function') rdTouch(); render(); toast(n ? `${plain(title(f))}: 로우데이터 그림 ${n}장 넣음` : '이미 넣은 그림입니다'); return; }   // 값은 그대로
   const w = wbOf(f); w.vals = {}; w.gone = {};
-  for (const [c, v] of R.vals) if (!qaKnown(f, c, v)) entSet(f, c, v, 't');
+  { let n = 0; entHold = 1; try { for (const [c, v] of R.vals) if (!qaKnown(f, c, v)) entSet(f, c, v, 't'); } finally { n = entHold - 1; entHold = 0; } if (n) saveEntry(); }   // 칸마다 저장하던 것(칸 수만큼 전체 JSON 을 localStorage 에 씀)을 한 번으로
   if (R.date && dateOk(R.date)) { const was = whenDay(f); if (was && was !== R.date) { dayMove(f, d => d === was ? R.date : d, R.date); if (Array.isArray(w.days)) w.days = [...new Set(w.days.map(d => d === was ? R.date : d))].sort(); } w.date = R.date; }   // 채취 값의 날짜도 같이 (하루가 이틀로 늘지 않게)
   if (R.ana && R.ana !== info.analysis) w.ana = R.ana; else if (R.ana) delete w.ana;
   for (const g of R.raws) await rawSet(f, g.slot, { grid: g.grid, name: R.name, from: 'file' });
@@ -5244,9 +5245,13 @@ async function shAutoRun() {
     await LVShare.siteDirs(h, path[0], H.round);
     const ck = kp('채취기록부'), names = new Set(), E0 = entry, full = f => isStarted(f) || Object.keys(entry.quick || {}).some(k => k.startsWith(f + '|'));
     if (entry.job && qa.me && !entry.job.qa) entry.job.qa = qa.me; const isd = rdIssued(H.stack);   // 발급완료했거나 아직 모르면 휴일만 바뀐 엑셀은 그대로 둠
+    let TL = null; if (LVShare.treeOk && LVShare.treeOk(h)) { try { TL = await LVShare.tree(h, path, 1, n => /^\d{2}\./.test(n)); } catch (e) { TL = null; } }   // 기록부마다 폴더를 따로 묻지 않고 목록을 한 번에 받아 엑셀이 있는지 봄
+    const inTL = (p2, n) => { if (!TL || p2.length - path.length > 1) return null; const rel = p2.slice(path.length).join('/'), L = TL.get(rel), top = TL.get(''), lo = LVShare.low, sn = LVShare.safe(n);   // true · false · null(목록으로는 알 수 없음: 예전처럼 직접 물음)
+      if (L === undefined) return rel && Array.isArray(top) && !top.some(x => lo(x.name) === lo(rel)) ? false : null; if (!Array.isArray(L)) return null;
+      return L.some(x => x.kind === 'file' && x.name === sn) ? true : L.some(x => lo(x.name) === lo(sn)) ? null : false; };
     for (const f of list) {
       const n = outName(f), d = outDir(f), kk = outKey(f), hs0 = String(SHV.saved[kk] || ''), hs = isd !== false && hs0.split('~')[0] === valHash(f) ? hs0 : fileHash(f), p2 = d ? [...path, d] : path; names.add(kk);
-      let there = true; try { await fsFile(h, p2, n); } catch (e) { if (e && e.name === 'NotFoundError') there = false; }   // 엑셀은 저절로 만들지 않음(「받기」로 받음). 폴더에 이미 있는 것만 값을 맞추고, 폴더 이름이 바뀌었으면 새 자리에 다시 씀
+      let there = inTL(p2, n); if (there === null) { there = true; try { await fsStat(h, p2, n); } catch (e) { if (e && e.name === 'NotFoundError') there = false; } }   // 엑셀은 저절로 만들지 않음(「받기」로 받음). 폴더에 이미 있는 것만 값을 맞추고, 폴더 이름이 바뀌었으면 새 자리에 다시 씀
       const X = entry.xl = entry.xl || {}, had = (SHV.saved[kk] === undefined && X[f]) || window.__lvKeepXl; if (there) X[f] = 1; else if (!had) delete X[f];
       if (SHV.saved[kk] !== hs) { const fk = [...p2, LVShare.safe(n)].join('/'), vs = fsVals(f), un = await fsEdited(h, p2, n);
         if (un && (fsMine[fk] === undefined || fsMine[fk] === vs) && (fsTry[fk] || 0) < 3) { fsWait.add(fk); unread.push(f); continue; }   // 사람이 폴더에서 고쳐 저장했고 아직 읽지 않은 엑셀: 덮지 않고 먼저 읽음 (화면에서 이 기록부 값을 고친 것이 아닐 때)
@@ -5254,7 +5259,7 @@ async function shAutoRun() {
         for (const s of Object.keys((entry.wb[f] || {}).raw || {})) await rawGet(f, s); if (rawLost(f)) continue; { let gone = false; for (const p of picsOf(f)) if (!(await picGet(f, p))) gone = true; if (gone) continue; }   // 그림을 못 찾으면 그림이 든 엑셀을 덮지 않음
         const bytes = await buildFile(f), ws = (String(FSEEN[fk] || '').match(/\|(wait|bad|skip)$/) || [])[1];
         if (un || ws) { try { const nn = await fsAside(h, p2, n, ws || ((fsTry[fk] || 0) >= 3 ? 'wait' : 'old')); if (nn) aside.push(nn); } catch (e) { console.warn(e); held.push(plain(title(f))); continue; } }   // 값으로 넣지 않은 사람의 파일: 덮지 않고 다른 이름으로 남김
-        const pv = FSEEN[fk]; fsOwn(p2, n); try { await LVShare.write(h, p2, n, bytes); } catch (e) { if (pv === undefined) delete FSEEN[fk]; else FSEEN[fk] = pv; console.warn(e); held.push(plain(title(f))); continue; } SHV.saved[kk] = hs; fsOwn(p2, n, bytes); try { fsAt[fk] = fsStamp(await fsFile(h, p2, n)); } catch (e) { delete fsAt[fk]; } fsMine[fk] = vs; delete fsTry[fk]; }   // 쓰기 전에도 표시: 쓰는 사이에 폴더 읽기가 이 파일을 「남이 고친 파일」로 읽지 않게
+        const pv = FSEEN[fk]; fsOwn(p2, n); try { await LVShare.write(h, p2, n, bytes); } catch (e) { if (pv === undefined) delete FSEEN[fk]; else FSEEN[fk] = pv; console.warn(e); held.push(plain(title(f))); continue; } SHV.saved[kk] = hs; fsOwn(p2, n, bytes); try { fsAt[fk] = fsStamp(await fsStat(h, p2, n)); } catch (e) { delete fsAt[fk]; } fsMine[fk] = vs; delete fsTry[fk]; }   // 쓰기 전에도 표시: 쓰는 사이에 폴더 읽기가 이 파일을 「남이 고친 파일」로 읽지 않게
     }
     { const bare = d => d.replace(/^[\d.~,]+\s+/, ''), dirs = [...new Set([...names].filter(n => n.includes('/')).map(n => n.split('/')[0]))];   // 앞 항목을 제외·삭제해 번호가 당겨짐(「03. 먼지」 → 「01. 먼지」): 사람이 옛 폴더에 넣어 둔 파일도 새 폴더로
       for (const e of await LVShare.list(h, path)) { if (e.kind !== 'directory' || !/^\d{2}\./.test(e.name) || dirs.includes(e.name)) continue; const to = dirs.find(d => bare(d) === bare(e.name)); if (to) await fsCarry(h, [...path, e.name], [...path, to], false); } }
@@ -5346,14 +5351,14 @@ function fsKeep() { try { const ks = Object.keys(FSEEN); for (const k of ks.slic
 function fsOwn(parts, name, bytes) { const k = [...parts, LVShare.safe(name)].join('/'); FSEEN[k] = 'own'; if (bytes instanceof Uint8Array) FSIG[k] = fsSig(bytes) + '|own'; }   // 프로그램이 쓴 파일: 내용이 그대로인 동안은 읽지 않음 (사람이 고쳐 저장하면 내용이 달라져 읽음)
 const fsMine = {}, fsTry = {}, fsWait = new Set(); let fsUnread = false;   // fsMine: 이 화면이 그 파일을 쓸 때의 값 · fsUnread: 읽지 않은 엑셀이 있어 쓰기를 미룸 (폴더 읽기 뒤 다시 저장) · fsTry: 폴더 읽기가 돌고도 못 읽은 횟수 (3번이면 그냥 씀)
 const fsVals = f => { const w = entry.wb[f] || {}; return JSON.stringify([w.vals || {}, w.gone || {}, w.date || '', ...(w.ana ? [w.ana] : [])]); };
-const fsAt = {}, fsStamp = f => f.lastModified + ':' + f.size, fsFile = async (h, parts, name) => (await (await LVShare.sub(h, parts, false)).getFileHandle(LVShare.safe(name))).getFile();   // fsAt: 이 화면이 쓴 직후의 때:크기 (그대로면 내용을 다시 읽지 않음)
+const fsAt = {}, fsStamp = f => f.lastModified + ':' + f.size, fsFile = async (h, parts, name) => (await (await LVShare.sub(h, parts, false)).getFileHandle(LVShare.safe(name))).getFile(), fsStat = (h, parts, name) => LVShare.stat ? LVShare.stat(h, parts, name) : fsFile(h, parts, name);   // fsStat: 날짜·크기만 (엑셀을 통째로 읽지 않음)   // fsAt: 이 화면이 쓴 직후의 때:크기 (그대로면 내용을 다시 읽지 않음)
 const fsFree = (had, name) => { const low = had.map(x => x.normalize('NFC').toLowerCase()), m = name.match(/^(.*?)(\.[^.]*)?$/); let n = name; for (let k = 2; low.includes(n.normalize('NFC').toLowerCase()); k++) n = `${m[1]} (${k})${m[2] || ''}`; return n; };
 async function fsIsOwn(h, parts, name) {   // 프로그램이 쓴 그대로인 파일인가 (지워도 되는 것은 이것뿐)
   try { const key = [...parts, LVShare.safe(name)].join('/'), sg = fsSig(new Uint8Array(await (await fsFile(h, parts, name)).arrayBuffer())), known = FSIG[key]; return known ? known === sg + '|own' : FSEEN[key] === 'own'; } catch (e) { return false; } }
 async function fsAside(h, parts, name, st) {   // 사람의 파일을 「이름 (2)」로 비켜 둠 → 새 이름 (파일이 없으면 '')
   let f; try { f = await fsFile(h, parts, name); } catch (e) { if (e && e.name === 'NotFoundError') return ''; throw e; }
   const u8 = new Uint8Array(await f.arrayBuffer()), n = fsFree((await LVShare.list(h, parts, true)).map(x => x.name), LVShare.safe(name)), b = [...parts, n].join('/'); await LVShare.write(h, parts, n, u8);
-  FSIG[b] = fsSig(u8) + '|' + st; FSEEN[b] = fsStamp(await fsFile(h, parts, n)) + '|' + st; fsForget([...parts, LVShare.safe(name)].join('/')); return n; }
+  FSIG[b] = fsSig(u8) + '|' + st; FSEEN[b] = fsStamp(await fsStat(h, parts, n)) + '|' + st; fsForget([...parts, LVShare.safe(name)].join('/')); return n; }
 function fsMoveKeys(a, b) {   // 측정 폴더의 회차가 바뀜: 파일 표시도 새 길로 (옛 파일을 새 파일로 다시 읽어 화면에서 고친 값을 되돌리지 않게)
   for (const M of [FSEEN, FSIG, fsMine, fsTry, fsAt]) for (const k of Object.keys(M)) { const q = k.split('/'); if (q[0] !== a[0] || q[1] !== a[1] || (q.length > 4 && q[3] !== a[3])) continue; const v = M[k]; if (q.length > 4) delete M[k]; q[0] = b[0]; q[1] = b[1]; if (q.length > 4) q[3] = b[3]; M[q.join('/')] = v; }
   fsKeep(); }
@@ -5362,9 +5367,9 @@ function fsSettled(sg) {   // 폴더에서 「확인 필요」로 남은 파일�
   for (const [k, v] of Object.entries(FSIG)) if (k.startsWith(pre) && v === sg + '|wait') { FSIG[k] = sg + '|read'; FSEEN[k] = String(FSEEN[k] || '').split('|')[0] + '|read'; n++; } if (n) fsKeep(); }
 async function fsEdited(h, parts, name) {   // 폴더의 이 파일이 프로그램이 아는 내용과 다른가 = 사람이 고쳐 저장했고 아직 읽지 않음
   try { const key = [...parts, LVShare.safe(name)].join('/'), known = String(FSIG[key] || '');
-    const file = await fsFile(h, parts, name); if (fsAt[key] === fsStamp(file)) return false;
-    if (String(FSEEN[key] || '').startsWith(file.lastModified + ':' + file.size + '|')) return false;   // 폴더 읽기가 이미 본 파일
-    const sg = fsSig(new Uint8Array(await file.arrayBuffer())); return known ? !known.startsWith(sg + '|') : FSEEN[key] !== 'own' && !Object.values(FSIG).includes(sg + '|own'); } catch (e) { return false; } }   // 모르는 파일: 프로그램이 쓴 것(폴더를 옮긴 것 포함)이 아니면 사람이 넣은 것
+    const st = await fsStat(h, parts, name); if (fsAt[key] === fsStamp(st)) return false;
+    if (String(FSEEN[key] || '').startsWith(st.lastModified + ':' + st.size + '|')) return false;   // 폴더 읽기가 이미 본 파일
+    const file = st.arrayBuffer ? st : await fsFile(h, parts, name), sg = fsSig(new Uint8Array(await file.arrayBuffer())); return known ? !known.startsWith(sg + '|') : FSEEN[key] !== 'own' && !Object.values(FSIG).includes(sg + '|own'); } catch (e) { return false; } }   // 모르는 파일: 프로그램이 쓴 것(폴더를 옮긴 것 포함)이 아니면 사람이 넣은 것
 async function fsCarry(h, from, to, deep) {   // 사람이 넣은 파일을 다른 폴더로 옮김 → 옮기지 못한 수. 읽은 표시도 따라감. deep = 안의 폴더까지 복사만 함 (예전 폴더는 부른 쪽이 통째로 지움)
   let left = 0, L; try { L = await LVShare.list(h, from, true); } catch (e) { console.warn(e); return 1; }   // 읽지 못한 폴더를 빈 폴더로 보면 부른 쪽이 안의 파일까지 지움
   for (const x of L) {
@@ -5375,7 +5380,7 @@ async function fsCarry(h, from, to, deep) {   // 사람이 넣은 파일을 다�
       for (const y of had) { const g = await y.handle.getFile(); if (g.size === f.size && fsSig(new Uint8Array(await g.arrayBuffer())) === sg) { n = y.name; break; } }   // 같은 내용이 이미 있으면 또 만들지 않음
       const dup = !!n; if (!dup) { n = fsFree(had.map(y => y.name), x.name); await LVShare.write(h, to, n, u8); }
       if (!deep && !(await LVShare.remove(h, from, x.name))) { const w = await LVShare.there(h, from, x.name); if (w !== false) { if (w && !dup) await LVShare.remove(h, to, n); left++; continue; } }   // 엑셀로 열어 두어 지우지 못함: 사본을 치우고 다음 저장 때 다시
-      const b = [...to, n].join('/'), st = String(FSEEN[a] || '').split('|')[1]; if (FSIG[a] && !FSIG[b]) FSIG[b] = FSIG[a]; if (st && !FSEEN[b]) FSEEN[b] = fsStamp(await fsFile(h, to, n)) + '|' + st; if (!deep) fsForget(a);
+      const b = [...to, n].join('/'), st = String(FSEEN[a] || '').split('|')[1]; if (FSIG[a] && !FSIG[b]) FSIG[b] = FSIG[a]; if (st && !FSEEN[b]) FSEEN[b] = fsStamp(await fsStat(h, to, n)) + '|' + st; if (!deep) fsForget(a);
     } catch (e) { console.warn(e); left++; } }
   if (!deep) try { if (!(await LVShare.list(h, from, true)).length) await LVShare.remove(h, from.slice(0, -1), from[from.length - 1]); } catch (e) {}
   return left;
@@ -5583,7 +5588,7 @@ async function fbPaste(xs, to) {
     step(xs.length, xs.length + .3, '목록 읽는 중'); fsKeep(); FB.xp.add(to.join('/')); toast(bad ? `${bad}개를 복사하지 못했습니다` : `${n > 1 ? `${n}개를` : `「${xs[0].name}」을`} 「${to[to.length - 1]}」 폴더에 복사했습니다`); FB.at = null; await fbLoad(); }); setTimeout(rdFolderScan, 300);
 }
 // 복사한 파일의 읽은 표시: 같은 측정의 이미 읽은 파일을 복사한 것이면 다시 읽지 않음
-async function fsCopied(h, a, nm, b, nn) { const p = fbKey(a, nm), q = fbKey(b, nn), st = String(FSEEN[p] || FSIG[p] || '').split('|').pop(); if (p === [...a, nm].join('/') || q === [...b, nn].join('/') || p.split('/').slice(0, 2).join() !== q.split('/').slice(0, 2).join() || p.split('/')[3] !== q.split('/')[3] || !/^(own|read|same|old)$/.test(st) || !FSIG[p]) return; FSIG[q] = String(FSIG[p]).split('|')[0] + '|' + (st === 'own' ? 'read' : st); FSEEN[q] = fsStamp(await fsFile(h, b, nn)) + '|' + (st === 'own' ? 'read' : st); }
+async function fsCopied(h, a, nm, b, nn) { const p = fbKey(a, nm), q = fbKey(b, nn), st = String(FSEEN[p] || FSIG[p] || '').split('|').pop(); if (p === [...a, nm].join('/') || q === [...b, nn].join('/') || p.split('/').slice(0, 2).join() !== q.split('/').slice(0, 2).join() || p.split('/')[3] !== q.split('/')[3] || !/^(own|read|same|old)$/.test(st) || !FSIG[p]) return; FSIG[q] = String(FSIG[p]).split('|')[0] + '|' + (st === 'own' ? 'read' : st); FSEEN[q] = fsStamp(await fsStat(h, b, nn)) + '|' + (st === 'own' ? 'read' : st); }
 window.lvCopied = async (from, to, name, nn) => { try { const h = await LVShare.ready(false); if (!h || !RD || !RD.stacks.length) return; await fbMap(h); await fsCopied(LVShare.raw(h), from, name, to, nn); fsKeep(); } catch (e) { console.warn(e); } };
 let FBC = null, FBA = '';   // 복사하거나 잘라낸 것 · 마지막에 고른 줄
 function fbCopy(x, cut) { const xs = fbSels(x).filter(y => y.at.length > 1 && (cut ? fbMov(y) : !(y.dir && (LVShare.RKINDS.includes(y.name) || /^_/.test(y.name))))); if (!xs.length) { toast(cut ? '잘라낼 수 없는 폴더입니다' : '복사할 수 없는 폴더입니다'); return; } FBC = { xs: xs.map(y => ({ at: y.at.slice(), name: y.name, dir: y.dir })), cut }; toast(`${xs.length > 1 ? `${xs.length}개를` : `「${xs[0].name}」을`} ${cut ? '잘라냈습니다' : '복사했습니다'}`); }
@@ -5684,7 +5689,8 @@ async function rdFolderScan() {
     if (SHV.path && !SHV.msg && !(await LVShare.readJSON(h, [...SHV.path, LVShare.P], '측정.json')) && await shAlive(h) && await shGoneMark(h)) { shGoneStop(); return 0; }   // 가만히 열어 둔 측정을 다른 PC가 삭제함: 저장할 때까지 기다리지 않고 알림
     let back = RD.cur; const spBy = [], pend = [], pics = [], misfit = [], offday = [], bads = [], notes = [], one = () => RD.stacks.length === 1 ? RD.stacks[0] : RD.cur; RD.fd = RD.fd || {};
     const seenK = new Set(), tops = [], bad = [];
-    const ahead = new Map(), look = d => { const k = d.join('/'), p = ahead.get(k); ahead.delete(k); return p || LVShare.list(h, d, true); }, pre = d => { if (!window.__lvWorker) return; const p = LVShare.list(h, d, true); p.catch(() => {}); ahead.set(d.join('/'), p); };   // 뒤에서 읽는 창: 폴더 목록을 여럿 함께 물어 둠 (화면을 쓰는 창은 그 사이 저장이 끼어들 수 있어 하나씩)
+    const ahead = new Map(), look = d => { const k = d.join('/'), p = ahead.get(k); ahead.delete(k); if (TR.has(k)) { const v = TR.get(k); TR.delete(k); if (v instanceof Error) throw v; return v; } return p || LVShare.list(h, d, true); }, pre = d => { if (!window.__lvWorker) return; const p = LVShare.list(h, d, true); p.catch(() => {}); ahead.set(d.join('/'), p); };   // 뒤에서 읽는 창: 폴더 목록을 여럿 함께 물어 둠 (화면을 쓰는 창은 그 사이 저장이 끼어들 수 있어 하나씩)
+    const TR = new Map(), grab = async d => { if (window.__lvWorker || !LVShare.tree) return; const k = d.join('/'); try { const t = await LVShare.tree(h, d, 1, n => /^\d{2}\./.test(n)); for (const [rel, v] of t) TR.set(rel ? k + '/' + rel : k, v); } catch (e) { TR.set(k, e); } };   // 화면을 쓰는 창: 배출구 폴더와 그 안 항목 폴더의 목록을 한꺼번에 받아 둠 (폴더마다 맨 위부터 길을 다시 찾지 않음)
     const take = async (dir, code0, depth = 0, raw = false) => {   // 폴더 하나: 새로 들어왔거나 고쳐 저장한 엑셀만 읽음 (code0 없음 = 파일의 배출구로 맞춤)
       const dk = dir.join('/') + '/'; let L; try { L = await look(dir); } catch (e) { bad.push(dk); return; } if (code0 && depth < 1) for (const x of L) if (x.kind === 'directory' && /^\d{2}\./.test(x.name)) pre([...dir, x.name]); if (!depth) tops.push(dk); for (const x of L) if (x.kind === 'file') seenK.add(dk + x.name);
       for (const x of L) {
@@ -5738,8 +5744,8 @@ async function rdFolderScan() {
       try { await LVShare.sub(h, path, true); if (ck) await LVShare.sub(h, ck, true); if (path.length === 4) await LVShare.sub(h, [path[0], path[1], '성적서'], true); } catch (e) { continue; }   // 폴더를 미리 만들어 둠
       if (!(RD.fd[code] || []).includes(now)) { RD.fd[code] = [...(RD.fd[code] || []), now].slice(-4); rdSave(); }
       const rp0 = LVShare.kindPath(path, '로우데이터'); for (const dir of [path, ck, ...olds, rp0].filter(Boolean)) pre(dir);
-      for (const dir of [path, ck, ...olds].filter(Boolean)) await take(dir, code);   // olds: 채취일이 바뀌기 전 폴더에 넣은 파일도
-      { const rp = LVShare.kindPath(path, '로우데이터'); if (rp) await take(rp, code, 0, true); }   // 로우데이터\항목 폴더에 넣은 그림·PDF
+      for (const dir of [path, ck, ...olds].filter(Boolean)) { await grab(dir); await take(dir, code); }   // olds: 채취일이 바뀌기 전 폴더에 넣은 파일도
+      { const rp = LVShare.kindPath(path, '로우데이터'); if (rp) { await grab(rp); await take(rp, code, 0, true); } }   // 로우데이터\항목 폴더에 넣은 그림·PDF
     }
     if (rootP) { const ds = [rootP, [...rootP, '시험기록부'], [...rootP, '채취기록부']]; ds.forEach(pre); for (const dir of ds) await take(dir, ''); }   // 배출구 폴더 밖에 넣은 파일
     for (const k of Object.keys(FSIG)) if (seenK.has(k)) FGONE.delete(k); else if (tops.some(t => k.startsWith(t)) && !bad.some(t => k.startsWith(t))) FGONE.add(k);
