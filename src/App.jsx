@@ -733,6 +733,8 @@ const StackpilotWordmark = ({ tone, className = '', stackI = true, intro = false
       </g>
       {stackI && (
         <g className={intro ? 'wm-trim' : undefined}>
+          {/* 굴뚝과 같은 밑동을 축으로 함께 솟도록, 보이지 않는 밑동 자리를 넣어 둔다 */}
+          {intro && <rect x={ix - 7.5} y={base - 1} width="15" height="1" fill="none" />}
           <path d={`M${ix - 6.2},${top + 8} h12.4 l0.2,6 h-12.8 Z M${ix - 6.5},${top + 19} h13 l0.2,6 h-13.4 Z`} fill={c.band} />
           <rect x={ix - 7.5} y={top - 2.5} width="15" height="5" fill={c.ink} />
         </g>
