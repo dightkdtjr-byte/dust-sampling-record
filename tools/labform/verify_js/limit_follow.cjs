@@ -3,7 +3,7 @@
 //   ② 기본정보에 값이 없는 줄(예전에 만든 측정)은 허가증 값을 따름: 화면 · 엑셀 칸 · 성적서로 보내는 값 · 다른 배출구 · 시기. 보이는 기준이 같으면 지문(entryHash)도 같음
 //   ③ 손으로 넣은 기준은 덮지 않음 (대조에서 다른 물질을 제외하거나 허가증을 다시 읽어도) · 허가증에 없는 물질·제외한 물질·다른 사업장 허가증은 따르지 않음(추측 없음)
 //   ④ 같은 사업장 허가증을 다시 읽으면 고른 배출구가 모두 새 기준 · 제외한 물질은 그대로 제외
-//   ⑤ 검증 단계: 「허가배출기준 없음: 베릴륨화합물」
+//   ⑤ 검증 단계: 「허가배출기준 없음: 베릴륨화합물(허가증에 없음)」 물질마다 까닭
 //   node verify_js/limit_follow.cjs <LABVAULT.html>      (모두 지어낸 값)
 const H = require('./_flow.cjs');
 const M = (o = {}) => [['구리화합물', 'cu', '4'], ['아연화합물', 'zn', '8'], ['크로뮴화합물', 'cr', '0.3'], ['니켈화합물', 'ni', '1.5'], ['카드뮴화합물', 'cd', '0.02(12)'], ['납화합물', 'pb', '0.016(12)'], ['베릴륨화합물', 'be', '0.05']].filter(x => o[x[0]] !== null).map(([name, masterId, l]) => Object.assign({ name, unit: 'mg/Sm³', limits: [l], masterId }, o[name] || {}));
@@ -48,7 +48,7 @@ const PM = (o1, o2, extra) => Object.assign({ id: 'x', site: '가람산업(주)'
   // ⑤ 검증 단계: 허가증에 없는 베릴륨에 값을 넣어 줄이 보이는 때
   await f.evaluate(() => { const r = DATA.find(r => r.item === '베릴륨화합물'); entry.quick = entry.quick || {}; entry.quick[key(r)] = { v: '0.001' }; saveEntry(); rdSetStep('ck'); }); await p.waitForTimeout(900);
   const ck = await f.evaluate(() => [...document.querySelectorAll('[data-ck-o="#1"] .ck-p')].map(e => e.innerText.trim()).filter(t => /허가배출기준 없음/.test(t)));
-  R.chk(ck.length === 1 && ck[0] === '허가배출기준 없음: 베릴륨화합물', '⑤ 검증: 「허가배출기준 없음: 베릴륨화합물」 한 줄 (기준이 있는 납·카드뮴·먼지는 없음)', ck);
+  R.chk(ck.length === 1 && ck[0] === '허가배출기준 없음: 베릴륨화합물(허가증에 없음)', '⑤ 검증: 「허가배출기준 없음: 베릴륨화합물(허가증에 없음)」 한 줄 (기준이 있는 납·카드뮴·먼지는 없음)', ck);
   const ck2 = await f.evaluate(() => [...document.querySelectorAll('[data-ck-o="#2"] .ck-p')].map(e => e.innerText.trim()).filter(t => /허가배출기준 없음/.test(t))); R.chk(!ck2.length, '⑤-1 기준이 모두 있는 배출구(#2)에는 그 줄이 없음', ck2);
   // ④ 같은 사업장 허가증을 다시 읽음 (납은 그 전에 기본정보에서 손으로 0.7)
   await f.evaluate(() => { info.permit[key(DATA.find(r => r.item === '납화합물'))] = '0.7'; _saveInfo(); rdStash(); rdSave(); });

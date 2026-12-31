@@ -1540,10 +1540,14 @@ function itemOf(pi) { const it = pi.masterId && MID[pi.masterId]; if (it) return
   return out && ins.every(x => x === out) ? out : null; }
 // 단위: 허가증 단위가 기록부 단위와 다르면 같은 계열(질량농도·부피비) 안에서만 바꾼다
 const UNIT_F = { 'mg/sm3': ['m', 1e6], 'μg/sm3': ['m', 1e3], 'ng/sm3': ['m', 1], 'ppm': ['v', 1e3], 'ppb': ['v', 1] };
-const unitNorm = u => String(u ?? '').normalize('NFKC').toLowerCase().replace(/[\s^]/g, '').replace(/^[uµ]g/, 'μg').replace(/^(m|μ|n)g\/n?m3$/, '$1g/sm3');   // 허가증 mg/㎥·mg/Nm³ = 표준상태 mg/Sm³
+const UNIT_O2 = /\(\s*(?:(?:표준)?\s*(?:O\s*2|산소)\s*(?:농도)?\s*:?\s*(\d+(?:\.\d+)?)\s*%?|(\d+(?:\.\d+)?)\s*%?)\s*\)\s*$/i;   // 단위 칸에 같이 적힌 표준산소농도: mg/Sm³ (O₂ 12%) · ㎎/S㎥(12%)
+const unitNorm = u => String(u ?? '').normalize('NFKC').replace(UNIT_O2, '').toLowerCase().replace(/[\s^]/g, '').replace(/^[uµ]g/, 'μg').replace(/^(m|μ|n)g\/n?m3$/, '$1g/sm3');   // 허가증 mg/㎥·mg/Nm³ = 표준상태 mg/Sm³
 const pmLim = (pi, pidx) => { const a = pi && Array.isArray(pi.limits) ? pi.limits : []; return a[pidx] ?? a[0] ?? ''; };   // 그 시기 값. 시기별로 나뉘지 않은(값이 하나뿐인) 물질은 그 값 (허가증 대조 화면·복사와 같은 규칙)
 function limitFor(text, fromUnit, toUnit) {   // 돌려줌: { v } 또는 { skip: 까닭 }
-  let t = String(text ?? '').normalize('NFKC').trim().replace(/\s*이\s*하$/, '').replace(/\(\s*(?:O2|산소)?\s*(\d+(?:\.\d+)?)\s*%?\s*\)$/i, '($1)');   // 한 글자 단위·전각 괄호(㎎ · （12）) · 「이하」 · (12 %) · (O2 12%)
+  let t = String(text ?? '').normalize('NFKC').trim().replace(/^[≤<]\s*/, '').replace(/\s*(?:\*+|주\s*\d*\s*\))$/, '').replace(/\s*이\s*하$/, '').replace(/\(\s*(?:O2|산소)?\s*(\d+(?:\.\d+)?)\s*%?\s*\)$/i, '($1)');
+  { const U = '((?:m|μ|µ|u|n)g\\s*\\/\\s*[SN]?\\s*m\\s*3|ppm|ppb)', N = '(\\d[\\d,]*(?:\\.\\d+)?)', O = '(\\(\\s*\\d+(?:\\.\\d+)?\\s*\\))', m = t.match(new RegExp(`^${N}\\s*${U}\\s*${O}?$`, 'i')) || (q => q && [q[0], q[1], q[3], q[2]])(t.match(new RegExp(`^${N}\\s*${O}?\\s*${U}$`, 'i')));   // 기준 칸에 단위가 같이 적힘: 0.016(12) mg/Sm³ · 0.016 mg/Sm³ (12)
+    if (m) { t = m[1] + (m[3] || ''); fromUnit = m[2]; } }
+  { const o = String(fromUnit ?? '').normalize('NFKC').match(UNIT_O2); if (o && /^\d[\d,]*(?:\.\d+)?$/.test(t)) t += `(${o[1] || o[2]})`; }   // 단위 칸의 표준산소농도 → 기준 뒤 괄호   // 한 글자 단위·전각 괄호(㎎ · （12）) · 「이하」 · (12 %) · (O2 12%)
   if (t === '' || /^[-–—]$/.test(t)) return { skip: '' };
   if (t === '해당없음') return { v: t };
   if (!LIMIT_RE.test(t)) return { skip: `「${t}」 숫자 아님` };
@@ -1588,10 +1592,19 @@ function importFrom(permit, stack, period) {
 var WJ = null;   // withJob 으로 잠깐 보는 배출구
 function rdPermit() { return RD && pm.permit && rdCodeKey(pm.permit.site) === rdCodeKey(RD.site) ? pm.permit : null; }   // 이 측정의 허가증 (다른 사업장 허가증을 불러 둔 때는 쓰지 않음)
 function permitFollow(r) {
-  const pi0 = permitInfo(r), P = pi0 && !pi0.formula ? rdPermit() : null, S = P && P.stacks.find(x => x.code === (WJ || RD.cur)); if (!S) return '';
+  const pi0 = permitInfo(r), P = pi0 && !pi0.formula ? rdPermit() : null, S = P && pmStackIn(P, WJ || RD.cur); if (!S) return '';
   const pidx = pm.period >= 0 ? pm.period : pickPeriod(P.periods, info.sample); let v = '';
   for (const pi of S.items) { if (pi.skip || itemOf(pi) !== r.item) continue; const L = limitFor(pmLim(pi, pidx), pi.unit, cur(r).unit); if (L.v !== undefined) v = String(L.v); }
   return v;
+}
+function limWhy(r) {   // 이 물질 줄에 허가증 값이 없는 까닭 (검증 단계에 물질마다 적음). 값이 있으면 ''
+  const pi0 = permitInfo(r); if (!RD || !pi0 || pi0.formula) return ''; const P = rdPermit(); if (!P) return pm.permit ? '다른 사업장 허가증' : '허가증을 읽지 않음';
+  const S = pmStackIn(P, WJ || RD.cur); if (!S) return '허가증에 이 배출구 없음';
+  const its = S.items.filter(pi => itemOf(pi) === r.item); if (!its.length) return '허가증에 없음'; if (its.every(pi => pi.skip)) return '제외함';
+  const pidx = pm.period >= 0 ? pm.period : pickPeriod(P.periods, info.sample); let why = '';
+  for (const pi of its) { if (pi.skip) continue; const t = String(pmLim(pi, pidx) ?? '').normalize('NFKC').trim(), L = limitFor(t, pi.unit, cur(r).unit); if (L.v !== undefined) return '';
+    why = t === '' || /^[-–—]$/.test(t) ? ((pi.limits || []).some(v => { const q = String(v ?? '').trim(); return q !== '' && !/^[-–—]$/.test(q); }) ? '이 시기 칸이 비어 있음' : '허가증의 기준 칸이 비어 있음') : /^단위 /.test(L.skip || '') ? `단위가 다름 (${cut(String(pi.unit || '').trim(), 20)})` : `숫자가 아님 「${cut(t, 20)}」`; }
+  return why;
 }
 function limOf(r) { const v = info.permit[key(r)]; return v !== undefined && v !== null && String(v).trim() !== '' ? String(v) : permitFollow(r); }   // 이 물질 줄의 허가배출기준: 넣은 값, 없으면 허가증 값
 function limAll() { const o = Object.assign({}, info.permit); for (const r of DATA) if (o[key(r)] === undefined) { const v = permitFollow(r); if (v) o[key(r)] = v; } return o; }
@@ -3977,7 +3990,11 @@ function rdStash() {   // 지금 화면의 배출구 값 → RD
 let rdT = 0;
 function rdTouch() { if (!RD || !RD.cur) return; clearTimeout(rdT); rdT = setTimeout(() => { rdStash(); rdSave(); }, 600); }
 const rdCodeKey = s => String(s || '').normalize('NFKC').replace(/^#+/, '').replace(/[\s:：]/g, '').toLowerCase();
-const rdStackOf = code => pm.permit && pm.permit.stacks.find(x => x.code === code);
+const pmStackKey = s => rdCodeKey(s).replace(/[-‐-―_]/g, '').replace(/호기?$/, '');
+function pmStackIn(P, code) {   // 허가증의 그 배출구: 같은 글자, 없으면 #·띄어쓰기·줄표·「호」만 다른 배출구가 하나뿐일 때 그것 (허가증을 다시 읽어 번호 적는 꼴만 달라진 때)
+  if (!P || !Array.isArray(P.stacks)) return undefined; const S = P.stacks.find(x => x.code === code); if (S) return S;
+  const k = pmStackKey(code), l = k ? P.stacks.filter(x => pmStackKey(x.code) === k) : []; return l.length === 1 ? l[0] : undefined; }
+const rdStackOf = code => pm.permit ? pmStackIn(pm.permit, code) : pm.permit;
 function rdNewJob(code) {   // 허가증 배출구 → 기본정보(허가배출기준·기록부) + 빈 값. 날짜·의뢰기관·담당은 지금 배출구 것을 그대로
   const S = rdStackOf(code); const i = S ? cleanInfo(importFrom(pm.permit, S, pm.period)) : cleanInfo(Object.assign({}, info, { stack: code, repno: '', permit: {}, sel: {}, files: [], notes: [] }));
   const e = emptyEntry(); e.job = { id: 'J' + String(i.sample || new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'), at: new Date().toISOString(), site: i.site, stack: code, files: [] };
@@ -4280,7 +4297,7 @@ function rdCheck(code) {   // 배출구 하나 검증: 빠진 칸 · 값 이상 
       if (lack.length) ps.push({ lv: 'bad', msg: x.res.length > 1 && lack.length < x.res.length ? `로우데이터 없음 ${lack.length}개 물질` : '로우데이터 없음' }); if (no.length > lack.length) ps.push({ lv: 'bad', msg: '결과 계산 안 됨' });
       for (const r of x.res) if (r.st === 'over') ps.push({ lv: 'warn', msg: `${plain(chem(r.label)) || plain(x.name)} 허가배출기준 초과 (${r.text.replace(' (초과)', '')}${r.limit ? ' / 기준 ' + r.limit + (r.unit ? ' ' + unitTxt(r.unit) : '') : ''})` });
       if (!lack.length && x.rawN && x.raw < x.rawN) ps.push({ lv: 'warn', msg: `로우데이터 ${x.raw}/${x.rawN}` }); }
-    { const no = x.none ? [] : x.res.filter(r => !String(r.limit || '').trim()).map(r => plain(chem(r.label)) || plain(x.name)); if (no.length) ps.push({ lv: 'warn', msg: `허가배출기준 없음: ${[...new Set(no)].join(', ')}` }); }   // 고른 물질에 넣은 기준도 허가증 값도 없음
+    { const no = x.none ? [] : x.res.filter(r => !String(r.limit || '').trim()).map(r => { const R = rowOf(x.f, r.row), why = R ? withJob(code, () => limWhy(R)) : ''; return (plain(chem(r.label)) || plain(x.name)) + (why ? `(${why})` : ''); }); if (no.length) ps.push({ lv: 'warn', msg: `허가배출기준 없음: ${[...new Set(no)].join(', ')}` }); }   // 고른 물질에 넣은 기준도 허가증 값도 없음 · 물질마다 까닭
     return { x, ps }; });
   const all = [...top, ...rows.flatMap(r => r.ps)];
   return { top, rows, bad: all.filter(q => q.lv === 'bad').length, warn: all.filter(q => q.lv === 'warn').length };
@@ -4331,12 +4348,12 @@ function rdReimport(code, was, it) {   // 허가증 값이 바뀜 → 그 배출
   rdSave();
 }
 function rdImportWas(code, P) {   // 허가증을 바꾸기 전에: 지금 허가증으로 낸 그 배출구 값 (rdReimport 의 was)
-  const S = P && P.stacks.find(x => x.code === code); if (!S || !RD || !(code === RD.cur || RD.jobs[code])) return null;
+  const S = P && pmStackIn(P, code); if (!S || !RD || !(code === RD.cur || RD.jobs[code])) return null;
   return withJob(code, () => importFrom(P, S, pm.period));
 }
 function rdPermitSwap(old, P) {   // 같은 사업장 허가증을 다시 읽음: 제외한 물질은 그대로 제외, 고른 배출구마다 허가배출기준·물질을 새 허가증으로 (손으로 넣은 값은 둠)
   const same = !!old && old !== P && rdCodeKey(old.site) === rdCodeKey(P.site), nm = i => rdCodeKey(i.name || i.rawName || '');
-  if (same) for (const S of P.stacks) { const o = old.stacks.find(x => x.code === S.code); if (o) for (const i of S.items) if (o.items.some(x => x.skip && (x.masterId && i.masterId ? x.masterId === i.masterId : nm(x) && nm(x) === nm(i)))) i.skip = true; }
+  if (same) for (const S of P.stacks) { const o = pmStackIn(old, S.code); if (o) for (const i of S.items) if (o.items.some(x => x.skip && (x.masterId && i.masterId ? x.masterId === i.masterId : nm(x) && nm(x) === nm(i)))) i.skip = true; }
   for (const c of RD.stacks) if (RD.jobs[c] || c === RD.cur) rdReimport(c, same ? rdImportWas(c, old) : null);
   savePermit(); if (RD.cur) rdResend(RD.cur);
 }
@@ -5157,8 +5174,11 @@ const shRepNo = () => +((String(info.repno || '').match(/(\d+)\s*$/) || [])[1] |
 // 같은 사업장·채취일·배출구의 측정이 공유 폴더에 이미 있음: 값을 넣기 전이면 빈 값으로 덮지 않고 그 측정을 이어서 엶
 function shDupGo() { if (SHV.msg !== 'dup' || !SHV.dup || !RD || (Array.isArray(SHV.dup.path) && rdCodeKey(SHV.dup.path[0]) !== rdCodeKey(LVShare.safe(RD.site || ''))) || shDupGo.busy || rdMaking || fsBusy || shAllBusy || hasVals()) return; shDupGo.busy = true; shDupOpen(true).catch(e => console.warn(e)).then(() => { shDupGo.busy = false; }); }
 async function shDupOpen(auto) {
-  const d = SHV.dup; if (!d || !RD) return; rdStash(); const want = RD.stacks.slice(), was = RD.jobs;
+  const d = SHV.dup; if (!d || !RD) return; rdStash(); const want = RD.stacks.slice(), was = RD.jobs, P0 = rdPermit() ? clone(pm.permit) : null, per0 = pm.period;   // P0: 방금 읽어 대조한 허가증
   await shOpenPath(d.path); if (!RD || !SHV.path || RD.jobs === was) return;
+  // 이어서 연 측정에는 그때 저장한 허가증이 딸려 옴(회차.json). 방금 대조한 허가증이 같은 사업장 것이면 그것을 씀: 예전에 읽은 값(기준이 빠진 물질)이 새로 읽은 값을 덮지 않게. 그 측정에서 손으로 넣은 기준은 그대로
+  if (P0 && rdCodeKey(P0.site) === rdCodeKey(RD.site) && JSON.stringify(P0) !== JSON.stringify(pm.permit)) { const old = pm.permit && rdCodeKey(pm.permit.site) === rdCodeKey(P0.site) ? pm.permit : null, W = {}; for (const c of RD.stacks) W[c] = old ? rdImportWas(c, old) : null;
+    pm.permit = P0; pm.period = per0; pm.state = 'ready'; RD.permit = P0.fileName || RD.permit; savePermit(); for (const c of RD.stacks) rdReimport(c, W[c]); rdStash(); rdResend(RD.cur); shAllSoon(true); }
   let add = 0; for (const c of want) if (!RD.stacks.includes(c) && rdStackOf(c)) { RD.stacks.push(c); RD.jobs[c] = was[c] && !(was[c].sh && was[c].sh.path) ? Object.assign(was[c], { sh: {} }) : withJob(RD.cur, () => rdNewJob(c)); add++; }   // 새로 고른 배출구 가운데 공유 폴더에 없던 것은 그대로 더함
   if (add) { const order = pm.permit ? pm.permit.stacks.map(x => x.code) : []; RD.stacks.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
   RD.made = true; rdSave(); if (add) render();
