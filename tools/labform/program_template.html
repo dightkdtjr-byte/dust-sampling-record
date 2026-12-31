@@ -1316,7 +1316,7 @@ async function pmSrcSet(files, id = pmIdOf(pm.permit)) {   // PDF 하나 또는 
   else { pmSrc.kind = list.length ? 'img' : ''; pmSrc.name = list.map(f => f.name).join(', '); pmSrc.imgs = list.map(f => new Blob([f], { type: f.type })); }
   pmSrcSave();
 }
-const waitMark = () => { try { return LVShare.mark(13, true, true); } catch (e) { return ''; } };   // 읽는 동안 글 앞에 LABVAULT 표식 (그림은 share_core.js)
+const waitMark = () => { try { return LVShare.logo(13, true, true); } catch (e) { return ''; } };   // 읽는 동안 글 앞에 LABVAULT 표식 (그림은 share_core.js)
 let pmLoading = null;
 function pmSrcLoad() {   // 지금 허가증의 원본: 이 PC에 간직한 파일 → 없으면 공유 폴더의 사업장\허가증. 앞서 보던 다른 허가증은 치움
   const id = pmIdOf(pm.permit); if (!id || (pmSrc.kind && pmSrc.id === id)) return Promise.resolve();

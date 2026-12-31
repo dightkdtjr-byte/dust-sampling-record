@@ -4320,7 +4320,7 @@ function renderDeadline(){
 }
 let previewTimer=null, previewSeq=0;
 function renderPreview(){ try{ compareSync(); }catch(e){} clearTimeout(previewTimer); previewTimer=setTimeout(renderPreviewReal, 250); }
-function waitMark(){ try{ return parent.LVShare.mark(13, true, true, document); }catch(e){ return ''; } }   // 읽는 동안 글 앞에 LABVAULT 표식 (LABVAULT 안에서 열렸을 때만. 그림은 share_core.js)
+function waitMark(){ try{ return parent.LVShare.logo(13, true, true, document); }catch(e){ return ''; } }   // 읽는 동안 글 앞에 LABVAULT 표식 (LABVAULT 안에서 열렸을 때만. 그림은 share_core.js)
 async function renderPreviewReal(){
   const r = state.cur; if(!r) return; const seq=++previewSeq; { const b=$('#preview'); if(b && !b.children.length) b.innerHTML='<p class="muted">'+waitMark()+'불러오는 중…</p>'; }
   try{

@@ -887,7 +887,8 @@ async function fwTick() {
       if (xs === null) return { k, p, ch: true, dch: true, dn: undefined };
       const dn = fwDn(xs); let ch = fwNS.of(xs) !== fwNS.was(was);
       if (!ch) { const need = xs.some(x => x.kind === 'file' && x.mod === undefined), at = Math.max(st.t || 0, (FWL.get(k) || {}).t || 0);
-        if (!need) ch = fwSig(xs) !== was; else if (Date.now() - at >= 20000) { fwTick.mods = (fwTick.mods || 0) + 1; await fwMods(xs); st.t = Date.now(); ch = fwSig(xs) !== was; } }
+        if (!need) ch = fwSig(xs) !== was; else if (Date.now() - at >= 20000) { fwTick.mods = (fwTick.mods || 0) + 1; await fwMods(xs); st.t = Date.now(); ch = fwSig(xs) !== was; }
+        else { const v = FW.file && !FW.file.at && fwAt().join('/') === k && xs.find(x => x.kind === 'file' && x.name === FW.file.name); if (v) try { const f = await LVShare.peek(v.handle); ch = f.lastModified !== FW.file.mod || f.size !== FW.file.size; } catch (e) {} } }   // 미리 보는 파일 하나는 매번 물어, 밖에서 고치면 바로 새 내용으로
       return { k, p, ch, dch: st.dn === undefined ? ch : st.dn !== dn, dn }; }));
     if (seq !== fwSeq || rd.includes(0)) return; const ch = rd.filter(r => r.ch).map(r => r.p), dirs = rd.filter(r => r.dch).map(r => r.p), tops = dirs.some(fwTopP), near = dirs.some(p => p.length < 2), keep = () => { for (const r of rd) { if (r.dn === undefined) delete M[r.k]; else M[r.k].dn = r.dn; } };
     if (!ch.length && !dirs.length) { keep(); return; }
@@ -981,7 +982,7 @@ window.__lvStep = (was, to, rid) => { if (NAV.back || where().v !== 'work') retu
 //   앞뒤 브라우저 기록이 바로 그 폴더인 것이 확실하면 단추도 history.go 로 (마우스 뒤로 단추·Alt+←와 어긋나지 않음), 아니면(다른 화면을 다녀옴) 지금 기록에 고쳐 적음
 const fwUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fwWait = () => !FW.hits && !!(FW.cols[FW.cols.length - 1] || {}).wait;   // 목록을 아직 못 읽음
-const waitMark = () => LVShare.mark(13, true, true);   // 읽는 동안 글 앞에 작은 표식 (글이 보일 때 같이 보임)
+const waitMark = () => LVShare.logo(13, true, true);   // 읽는 동안 글 앞에 작은 표식 (글이 보일 때 같이 보임)
 const fwWaitHtml = () => `<div class="fw-empty fw-wait"${Date.now() - (FW.waitT || 0) < 380 ? ' style="visibility:hidden"' : ''}>${(fwLoad.lost || 0) > 1 ? '공유 폴더가 대답하지 않습니다' : waitMark() + '읽는 중'}</div>`;   // 금방 읽히면 글이 깜박이지 않게 잠깐 뒤에 보임
 function fwLeave() { const x = FW.hx[FW.hi], main = $('#fwMain'), l = main && main.firstElementChild; if (!x || !l || !FW.open || fwWait() || main.__path !== JSON.stringify(JSON.parse(FW.hist[FW.hi])[0])) return; const r = main.querySelector('.on[data-fw-p]'); x.top = l.scrollTop; x.sel = r ? r.dataset.fwP : ''; }   // 떠나는 폴더의 스크롤·고른 줄
 function fwNow(fix) {   // 폴더를 옮기면 바로: 기록 → 제목·경로·뒤로 단추 → 읽어 둔 목록(없으면 조용히 「읽는 중」). fix = 다 읽은 뒤 자리가 달라졌으면 고쳐 적기만

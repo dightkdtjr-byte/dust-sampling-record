@@ -722,7 +722,7 @@
   window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, tree, treeOk, stat, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
 // ── LABVAULT 표식 (검정 ㄱ자 테두리 · 그 안 오른쪽 아래의 초록 네모 문) 과 글자 로고 (소문자 labvault + 오른쪽 끝 밑줄에 맞춘 표식). 진행 창·읽는 동안 표시·프로그램 읽는 화면·왼쪽 위 제목이 모두 이것을 씀
-//   LVShare.mark(높이, 움직이는가, 글 앞에 붙는가, 문서) = 작은 표식 SVG 글. 움직이면 표식이 돎(한 바퀴 1.6초). 문 안에 흰 네모(.lv-hole)가 있는 그림이면 높이 14 미만에서는 뺌
+//   LVShare.logo(높이, 움직이는가, 글 앞에 붙는가, 문서) = 작은 표식 SVG 글. 움직이면 표식이 돎(한 바퀴 1.6초). 문 안에 흰 네모(.lv-hole)가 있는 그림이면 높이 14 미만에서는 뺌
 //   LVShare.lockup(너비, 움직이는가, 문서) = 글자 로고 SVG 글 · LVShare.markIcon() = 창 아이콘 주소 (흰 둥근 네모 바탕 위의 표식. 틀 파일 머리의 창 아이콘과 같은 글). 넘긴 문서에 꾸밈 규칙(#lvMarkCss)을 한 번 넣음 (틀 안 프로그램은 제 문서를 넘김)
 //   글자는 글꼴이 아니라 윤곽선(path)임: 어느 PC 에서나 같은 모양. 색은 초록·먹·흰 세 가지. 켤 때 화면(suite_template.html 의 #lvSplash)은 스크립트보다 먼저 보여야 해서 같은 그림을 틀 파일에 한 벌 더 둠 (verify_js/logo_load.cjs 가 둘이 같은지 봄)
 (() => {
@@ -733,7 +733,7 @@
   const css = '.lv-mark{display:inline-block;flex:none;vertical-align:-.14em;overflow:visible}.lv-mark.in{margin-right:.45em}.lv-mark.run .lv-t{transform-origin:190px 190px;animation:lvTurn 1.6s cubic-bezier(.55,.1,.35,.95) infinite}@keyframes lvTurn{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.lv-mark.run .lv-t{animation:none}}';
   const put = doc => { const d = doc || document; try { if (!d.getElementById('lvMarkCss')) { const s = d.createElement('style'); s.id = 'lvMarkCss'; s.textContent = css; d.head.appendChild(s); } } catch (e) {} };
   const svg = (cls, vw, vh, w, h, inner) => `<svg class="lv-mark${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" width="${w}" height="${h}" aria-hidden="true" focusable="false">${inner}</svg>`, r2 = v => Math.round(v * 100) / 100;
-  L.mark = (px, run, inline, doc) => { put(doc); const n = px || 16; return svg((run ? ' run' : '') + (inline ? ' in' : ''), 380, 380, n, n, body(n >= HOLE)); };
+  L.logo = (px, run, inline, doc) => { put(doc); const n = px || 16; return svg((run ? ' run' : '') + (inline ? ' in' : ''), 380, 380, n, n, body(n >= HOLE)); };
   L.lockup = (w, run, doc) => { put(doc); const n = w || 240; return svg(' lv-lock' + (run ? ' run' : ''), 3856.9, 700, n, r2(n * 700 / 3856.9), WORD.map((d, i) => `<path class="c c${i + 1}" fill="${i < 3 ? GRN : INK}" fill-rule="evenodd" d="${d}"/>`).join('') + `<g class="lv-m" transform="translate(3470.2 313.3) scale(1.0176)">${body(true)}</g>`); };   // 표식: 글자 높이의 58/105, 사이 26/105, 밑줄 맞춤
   L.markIcon = () => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460"><rect class="lv-plate" width="460" height="460" rx="46" fill="#fff"/><g transform="translate(40 40)">${body(true)}</g></svg>`);   // 흰 둥근 네모 바탕(모서리 = 크기의 10%): 표식의 속이 비어 있어, 바탕이 없으면 어두운 탭에서 검정 테두리가 안 보임. 화면 안의 표식에는 바탕 없음
 })();
@@ -749,7 +749,7 @@
     B.v = Math.max(B.v, B.p >= 1 ? 1 : v); const n = Math.floor(B.v * 100), d = B.el; d.querySelector('.bh b').textContent = B.title; d.querySelector('.bh span').textContent = n + '%'; d.querySelector('p').textContent = B.text; d.setAttribute('aria-valuenow', n);
     if (d.classList.contains('q') && t - B.t0 > HIDE) d.classList.remove('q'); d.querySelector('.bx').hidden = t - B.at < STUCK; };
   const open = title => { const d = document.createElement('dialog'); d.id = 'lvBusy'; d.className = 'q'; d.tabIndex = -1; d.setAttribute('role', 'progressbar'); d.setAttribute('aria-label', title); d.setAttribute('aria-valuemin', 0); d.setAttribute('aria-valuemax', 100);
-    d.innerHTML = '<div class="bh">' + L.mark(64, true) + '<b></b><span></span></div><p></p><div class="bx" hidden><button type="button">기다리지 않고 닫기</button></div>'; if (!document.getElementById('lvBusyCss')) { const s = document.createElement('style'); s.id = 'lvBusyCss'; s.textContent = css; document.head.appendChild(s); }
+    d.innerHTML = '<div class="bh">' + L.logo(64, true) + '<b></b><span></span></div><p></p><div class="bx" hidden><button type="button">기다리지 않고 닫기</button></div>'; if (!document.getElementById('lvBusyCss')) { const s = document.createElement('style'); s.id = 'lvBusyCss'; s.textContent = css; document.head.appendChild(s); }
     B = { el: d, title, text: '', p: 0, nx: .5, v: 0, t0: Date.now(), at: Date.now(), n: 0 }; const b = B; d.addEventListener('cancel', e => e.preventDefault()); d.addEventListener('close', () => { if (B === b) d.showModal(); }); d.querySelector('.bx button').onclick = () => { if (B === b) shut(); };
     document.body.appendChild(d); d.showModal(); d.focus(); paint(); b.tm = setInterval(paint, 90); };
   const shut = () => { const b = B; if (!b) return; B = null; clearInterval(b.tm); b.el.close(); b.el.remove(); };

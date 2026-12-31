@@ -18,7 +18,7 @@ const GRN = '#1f6b3a', INK = '#1b1d22', OKC = new Set([GRN, INK, '#fff']);
   const p = await T.newPage(true), w = ms => p.waitForTimeout(ms); await T.go(p, '#work'); const f = await T.lf(p);
   await T.make(p, f, { stacks: ['#1'], repno: { '#1': 'MAMO-2026-37' } }); await T.go(p, ''); await w(1500);
   const box = s => p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom, cy: b.y + b.height / 2 }; }, s);
-  const svg0 = await p.evaluate(() => LVShare.mark(16)), lock0 = await p.evaluate(() => LVShare.lockup(240));
+  const svg0 = await p.evaluate(() => LVShare.logo(16)), lock0 = await p.evaluate(() => LVShare.lockup(240));
   R.chk(await p.evaluate(() => !document.getElementById('lvSplash') && window.__lvSplash && window.__lvSplash.on === false), '자동화 환경에서는 켤 때 화면이 없음 (다른 시험이 기다리지 않음)', '');
   // ── 글자 로고와 표식의 모양·자리
   const geo = (pg, sel) => pg.evaluate(sel => { const s = sel ? document.querySelector(sel) : (() => { const d = document.createElement('div'); d.id = '__lk'; d.style.cssText = 'position:fixed;left:20px;top:20px;background:#fff'; d.innerHTML = LVShare.lockup(480); document.body.appendChild(d); return d.firstChild; })();
@@ -70,7 +70,7 @@ const GRN = '#1f6b3a', INK = '#1b1d22', OKC = new Set([GRN, INK, '#fff']);
   // ── 틀 안 프로그램도 같은 그림
   await T.go(p, '#work'); await w(800);
   { const wm0 = await p.evaluate(() => waitMark()), icon0 = await p.evaluate(() => LVShare.markIcon());
-    const q1 = await f.evaluate(() => { const a = LVShare.mark(16), lk = LVShare.lockup(240), b = waitMark(), d = document.createElement('p'); d.innerHTML = b + '불러오는 중'; document.body.appendChild(d); const e = d.querySelector('.lv-t'), c = getComputedStyle(e), l = document.querySelectorAll('link[rel~="icon"]'), o = { a, lk, b, css: !!document.getElementById('lvMarkCss'), name: c.animationName, dur: c.animationDuration, st: (e.getAnimations()[0] || {}).playState, icon: l.length === 1 && l[0].href }; d.remove(); return o; });
+    const q1 = await f.evaluate(() => { const a = LVShare.logo(16), lk = LVShare.lockup(240), b = waitMark(), d = document.createElement('p'); d.innerHTML = b + '불러오는 중'; document.body.appendChild(d); const e = d.querySelector('.lv-t'), c = getComputedStyle(e), l = document.querySelectorAll('link[rel~="icon"]'), o = { a, lk, b, css: !!document.getElementById('lvMarkCss'), name: c.animationName, dur: c.animationDuration, st: (e.getAnimations()[0] || {}).playState, icon: l.length === 1 && l[0].href }; d.remove(); return o; });
     R.chk(q1.a === svg0 && q1.lk === lock0 && q1.b === wm0 && q1.css && q1.name === 'lvTurn' && q1.dur === '1.6s' && q1.st === 'running' && q1.icon === icon0, '시험기록부 틀: 같은 SVG(표식·글자 로고·창 아이콘), 같은 움직임 규칙', [q1.css, q1.name, q1.st, q1.icon === icon0]);
     await f.evaluate(() => { window.__h2 = LVShare.busy('값 읽는 중', () => new Promise(ok => { window.__ok2 = ok; })); }); await w(400); const top = await door(p, '#lvBusy .bh svg.lv-mark'), inF = await f.evaluate(() => !!document.querySelector('#lvBusy'));
     R.chk(top && top.st === 'running' && !inF, '시험기록부 틀에서 띄운 진행 창도 맨 바깥 창에 같은 표식으로 뜸', [top && top.st, inF]); await f.evaluate(() => { window.__ok2(); return window.__h2; }); await w(300);
