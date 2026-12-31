@@ -684,7 +684,8 @@ const WORDMARK_GLYPHS = {
   L: 'M5.5,-5.5 V48 H38',
   O: 'M17,0 H23 a15,15 0 0 1 15,15 V33 a15,15 0 0 1 -15,15 H17 a15,15 0 0 1 -15,-15 V15 a15,15 0 0 1 15,-15 Z',
 };
-const StackpilotWordmark = ({ tone, className = '', stackI = true }) => {
+// intro: 프로그램을 켤 때의 첫 화면용. 글자·굴뚝·연기에 차례로 나타나는 움직임을 붙일 표시를 단다 (움직임은 index.css의 wm-*)
+const StackpilotWordmark = ({ tone, className = '', stackI = true, intro = false }) => {
   const c = tone || SCENE_THEMES.basic.day.wm;
   const letters = 'STACKPILOT'.split('');
   // 글자마다 실제 너비가 달라서(I는 기둥 하나) 칸을 똑같이 나누면 I 양옆만 벌어진다.
@@ -706,9 +707,9 @@ const StackpilotWordmark = ({ tone, className = '', stackI = true }) => {
   const layer = (color) => (
     <g>
       <g stroke={color} strokeWidth="13" fill="none" strokeLinejoin="miter" strokeMiterlimit="2">
-        {letters.map((ch, i) => (ch === 'I' ? null : <path key={i} d={WORDMARK_GLYPHS[ch]} transform={`translate(${offsets[i]} ${y0})`} />))}
+        {letters.map((ch, i) => (ch === 'I' ? null : <path key={i} d={WORDMARK_GLYPHS[ch]} transform={`translate(${offsets[i]} ${y0})`} pathLength={intro ? 1 : undefined} className={intro ? 'wm-letter' : undefined} style={intro ? { '--i': i } : undefined} />))}
       </g>
-      <path d={pillar} fill={color} />
+      <path d={pillar} fill={color} className={intro ? 'wm-stack' : undefined} />
     </g>
   );
   const p = (dx, dy) => `${ix + dx * 0.26},${top - 1 - dy * 0.26}`;
@@ -721,20 +722,20 @@ const StackpilotWordmark = ({ tone, className = '', stackI = true }) => {
         </filter>
       </defs>
       {stackI && (
-        <>
+        <g className={intro ? 'wm-plume' : undefined}>
           <path d={`M${ix - 4},${top + 2} L${ix - 4},${top - 1} C${p(-12, 30)} ${p(8, 60)} ${p(44, 62)} C${p(50, 90)} ${p(98, 100)} ${p(122, 78)} C${p(152, 106)} ${p(216, 106)} ${p(230, 72)} C${p(266, 86)} ${p(306, 64)} ${p(300, 42)} C${p(252, 28)} ${p(192, 40)} ${p(150, 33)} C${p(100, 25)} ${p(40, 34)} ${ix + 4},${top - 1} L${ix + 4},${top + 2} Z`} fill={c.plume} />
           <path d={`M${p(40, 44)} C${p(90, 52)} ${p(120, 44)} ${p(150, 52)} C${p(200, 64)} ${p(250, 52)} ${p(300, 42)} C${p(252, 28)} ${p(192, 40)} ${p(150, 33)} C${p(100, 25)} ${p(60, 32)} ${p(40, 44)} Z`} fill={c.plumeShade} />
-        </>
+        </g>
       )}
       <g filter="url(#wordmark-cut)">
         <g transform="translate(3 3)">{layer(c.accent)}</g>
         {layer(c.ink)}
       </g>
       {stackI && (
-        <>
+        <g className={intro ? 'wm-trim' : undefined}>
           <path d={`M${ix - 6.2},${top + 8} h12.4 l0.2,6 h-12.8 Z M${ix - 6.5},${top + 19} h13 l0.2,6 h-13.4 Z`} fill={c.band} />
           <rect x={ix - 7.5} y={top - 2.5} width="15" height="5" fill={c.ink} />
-        </>
+        </g>
       )}
     </svg>
   );
@@ -4131,6 +4132,71 @@ function StickyScrollX({ className, children }) {
     </div>
   );
 }
+
+// 프로그램을 켤 때의 첫 화면(본 창): 로고가 한 획씩 그려지고 굴뚝이 솟아 연기가 흐른 뒤, 로고가 첫 화면의 제목 자리로 올라가며 풍경이 드러난다.
+// 한 번 켤 때 한 번만 보인다(새로 고침 때는 건너뛴다). '움직임 끄기'면 보이지 않는다
+(() => {
+  if (typeof window === 'undefined' || IS_POPUP_WINDOW) return null;
+  try {
+    // 자동 시험(브라우저를 프로그램이 조종할 때)은 기다리지 않게 건너뛴다. 주소에 ?boot=1을 붙이면 시험에서도 본다
+    const forced = /[?&]boot=1/.test(window.location.search);
+    if (!forced && (navigator.webdriver || sessionStorage.getItem('stackpilot:boot') === '1')) return null;
+    sessionStorage.setItem('stackpilot:boot', '1');
+  } catch { return null; }
+  if (spMotionOff() || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return null;
+  // 첫 화면과 같은 하늘색·로고 색으로 (시간대·테마 설정을 따른다): 걷힐 때 색이 바뀌어 보이지 않게
+  let theme = SCENE_THEMES.basic.day;
+  try {
+    const mode = sanitizeSkyPreviewMode(localStorage.getItem(STORAGE_KEYS.skyPreviewMode));
+    theme = getSceneTheme(readStoredAppTheme().sky, mode === 'auto' ? getSkyPhaseByHour() : mode);
+  } catch { /* 기본 색으로 */ }
+  const host = document.createElement('div');
+  host.className = 'sp-boot';
+  host.setAttribute('data-boot', '');
+  host.style.setProperty('--boot-a', theme.sky[0]);
+  host.style.setProperty('--boot-b', theme.sky[1]);
+  host.style.setProperty('--boot-ink', theme.wm.ink);
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  root.render(
+    <>
+      <StackpilotWordmark tone={theme.wm} className="sp-boot-mark" intro />
+      <p className="sp-boot-sub">굴뚝 시료채취 기록부</p>
+    </>,
+  );
+  const shownAt = Date.now();
+  let done = false;
+  const remove = () => { if (done) return; done = true; root.unmount(); host.remove(); };
+  const leave = () => {
+    const mark = host.querySelector('.sp-boot-mark');
+    const target = document.querySelector('.sp-menu h1 svg');
+    const from = mark && mark.getBoundingClientRect();
+    const to = target && target.getBoundingClientRect();
+    host.classList.add('is-leaving');
+    if (from && to && from.width > 0 && to.width > 0 && mark.animate) {
+      target.style.visibility = 'hidden';
+      const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      const move = mark.animate(
+        [{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${to.width / from.width})` }],
+        { duration: 750, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+      );
+      const swap = () => { target.style.visibility = ''; remove(); };
+      move.onfinish = swap; move.oncancel = swap;
+      window.setTimeout(swap, 3000);
+    } else window.setTimeout(remove, 650);
+  };
+  // 로고가 다 그려진 뒤(2.5초쯤), 첫 화면이 준비되어 있으면 걷는다. 준비가 늦으면 조금 더 기다린다
+  const tryLeave = () => {
+    if (done) return;
+    const ready = document.querySelector('.sp-menu h1 svg');
+    if (ready || Date.now() - shownAt > 6000) leave(); else window.setTimeout(tryLeave, 120);
+  };
+  window.setTimeout(tryLeave, 2500);
+  // 무슨 일이 있어도 화면을 가린 채로 남지 않게 한다
+  window.setTimeout(remove, 10000);
+  return null;
+})();
 
 export default function App() {
   // 색 테마: 'default'(기본) | 'earth'(세이지·베이지·테라코타). 이 기기에 저장하고 모든 창에 같이 적용
