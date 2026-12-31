@@ -147,6 +147,9 @@
       const mkdir = async () => { let dir = safe(`${head} ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${head} ${site} ${stack} (${k})`);
         for (const k of MKINDS) await rsub([y, dir, k], true);
         const made = new Date().toISOString(); await wjson([y, dir, P], MF, Object.assign({ site, round, stack, no, made }, tag ? { rid: tag } : {})); return { dir, made }; };
+      if (tag && !(X.items || []).some(i => nk(i.site) === nk(site) && i.round === round)) { try { const b = base(site, round), j = await rjson([...b, P], '회차.json'); let none = !j || (!!j.id && j.id !== tag);   // 탐색기에서 지운 측정의 회차 자료(허가증 사본·성적서 초안)가 같은 사업장·채취일의 새 측정에 딸려 오지 않게: 다른 측정이 남긴 것이고 그 측정 폴더가 정말 하나도 없을 때만 지움
+          if (none && await has(b)) { let d = null; try { d = await rsub([y], false); } catch (e) { if (!e || e.name !== 'NotFoundError') none = false; } if (d && none) for await (const [n, x] of d.entries()) { if (x.kind !== 'directory') continue; const m = await rjson([y, n, P], MF); if (m && nk(m.site) === nk(site) && m.round === round) { none = false; break; } }
+            if (none) await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } } catch (e) {} }
       const cur = await mkdir();
       // 다른 PC가 같은 순간에 만들었는지 다시 확인: 같은 측정이면 먼저 만든 폴더를 씀
       const later = async o => { const m = (await rjson([o.y, o.dir, P], MF)) || {}, a = String(m.made || ''); return a === cur.made ? String(o.dir) > cur.dir : a > cur.made; };
@@ -290,9 +293,9 @@
       const all = await scan(), gone = [], marks = [], twin = [];
       for (const it of all) { const m = (await rjson([it.y, it.dir, P], MF)) || {}, j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json');
         const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue; if (at && (it.y !== at.y || it.dir !== at.dir)) { twin.push(j && j.id); continue; }   // at: 고른 폴더 하나만 (같은 측정의 옛 폴더·복사본은 둠)
-        try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it]); } catch (e) {} }
-      if (gone.length) { if (rid) marks.push([rid, null]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
-        for (const [id, it] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no } : {})); } catch (e) {} } }
+        try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it, j.round || m.rid || rid || '']); } catch (e) {} }
+      if (gone.length) { if (rid) marks.push([rid, null, rid]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
+        for (const [id, it, rd] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no, stack: it.stack } : {}, rd ? { rid: rd } : {})); } catch (e) {} } }
       for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) { const c = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(g.site, g.round), '성적서', P]; if (!all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round && c(i.stack) === c(g.stack))) try { const d = await rsub(rp, false), xs = []; for await (const [n, x] of d.entries()) if (x.kind !== 'directory' && /^성적서_.*\.json$/.test(n)) { const q = await rjson(rp, n), r = q && q.report; if (r && c(r.stackCode) === c(g.stack)) xs.push(n); } for (const n of xs) await d.removeEntry(n); } catch (e) {} continue; }   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return gone.length; });
@@ -316,6 +319,12 @@
       const m = (await rjson([it.y, it.dir, P], MF)) || {}; await wjson([it.y, it.dir, P], MF, Object.assign({}, m, { site: it.site, round: to, stack: it.stack, no: it.no }));
       if (!xs.some(i => i !== it && i !== t && nk(i.site) === nk(site) && i.round === from)) { try { const a = base(site, from), b = base(site, to); await cpNew(await rsub(a, false), await rsub(b, true)); await (await rsub(a.slice(0, -1), false)).removeEntry(a[a.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return (X.items || []).find(i => i.y === it.y && i.dir === it.dir) || it; });
+    // 삭제 표식(_프로그램용\\삭제): 다른 PC가 삭제한 측정의 기록을 그 측정을 가진 PC도 버리게 함. 사업장 이름은 적지 않음 (허가증 표식은 이름을 숫자로 바꾼 것)
+    const pmTag = site => { const t = nk(site); let x = 2166136261; for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return '허가증_' + (x >>> 0).toString(16) + '_' + t.length; };
+    root.marks = async () => { const o = []; try { for await (const [n, x] of (await rsub([P, '삭제'], false)).entries()) if (x.kind === 'file' && /\.json$/.test(n)) o.push(n.slice(0, -5)); } catch (e) {} return o.sort(); };
+    root.markOf = id => rjson([P, '삭제'], safe(id) + '.json');
+    root.permitMark = async (site, on) => { if (on) { try { await wjson([P, '삭제'], pmTag(site) + '.json', { at: new Date().toISOString(), who: who() }); } catch (e) {} return true; } return rjson([P, '삭제'], pmTag(site) + '.json'); };
+    root.permitHas = async site => !!(await permit(safe(site), false).catch(() => true));
     root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(wkey(site, round, stack), n); };
     return root;
   }
