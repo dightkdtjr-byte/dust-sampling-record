@@ -1186,6 +1186,24 @@ input[type="number"] { -moz-appearance: textfield !important; appearance: textfi
 .sp-popup-enter .ds-page > *:nth-child(n+5) { animation-delay: 0.66s; }
 @media (prefers-reduced-motion: reduce) { .sp-opening *, .sp-opening::before, .sp-popup-enter .ds-page > *, .sp-popup-enter .ds-sheet-title { animation: none !important; } .sp-opening.is-leaving { display: none; } }
 @media print { .sp-opening { display: none; } .sp-popup-enter .ds-page > * { animation: none; } }
+/* ── 프로그램을 켤 때의 첫 화면: 로고가 한 획씩 그려지고, 굴뚝이 솟고, 연기가 흐른다. 그 뒤 로고는 첫 화면의 제목 자리로 올라간다 ── */
+.sp-boot { position: fixed; inset: 0; z-index: 10003; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.sp-boot::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, var(--boot-a, #c5d3d2), var(--boot-b, #ece6d6)); }
+.sp-boot-mark { position: relative; height: clamp(4.2rem, 13vw, 8.5rem); width: auto; max-width: 88vw; overflow: visible; user-select: none; will-change: transform; }
+.sp-boot-sub { position: relative; margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.42em; padding-left: 0.42em; color: var(--boot-ink, #2c4150); opacity: 0; animation: spBootSub 0.7s ease-out 1.55s forwards; }
+@keyframes spBootSub { from { opacity: 0; letter-spacing: 0.9em; } to { opacity: 0.9; letter-spacing: 0.42em; } }
+@keyframes wmDraw { to { stroke-dashoffset: 0; } }
+@keyframes wmRise { 0% { transform: scaleY(0); opacity: 0; } 8% { opacity: 1; } 70% { transform: scaleY(1.06); opacity: 1; } 100% { transform: scaleY(1); opacity: 1; } }
+@keyframes wmPuff { from { clip-path: inset(-20% 100% -20% 0); transform: translateX(-6px); } to { clip-path: inset(-20% -5% -20% 0); transform: none; } }
+@keyframes wmDrift { from { transform: none; } to { transform: translateX(5px); } }
+.wm-letter { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wmDraw 0.55s cubic-bezier(0.6, 0, 0.2, 1) forwards; animation-delay: calc(0.2s + var(--i, 0) * 0.07s); }
+.wm-stack { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); opacity: 0; animation: wmRise 0.55s cubic-bezier(0.3, 0.8, 0.3, 1) 0.75s forwards; }
+.wm-trim { opacity: 0; animation: spSplashFade 0.25s ease-out 1.25s forwards; }
+.wm-plume { clip-path: inset(-20% 100% -20% 0); animation: wmPuff 1s ease-out 1.3s forwards, wmDrift 2.4s ease-in-out 2.3s infinite alternate; }
+.sp-boot.is-leaving { pointer-events: none; }
+.sp-boot.is-leaving::before { animation: spSplashBg 0.7s ease-in-out forwards; }
+.sp-boot.is-leaving .sp-boot-sub { animation: spSplashDrop 0.25s ease-in forwards; opacity: 0.85; }
+@media print { .sp-boot { display: none; } }
 
 /* 저장·추출이 끝난 단추에 잠깐 뜨는 체크 표시 */
 @keyframes spBtnDone { 0% { opacity: 0; transform: scale(0.6); } 18% { opacity: 1; transform: scale(1.08); } 28%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
