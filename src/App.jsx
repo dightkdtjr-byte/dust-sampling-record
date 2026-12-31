@@ -707,7 +707,7 @@ const StackpilotWordmark = ({ tone, className = '', stackI = true, intro = false
   const layer = (color) => (
     <g>
       <g stroke={color} strokeWidth="13" fill="none" strokeLinejoin="miter" strokeMiterlimit="2">
-        {letters.map((ch, i) => (ch === 'I' ? null : <path key={i} d={WORDMARK_GLYPHS[ch]} transform={`translate(${offsets[i]} ${y0})`} pathLength={intro ? 1 : undefined} className={intro ? 'wm-letter' : undefined} style={intro ? { '--i': i } : undefined} />))}
+        {letters.map((ch, i) => (ch === 'I' ? null : <path key={i} d={WORDMARK_GLYPHS[ch]} transform={`translate(${offsets[i]} ${y0})`} className={intro ? 'wm-letter' : undefined} style={intro ? { '--i': i } : undefined} />))}
       </g>
       <path d={pillar} fill={color} className={intro ? 'wm-stack' : undefined} />
     </g>
@@ -4141,7 +4141,7 @@ function StickyScrollX({ className, children }) {
   );
 }
 
-// 프로그램을 켤 때의 첫 화면(본 창): 로고가 한 획씩 그려지고 굴뚝이 솟아 연기가 흐른 뒤, 로고가 첫 화면의 제목 자리로 올라가며 풍경이 드러난다.
+// 프로그램을 켤 때의 첫 화면(본 창): 로고 글자가 하나씩 부드럽게 떠오르고 굴뚝이 솟아 연기가 흐른 뒤, 로고가 첫 화면의 제목 자리로 올라가며 풍경이 드러난다.
 // 한 번 켤 때 한 번만 보인다(새로 고침 때는 건너뛴다). '움직임 끄기'면 보이지 않는다
 (() => {
   if (typeof window === 'undefined' || IS_POPUP_WINDOW) return null;
@@ -4167,10 +4167,7 @@ function StickyScrollX({ className, children }) {
   document.body.appendChild(host);
   const root = createRoot(host);
   root.render(
-    <>
-      <StackpilotWordmark tone={theme.wm} className="sp-boot-mark" intro />
-      <p className="sp-boot-sub">굴뚝 시료채취 기록부</p>
-    </>,
+    <StackpilotWordmark tone={theme.wm} className="sp-boot-mark" intro />,
   );
   const shownAt = Date.now();
   let done = false;
@@ -4187,12 +4184,12 @@ function StickyScrollX({ className, children }) {
       const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
       const move = mark.animate(
         [{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${to.width / from.width})` }],
-        { duration: 750, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+        { duration: 1000, easing: 'cubic-bezier(0.65, 0, 0.25, 1)', fill: 'forwards' },
       );
       const swap = () => { target.style.visibility = ''; remove(); };
       move.onfinish = swap; move.oncancel = swap;
       window.setTimeout(swap, 3000);
-    } else window.setTimeout(remove, 650);
+    } else window.setTimeout(remove, 950);
   };
   // 로고가 다 그려진 뒤(2.5초쯤), 첫 화면이 준비되어 있으면 걷는다. 준비가 늦으면 조금 더 기다린다
   const tryLeave = () => {
@@ -4200,7 +4197,7 @@ function StickyScrollX({ className, children }) {
     const ready = document.querySelector('.sp-menu h1 svg');
     if (ready || Date.now() - shownAt > 6000) leave(); else window.setTimeout(tryLeave, 120);
   };
-  window.setTimeout(tryLeave, 2500);
+  window.setTimeout(tryLeave, 2700);
   // 무슨 일이 있어도 화면을 가린 채로 남지 않게 한다
   window.setTimeout(remove, 10000);
   return null;
