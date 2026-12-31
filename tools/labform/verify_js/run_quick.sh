@@ -1,5 +1,5 @@
 #!/bin/bash
-# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u
+# 견본 파일 없이 도는 검사 묶음 (화면 검사). 묶음 하나씩: bash verify_js/run_quick.sh a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u … P
 #   먼저 package.sh 로 work/rounds/final/시험기록부.html · work/LABVAULT.html 을 만들어 둘 것
 cd "$(dirname "$0")/.."; H="$PWD/work/rounds/final/시험기록부.html"; LV="$PWD/work/LABVAULT.html"; R="$PWD/../suite/apps/성적서발급시스템.html"; T=${TMPDIR:-/tmp}/lvq; mkdir -p $T
 run(){ local n=$1; shift; local o; o=$(timeout 240 node verify_js/$n.cjs "$@" 2>&1); local c=$?; echo "$o" | grep -a "✕\|✖\|^ERR" ; echo "$o" | grep -aq "^ERR\|[^0-9]0/0" && [ $c = 0 ] && c=9;   # 도중에 멈춘 시험(ERR)·한 건도 확인하지 못한 시험(0/0)은 실패로 셈
@@ -24,13 +24,14 @@ case "${1:-a}" in
  p) run flow_dup_vals "$LV"; run flow_del_open "$LV"; run rep_issued_first "$LV"; run rep_issue_ask "$LV"; run rep_stale_copy "$LV";;   # 값 바로 넣기 값이 있으면 저절로 이어 열지 않음 · 다른 PC가 삭제한 측정 · 성적서: 발급완료 먼저·발급완료 때도 물음·옛 사본은 묻지 않음
  q) runx std_history "$(mktemp -d "$T/sh.XXXXXX")"; runx std_history2 "$(mktemp -d "$T/sh2.XXXXXX")";;   # 표준물질 연혁: 한 건·묶기·따라가기·두 PC 합치기·끊김 뒤 복구·연혁 화면·엑셀 / 묶음 파일·발급완료 고정 표시
  r) run home_browser "$LV"; run auto_take "$LV"; run folder_apply "$LV";;   # 첫 화면 = 파일 브라우저: 연결 전·3분할·폴더/파일 미리보기·뒤로 앞으로·경로 복사·엑셀 받기·왼쪽 칸 접기·보기 방식·좁은 화면·끌어 넣기
- s) run work_design "$LV"; run day_limit "$LV"; run drop_zone "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
+ s) run work_design "$LV"; run day_limit "$LV"; run drop_zone "$LV"; run logo_load "$LV";;   # 작업 화면 새 틀: 단계마다 큰 제목·채운 단추 하나·항목 줄 맨 오른쪽 「받기」 · 기록부 미리보기는 옆에서 밀려 나오는 패널(저절로 안 열림·덮음·Esc·바깥 누름) · 성적서 틀 같은 단추 · QA/QC·표준물질 · 1920
  t) run wording;;   # 화면 글 지킴이(원본만 읽음): 「서버」·느낌표 없음 · 이어서 하기/고르기/읽기/삭제/자동으로 한 가지 말 · 성적서 알림 글 · 사용법.txt
  u) runx std_history3 "$(mktemp -d "$T/sh3.XXXXXX")"; run home_state "$LV";;   # 표준물질 연혁: 두 PC가 같은 줄을 번갈아 고치면 세 건 · 첫 화면 상태 글: 배출구마다 한 줄·바로 넣은 값도 셈·결과 n/m·발급완료 날짜·1280 폭 이름·단계마다 같은 제목 위치
  v) run folder_loss "$LV"; run folder_multi "$LV"; run folder_why "$LV"; run speed_drop "$LV"; run busy_del "$LV";;   # 폴더에 넣은 사람의 파일을 잃지 않음(채취일·사업장명·항목 제외·엑셀로 열어 둠·확인 필요) · 뒤에서 읽기: 기기 자료·성적서 결과·다시 읽기·여는 사이·다른 PC
  w) run step_keys "$LV"; run rep_use "$R";;   # 단계 화면: 다음 칸·배출구끼리 같은 기본정보·항목 순서·실측산소·검증에서 그 칸으로 · 성적서: 초과·산소 어긋남·발급 전 묻기·알림 거두기·저장 시각
  x) run repno_late "$LV"; run repno_home "$LV";;   # 성적서 번호가 나중에 정해짐: 기본정보·성적서·첫 화면 어디서 넣어도 세 곳이 같은 번호 · 다른 PC·발급완료·열린 파일·끊김
  z) run skip_entry "$LV"; run flow_skip "$LV"; run limit_text "$LV";;   # 제외한 항목은 채취기록부를 넣어도 안 살아남 · 프로그램에서 입력과 최종값 입력을 오감
+ P) run permit_shape "$R"; run permit_scan "$H"; run limit_all "$LV"; run flow_permit_bare "$LV";;   # 허가증 읽기: 「#」 없는 배출구 번호·단위 열 없는 표·쪽을 넘어간 표(스캔 흉내)·요즘 물질 이름 · 스캔본(진짜 글자 인식)의 넘어간 쪽 금속 · 허가증에서 받은 엑셀까지 19종 모든 물질의 기준 · 「A1호」 허가증으로 측정 만들기
  y) run nd_raw "$H"; run day_forms "$H"; run due_day "$H" "$R"; run when_step "$LV"; run flow_compare "$LV"; run flow_day_dir "$LV"; run meta_back "$LV"; run folder_live "$LV"; run del_permit "$LV"; run site_info "$LV";;   # 첫 화면 자동 새로고침: 밖에서 만들고 넣고 고치고 지운 것 · 「폴더 연결」이 경로를 복사
  F) for n in 1 2 3; do run drop_dir "$LV" $n; done; run permit_print "$LV"; run rep_digits "$LV"; run raw_dir "$LV";;   # 창에 넣기와 끌어 옮기기 · 허가증 복사와 인쇄 · 성적서 자릿수 · 로우데이터 폴더
  G) for n in 1 2 3; do run keep_files "$LV" $n; done; for n in permit digits after; do run permit_more "$LV" $n; done;;   # 사람의 파일을 잃지 않음 · 허가증 쪽과 자릿수의 드문 경우

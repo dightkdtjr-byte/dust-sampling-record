@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시험기록부</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmY3NGI1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMWM0YTdhIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxNSIgeT0iMTIiIHdpZHRoPSIzMCIgaGVpZ2h0PSI0MCIgcng9IjQiIGZpbGw9IiNmM2Y2ZjkiLz48cmVjdCB4PSIyMyIgeT0iOSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjciIHJ4PSIyLjUiIGZpbGw9IiM5ZmMwZGMiLz48cmVjdCB4PSIyMCIgeT0iMjIiIHdpZHRoPSIyMCIgaGVpZ2h0PSIzIiByeD0iMS41IiBmaWxsPSIjMmY3NGI1Ii8+PHJlY3QgeD0iMjAiIHk9IjI5IiB3aWR0aD0iMTUiIGhlaWdodD0iMyIgcng9IjEuNSIgZmlsbD0iIzlmYjNjNCIvPjxyZWN0IHg9IjIwIiB5PSIzNiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjMiIHJ4PSIxLjUiIGZpbGw9IiM5ZmIzYzQiLz48cGF0aCBkPSJNNDEgMzBoOHY1bDYgMTJhMyAzIDAgMCAxLTIuNyA0LjNIMzcuN0EzIDMgMCAwIDEgMzUgNDdsNi0xMnoiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iIzFjNGE3YSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48cGF0aCBkPSJNMzguMiA0NGgxMy42bDEuNiAzLjRhMS4zIDEuMyAwIDAgMS0xLjIgMS45SDM3LjhhMS4zIDEuMyAwIDAgMS0xLjItMS45eiIgZmlsbD0iIzNiYjI3MyIvPjxyZWN0IHg9IjQwIiB5PSIyOCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjMiIHJ4PSIxLjIiIGZpbGw9IiMxYzRhN2EiLz48L3N2Zz4=">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20460%20460%22%3E%3Crect%20class%3D%22lv-plate%22%20width%3D%22460%22%20height%3D%22460%22%20rx%3D%2246%22%20fill%3D%22%23fff%22%2F%3E%3Cg%20transform%3D%22translate(40%2040)%22%3E%3Cpath%20class%3D%22lv-frame%22%20fill%3D%22%231b1d22%22%20d%3D%22M0%2050.4Q0%200%2050.4%200L354.8%200Q380%200%20380%2025.2L380%2058.8Q380%2084%20354.8%2084L100%2084Q84%2084%2084%20100L84%20354.8Q84%20380%2058.8%20380L25.2%20380Q0%20380%200%20354.8Z%22%2F%3E%3Cg%20class%3D%22lv-door%22%3E%3Crect%20x%3D%22140%22%20y%3D%22140%22%20width%3D%22214%22%20height%3D%22214%22%20rx%3D%2214.43%22%20fill%3D%22none%22%20stroke%3D%22%231f6b3a%22%20stroke-width%3D%2252%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
   :root {
     --ink:#2a3944; --ink-2:#4b5a63; --soft:#66747c; --faint:#8a969c;
@@ -1316,6 +1316,7 @@ async function pmSrcSet(files, id = pmIdOf(pm.permit)) {   // PDF 하나 또는 
   else { pmSrc.kind = list.length ? 'img' : ''; pmSrc.name = list.map(f => f.name).join(', '); pmSrc.imgs = list.map(f => new Blob([f], { type: f.type })); }
   pmSrcSave();
 }
+const waitMark = () => { try { return LVShare.mark(13, true, true); } catch (e) { return ''; } };   // 읽는 동안 글 앞에 LABVAULT 표식 (그림은 share_core.js)
 let pmLoading = null;
 function pmSrcLoad() {   // 지금 허가증의 원본: 이 PC에 간직한 파일 → 없으면 공유 폴더의 사업장\허가증. 앞서 보던 다른 허가증은 치움
   const id = pmIdOf(pm.permit); if (!id || (pmSrc.kind && pmSrc.id === id)) return Promise.resolve();
@@ -1608,6 +1609,9 @@ function limWhy(r) {   // 이 물질 줄에 허가증 값이 없는 까닭 (검�
   return why;
 }
 function limOf(r) { const v = info.permit[key(r)]; return v !== undefined && v !== null && String(v).trim() !== '' ? String(v) : permitFollow(r); }   // 이 물질 줄의 허가배출기준: 넣은 값, 없으면 허가증 값
+// 성적서로 보내는 허가배출기준: 판정에 쓴 줄의 기준. 다른 줄의 기준 칸을 따라 쓰는 줄(암모니아 「전체」 줄은 첫 줄의 칸)은 그 줄의 값
+// (예전: 따라 쓰는 줄은 빈 값으로 보내, 기본정보에서 고친 암모니아 기준이 성적서에 가지 않음)
+function limSend(r) { const pi = permitInfo(r), src = pi && pi.formula ? DATA.find(x => x.file === r.file && permitInfo(x) && !permitInfo(x).formula) : null; return String(limOf(src || r)).trim(); }
 function limAll() { const o = Object.assign({}, info.permit); for (const r of DATA) if (o[key(r)] === undefined) { const v = permitFollow(r); if (v) o[key(r)] = v; } return o; }
 // 시험성적서 번호 예시: 채취일의 연도 + 공유 폴더의 그해 다음 측정 번호 (이 배출구 폴더가 이미 있으면 그 번호). 공유 폴더를 못 읽으면 01
 const REPNO_EX = { y: '', n: 0, key: '', at: 0 };
@@ -3390,7 +3394,7 @@ function renderEntry(f) {
   const head = `<nav class="crumb"><button class="btn tall ent-back" data-home>${RD ? '측정값 화면으로 돌아가기' : '기록부 목록'}</button></nav>
   <section class="panel fhead" style="--c:${g.color}"><div>${g.name && g.name !== plain(chem(title(f))) ? `<div class="kicker">${esc(g.name)}</div>` : ''}<h1>${chem(title(f))}</h1><span class="stroke"></span>${fileTabs(f, 'in')}</div>
     <div class="acts">${QA[f] && Object.keys(qa.people).length ? `<label class="qa-by">실험자 <select id="entQa"><option value="">${qa.me && !qaNone(f) ? esc(qa.me) : '없음'}</option>${Object.keys(qa.people).filter(n => n !== qa.me || qaNone(f)).sort((a, b) => a.localeCompare(b, 'ko')).map(n => `<option ${((entry.wb[f] || {}).pick || {}).qa === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}${RD && isDeep(f) ? '<button class="btn tall" id="entToq">최종값만 입력</button>' : ''}<button class="btn tall" id="entClear">입력 지우기</button><button class="btn fill tall" data-dl="${esc(f)}">엑셀 받기</button></div></section><div class="shauto" id="shStop" hidden></div>`;
-  if (!TPLV[f]) { $('#app').innerHTML = head + '<div class="empty" style="margin-top:16px">불러오는 중</div>'; loadTpl(f).then(() => { if (route() === f && routeIn()) renderEntry(f); }); return; }
+  if (!TPLV[f]) { $('#app').innerHTML = head + '<div class="empty" style="margin-top:16px">' + waitMark() + '불러오는 중</div>'; loadTpl(f).then(() => { if (route() === f && routeIn()) renderEntry(f); }); return; }
   const iss = issuesOf(f), T = E.table, inT = new Set(T ? T.cols.flatMap(c => c.cells) : []), idx = new Map(unitsOf(f).map((u, i) => [u.c, i])), idxOf = c => idx.get(c);
   const rows = (pred) => iss.filter(x => !inT.has(x.u.c) && pred(x)).map(x => fieldRow(f, x, idxOf(x.u.c))).join('');
   const w = entry.wb[f] || {}, s = (entry.samp[f] || {}).main || {}, no = sampNo(f), date = w.date || (s.date && s.date.v) || '';
@@ -4557,7 +4561,7 @@ function quickNum(f, row, v) { const m = /^([\d.,]+(?:e[-+]?\d+)?)\s*([^\d\s.,].
 function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, text, value, warn, o2 }
   const q = quickOf(f + '|' + row), R = rowOf(f, row); if (!q || !R) return null;
   const raw = String(q.v).trim(), c = cur(R), P = permitOf(R), pp = parsePermit(P.t), p = parseNum(raw);
-  if (p.blank) return null; if (p.bad && QND.test(raw)) { const z = evaluate(c, 0, P.t, '', '10'); return z && z.nd ? { st: 'nd', text: '불검출', value: '', warn: '', o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: String(quickO2(f, row).v ?? '').trim() } : null, limit: String(limOf(R)).trim(), P } : { st: 'bad', text: '검출한계 없는 항목, 숫자로 입력' }; }   // 「불검출」·ND 로 적은 값
+  if (p.blank) return null; if (p.bad && QND.test(raw)) { const z = evaluate(c, 0, P.t, '', '10'); return z && z.nd ? { st: 'nd', text: '불검출', value: '', warn: '', o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: String(quickO2(f, row).v ?? '').trim() } : null, limit: limSend(R), P } : { st: 'bad', text: '검출한계 없는 항목, 숫자로 입력' }; }   // 「불검출」·ND 로 적은 값
   if (p.bad) return { st: 'bad', text: '숫자만 입력' };
   if (!digitOk(c.calc) || !digitOk(c.final)) return { st: 'bad', text: '자릿수 기준 확인' };
   const cd = Number(c.calc), fd = Number(c.final), d = ((raw.replace(/,/g, '').split(/e/i)[0].split('.')[1]) || '').length, mo = quickO2(f, row).v;
@@ -4565,7 +4569,7 @@ function quickEval(f, row) {   // null = 안 넣음 · { st: ok|nd|over|o2|bad, 
   if (ev.need) return { st: 'o2', text: String(mo ?? '').trim() ? '실측산소 값 확인' : '실측산소 입력' };
   let x = p.n; const corr = c.o2 && pp.O2 !== null; if (corr) x = x * ((21 - pp.O2) / (21 - num(mo)));
   const ex = /e/i.test(raw), at = `${d ? `소수 ${d}자리로` : '정수로'} 입력`, warn = ex || d === cd ? '' : d > cd ? `${at} · ${dgAt(cd)}까지만 씀` : `${at} · ${dgAt(cd)}까지 적어야 함`, v = trunc(x, cd), nd = corr || ex ? cd : Math.min(d, cd);   // 자릿수가 하나라도 다르면 알림. 성적서에는 적은 자릿수 그대로 (0.0000 → 0.0000)
-  return { st: ev.nd ? 'nd' : ev.over ? 'over' : 'ok', text: ev.text, value: v < 0 ? (ev.nd ? '' : fixDec(0, nd)) : fixDec(v, nd), warn, o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: corr ? String(mo).trim() : '' } : null, limit: String(limOf(R)).trim(), P };
+  return { st: ev.nd ? 'nd' : ev.over ? 'over' : 'ok', text: ev.text, value: v < 0 ? (ev.nd ? '' : fixDec(0, nd)) : fixDec(v, nd), warn, o2: pp.O2 !== null ? { std: plainDec(pp.O2), meas: corr ? String(mo).trim() : '' } : null, limit: limSend(R), P };
 }
 function quickRule(f, row) { try { const R = rowOf(f, row), c = R && cur(R); if (!c || !digitOk(c.calc) || !digitOk(c.final)) return ''; return Number(c.calc) === Number(c.final) ? `${dgAt(c.final)}까지 적음` : `${dgAt(c.calc)}까지 자르고 ${dgAt(c.final)}로 표기`; } catch (e) { return ''; } }
 const isDeep = f => { const w = entry.wb[f]; return isLive(f) && !!(w.src || Object.keys(w.vals || {}).length || Object.keys(w.raw || {}).length); };   // 기록부 화면·엑셀로 값을 넣은 기록부 (채취기록부 값만 들어간 것은 아님)
@@ -4605,7 +4609,7 @@ function sendRows() {
         } else why.push('값 확인 필요');
       }
       const o2 = pp.O2 !== null ? { std: plainDec(pp.O2), meas: measO2(f, x.row) } : null;
-      out.push({ k: f + '|' + x.row, f, row: x.row, item: r.item, label: itemLabel(r, cur(r)), unit: cur(r).unit, text: res ? res.d.trim() : '', value, limit: String(limOf(r)).trim(), ptxt: P.t, ptpl: P.tpl, o2, ok: !why.length, why: why.join(' · '), gone: !!res && !['ok', 'over', 'nd'].includes(res.st) });   // gone: 결과 자체가 없음 (입력 빠짐·실측산소·잘못된 값)
+      out.push({ k: f + '|' + x.row, f, row: x.row, item: r.item, label: itemLabel(r, cur(r)), unit: cur(r).unit, text: res ? res.d.trim() : '', value, limit: limSend(r), ptxt: P.t, ptpl: P.tpl, o2, ok: !why.length, why: why.join(' · '), gone: !!res && !['ok', 'over', 'nd'].includes(res.st) });   // gone: 결과 자체가 없음 (입력 빠짐·실측산소·잘못된 값)
     }
   }
   return out;
@@ -5019,7 +5023,7 @@ function renderPreview(f) {
   $('#app').innerHTML = `<nav class="crumb"><button class="linkbtn tall" data-home>${RD ? '측정값 화면으로 돌아가기' : '기록부 목록'}</button><span>/</span><span>${chem(title(f))}</span></nav>
   <section class="panel fhead" style="--c:${g.color}"><div><div class="kicker">${esc(g.name)}${CODE_SEP}미리보기</div><h1>${chem(title(f))}</h1><span class="stroke"></span>${fileTabs(f, 'pv')}</div>
     <div class="acts"><button class="btn tall" data-rd-print-one="${esc(f)}">인쇄</button><button class="btn fill tall" data-dl="${esc(f)}">엑셀 받기</button></div></section>
-  <section class="pv" data-pv-f="${esc(f)}"><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중</div></div></section>`;
+  <section class="pv" data-pv-f="${esc(f)}"><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">${waitMark()}불러오는 중</div></div></section>`;
   pvLoad(f);
 }
 async function pvLoad(f) {
@@ -5481,7 +5485,7 @@ function rdTreeHtml() {
     return `<div class="fb-r ${x.dir ? 'dir' : 'file open'}${!x.dir && RDPV.file && RDPV.file.key === [...x.at, x.name].join('/') && pvOn ? ' sel' : ''}${x.open ? ' op' : ''}${I && I.done ? ' ok' : ''}${FB.many.has([...x.at, x.name].join('/')) ? ' pk' : ''}"${pad} data-fb-i="${k}" data-fb-p="${esc([...x.at, x.name].join('/'))}"${x.dir && x.at.length > 1 ? ` aria-expanded="${!!x.open}"` : ''} role="button" tabindex="0" title="${esc(x.name)}">${x.dir ? `<span class="fb-tw">›</span>${FOLD}` : FILEI(x.name)}<i>${esc(x.name)}</i><em class="${r0 && r0.st === 'over' ? 'over' : ''}">${x.dir ? esc(iv) : st === 'read' || st === 'same' ? '읽음' : FS_LAB[st] || (xl ? '엑셀' : '')}</em><button type="button" class="fb-rn" data-fb-rename="${k}" title="이름 바꾸기" aria-label="${esc(x.name)} 이름 바꾸기">${RVI(RV.pen)}</button><button type="button" class="fb-rn del" data-fb-del="${k}" title="삭제" aria-label="${esc(x.name)} 삭제">${RVI('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button></div>`; }).join('');
   return `<div class="rv-bar" id="rdTreeBar"><button type="button" class="fb-nav" data-fb-up${rel.length ? '' : ' disabled'} aria-label="위 폴더로">‹</button><span class="cur">${FOLD}${esc(FB.path[FB.path.length - 1] || LVShare.HOME_NAME)}</span><span class="grow"></span><button type="button" class="fb-b" data-fb-new>새 폴더</button><label class="fb-b">파일 넣기<input type="file" id="fbPick" multiple hidden></label></div>
     <aside class="rv-tree" id="rdTree" aria-label="측정 폴더"><div class="fb-hd"><span>이름</span><span>상태</span></div>
-      <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '빈 폴더' : '여는 중…'}</p>`}</div>
+      <div class="fb-list">${rows.trim() || `<p class="rv-te">${FB.at === FB.path.join('/') ? '빈 폴더' : waitMark() + '여는 중…'}</p>`}</div>
       <div class="fb-path">${crumbs}</div><span hidden>${picks}</span></aside>`;
 }
 // ── 옆 칸: 시험기록부 미리보기 (입력·검증 단계). 성적서는 마지막 단계에서만
@@ -5497,7 +5501,7 @@ function rdPvSync(force) {
   const head = F ? `<div class="rp-ti"><b title="${esc(F.name)}">${esc(F.name)}</b><span>파일 미리보기</span></div><span class="grow"></span><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<div class="rp-ti"><b>${chem(title(f))} 시험기록부</b><span>${esc(RD.site || '')} ${esc(RD.cur)}</span></div><span class="grow"></span><button type="button" class="rp-a" data-rd-print-one="${esc(f)}">${RVI(RV.prn)}인쇄</button><button type="button" class="rp-a" data-dl="${esc(f)}">${RVI(RV.down)}엑셀 받기</button><button type="button" class="pv-x" data-rdpv-x aria-label="미리보기 닫기">${RVI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
   const tabs = its.map(x => `<button type="button" class="${!F && x.f === f ? 'on' : ''}" data-rdpv-f="${esc(x.f)}">${chem(x.name)}</button>`).join('');
   const fzn = F ? '' : stdFrozenHtml(RD.cur, f);
-  if (!el.firstChild) { el.innerHTML = `<div class="rp-h"></div><div class="rp-t"></div><section class="pv" data-pv-f=""><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">불러오는 중…</div></div></section>`; RDPV.key = ''; }
+  if (!el.firstChild) { el.innerHTML = `<div class="rp-h"></div><div class="rp-t"></div><section class="pv" data-pv-f=""><div class="pv-bar"><div class="pv-tabs" id="pvTabs"></div><span class="pv-z"><button type="button" class="btn sm" data-pvz="out" aria-label="작게">−</button><button type="button" class="btn sm" data-pvz="fit">맞춤</button><button type="button" class="btn sm" data-pvz="in" aria-label="크게">+</button></span></div><div class="pv-box" id="pvBox"><div class="empty">${waitMark()}불러오는 중…</div></div></section>`; RDPV.key = ''; }
   const hh = el.querySelector('.rp-h'), tt = el.querySelector('.rp-t'); if (hh.dataset.h !== head) { hh.dataset.h = head; hh.innerHTML = head; }   // 글자로 견줌: 화면에서 읽은 꼴은 늘 달라 0.9초마다 다시 그리며 누른 단추가 사라지던 것
   if (tt.dataset.h !== tabs + fzn) { tt.dataset.h = tabs + fzn; tt.innerHTML = tabs + fzn; }
   el.querySelector('.pv').dataset.pvF = f || ''; const was = B.contains('rd-pvon'); B.add('rd-pvon'); rdPvDim(true);
@@ -5810,7 +5814,7 @@ async function lvForm(path, stack, dir) {   // LABVAULT 첫 화면의 「받기�
 }
 async function shOpenList() {
   const h = await shDir(true); if (!h) return;
-  $('#modalTitle').textContent = '공유 폴더 측정'; $('#modalBody').innerHTML = '<p class="hint">불러오는 중…</p>'; $('#modal').classList.add('open');
+  $('#modalTitle').textContent = '공유 폴더 측정'; $('#modalBody').innerHTML = '<p class="hint">' + waitMark() + '불러오는 중…</p>'; $('#modal').classList.add('open');
   const js = await LVShare.jobs(h); shOpenList.js = js;
   const cur = SHV.path && SHV.path.join('/');
   $('#modalBody').innerHTML = `<div class="shv"><p class="hint">${esc(h.name)} · ${js.length}건</p>
@@ -5925,7 +5929,7 @@ async function shPermitFollow(h) {
 }
 async function shPermitList() {
   const h = await shDir(true); if (!h) return;
-  $('#modalTitle').textContent = '공유 폴더 허가증'; $('#modalBody').innerHTML = '<p class="hint">불러오는 중…</p>'; $('#modal').classList.add('open');
+  $('#modalTitle').textContent = '공유 폴더 허가증'; $('#modalBody').innerHTML = '<p class="hint">' + waitMark() + '불러오는 중…</p>'; $('#modal').classList.add('open');
   const out = [];
   for (const d of (await LVShare.list(h, [])).filter(x => x.kind === 'directory' && !/^[_.]/.test(x.name))) { const j = await LVShare.readJSON(h, [d.name, '허가증', LVShare.P], '허가증.json'); const c = j && cleanPermit(j.permit); if (c) out.push({ name: d.name, j, c }); }
   shPermitList.out = out;

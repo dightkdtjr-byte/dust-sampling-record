@@ -101,8 +101,8 @@ print(json.dumps(out, ensure_ascii=False))`;
     for (const n of rdFilesSafe()) for (const x of ENTRY[n].results) { const q = quickEval(n, x.row); if (q) o[n + '|' + x.row] = [q.st, q.text, q.limit]; } const rows = sendRows().map(r => [r.k, r.limit, r.text, r.item]), pay = buildPayload(sendRows()).items.map(i => [i.file + '|' + i.row, i.item, i.limit, i.over]); return { o, rows, pay }; }, [plan.base, mult, srcKey]);
   const QH = await qv(1.5), QL = await qv(0.6);
   { const bad = keys.filter(k => !(QH.o[k] && QH.o[k][0] === 'over' && QL.o[k] && QL.o[k][0] === 'ok')).map(k => [k, E(k), QH.o[k], QL.o[k]]); R.chk(!bad.length, '⑤ 화면 판정: 그 물질 기준의 1.5배는 초과, 0.6배는 초과 아님', bad); }
-  { const item = k => { const [n, row] = k.split('|'); return (meta.rows[n].find(r => String(r.row) === row) || {}).item; }, bad = QH.pay.filter(([k, it, lim, ov]) => lim !== (plan.exp[k] || '') || it !== item(k) || !ov), bad2 = QL.pay.filter(([k, it, lim, ov]) => ov);
-    R.chk(QH.pay.length >= 36 && !bad.length && !bad2.length, '⑤-1 성적서로 보내는 값: 물질 이름 · 그 물질의 기준 · 초과 표시', { n: QH.pay.length, bad, bad2 }); }
+  { const item = k => { const [n, row] = k.split('|'); return (meta.rows[n].find(r => String(r.row) === row) || {}).item; }, bad = QH.pay.filter(([k, it, lim, ov]) => lim !== (plan.exp[srcKey[k]] || '') || it !== item(k) || !ov), bad2 = QL.pay.filter(([k, it, lim, ov]) => ov);
+    R.chk(QH.pay.length >= 36 && !bad.length && !bad2.length, '⑤-1 성적서로 보내는 값: 물질 이름 · 그 물질의 기준(다른 줄의 기준 칸을 따라 쓰는 암모니아 「전체」 줄도) · 초과 표시', { n: QH.pay.length, bad, bad2 }); }
   await f.evaluate(() => { entry.quick = {}; saveEntry(); for (const c in CALC) delete CALC[c]; });
   // 허가증 대조에서 기준을 고치고 지움: 이름 옆 칸으로 (줄 번호가 아니라 그 물질로)
   await f.evaluate(() => rdSetStep('pm')); await p.waitForTimeout(800);
