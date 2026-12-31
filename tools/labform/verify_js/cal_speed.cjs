@@ -46,5 +46,9 @@ const F = require('./_calfix.cjs'), H = F.H;
     let same = typeof calLocOf === 'function', n = 0; if (same) for (const m of FW.ms) { const M = fwMeta(m), a = CAL.loc.filter(x => repOf(x, m, M)).map(x => x.id).join(), b = calLocOf(m, M).filter(x => repOf(x, m, M)).map(x => x.id).join(); if (a) n++; if (a !== b) same = false; }
     calHtml(false); const ts = []; for (let i = 0; i < 7; i++) { const t = performance.now(); calHtml(false); ts.push(performance.now() - t); } CAL.loc = keep; calPaint(); return { same, n, ms: Math.round(ts.sort((a, b) => a - b)[3] * 10) / 10 }; });
   R.chk(g.same && g.n >= 250 && g.ms < 25, '이 PC의 성적서가 많아도 그리기가 빠르고 결과가 같음', g);
+  // ⑥ 다른 PC가 측정 목록을 바꿈 (이 PC가 목록을 읽은 바로 뒤여도): 15초 확인이 기억해 둔 목록이 아니라 파일을 다시 읽어 알아챔
+  await idle(); const oth = await p.evaluate(async () => { const h = await LVShare.ready(false), raw = LVShare.raw(h), n0 = (await h.measures()).length, d = await raw.getDirectoryHandle('_프로그램용'), fh = await d.getFileHandle('측정목록.json'), j = JSON.parse(await (await fh.getFile()).text()), gone = j.items.pop();
+    const w = await fh.createWritable(); await w.write(JSON.stringify(j)); await w.close(); const kept = (await h.measures()).length; __io.names = {}; CAL.next = 0; await calTick(); return { n0, kept, now: FW.ms.length, still: FW.ms.some(m => m.y === gone.y && m.dir === gone.dir), idx: __io.names['측정목록.json'] || 0 }; });
+  R.chk(oth.kept === oth.n0 && oth.now === oth.n0 - 1 && !oth.still && oth.idx >= 1, '15초 확인: 다른 PC가 바꾼 측정 목록을 바로 알아챔 (방금 읽어 기억해 둔 목록을 쓰지 않음)', oth);
   R.chk(!T.errs.length, '화면 오류 없음', T.errs);
 } catch (e) { console.log('ERR 끝까지 돌지 못함', String(e.stack || e).slice(0, 700)); } R.done(); await T.close(); })();

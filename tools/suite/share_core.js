@@ -121,8 +121,8 @@
       for (const y of (await names([], true)).filter(n => /^\d{4}$/.test(n))) { const ds = await names([y], true), ms = await pool(ds, 6, dir => rjson([y, dir, P], MF)); for (let i = 0; i < ds.length; i++) { const dir = ds[i], m = ms[i]; if (m && m.site) items.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: +m.no || +((dir.match(/^(\d+)\. /) || [])[1] || 0) }, m.rid ? { rid: m.rid } : {})); } }
       X.items = items; X.at = X.full = Date.now(); await saveIdx(); return items;
     }
-    async function items() {
-      const g = fsGen(); if (X.items && X.g === g && Date.now() - X.at < KEEP) return X.items;
+    async function items(fresh) {   // fresh: 기억해 둔 목록을 쓰지 않고 파일(측정목록.json)을 다시 읽음 (켜 두는 동안 다른 PC가 바꾼 것을 보는 확인)
+      const g = fsGen(); if (!fresh && X.items && X.g === g && Date.now() - X.at < KEEP) return X.items;
       if (X.p && X.pg === g) return X.p; X.pg = g;
       const p = X.p = (async () => { const j = await rjson([P], IDX); if (j && Array.isArray(j.items)) { X.items = j.items; X.sig = JSON.stringify(j.items); X.at = Date.now(); X.g = g; return X.items; } return scan(); })();
       try { return await p; } finally { if (X.p === p) X.p = null; }
@@ -138,10 +138,11 @@
     const WANT = new Map(), DAY = new Map(), TAG = new Map();
     async function find0(site, round, stack, create, sure) {   // 측정 폴더 {y, dir, …} 또는 null
       let it = (await items()).find(same(site, round, stack));
-      if (it && await (create || sure ? has([it.y, it.dir]) : inDir([it.y], it.dir))) return it;   // 쓸 때는 폴더가 정말 있는지 꼭 봄
+      const used = () => { if (create || sure) { const k = wkey(site, round, stack); WANT.delete(k); DAY.delete(k); } };   // 이미 있는 폴더: 만들 때 쓰려던 번호·채취일은 버림 (지운 뒤 다시 만든 측정이 옛 번호를 받지 않게)
+      if (it && await (create || sure ? has([it.y, it.dir]) : inDir([it.y], it.dir))) { used(); return it; }   // 쓸 때는 폴더가 정말 있는지 꼭 봄
       if (!it && !create) { if (Date.now() - (X.full || 0) < 15000) return null; return (await scan()).find(same(site, round, stack)) || null; }   // 다른 PC가 방금 만든 측정: 목록에 없으면 가끔 폴더를 다시 훑음
       it = (await scan()).find(same(site, round, stack));     // 이름이 바뀌었거나 다른 PC가 방금 만든 경우
-      if (it || !create) return it || null;
+      if (it || !create) { if (it) used(); return it || null; }
       const y = round.slice(0, 4), wk = wkey(site, round, stack), want = WANT.get(wk), tag = TAG.get(wk), no = want || 0, head = no ? `${String(no).padStart(2, '0')}.` : dayTag(DAY.has(wk) ? DAY.get(wk) : round); WANT.delete(wk); DAY.delete(wk);   // 기본정보에 넣은 성적서 번호(끝 숫자)가 있으면 그 번호, 없으면 채취일
       const mkdir = async () => { let dir = safe(`${head} ${site} ${stack}`); for (let k = 2; await has([y, dir]); k++) dir = safe(`${head} ${site} ${stack} (${k})`);
         for (const k of MKINDS) await rsub([y, dir, k], true);
@@ -220,7 +221,7 @@
         if (q.length >= 4 && RKINDS.includes(q[2]) && !/^_/.test(q[3])) { const it = await find(q[0], q[1], q[3], false); return it ? [it.y, it.dir, ...PK(q[2]), ...q.slice(4)] : null; }
         return [...base(q[0], q[1]), ...q.slice(2)]; }
       return q.length >= 2 ? ['기타', ...q] : null; };
-    root.measures = async () => (await items()).slice();   // [{y, dir, site, round, stack, no}]
+    root.measures = async fresh => (await items(fresh)).slice();   // [{y, dir, site, round, stack, no}]
     root.rescan = scan;
     // 측정 폴더 번호 바꿈 (기본정보의 성적서 번호): 새 이름 폴더로 옮김 = 복사 → 원래 것 지움
     const cpTree = async (src, dst, no) => { for await (const [name, x] of src.entries()) { if (x.kind === 'directory') await cpTree(x, await dst.getDirectoryHandle(name, { create: true }), no === 1 && name === P ? 2 : 0); else { if (no === 2 && (name === MF || name === MV)) continue; const w = await (await dst.getFileHandle(name, { create: true })).createWritable(); await w.write(await x.getFile()); await w.close(); } } };
@@ -263,7 +264,7 @@
       return one(async () => { const xs = (await items()).filter(i => /^채취 전 /.test(i.dir) && !(skip && i.rid === skip) && !later.has(i.y + '/' + i.dir)); if (!xs.length) return null; left = Math.max(0, xs.length - 10);
         for (const i of xs.slice(0, 10)) { const n = safe(dayTag('') + ' ' + i.dir.replace(/^채취 전 /, '')); try { const v = await rjson([i.y, i.dir, P], MF); if (!v || !v.site || lockedBy(await rjson([i.y, i.dir, '시험기록부', P], '편집중.json')) || await has([i.y, n])) { later.add(i.y + '/' + i.dir); continue; } await (await rsub([i.y], false)).rename(i.dir, n); from = i.dir; to = n; } catch (e) { later.add(i.y + '/' + i.dir); } }
         if (to) await scan(); return { from, to, left }; }); };
-    root.wantDay = (site, round, stack, day) => { DAY.set(wkey(site, round, stack), day || ''); };
+    root.wantDay = (site, round, stack, day) => { const k = wkey(site, round, stack); WANT.delete(k); DAY.set(k, day || ''); };   // 번호 없이 만듦: 전에 바라던 번호는 버림
     root.sameNo = async it => it && +it.no ? (await items()).filter(i => i.y === it.y && i.dir !== it.dir && +i.no === +it.no).map(i => i.dir) : [];   // 번호가 같은 다른 측정 폴더
     // 성적서 번호를 나중에 정하거나 바꿈: 열지 않은 측정의 기본정보·성적서(발급 전)·폴더 번호를 함께. 다른 PC가 열어 둔 측정·발급완료한 성적서는 그대로 둠
     root.putNo = async (site, round, stack, no, o) => { o = o || {}; no = String(no || '').trim().slice(0, 60); const it = await find(site, round, stack, false); if (!it || !no) return null;

@@ -48,7 +48,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     document.querySelector(`#rdTree .fb-r[data-fb-i="${k}"]`).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 300 })); const menu = [...document.querySelectorAll('#fbMenu [data-m]')].map(b => b.dataset.m); return { btn, k, kk, menu }; });
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_left.png' });
   const lf2 = await f.evaluate(async ({ k, kk }) => { document.querySelector('#fbMenu [data-m="del"]').click(); await new Promise(r => setTimeout(r, 1500)); const gone = !FB.items.some(x => x.name === '임시폴더'); return { gone, kept: true }; }, lf);
-  chk(lf.btn > 0 && lf.k >= 0 && lf.menu.join() === 'open,rename,del,new' && lf2.gone && lf2.kept, '왼쪽 폴더 창: 오른쪽 단추 메뉴 · 삭제', { lf, lf2 });
+  chk(lf.btn > 0 && lf.k >= 0 && lf.menu.join() === 'open,rename,copy,cut,new,del' && lf2.gone && lf2.kept, '왼쪽 폴더 창: 오른쪽 단추 메뉴 · 삭제', { lf, lf2 });
   if (process.argv[3]) await p.screenshot({ path: process.argv[3] + '_in.png' });
   // 빈 기록부를 폴더에서 다시 읽어도 결과가 생기지 않음 (값을 넣지 않은 파일이 「불검출」이 되던 것)
   const blank = await f.evaluate(async () => { for (const k of Object.keys(FSEEN)) delete FSEEN[k]; for (let i = 0; i < 20 && (SHV.busy || SHV.pending); i++) await new Promise(r => setTimeout(r, 500)); await rdFolderScan(); return { ok: sendRows().filter(r => r.ok).length, on: Object.keys(entry.wb).filter(n => entry.wb[n] && entry.wb[n].on).length }; }).catch(e => ({ err: String(e) }));
