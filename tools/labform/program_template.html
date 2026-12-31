@@ -5538,7 +5538,7 @@ document.addEventListener('focusin', e => { const t = e.target; if (!t || !t.dat
   const go = (b, ms) => { if (b === on) return; off(); if (!b) return; on = b; T = setTimeout(() => show(b), ms); }, at = e => e.target.closest ? e.target.closest('[data-tip]') : null;
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') go(at(e), 120); }); document.addEventListener('focusin', e => { const b = at(e); if (b && b.matches(':focus-visible')) go(b, 0); }); for (const k of ['pointerdown', 'focusout', 'keydown', 'wheel']) document.addEventListener(k, off, { capture: true, passive: true }); document.documentElement.addEventListener('pointerleave', off); setInterval(() => { if (on && !on.isConnected) off(); }, 300); }
 let fbHold = 0; const fbFree = () => { if (!fbHold) return; fbHold = 0; setTimeout(rdFoldPaint, 0); };   // 줄을 누르고 있거나 끄는 동안에는 나무를 다시 그리지 않음 (끌던 줄이 사라져 끌기가 끊김)
-function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el || !bar || !RD || !RD.stacks.length ) return; if (Date.now() - fbHold < 20000) { if (FBD && FB.path && FB.at === FB.path.join('/')) fbGrow(el); return; } const h = rdTreeHtml(); if (rdFoldPaint.h !== h || rdFoldPaint.el !== el) { rdFoldPaint.h = h; bar.remove(); el.outerHTML = h; rdFoldPaint.el = $('#rdTree'); fbScroll(); } }   // el: 화면 전체를 다시 그리면 나무도 새것이라 한 번 맞춤 · 내려 둔 자리는 지킴
+function rdFoldPaint() { const el = $('#rdTree'), bar = $('#rdTreeBar'); if (!el || !bar || !RD || !RD.stacks.length ) return; if (Date.now() - fbHold < 20000) { if (FBD && FB.path && FB.at === FB.path.join('/')) fbGrow(el); return; } const h = rdTreeHtml(); if (rdFoldPaint.h !== h || rdFoldPaint.el !== el) { rdFoldPaint.h = h; const x = document.createElement('div'); x.innerHTML = h; const b1 = x.querySelector('#rdTreeBar'), t1 = x.querySelector('#rdTree'); if (b1 && t1) { if (b1.outerHTML !== bar.outerHTML) bar.replaceWith(b1); fbMorph(el, t1); } else { bar.remove(); el.outerHTML = h; } rdFoldPaint.el = $('#rdTree'); fbScroll(); } }   // el: 화면 전체를 다시 그리면 나무도 새것이라 한 번 맞춤 · 내려 둔 자리는 지킴
 const fbRow = k => k && typeof k === 'object' ? k : (FB.dom || FB.items)[k];   // 화면에 그려진 줄의 파일 (뒤에서 목록을 새로 읽어도 화면과 어긋나지 않게)
 function fbGrow(el) {   // 끄는 동안: 있는 줄은 그대로 두고 새 줄만 끼움 (끌던 줄을 다시 그리면 끌기가 끊김)
   const box = el.querySelector('.fb-list'), t = document.createElement('template'); if (!box) return; t.innerHTML = rdTreeHtml(); rdFoldPaint.h = '';
@@ -5550,7 +5550,17 @@ function fbGo(p) { FB.path = p; FB.auto = false; FB.items = []; FB.at = null; FB
 // 폴더 나무를 내려 둔 자리: 값을 넣거나 폴더를 읽어 화면을 다시 그려도 맨 위로 튀지 않게 (다른 폴더·다른 측정으로 가면 처음부터)
 document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'rdTree') FB.sy = t.scrollTop; }, true);
 // 측정 화면을 다시 그릴 때: 폴더 나무가 그려 둔 것과 같으면 있던 나무를 그대로 씀 (값을 넣거나 저장이 끝날 때마다 나무가 새것으로 바뀌어 누르려던 줄·끌던 줄이 바뀌던 것)
-function rdSwap(rd) { const t0 = document.getElementById('rdFin'); rd.outerHTML = roundHtml(); const t1 = document.getElementById('rdFin'); if (t0 && t1 && t0 !== t1 && t0.innerHTML === t1.innerHTML) t1.replaceWith(t0); fbScroll(); }
+// 나무를 통째로 갈아 끼우지 않고 바뀐 줄만 바꿈: 누르거나 끄는 사이에 그 줄이 새것으로 바뀌면 누름과 끌기가 사라짐
+const fbAttrs = (a, b) => { for (const n of a.getAttributeNames()) if (!b.hasAttribute(n)) a.removeAttribute(n); for (const n of b.getAttributeNames()) if (a.getAttribute(n) !== b.getAttribute(n)) a.setAttribute(n, b.getAttribute(n)); };
+function fbMorph(a, b) {
+  fbAttrs(a, b); const el = n => n.nodeType === 1, key = n => el(n) ? n.outerHTML : n.nodeType + ':' + n.data, id = n => el(n) ? (n.classList.contains('fb-list') ? 'list' : n.dataset.fbP !== undefined ? 'row ' + n.dataset.fbP : '') : '';
+  const nu = [...b.childNodes], was = [...a.childNodes], used = new Set(), out = new Map(), take = (n, f) => { const k = f(n), o = k && was.find(x => !used.has(x) && f(x) === k); if (o) { used.add(o); out.set(n, o); } return o; };
+  for (const n of nu) take(n, key);   // 똑같은 줄은 있던 것 그대로
+  for (const n of nu) if (!out.has(n)) { const o = take(n, id); if (!o) continue; if (id(n) === 'list') fbMorph(o, n); else { fbAttrs(o, n); if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML; } }   // 고른 표시처럼 모양만 바뀐 줄은 그 줄에서 고침
+  for (const o of was) if (!used.has(o)) o.remove();
+  let at = a.firstChild; for (const n of nu) { const o = out.get(n) || n; if (o === at) at = at.nextSibling; else a.insertBefore(o, at); }
+}
+function rdSwap(rd) { const t0 = document.getElementById('rdFin'); rd.outerHTML = roundHtml(); const t1 = document.getElementById('rdFin'); if (t0 && t1 && t0 !== t1) { if (t0.innerHTML !== t1.innerHTML) { const x0 = t0.querySelector('#rdTree'), x1 = t1.querySelector('#rdTree'); if (x0 && x1) { fbMorph(x0, x1); x1.replaceWith(x0); } } else t1.replaceWith(t0); } fbScroll(); }
 function fbScroll() { const t = document.getElementById('rdTree'); if (t && FB.sy && t.scrollTop !== FB.sy) t.scrollTop = FB.sy; }
 async function fbPut(files, dir) {   // 끌어다 놓은 파일 → 그 폴더에 그대로 (엑셀은 곧 자동으로 읽음)
   const list = Array.from(files || []).filter(f => f && f.name); if (!list.length) return; let n = 0; await LVShare.busy('파일 넣는 중', async step => {
