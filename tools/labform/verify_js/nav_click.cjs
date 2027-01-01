@@ -41,7 +41,7 @@ const N = require('./_nav.cjs');
 
     // ③ 지연 200 ms: 아직 읽지 않은 폴더로 들어감 → 바로 반응
     await p.evaluate(() => { FW.path = ['2026']; FW.site = ''; FW.dsel = null; return fwLoad(); }); await T.settle(p, ['2026']); await p.mouse.click(1000, 885); await p.waitForTimeout(650); await T.lat(p, 200);
-    { const m = M(12), k = m.join('/'); await probe(3600); await T.dbl(p, m, 110, 70); const o = await probed(), i0 = o.findIndex(x => x.path === k), t0 = i0 < 0 ? 0 : o[i0].t, af = i0 < 0 ? [] : o.slice(i0), tT = (af.find(x => x.title === m[1] && x.crumb === k) || {}).t, tL = (af.find(x => x.at === k) || {}).t, old = af.filter(x => x.at !== null && x.at !== k), lie = af.filter(x => x.at !== k && (/빈 폴더|폴더가 없습니다/.test(x.empty) || /\d+개 항목/.test(x.cnt)));
+    { const m = M(12), k = m.join('/'); await probe(3600); await T.dbl(p, m, 110, 70); const o = await probed(), i0 = o.findIndex(x => x.path === k), t0 = i0 < 0 ? 0 : o[i0].t, af = i0 < 0 ? [] : o.slice(i0), tT = (af.find(x => x.title === m[1] && x.crumb === k) || {}).t, tL = (af.find(x => x.at === k) || {}).t, old = af.filter(x => x.at !== null && x.at !== k), lie = af.filter(x => x.at !== k && (/빈 폴더|폴더 없음/.test(x.empty) || /\d+개 항목/.test(x.cnt)));
       console.log(`     (지연 200 ms · 들어가기) 제목·경로 ${tT === undefined ? '안 바뀜' : tT - t0 + ' ms'} · 목록 ${tL === undefined ? '3.6초 안에 안 그려짐' : tL - t0 + ' ms'} · 그 사이 옛 목록이 보인 시간 ${old.length ? old[old.length - 1].t - t0 + ' ms' : '0 ms'}`);
       R.chk(i0 >= 0 && tT !== undefined && tT - t0 <= 150, '③ 들어가면 150 ms 안에 제목·경로가 그 폴더로 바뀜 (지연 200 ms)', { '제목·경로': tT === undefined ? null : tT - t0 });
       R.chk(i0 >= 0 && !old.length && !lie.length, '③ 읽는 동안 옛 폴더의 목록·「빈 폴더」·개수가 보이지 않음', { 옛목록: old.length, 거짓표시: lie.slice(0, 2) });
@@ -55,7 +55,7 @@ const N = require('./_nav.cjs');
 
     // ③ 지연 600 ms: 0.4초가 넘게 걸리는 폴더 → 처음에는 비어 있다가 0.4초쯤 뒤에 「읽는 중」, 읽히면 목록
     await T.settle(p, ['2026']); await T.lat(p, 600);
-    { const m = M(18), k = m.join('/'); await probe(3600); await T.dbl(p, m, 110, 70); const o = await probed(), i0 = o.findIndex(x => x.path === k), t0 = i0 < 0 ? 0 : o[i0].t, af = i0 < 0 ? [] : o.slice(i0), tL = (af.find(x => x.at === k) || {}).t, w = af.filter(x => x.wait), ws = af.find(x => x.wait === 's'), lie = af.filter(x => x.at !== k && (/빈 폴더|폴더가 없습니다/.test(x.empty) || /\d+개 항목/.test(x.cnt)));
+    { const m = M(18), k = m.join('/'); await probe(3600); await T.dbl(p, m, 110, 70); const o = await probed(), i0 = o.findIndex(x => x.path === k), t0 = i0 < 0 ? 0 : o[i0].t, af = i0 < 0 ? [] : o.slice(i0), tL = (af.find(x => x.at === k) || {}).t, w = af.filter(x => x.wait), ws = af.find(x => x.wait === 's'), lie = af.filter(x => x.at !== k && (/빈 폴더|폴더 없음/.test(x.empty) || /\d+개 항목/.test(x.cnt)));
       console.log(`     (지연 600 ms · 들어가기) 「읽는 중」 ${ws ? ws.t - t0 + ' ms' : '안 보임'} · 목록 ${tL === undefined ? '3.6초 안에 안 그려짐' : tL - t0 + ' ms'}`);
       R.chk(i0 >= 0 && w.length && w[0].wait === 'h' && !!ws && ws.t - t0 >= 300 && ws.t - t0 <= 700 && tL !== undefined && tL > ws.t && !lie.length, '③ 조용한 「읽는 중」: 처음에는 비어 있다가 0.4초쯤 뒤에 글이 보이고, 읽히면 목록 (지연 600 ms)', { 처음: (w[0] || {}).wait, '글이 보인 때': ws && ws.t - t0, 목록: tL === undefined ? null : tL - t0, 거짓표시: lie.slice(0, 2) }); await T.settle(p, m, 8000); }
 

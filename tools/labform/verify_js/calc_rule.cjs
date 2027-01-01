@@ -59,7 +59,7 @@ let pass = 0, total = 0; const ck = (n, ok, d) => { total++; if (ok) pass++; con
   const cells = Object.keys(vals); for (const k of cells) await p.fill(`[data-ec="${k}"]`, vals[k]); await p.press(`[data-ec="${cells[cells.length - 1]}"]`, 'Tab');
   await p.waitForTimeout(900); await p.waitForFunction(f => window.__labTest.calcOf(f) && !document.querySelector('#entRes .rcol-h .hint'), F, { timeout: 60000 });
   const card = await p.evaluate(() => document.querySelector('#entRes .rcard').innerText.replace(/\s+/g, ' ')); await sync(); r = await rep('#2');
-  ck('회차별 실측산소: 카드에 「회차별 10.2 · 11 · 9.5」, 성적서 실측산소 세 칸', /실측 회차별 10\.2 · 11 · 9\.5 %/.test(card) && !/실측 없음/.test(card) && r && r.o2s === '[["10.2","11","9.5"]]' && of(r, '황산화물')[0] === '66.95', [card, r]);
+  ck('회차별 실측산소: 카드에 「회차별 10.2, 11, 9.5」, 성적서 실측산소 세 칸', /실측 회차별 10\.2, 11, 9\.5 %/.test(card) && !/실측 없음/.test(card) && r && r.o2s === '[["10.2","11","9.5"]]' && of(r, '황산화물')[0] === '66.95', [card, r]);
   ck('화면 오류 없음', errs.length === 0, errs.slice(0, 3));
 } catch (e) { total++; console.log('✖ ' + String(e && e.stack || e).slice(0, 1200)); } finally { await b.close(); }
   console.log(`calc_rule: ${pass}/${total} 통과`); process.exit(pass === total ? 0 : 1); })();

@@ -45,7 +45,7 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     R.chk(!!xl, '준비: 발급완료 처리 → 성적서 폴더에 시험성적서 엑셀', xl);
     s = await home('51. 견본산업'); await snap('issued');
     R.chk(s.dir.rows.some(t => /^51\. .*#1 발급완료 \d\d\. \d+\. \d+\./.test(t)) && s.dir.rows.some(t => /^52\. .*#2 (?:\d단계|결과)/.test(t)), '목록 상태: 발급한 배출구는 「발급완료 날짜」, 다른 배출구는 단계 그대로', s.dir.rows);
-    R.chk(/단계 발급완료 \d\d\. \d+\. \d+\./.test(s.dir.pv) && s.dir.go === '열어 보기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === 'g,g,g,g,g', '미리보기: 단계 「발급완료 날짜」 · 단추 「열어 보기」 · 「N개 남음」 줄 없음 · 단계 막대 모두 지남', [s.dir.pv, s.dir.go, s.dir.bar]);
+    R.chk(/단계 발급완료 \d\d\. \d+\. \d+\./.test(s.dir.pv) && s.dir.go === '열어 보기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === '', '미리보기: 단계 「발급완료 날짜」 · 단추 「열어 보기」 · 「N개 남음」 줄 없음 · 단계 막대 없음', [s.dir.pv, s.dir.go, s.dir.bar]);
     R.chk(s.root.side.some(t => /#1.*발급완료/.test(t)) && s.root.side.some(t => /#2.*(?:\d단계|결과)/.test(t)), '왼쪽 칸: 발급한 배출구 줄은 「발급완료 날짜」', s.root.side);
     R.chk(/#1 발급완료 \d\d\. \d+\. \d+\./.test(s.root.pv), '맨 위 미리보기(이 PC에서 하던 측정): #1 발급완료', s.root.pv);
     { const at = async (q, site) => { await p.evaluate(async ([q, site]) => { FW.path = q; FW.site = site || ''; FW.dsel = null; FW.file = null; await fwLoad(); }, [q, site]); await p.waitForTimeout(1500); return p.evaluate(() => document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')); };

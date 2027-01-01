@@ -26,7 +26,7 @@ const H = require('./_flow.cjs');
   R.chk(T.dialogs.length > 0 || s2.rid !== idA, '2. 값을 버리기 전에 물음(또는 버리지 않음)', T.dialogs);
   // 멈춘 까닭과 단추가 보이고, 단추를 누르면 묻는다. [취소]면 내 값 그대로, [확인]이면 공유 폴더의 측정을 엶
   const st = await f.evaluate(() => { const el = document.querySelector('#shAutoSt:not([hidden]), #shStop:not([hidden])'); return { text: el ? el.innerText : '', btn: !!document.querySelector('#shDupOpen') }; });
-  R.chk(/같은 사업장·채취일·배출구의 측정이 공유 폴더에 있어/.test(st.text) && st.btn, '3. 멈춘 까닭과 「공유 폴더의 측정 이어서 하기」 단추가 보임', st);
+  R.chk(/사업장, 채취일, 배출구가 같은 측정이 공유 폴더에 있어/.test(st.text) && st.btn, '3. 멈춘 까닭과 「공유 폴더의 측정 이어서 하기」 단추가 보임', st);
   let n0 = T.dialogs.length; T.onDialog = d => d.dismiss(); await f.evaluate(() => document.querySelector('#shDupOpen').click()); await p.waitForTimeout(4000);
   const s3 = await f.evaluate(() => ({ rid: RD.id, q: entry.quick }));
   R.chk(T.dialogs.slice(n0).some(d => /저장하지 못한 값이 있습니다/.test(d)) && s3.rid !== idA && JSON.stringify(s3.q || {}).includes('7.7'), '4. 단추를 누르면 묻고, [취소]면 내 측정·내 값 그대로', [T.dialogs.slice(n0), s3]);

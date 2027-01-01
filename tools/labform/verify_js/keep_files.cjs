@@ -91,7 +91,7 @@ const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs'), part = process
       // 저장하지 못한 까닭
       await f.evaluate(() => { window.t_w = LVShare.write; LVShare.write = async (h, d, n, x) => { if (n === '잠긴.xlsm') throw new DOMException('locked', 'NoModificationAllowedError'); return t_w(h, d, n, x); }; }); await f.evaluate(b => drop([['잠긴.xlsm', b]]), b); await ask(); await p.waitForTimeout(1200); const t1 = await f.evaluate(() => document.querySelector('#toast').innerText);
       await f.evaluate(() => { LVShare.write = t_w; window.t_s = SHV.st; SHV.st = 'none'; }); await f.evaluate(b => drop([['끊김.xlsm', b]]), b); await ask(); await p.waitForTimeout(1000); const t2 = await f.evaluate(() => { SHV.st = t_s; return document.querySelector('#toast').innerText; });
-      R.chk(/칸 넣음/.test(t1) && /폴더에는 저장하지 못했습니다/.test(t1) && /연결되지 않아 폴더에는/.test(t2), '폴더에 저장하지 못한 까닭이 알림에 남음', { t1, t2 });
+      R.chk(/칸 넣음/.test(t1) && /폴더에는 저장하지 못했습니다/.test(t1) && /연결되지 않아 공유 폴더에는/.test(t2), '폴더에 저장하지 못한 까닭이 알림에 남음', { t1, t2 });
       // 여러 파일: 저장 중 「취소」, 대상 빈 파일
       const c1 = await SP.form(f, '#1', '황화수소'), other = names.filter(n => n !== S1)[0], c2 = await SP.form(f, '#1', other[0].replace(/^.*?(먼지|암모니아|염화수소).*$/, '$1')); await f.evaluate(() => st());
       await f.evaluate(l => { LVShare.write = async (...a) => { await new Promise(r => setTimeout(r, 500)); return t_w(...a); }; drop(l); }, [['가.xlsm', c1], ['나.xlsm', c2]]); await f.waitForSelector('#modal.open #formGo'); await f.click('#formGo'); await p.waitForTimeout(400);

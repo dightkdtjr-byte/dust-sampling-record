@@ -14,7 +14,7 @@
   async function pairNet() {   // 단추를 누른 뒤에만. 도우미가 없으면 null
     const hit = async port => { const c = new AbortController(), t = setTimeout(() => c.abort(), 900); try { const r = await fetch(`http://localhost:${port}/__lv/hello`, { signal: c.signal, cache: 'no-store' }); const j = r.ok ? await r.json() : null; return j && j.app === 'LABVAULT' ? port : 0; } catch (e) { return 0; } finally { clearTimeout(t); } };
     const port = (await Promise.all(NET_PORTS.map(hit))).find(Boolean); if (!port) return null;
-    const r = await fetch(`http://localhost:${port}/__lv/pair`, { method: 'POST', cache: 'no-store' }).catch(() => null); const j = r && r.ok ? await r.json().catch(() => null) : null; if (!j || !j.key) { const e = new Error('연결을 허락하지 않았습니다'); e.name = 'PairDenied'; throw e; }
+    const r = await fetch(`http://localhost:${port}/__lv/pair`, { method: 'POST', cache: 'no-store' }).catch(() => null); const j = r && r.ok ? await r.json().catch(() => null) : null; if (!j || !j.key) { const e = new Error('연결이 허용되지 않았습니다'); e.name = 'PairDenied'; throw e; }
     NET = { key: j.key, base: `http://localhost:${port}/__lv/` }; netOk = null; netRoot = null; try { localStorage.setItem(NETK, JSON.stringify(NET)); } catch (e) {}
     return netDir();
   }
@@ -75,7 +75,7 @@
     if (!homeOk(h)) {   // K: 드라이브나 「협업 문서함」을 골라도 그 안의 LABVAULT 를 찾아 씀
       for (const path of [[HOME_NAME], ['협업 문서함', HOME_NAME]]) { try { let d = h; for (const n of path) d = await d.getDirectoryHandle(n); h = d; break; } catch (e) {} }
     }
-    if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐습니다. ${HOME_PATH} 폴더를 골라 주세요`); e.name = 'WrongDir'; throw e; }
+    if (!homeOk(h)) { const e = new Error(`「${h.name}」 폴더를 골랐습니다. ${HOME_PATH} 폴더를 고르세요`); e.name = 'WrongDir'; throw e; }
     await putDir(h); await readme(h); return h;
   }
   async function ready0(ask) {   // 쓸 수 있는 폴더 또는 null. ask: 허락 창을 띄워도 됨 (단추 누른 뒤)
@@ -506,24 +506,24 @@
   async function mkdir(h, parts, say = () => {}, name) {   // 새 폴더: 이름을 묻고(이름이 없으면) 만듦 → 만든 이름 또는 null
     if (!h) { say('먼저 공유 폴더를 연결하세요'); return null; }
     const raw = name != null ? name : window.prompt('새 폴더 이름', ''); if (raw == null || !String(raw).trim()) return null;
-    const n = safe(raw); if (/^[_.]/.test(n)) { say('_ 나 . 으로 시작하는 이름은 프로그램이 쓰는 이름이라 쓸 수 없습니다'); return null; }
+    const n = safe(raw); if (/^[_.]/.test(n)) { say('_ 나 . 으로 시작하는 이름은 쓸 수 없습니다'); return null; }
     const there = await list(h, parts); if (there.some(x => x.name === n)) { say(`「${n}」 폴더가 이미 있습니다`); return null; }
     await sub(h, [...parts, n], true); return n;
   }
   async function readme(h) {
     if (await readText(h, [], '읽어보기.txt')) return;
     await write(h, [], '읽어보기.txt', '﻿' + [
-      'LABVAULT 공유 폴더 (K:\\협업 문서함\\LABVAULT)', '', '안의 폴더는 프로그램이 알아서 만듭니다.', '',
+      'LABVAULT 공유 폴더 (K:\\협업 문서함\\LABVAULT)', '', '폴더는 프로그램이 자동으로 만듭니다.', '',
       '  「연도」\\「번호. 사업장 배출구」\\   측정 하나 = 폴더 하나 (번호 = 시험성적서 번호 끝 숫자. 번호가 없으면 「채취 26. 12. 28. 사업장 배출구」)',
       '      채취기록부\\   스택파일럿 시료채취기록부 엑셀',
-      '      시험기록부\\   시험기록부 엑셀 (「받기」로 받아 넣는 곳) · 로우데이터\\항목별 폴더 (기기 화면 그림, PDF, 표)',
+      '      시험기록부\\   시험기록부 엑셀 (「받기」로 받아 넣는 곳), 로우데이터\\항목별 폴더 (기기 화면 그림, PDF, 표)',
       '      성적서\\       발급한 성적서',
       '  「연도」\\허가증\\「사업장」\\   허가증 원본',
       '',
-      '시료채취기록부·시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
-      '측정 폴더 이름은 바꿔도 됩니다. 그 안의 채취기록부·시험기록부·성적서 폴더 이름은 그대로 두세요.',
-      '_프로그램용 폴더는 프로그램이 다시 열 때 쓰는 값입니다. 지우거나 고치지 마세요.',
-      '같은 측정을 두 사람이 동시에 고치면 나중에 저장한 것이 남습니다. 프로그램의 「편집 중」 표시를 보세요.'].join('\r\n'));
+      '시료채취기록부와 시험기록부 엑셀을 그 폴더에 넣으면 프로그램이 자동으로 읽습니다.',
+      '측정 폴더 이름은 바꿔도 되지만, 그 안의 채취기록부, 시험기록부, 성적서 폴더 이름은 바꾸지 마세요.',
+      '_프로그램용 폴더는 측정을 다시 열 때 쓰므로 지우거나 고치지 마세요.',
+      '같은 측정을 두 사람이 동시에 고치면 나중에 저장한 것만 남습니다. 「편집 중」 표시를 확인하세요.'].join('\r\n'));
   }
   // ── 폴더 화면 (LABVAULT 모양 목록): LVShare.browse(el, { start, onRead(files), onJob(path), toast })
   //   맨 위 = 사업장 폴더들, 사업장 안 = 시험기록부·채취기록부·성적서·허가증, 그 안 = 「채취일 배출구」
@@ -639,7 +639,7 @@
   function paint(S) {
     const el = S.el, h = S.h;
     if (!h) {
-      const msg = { none: [`처음 한 번만 ${HOME_PATH} 폴더를 골라 주세요.`, '폴더 연결'], prompt: ['브라우저를 새로 열어 한 번 더 허락이 필요합니다.', '다시 연결'], bad: ['폴더를 읽을 수 없습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['공유 폴더가 비어 보입니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['이 브라우저는 폴더 연결을 못 합니다. 엣지나 크롬으로 여세요.', ''] }[S.st] || ['', ''];
+      const msg = { none: [`${HOME_PATH} 폴더를 고르세요. 처음 한 번만 합니다.`, '폴더 연결'], prompt: ['폴더를 다시 연결하세요 (브라우저를 새로 열 때마다 한 번).', '다시 연결'], bad: ['폴더를 읽지 못했습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['공유 폴더 내용이 보이지 않습니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['폴더 연결은 Edge나 Chrome에서만 됩니다.', ''] }[S.st] || ['', ''];
       el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 공유 폴더</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
       return;
     }
@@ -658,7 +658,7 @@
     const note = it => {
       if (it.kind !== 'directory') return '';
       if (S.path.length === 0) return '';
-      if (jobList(S.path)) { const H = (it.meta && it.meta.head) || {}; return `<span class="fs-note">${H.files ? `기록부 ${H.files.length}종` : ''}${it.meta && it.meta.who ? ` · ${E(it.meta.who)}` : ''}${it.lock ? ` · ${E(it.lock.who)} 편집 중` : ''}</span>`; }
+      if (jobList(S.path)) { const H = (it.meta && it.meta.head) || {}; return `<span class="fs-note">${H.files ? `기록부 ${H.files.length}종` : ''}${it.meta && it.meta.who ? ` ${E(it.meta.who)}` : ''}${it.lock ? `, ${E(it.lock.who)} 편집 중` : ''}</span>`; }
       return '';
     };
     const rowAct = (it, i) => {
@@ -669,9 +669,9 @@
     const rows = items.map((it, i) => { const t = it.kind === 'file' ? tagOf(it.name) : null;
       return `<tr><td><button type="button" class="fs-name${it.kind === 'directory' ? ' dir' : ''}" data-fs-i="${i}">${it.kind === 'directory' ? IC_DIR : IC_FILE}<span>${E(it.name)}</span>${t ? `<em class="fs-tag" style="background:${t[1]}">${t[0]}</em>` : ''}${note(it)}</button></td>
         <td class="s c-m">${E(when(it.mod))}</td><td class="s c-z">${it.kind === 'file' ? size(it.size) : ''}</td><td class="a">${rowAct(it, i)}</td></tr>`; }).join('');
-    const tiles = S.view !== 'big' ? '' : items.map((it, i) => { const t = it.kind === 'file' ? tagOf(it.name) : null, a = rowAct(it, i), sub = it.kind === 'file' ? [when(it.mod), size(it.size)].filter(Boolean).join(' · ') : '';
+    const tiles = S.view !== 'big' ? '' : items.map((it, i) => { const t = it.kind === 'file' ? tagOf(it.name) : null, a = rowAct(it, i), sub = it.kind === 'file' ? [when(it.mod), size(it.size)].filter(Boolean).join(', ') : '';
       return `<div class="fs-tile"><button type="button" class="fs-name${it.kind === 'directory' ? ' dir' : ''}" data-fs-i="${i}">${it.kind === 'directory' ? IC_DIR : IC_FILE}<span>${E(it.name)}</span>${t ? `<em class="fs-tag" style="background:${t[1]}">${t[0]}</em>` : ''}${note(it)}${sub ? `<span class="fs-note">${E(sub)}</span>` : ''}</button>${a}</div>`; }).join('');
-    const empty = root ? '사업장 폴더가 없습니다' : '비어 있음';
+    const empty = root ? '사업장 폴더 없음' : '비어 있음';
     el.innerHTML = `<div class="fs-head"><nav class="fs-crumbs" aria-label="폴더 위치">${crumbs}</nav>${acts.join('')}</div>
       ${drop ? `<div class="fs-drop">${drop}</div>` : ''}
       ${!items.length ? `<div class="fs-empty">${E(empty)}</div>` : S.view === 'big' ? `<div class="fs-tiles">${tiles}</div>` : `<table><thead><tr><th>이름</th><th class="c-m">바뀐 때</th><th class="c-z">크기</th><th></th></tr></thead><tbody>${rows}</tbody></table>`}
@@ -690,7 +690,7 @@
       else if (d.fsOpen != null) { const x = it(d.fsOpen); if (x) openItem(x); }
       else if (d.fsAct === 'up') S.go(S.path.slice(0, -1));
       else if (d.fsAct === 'refresh') draw(S);
-      else if (d.fsAct === 'mkdir') { const n = await mkdir(S.h || await ready(true), S.path, S.say); if (n) { await draw(S); S.say(`새 폴더 「${n}」를 만들었습니다`); } }
+      else if (d.fsAct === 'mkdir') { const n = await mkdir(S.h || await ready(true), S.path, S.say); if (n) { await draw(S); S.say(`「${n}」 폴더를 만들었습니다`); } }
       else if (d.fsAct === 'job') { const p = jobOf(S.path); if (p && S.opt.onJob) S.opt.onJob(p); }
       else if (d.fsAct === 'readall') readItems(S, S.items.filter(x => x.kind === 'file' && isXL(x.name)));
       else if (d.fsAct === 'connect') { try { await pick(); } catch (x) { if (x && x.name === 'WrongDir') S.say(x.message); } draw(S); }
@@ -714,7 +714,7 @@
     const xl = real.filter(f => isXL(f.name)), root = !S.path.length;
     if (root) {   // 맨 위: 채취기록부는 읽기만 (사업장·채취일은 읽은 뒤 알게 되므로 시험기록부가 자동 저장할 때 사업장 폴더에 넣음)
       if (xl.length && S.opt.onRead) S.opt.onRead(xl);
-      if (real.length > xl.length) S.say('맨 위에는 시료채취기록부(엑셀)만 넣습니다. 다른 파일은 사업장 폴더 안에 넣으세요.');
+      if (real.length > xl.length) S.say('맨 위에는 시료채취기록부 엑셀만 넣습니다. 다른 파일은 사업장 폴더에 넣으세요.');
       if (!xl.length && !S.opt.onRead) S.say('사업장 폴더 안에 넣으세요.');
       return;
     }
@@ -748,8 +748,8 @@
 (() => {
   const L = window.LVShare; let B = null; const HIDE = 160, STUCK = 60000;   // HIDE: 금방 끝나는 일은 창을 보이지 않음 (누르는 것은 바로 막힘)
   const up = () => { try { const p = window.parent; if (p !== window && p.LVShare && p.LVShare.busy) return p.LVShare; } catch (e) {} return null; };
-  const css = `#lvBusy{box-sizing:border-box;width:280px;padding:30px 30px 24px;border:1px solid #d9d8d2;border-radius:8px;background:#fff;color:#1f1f1c;font-family:inherit;text-align:center;cursor:progress;outline:none}#lvBusy::backdrop{background:rgba(0,0,0,.28);cursor:progress}#lvBusy.q{opacity:0}#lvBusy.q::backdrop{background:none}
-#lvBusy .bh .lv-lock{margin:0 auto 18px}#lvBusy .bh span{display:block;font-size:15px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}#lvBusy .bar{height:6px;margin-top:12px;border-radius:3px;overflow:hidden;background:#e6e6e1}#lvBusy .bar i{display:block;width:0;height:100%;border-radius:3px;background:#1f6b3a;transition:width .12s linear}#lvBusy .bh b,#lvBusy p{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#lvBusy .bx{margin-top:14px}#lvBusy .bx[hidden]{display:none}#lvBusy .bx button{padding:7px 14px;border:1px solid #d9d8d2;border-radius:6px;background:#fff;font:inherit;font-size:13.5px;cursor:pointer}`;
+  const css = `#lvBusy{box-sizing:border-box;width:280px;padding:30px 30px 24px;border:1px solid #d8d8d8;border-radius:8px;background:#fff;color:#1f1f1f;font-family:inherit;text-align:center;cursor:progress;outline:none}#lvBusy::backdrop{background:rgba(0,0,0,.28);cursor:progress}#lvBusy.q{opacity:0}#lvBusy.q::backdrop{background:none}
+#lvBusy .bh .lv-lock{margin:0 auto 18px}#lvBusy .bh span{display:block;font-size:15px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}#lvBusy .bar{height:6px;margin-top:12px;border-radius:3px;overflow:hidden;background:#e6e6e6}#lvBusy .bar i{display:block;width:0;height:100%;border-radius:3px;background:#1f6b3a;transition:width .12s linear}#lvBusy .bh b,#lvBusy p{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#lvBusy .bx{margin-top:14px}#lvBusy .bx[hidden]{display:none}#lvBusy .bx button{padding:7px 14px;border:1px solid #d8d8d8;border-radius:6px;background:#fff;font:inherit;font-size:13.5px;cursor:pointer}`;
   const paint = () => { if (!B) return; const t = Date.now(), dt = (t - B.at) / 1000, v = Math.min(.995, B.p + (B.nx - B.p) * .9 * (1 - Math.exp(-dt / 4)));   // 한 단계가 길면 그 단계 안에서 조금씩 (다음 단계는 넘지 않음)
     B.v = Math.max(B.v, B.p >= 1 ? 1 : v); const n = Math.floor(B.v * 100), d = B.el; d.querySelector('.bh b').textContent = B.title; d.querySelector('.bh span').textContent = n + '%'; d.querySelector('.bar i').style.width = (B.v * 100).toFixed(1) + '%'; d.querySelector('p').textContent = B.text; d.setAttribute('aria-valuenow', n);
     if (d.classList.contains('q') && t - B.t0 > HIDE) d.classList.remove('q'); d.querySelector('.bx').hidden = t - B.at < STUCK; };

@@ -116,7 +116,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const r1 = await p.$$eval('#modal .lvfs .fs-name span', x => x.map(e => e.textContent));
   chk(r1.slice(0, 4).join(',') === '시험기록부,채취기록부,성적서,허가증', '사업장 안 순서', r1);
   await p.click('#modal .lvfs [data-fs-i="0"]'); await p.waitForSelector('#modal .lvfs [data-fs-job="0"]');
-  chk(/기록부 \d+종 · 시험자/.test(await p.$eval('#modal .lvfs [data-fs-i="0"]', e => e.textContent)), '측정 줄에 기록부 수·저장한 사람');
+  chk(/기록부 \d+종 시험자/.test(await p.$eval('#modal .lvfs [data-fs-i="0"]', e => e.textContent)), '측정 줄에 기록부 수·저장한 사람');
   await p.click('#modal .lvfs [data-fs-i="0"]'); await p.waitForSelector('#modal .lvfs [data-fs-act=job]');
   chk(!(await p.$$eval('#modal .lvfs .fs-name span', x => x.map(e => e.textContent))).includes('_프로그램용'), '_프로그램용 숨김');
   await p.click('#modal .lvfs [data-fs-act=up]'); await p.waitForSelector('#modal .lvfs [data-fs-job="0"]');

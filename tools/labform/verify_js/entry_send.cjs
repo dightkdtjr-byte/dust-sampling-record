@@ -156,7 +156,7 @@ const overflow = q => q.evaluate(() => document.documentElement.scrollWidth - do
   ok((await A.evaluate(() => window.__labTest.info().stack)) === '#B-2', '새 측정 (체크 끔): 배출구 그대로');
   await typeEntry(A, DUST, DUSTV);
   const s3 = await sendUI(A, true);
-  ok(/성적서가 안 넣은 결과가 있음/.test(s3.ask) && /#B-2/.test(s3.ask) && /1건/.test(s3.ask), '다른 측정이 안 넣은 채: 물어봄', s3.ask);
+  ok(/성적서에 아직 넣지 않은 결과가 있습니다/.test(s3.ask) && /#B-2/.test(s3.ask) && /1건/.test(s3.ask), '다른 측정이 안 넣은 채: 물어봄', s3.ask);
   await A.click('#sendBack'); ok((await outbox(A)).id === id2, '취소: 그대로');
   await A.click('#sendGo'); await A.waitForSelector('#sendForce'); await A.click('#sendForce'); await A.waitForFunction(() => !document.querySelector('#modal.open'));
   ob = await outbox(A); ok(ob.id !== id2 && ob.items.length === 1 && ob.id.split('-').slice(1, 3).join('-') !== id2.split('-').slice(1, 3).join('-'), '바꿔 보내기: 새 측정 자료 1건');

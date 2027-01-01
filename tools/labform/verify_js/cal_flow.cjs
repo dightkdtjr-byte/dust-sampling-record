@@ -8,12 +8,12 @@ const H = process.env.HARN ? require(process.env.HARN) : need('_flow.cjs'), SP =
   const iso = n => p.evaluate(n => calIso(new Date(Date.now() - n * 864e5)), n), today = await iso(0), D = await iso(4), D2 = await iso(3), mon = D.slice(0, 7);
   const list = () => p.evaluate(() => Object.fromEntries(calList().map(o => [o.stack, [o.days.join(), !!o.none, o.due]])));
   const cells = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.cal-c')].map(c => [c.dataset.calDay, [...c.querySelectorAll('.cal-e.s')].map(e => e.innerText.replace(/\s+/g, ' ').trim())]).filter(x => x[1].length)));
-  const nod = () => p.evaluate(() => { const h = [...document.querySelectorAll('.cal-p h3')].find(h => /정해지지 않은/.test(h.textContent)), rs = []; for (let e = h && h.nextElementSibling; e && e.tagName !== 'H3'; e = e.nextElementSibling) rs.push(e.innerText.replace(/\s+/g, ' ').trim()); return rs; });
+  const nod = () => p.evaluate(() => { const h = [...document.querySelectorAll('.cal-p h3')].find(h => /채취일 미정/.test(h.textContent)), rs = []; for (let e = h && h.nextElementSibling; e && e.tagName !== 'H3'; e = e.nextElementSibling) rs.push(e.innerText.replace(/\s+/g, ' ').trim()); return rs; });
   await T.go(p, '#cal'); await p.waitForFunction(() => !CAL.busy && FW.ms && FW.ms.length === 2 && FW.ms.every(m => fwMeta(m)), null, { timeout: 30000 }).catch(() => {}); await p.evaluate(() => calPaint());
   const a = await list(), ac = await cells(), an = await nod();
   R.chk(a['#1'] && a['#1'].join('|') === '|true|' && a['#2'] && a['#2'].join('|') === '|true|', '1. 만들고 값만 넣은 측정: 채취일도 기한도 없음', a);
   R.chk(!Object.keys(ac).length, '1. 날짜 칸이 비어 있음 (만든 날 칸에도 없음)', ac);
-  R.chk(an.length >= 1 && an.every(t => /^가람산업\(주\)/.test(t) && /만든 날/.test(t)) && /#1/.test(an.join()) && /#2/.test(an.join()), '1. 두 배출구가 「채취일이 정해지지 않은 측정」에', an);
+  R.chk(an.length >= 1 && an.every(t => /^가람산업\(주\)/.test(t) && /만든 날/.test(t)) && /#1/.test(an.join()) && /#2/.test(an.join()), '1. 두 배출구가 「채취일 미정」에', an);
   // #1 의 시료채취기록부(이틀 채취)를 첫 화면에 놓음 → 그 측정을 찾아 넣고 읽음
   const b64 = SP.make(D); await T.go(p, '#'); await p.waitForTimeout(900);
   await p.evaluate(b => { const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], '시료채취기록부.xlsx')); document.querySelector('#fwBody').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, b64('e.xlsx'));

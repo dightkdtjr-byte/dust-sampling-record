@@ -142,7 +142,7 @@ const PART = process.argv[3] || '1', GA = '가람산업(주)', GY = '견본산�
     R.chk(/염화수소 2/.test(sv.pm) && /황화수소 4/.test(sv.pm) && /"2"/.test(sv.info) && /"4"/.test(sv.info) && !/"3"/.test(sv.info) && !/"5"/.test(sv.info), '4. 공유 폴더에 저장된 예전 측정(회차 자료의 허가증 사본 · 배출구 기본정보)도 새 기준', sv);
     const val = await X.f.evaluate(() => withJob('#A1', () => JSON.stringify(entry.quick || {}))); R.chk(/1\.2/.test(val), '5. 넣은 값은 그대로', val);
     // 새 측정을 다시 열면 바뀌는 것이 없음
-    await openOld('2026-12-22', '#A1'); const b1 = await lim('#A1', NM4), id2 = await X.f.evaluate(() => RD.id); R.chk(id2 === neo.rid && b1['염화수소'] === '2' && b1['황화수소'] === '4' && b1['암모니아'] === '20' && !/새 허가증에 맞췄습니다/.test(await toasts()), '6. 새 측정을 다시 열 때는 바뀌는 것이 없음', b1);
+    await openOld('2026-12-22', '#A1'); const b1 = await lim('#A1', NM4), id2 = await X.f.evaluate(() => RD.id); R.chk(id2 === neo.rid && b1['염화수소'] === '2' && b1['황화수소'] === '4' && b1['암모니아'] === '20' && !/새 허가증 값으로 바꿨습니다/.test(await toasts()), '6. 새 측정을 다시 열 때는 바뀌는 것이 없음', b1);
     // 새 측정의 대조 화면에서 기준을 고치면(황화수소 4.5) 예전 측정을 다시 열 때 그 값도 따름
     await X.f.evaluate(() => rdSetStep('pm')); await w(1200); const inp = X.f.locator('.pmc-s').filter({ has: X.f.locator('[data-pm-s="#A1"], [data-rd-stack="#A1"]') }).locator('input[data-pm-lim][aria-label^="황화수소"]').first();
     const sel = (await inp.count()) ? inp : X.f.locator('input[data-pm-lim][aria-label^="황화수소"]').first(); await sel.fill('4.5'); await sel.dispatchEvent('change'); await w(2500); await T.idle(X.f); await w(1500);
