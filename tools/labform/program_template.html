@@ -5293,7 +5293,11 @@ function mgPer(B, M, T) {
     for (const k of new Set([...(mgEq([...m1.keys()], [...b1.keys()]) ? t1 : m1).keys(), ...m1.keys(), ...t1.keys()])) { const x = b1.get(k), y = m1.get(k), z = t1.get(k); if (!y) { if (!x) out.push(z); } else if (!z) { if (!x || !mgEq(y, x)) out.push(y); } else out.push(f(x || {}, y, z)); } return out; };
   const flds = (b, m, t, sp) => { const o = {}; for (const k of new Set([...Object.keys(m), ...Object.keys(t)])) o[k] = mgEq(m[k], b[k]) ? t[k] : mgEq(t[k], b[k]) || !(sp && sp[k]) ? m[k] : sp[k](b[k] || [], m[k] || [], t[k] || []); return o; };
   const lim = (b, m, t) => m.length === t.length && m.length === b.length ? m.map((v, i) => v === b[i] ? t[i] : v) : m, cell = (b, m, t) => flds(b, m, t, { limits: lim }), one = (b, m, t) => flds(b, m, t, { items: (b, m, t) => list(b, m, t, x => x.masterId || x.name, cell) });
-  if (!M || !T || mgEq(M, T)) return M || T; if (!B) return M; if (!mgEq(M.periods, T.periods)) return mgPermit(M) === mgPermit(B) ? T : M;
+  if (!M || !T || mgEq(M, T)) return M || T; if (!B) return M;
+  if (!mgEq(M.periods, T.periods)) { const mp = mgEq(M.periods, B.periods), tp = mgEq(T.periods, B.periods); if (!mp && !tp) return M;   // 한쪽이 새 허가증을 읽음: 그 허가증에, 다른 쪽이 고친 제외와 기준만 옮겨 넣음
+    const X = cleanPermit(mp ? T : M), O = mp ? M : T, at = (P, c, i) => { const s = P.stacks.find(x => rdCodeKey(x.code) === rdCodeKey(c)); return s && s.items.find(x => (x.masterId || x.name) === (i.masterId || i.name)); };
+    for (const s of O.stacks) for (const o of s.items) { const b = at(B, s.code, o), x = at(X, s.code, o); if (!b || !x) continue; if (o.skip !== b.skip) x.skip = o.skip; if (!mgEq(o.limits, b.limits) && o.limits.length === b.limits.length && x.limits.length === b.limits.length) x.limits = x.limits.map((v, i) => o.limits[i] === b.limits[i] ? v : o.limits[i]); }
+    return X; }
   return cleanPermit(flds(B, M, T, { stacks: (b, m, t) => list(b, m, t, x => rdCodeKey(x.code), one) }));
 }
 async function mgRound(h) {   // 회차.json(배출구 목록·허가증): 나만 고쳤으면 내 것, 다른 PC만 고쳤으면 그 PC 것 · 다른 PC가 더한 배출구는 더함
@@ -5308,7 +5312,7 @@ async function mgRound(h) {   // 회차.json(배출구 목록·허가증): 나�
 async function mgSync(h, all) {
   mgOne.d = null; const r = await mgOne(h, RD ? RD.cur : ''); mgSync.have = !!mgOne.d; mgOne.cur = mgOne.d; let ch = !!r && r.ch, who = r ? r.who : ''; if (r) SHV.peer = Date.now();
   if (RD && (r || all)) { const id = RD.id; for (const c of RD.stacks.slice()) { if (c === RD.cur) continue; const x = await mgOne(h, c).catch(e => { console.warn(e); return null; }); if (!RD || RD.id !== id) return null; if (!x) continue; SHV.peer = Date.now(); ch = ch || x.ch; who = who || x.who; if (x.more) { shPendSet(true, c); mgSync.left = true; } }
-    if (await mgRound(h)) ch = true; rdStash(); rdSave(); }
+    if (await mgRound(h)) ch = true; if (mgRound.more && !SHV.busy) shAuto(600); rdStash(); rdSave(); }
   if (ch) mgShow(who); return r ? { more: r.more, ch } : null;
 }
 function mgShow(who) {   // 다른 PC가 넣은 값을 화면에. 글자를 치는 중이면 멈춘 뒤에
@@ -5387,7 +5391,7 @@ async function shAutoRun() {
         if (un && (fsMine[fk] === undefined || fsMine[fk] === vs) && (fsTry[fk] || 0) < 3) { fsWait.add(fk); unread.push(f); continue; }   // 사람이 폴더에서 고쳐 저장했고 아직 읽지 않은 엑셀: 덮지 않고 먼저 읽음 (화면에서 이 기록부 값을 고친 것이 아닐 때)
         if (!full(f) || !(there || had)) { await LVShare.sub(h, p2, true); if (await fsIsOwn(h, p2, n)) { await LVShare.remove(h, p2, LVShare.safe(n)); fsForget(fk); } SHV.saved[kk] = hs; continue; }
         for (const s of Object.keys((entry.wb[f] || {}).raw || {})) await rawGet(f, s); if (rawLost(f)) continue; { let gone = false; for (const p of picsOf(f)) if (!(await picGet(f, p))) gone = true; if (gone) continue; }   // 그림을 못 찾으면 그림이 든 엑셀을 덮지 않음
-        const bytes = await buildFile(f), ws = (String(FSEEN[fk] || '').match(/\|(wait|bad|skip)$/) || [])[1];
+        const bytes = fsSeal(await buildFile(f), SHV.id), ws = (String(FSEEN[fk] || '').match(/\|(wait|bad|skip)$/) || [])[1];
         if (un || ws) { try { const nn = await fsAside(h, p2, n, ws || ((fsTry[fk] || 0) >= 3 ? 'wait' : 'old')); if (nn) aside.push(nn); } catch (e) { console.warn(e); held.push(plain(title(f))); continue; } }   // 값으로 넣지 않은 사람의 파일: 덮지 않고 다른 이름으로 남김
         if (await left()) { SHV.again = true; return; } const pv = FSEEN[fk]; fsOwn(p2, n); try { await LVShare.write(h, p2, n, bytes); } catch (e) { if (pv === undefined) delete FSEEN[fk]; else FSEEN[fk] = pv; console.warn(e); held.push(plain(title(f))); continue; } SHV.saved[kk] = hs; fsOwn(p2, n, bytes); try { fsAt[fk] = fsStamp(await fsStat(h, p2, n)); } catch (e) { delete fsAt[fk]; } fsMine[fk] = vs; delete fsTry[fk]; }   // 쓰기 전에도 표시: 쓰는 사이에 폴더 읽기가 이 파일을 「남이 고친 파일」로 읽지 않게
     }
@@ -5486,8 +5490,28 @@ const fsMine = {}, fsTry = {}, fsWait = new Set(); let fsUnread = false;   // fs
 const fsVals = f => { const w = entry.wb[f] || {}; return JSON.stringify([w.vals || {}, w.gone || {}, w.date || '', ...(w.ana ? [w.ana] : [])]); };
 const fsAt = {}, fsStamp = f => f.lastModified + ':' + f.size, fsFile = async (h, parts, name) => (await (await LVShare.sub(h, parts, false)).getFileHandle(LVShare.safe(name))).getFile(), fsStat = (h, parts, name) => LVShare.stat ? LVShare.stat(h, parts, name) : fsFile(h, parts, name);   // fsStat: 날짜·크기만 (엑셀을 통째로 읽지 않음)   // fsAt: 이 화면이 쓴 직후의 때:크기 (그대로면 내용을 다시 읽지 않음)
 const fsFree = (had, name) => { const low = had.map(x => x.normalize('NFC').toLowerCase()), m = name.match(/^(.*?)(\.[^.]*)?$/); let n = name; for (let k = 2; low.includes(n.normalize('NFC').toLowerCase()); k++) n = `${m[1]} (${k})${m[2] || ''}`; return n; };
+// 프로그램이 폴더에 쓴 엑셀의 표: docProps/app.xml 에 「측정 id + 나머지 내용의 지문」을 적음. 다른 PC의 프로그램이 쓴 엑셀을 사람이 고쳐 저장한 것으로 읽지 않게
+//   사람이 엑셀·한셀에서 고쳐 저장하면 내용의 지문이 달라져 표가 맞지 않음 → 지금처럼 사람이 고친 파일로 읽음. 「받기」로 받는 엑셀에는 없음
+const SEAL = 'docProps/app.xml', crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })(), crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = crcT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipDir(u8) {   // 압축 파일의 목록 → { cd: 목록 자리, xs: [{ n, crc, at, cs, c0, c1, m }] } · 모르는 모양이면 null
+  const V = new DataView(u8.buffer, u8.byteOffset, u8.length); let e = u8.length - 22; for (const z = Math.max(0, e - 70000); e >= z && V.getUint32(e, true) !== 0x06054b50; e--); if (e < 0 || V.getUint32(e, true) !== 0x06054b50) return null;
+  const n = V.getUint16(e + 10, true), cd = V.getUint32(e + 16, true), xs = []; let p = cd; for (let i = 0; i < n; i++) { if (p + 46 > e || V.getUint32(p, true) !== 0x02014b50) return null; const nl = V.getUint16(p + 28, true), c1 = p + 46 + nl + V.getUint16(p + 30, true) + V.getUint16(p + 32, true); xs.push({ n: new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)), fl: V.getUint16(p + 8, true), m: V.getUint16(p + 10, true), crc: V.getUint32(p + 16, true), cs: V.getUint32(p + 20, true), at: V.getUint32(p + 42, true), c0: p, c1 }); p = c1; }
+  return { V, cd, xs }; }
+const sealSum = xs => { const s = xs.filter(x => x.n !== SEAL).map(x => x.n + ':' + x.crc).sort().join('|'); return fnvs(s) + '-' + fnvs('LV' + s); };
+function fsSeal(u8, id) {
+  try { const Z = zipDir(u8); if (!Z || !id || !Z.xs.some(x => x.n === SEAL) || Z.xs.some(x => x.fl & 8)) return u8;
+    const enc = new TextEncoder(), nm = enc.encode(SEAL), body = enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Template>LV:${id}:${sealSum(Z.xs)}</Template><Application>Microsoft Excel</Application></Properties>`), crc = crc32(body), out = [], cds = []; let at = 0;
+    const add = b => { out.push(b); at += b.length; }, keep = Z.xs.filter(x => x.n !== SEAL).sort((a, b) => a.at - b.at);
+    for (const x of keep) { const h = x.at, len = 30 + Z.V.getUint16(h + 26, true) + Z.V.getUint16(h + 28, true) + x.cs, c = u8.slice(x.c0, x.c1); new DataView(c.buffer).setUint32(42, at, true); cds.push(c); add(u8.subarray(h, h + len)); }
+    { const old = Z.xs.find(x => x.n === SEAL), d = Z.V.getUint32(old.c0 + 12, true), L = new Uint8Array(30 + nm.length), l = new DataView(L.buffer), C = new Uint8Array(46 + nm.length), c = new DataView(C.buffer); l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint32(10, d, true); l.setUint32(14, crc, true); l.setUint32(18, body.length, true); l.setUint32(22, body.length, true); l.setUint16(26, nm.length, true); L.set(nm, 30);
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(12, d, true); c.setUint32(16, crc, true); c.setUint32(20, body.length, true); c.setUint32(24, body.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, at, true); C.set(nm, 46); cds.push(C); add(L); add(body); }
+    const cd = at; for (const c of cds) add(c); const E = new Uint8Array(22), e = new DataView(E.buffer); e.setUint32(0, 0x06054b50, true); e.setUint16(8, cds.length, true); e.setUint16(10, cds.length, true); e.setUint32(12, at - cd, true); e.setUint32(16, cd, true); add(E);
+    const r = new Uint8Array(at); let p = 0; for (const b of out) { r.set(b, p); p += b.length; } return r; } catch (e) { console.warn(e); return u8; } }
+function fsSealed(u8, parts) {   // 이 측정(같은 측정의 그 배출구)의 프로그램이 쓴 그대로인가
+  try { const Z = zipDir(u8), x = Z && Z.xs.find(x => x.n === SEAL); if (!x || x.m !== 0) return false; const h = x.at + 30 + Z.V.getUint16(x.at + 26, true) + Z.V.getUint16(x.at + 28, true), m = new TextDecoder().decode(u8.subarray(h, h + x.cs)).match(/<Template>LV:([^:<]+):([^<]+)<\/Template>/); if (!m || m[2] !== sealSum(Z.xs)) return false;
+    return m[1] === SHV.id || !!RD && RD.stacks.some(c => { const sh = (RD.jobs[c] || {}).sh || {}; return sh.id === m[1] && (!parts || !Array.isArray(sh.path) || sh.path[3] === parts[3]); }); } catch (e) { return false; } }
 async function fsIsOwn(h, parts, name) {   // 프로그램이 쓴 그대로인 파일인가 (지워도 되는 것은 이것뿐)
-  try { const key = [...parts, LVShare.safe(name)].join('/'), sg = fsSig(new Uint8Array(await (await fsFile(h, parts, name)).arrayBuffer())), known = FSIG[key]; return known ? known === sg + '|own' : FSEEN[key] === 'own'; } catch (e) { return false; } }
+  try { const key = [...parts, LVShare.safe(name)].join('/'), u8 = new Uint8Array(await (await fsFile(h, parts, name)).arrayBuffer()), sg = fsSig(u8), known = FSIG[key]; return fsSealed(u8, parts) || (known ? known === sg + '|own' : FSEEN[key] === 'own'); } catch (e) { return false; } }
 async function fsAside(h, parts, name, st) {   // 사람의 파일을 「이름 (2)」로 비켜 둠 → 새 이름 (파일이 없으면 '')
   let f; try { f = await fsFile(h, parts, name); } catch (e) { if (e && e.name === 'NotFoundError') return ''; throw e; }
   const u8 = new Uint8Array(await f.arrayBuffer()), n = fsFree((await LVShare.list(h, parts, true)).map(x => x.name), LVShare.safe(name)), b = [...parts, n].join('/'); await LVShare.write(h, parts, n, u8);
@@ -5502,7 +5526,7 @@ async function fsEdited(h, parts, name) {   // 폴더의 이 파일이 프로그
   try { const key = [...parts, LVShare.safe(name)].join('/'), known = String(FSIG[key] || '');
     const st = await fsStat(h, parts, name); if (fsAt[key] === fsStamp(st)) return false;
     if (String(FSEEN[key] || '').startsWith(st.lastModified + ':' + st.size + '|')) return false;   // 폴더 읽기가 이미 본 파일
-    const file = st.arrayBuffer ? st : await fsFile(h, parts, name), sg = fsSig(new Uint8Array(await file.arrayBuffer())); if (FSTWO[key] === sg) return false; return known ? !known.startsWith(sg + '|') : FSEEN[key] !== 'own' && !Object.values(FSIG).includes(sg + '|own'); } catch (e) { return false; } }   // 모르는 파일: 프로그램이 쓴 것(폴더를 옮긴 것 포함)이 아니면 사람이 넣은 것
+    const file = st.arrayBuffer ? st : await fsFile(h, parts, name), u8 = new Uint8Array(await file.arrayBuffer()), sg = fsSig(u8); if (FSTWO[key] === sg || fsSealed(u8, parts)) return false; return known ? !known.startsWith(sg + '|') : FSEEN[key] !== 'own' && !Object.values(FSIG).includes(sg + '|own'); } catch (e) { return false; } }   // 모르는 파일: 프로그램이 쓴 것(폴더를 옮긴 것 포함)이 아니면 사람이 넣은 것
 async function fsCarry(h, from, to, deep) {   // 사람이 넣은 파일을 다른 폴더로 옮김 → 옮기지 못한 수. 읽은 표시도 따라감. deep = 안의 폴더까지 복사만 함 (예전 폴더는 부른 쪽이 통째로 지움)
   let left = 0, L; try { L = await LVShare.list(h, from, true); } catch (e) { console.warn(e); return 1; }   // 읽지 못한 폴더를 빈 폴더로 보면 부른 쪽이 안의 파일까지 지움
   for (const x of L) {
@@ -5850,7 +5874,7 @@ async function rdFolderScan() {
         const put = (st, why) => { if (why) FWHY[key] = why; else delete FWHY[key]; FSEEN[key] = stamp + '|' + st; if (sg) FSIG[key] = sg + '|' + st; };
         if (was.startsWith(stamp + '|') && (FSIG[key] || !/\|(own|read)$/.test(was))) continue;
         try { file = await LVShare.whole(file); } catch (e) { continue; } if (fsStamp(file) !== stamp) continue;   // 그 사이에 또 저장됨: 다음에
-        const bytes = new Uint8Array(await file.arrayBuffer()); sg = fsSig(bytes); const known = String(FSIG[key] || ''); if (FSTWO[key] === sg && !known.startsWith(sg + '|')) { put('own'); continue; }
+        const bytes = new Uint8Array(await file.arrayBuffer()); sg = fsSig(bytes); const known = String(FSIG[key] || ''); if (!known.startsWith(sg + '|') && (FSTWO[key] === sg || (!isPic && fsSealed(bytes, code0 ? dir : null)))) { put('own'); continue; }
         if (was.startsWith(stamp + '|')) { FSIG[key] = sg + '|' + was.split('|')[1]; continue; }   // 예전 판이 남긴 표시: 내용 지문만 보탬
         if (known.startsWith(sg + '|')) { put(known.split('|')[1]); continue; }   // 내용이 프로그램이 쓴 그대로이거나 이미 읽은 그대로 (다른 PC가 읽은 것 포함): 화면에서 고친 값을 옛 파일이 되돌리지 않게
         if (was === 'own' && !known) { put('own'); continue; }

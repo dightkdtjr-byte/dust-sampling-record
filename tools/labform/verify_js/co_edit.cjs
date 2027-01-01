@@ -52,6 +52,7 @@ const D = c => '계산과정!' + c, sleep = ms => new Promise(r => setTimeout(r,
       // 채취일을 바꿈: 폴더가 둘로 갈라지지 않음
       const n0 = dirs().length; await A.evaluate(() => { const m = { '2026-11-20': '2026-11-23' }; for (const c of RD.stacks) rdSetMeta(c, { days: m, sample: '2026-11-23', dayHand: '1' }); }); await idle(A); await A.evaluate(() => shAllSoon(true)); await sleep(6000); await idle(A);
       await B.evaluate(() => rdUse('#1')); await idle(B); await set(B, { [D('M3')]: '5.5' }); ok(await wait(async () => val(await scr(A), D('M3')) === '5.5'), '채취일을 바꾼 뒤에도 서로 이어짐', await A.evaluate(() => [SHV.path, SHV.msg])); await sleep(6000); await idle(A); await idle(B);
+      await wait(async () => (await A.evaluate(() => SHV.path.join())) === (await B.evaluate(() => SHV.path.join())));   // 옮긴 자리는 몇 초마다 봄
       const ps = [await A.evaluate(() => SHV.path), await B.evaluate(() => SHV.path)]; ok(ps[0][1] === '2026-11-23 회차' && ps[0].join() === ps[1].join(), '두 PC가 같은 새 채취일의 측정을 씀', ps); ok(dirs().length === n0, '측정 폴더가 더 생기지 않음', dirs());
       const r = await A.evaluate(() => rdSetNo('#1', 'MAMO-2026-77')); ok(!r.fail && await wait(() => B.evaluate(() => info.repno === 'MAMO-2026-77')) && await wait(async () => dirs().some(d => /^77\. /.test(d))) && dirs().length === n0, '성적서 번호도 바꿀 수 있고 다른 PC에 들어옴', [r, dirs()]);
       await set(B, { [D('F3')]: '23.3' }); ok(await wait(async () => val(await scr(A), D('F3')) === '23.3') && dirs().length === n0, '폴더 번호가 바뀐 뒤에도 이어짐', dirs());
