@@ -730,7 +730,7 @@
   window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, tree, treeOk, stat, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, savingBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
 // ── LABVAULT 글자 로고 (소문자 labvault. lab 은 초록, vault 는 먹). 진행 창·프로그램 읽는 화면·왼쪽 위 제목이 모두 이것을 씀
-//   LVShare.lockup(너비, 움직이는가, 문서) = 글자 로고 SVG 글. 움직이면 글자가 왼쪽부터 하나씩 들썩임(1.4초마다) · LVShare.markIcon() = 창 아이콘 주소 (검은 둥근 네모에 흰 글자 로고. 틀 파일 머리의 창 아이콘과 같은 글). 넘긴 문서에 꾸밈 규칙(#lvMarkCss)을 한 번 넣음
+//   LVShare.lockup(너비, 움직이는가, 문서) = 글자 로고 SVG 글. 움직이면 글자가 왼쪽부터 하나씩 들썩임(1.4초마다) · LVShare.markIcon() = 창 아이콘 주소 (흰 둥근 네모에 글자 로고 그대로. 틀 파일 머리의 창 아이콘과 같은 글). 넘긴 문서에 꾸밈 규칙(#lvMarkCss)을 한 번 넣음
 //   글자는 글꼴이 아니라 윤곽선(path)임: 어느 PC 에서나 같은 모양. 켤 때 화면(suite_template.html 의 #lvSplash)은 스크립트보다 먼저 보여야 해서 같은 그림을 틀 파일에 한 벌 더 둠 (verify_js/logo_load.cjs 가 둘이 같은지 봄)
 (() => {
   const L = window.LVShare, INK = '#1b1d22', GRN = '#1f6b3a', VW = 3297;
@@ -738,7 +738,7 @@
   const css = '.lv-lock{display:block;overflow:visible}.lv-lock.run .c{animation:lvHop 1.4s ease-in-out infinite}' + WORD.map((d, i) => `.lv-lock.run .c${i + 1}{animation-delay:${i * 80}ms}`).join('') + '@keyframes lvHop{0%,36%,to{transform:none}14%{transform:translateY(-130px)}26%{transform:translateY(24px)}}@media (prefers-reduced-motion:reduce){.lv-lock.run .c{animation:none}}';
   const put = doc => { const d = doc || document; try { if (!d.getElementById('lvMarkCss')) { const s = d.createElement('style'); s.id = 'lvMarkCss'; s.textContent = css; d.head.appendChild(s); } } catch (e) {} };
   L.lockup = (w, run, doc) => { put(doc); const n = w || 240; return `<svg class="lv-lock${run ? ' run' : ''}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} 700" width="${n}" height="${Math.round(n * 70000 / VW) / 100}" aria-hidden="true" focusable="false">${WORD.map((d, i) => `<path class="c c${i + 1}" fill="${i < 3 ? GRN : INK}" fill-rule="evenodd" d="${d}"/>`).join('')}</svg>`; };
-  L.markIcon = () => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3900 3900"><rect width="3900" height="3900" rx="860" fill="#000"/><path fill="#fff" fill-rule="evenodd" transform="translate(301.5 1600)" d="${WORD.join('')}"/></svg>`);
+  L.markIcon = () => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3900 3900"><rect width="3900" height="3900" rx="860" fill="#fff"/><g fill-rule="evenodd" transform="translate(301.5 1600)"><path fill="${GRN}" d="${WORD.slice(0, 3).join('')}"/><path fill="${INK}" d="${WORD.slice(3).join('')}"/></g></svg>`);
 })();
 // ── 처리하는 동안(삭제·옮기기·복사·넣기·만들기) 진행 창(%)을 띄우고 다른 일을 막음. 틀 안에서 불러도 맨 바깥 창이 띄움
 //   LVShare.busy('파일 삭제', async step => { step(done, total, 글); … })  돌려주는 값과 오류는 그대로 · 끝나면(오류여도) 반드시 닫힘

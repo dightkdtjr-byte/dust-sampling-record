@@ -1,9 +1,9 @@
 // LABVAULT 글자 로고(소문자 labvault, 윤곽선). 옆에 붙는 그림은 없음. 색은 초록 #1f6b3a · 먹 #1b1d22
 //   켤 때 화면(#lvSplash): 로고가 움직이며 들어오고(1.1초) 다 읽으면 걷힘 · 같은 탭에서 화면을 오갈 때는 다시 안 뜸 · 움직임 줄이기 · 자동화 환경에서는 바로 치움(?splash=1 로 켬)
-//   진행 창: 글자가 하나씩 들썩이는 로고, %, 초록 가로 막대 · 창 아이콘: 검은 둥근 네모에 흰 글자 로고 · 왼쪽 위 제목 · 틀 안 프로그램도 같은 그림
+//   진행 창: 글자가 하나씩 들썩이는 로고, %, 초록 가로 막대 · 창 아이콘: 흰 둥근 네모에 글자 로고 그대로 · 왼쪽 위 제목 · 틀 안 프로그램도 같은 그림
 //   node verify_js/logo_load.cjs <LABVAULT.html>
 const H = require('./_flow.cjs'), fs = require('fs'), path = require('path');
-const GRN = '#1f6b3a', INK = '#1b1d22', OKC = new Set([GRN, INK, '#fff', '#000']);
+const GRN = '#1f6b3a', INK = '#1b1d22', OKC = new Set([GRN, INK, '#fff']);
 (async () => { const T = await H.start(), R = H.report('logo_load'); try {
   // ── 원본
   { const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), core = rd('../suite/share_core.js'), st = rd('../suite/suite_template.html'), pt = rd('program_template.html'), rp = rd('../suite/apps/성적서발급시스템.html');
@@ -34,9 +34,9 @@ const GRN = '#1f6b3a', INK = '#1b1d22', OKC = new Set([GRN, INK, '#fff', '#000']
     await p.click('.ws'); await w(500); R.chk(await p.evaluate(() => !document.body.classList.contains('app')), '제목을 누르면 전과 같이 첫 화면', ''); }
   // ── 창 아이콘
   { const ic = await p.evaluate(async () => { const l = [...document.querySelectorAll('link[rel~="icon"]')], o = { n: l.length, same: l[0].href === LVShare.markIcon(), svg: decodeURIComponent(l[0].href) };
-      o.px = await new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 128, 128); const q = x.getImageData(0, 0, 128, 128).data; let a = 128, b = 0, t = 128, z = 0; for (let i = 0; i < 128 * 128; i++) if (q[i * 4] > 150) { const u = i % 128, v = i >> 7; a = Math.min(a, u); b = Math.max(b, u); t = Math.min(t, v); z = Math.max(z, v); } ok({ corner: q[3], top: [...q.slice((5 * 128 + 64) * 4, (5 * 128 + 64) * 4 + 4)].join(), l: a, r: 127 - b, t, b: 127 - z }); }; im.onerror = () => ok(null); im.src = l[0].href; }); return o; });
+      o.px = await new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 128, 128); const q = x.getImageData(0, 0, 128, 128).data; let a = 128, b = 0, t = 128, z = 0, gn = 0, ik = 0; for (let i = 0; i < 128 * 128; i++) if (q[i * 4 + 3] > 200 && q[i * 4] < 130) { if (q[i * 4 + 1] - q[i * 4] > 40) gn++; else if (q[i * 4 + 1] < 60) ik++; const u = i % 128, v = i >> 7; a = Math.min(a, u); b = Math.max(b, u); t = Math.min(t, v); z = Math.max(z, v); } ok({ corner: q[3], top: [...q.slice((5 * 128 + 64) * 4, (5 * 128 + 64) * 4 + 4)].join(), l: a, r: 127 - b, t, b: 127 - z, gn, ik }); }; im.onerror = () => ok(null); im.src = l[0].href; }); return o; });
     R.chk(ic.n === 1 && ic.same && /^data:image\/svg\+xml,<svg /.test(ic.svg) && !/gradient|base64|<text|filter/i.test(ic.svg), '창 아이콘 = LVShare.markIcon (그라데이션·그림 파일 없음)', ic.svg.slice(0, 90));
-    const X = ic.px || {}; R.chk(ic.px && X.corner === 0 && X.top === '0,0,0,255' && X.l > 5 && X.l < 16 && Math.abs(X.l - X.r) <= 2 && Math.abs(X.t - X.b) <= 2, '창 아이콘: 검은 둥근 네모 한가운데에 흰 글자 로고', X); }
+    const X = ic.px || {}; R.chk(ic.px && X.corner === 0 && X.top === '255,255,255,255' && X.gn > 100 && X.ik > 100 && X.l > 5 && X.l < 16 && Math.abs(X.l - X.r) <= 2 && Math.abs(X.t - X.b) <= 2, '창 아이콘: 흰 둥근 네모 한가운데에 글자 로고 (lab 초록, vault 검정)', X); }
   // ── 진행 창
   const hop = (fr, s) => fr.evaluate(s => { const cs = [...document.querySelectorAll(s + ' .c')]; if (!cs.length) return null; const a = getComputedStyle(cs[0]); return { n: cs.length, name: a.animationName, dur: a.animationDuration, it: a.animationIterationCount, dl: cs.map(e => parseFloat(getComputedStyle(e).animationDelay) * 1000), st: (cs[0].getAnimations()[0] || {}).playState || '', y: cs.map(e => Math.round(new DOMMatrix(getComputedStyle(e).transform).f)) }; }, s);
   await p.evaluate(() => { window.__hold = LVShare.busy('파일 옮기는 중', s => new Promise(ok => { window.__ok = ok; s(2, 5, '가람산업(주) 시험기록부.xlsx'); })); }); await w(500);
