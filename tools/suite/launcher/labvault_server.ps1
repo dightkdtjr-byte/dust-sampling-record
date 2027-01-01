@@ -84,6 +84,7 @@ while ($l.IsListening) {
       $out = New-Object System.Collections.ArrayList
       foreach ($e in (Get-ChildItem -LiteralPath $f -Force)) { if ($e.PSIsContainer) { [void]$out.Add(@{ name = $e.Name; kind = 'directory' }) } else { [void]$out.Add(@{ name = $e.Name; kind = 'file'; size = [long]$e.Length; mod = [long][math]::Floor(($e.LastWriteTimeUtc - [datetime]'1970-01-01').TotalMilliseconds) }) } }
       Send $c 200 ([Text.Encoding]::UTF8.GetBytes($(if ($out.Count) { ConvertTo-Json -InputObject @($out) -Compress -Depth 3 } else { '[]' }))) 'application/json; charset=utf-8'; continue }
+    if ((Q $rq 'n') -eq '1' -and ($op -eq 'mkdir' -or $op -eq 'file') -and $m -ne 'GET' -and -not (Test-Path -LiteralPath (Split-Path -Parent $f) -PathType Container)) { Send $c 404 $null $null; continue }
     if ($op -eq 'mkdir' -and $m -eq 'POST') { New-Item -ItemType Directory -Force -Path $f | Out-Null; Json $c @{ ok = $true }; continue }
     if ($op -eq 'file' -and $m -eq 'GET') {
       if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Send $c 404 $null $null; continue }

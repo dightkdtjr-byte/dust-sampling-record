@@ -5279,7 +5279,9 @@ function mgTake(code, d, rec) {   // 공유 폴더의 측정.json(d)을 이 배�
 }
 async function mgMoved(h, code) {   // 다른 PC가 채취일·사업장·배출구 이름을 고쳐 측정 폴더를 옮김 → 새 자리
   if (!RD || !h.measures) return null; const sh = code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {}; if (!sh.id) return null;
-  for (const i of (await h.measures(true)).filter(i => i.rid === RD.id).sort((a, b) => (rdCodeKey(b.stack) === rdCodeKey(code)) - (rdCodeKey(a.stack) === rdCodeKey(code)))) { const q = [i.site, i.round, '시험기록부', i.stack]; if (q.join('/') === (sh.path || []).join('/')) continue; const d = await LVShare.readJSON(h, [...q, LVShare.P], '측정.json'); if (d && d.id === sh.id) return { q, d }; }
+  for (let k = 0; k < 2; k++) { let l = null;
+   if (!k) l = await h.measures(true); else { if (!h.rescan || !RD) return null; if (Date.now() - (mgMoved.t || 0) > 3000) { await h.rescan(); mgMoved.t = Date.now(); } l = await h.measures(); if (!RD) return null; }   // 목록 파일은 폴더를 옮긴 조금 뒤에 고쳐짐: 목록에 없으면 폴더를 바로 훑어 봄
+   for (const i of l.filter(i => i.rid === RD.id).sort((a, b) => (rdCodeKey(b.stack) === rdCodeKey(code)) - (rdCodeKey(a.stack) === rdCodeKey(code)))) { const q = [i.site, i.round, '시험기록부', i.stack]; if (q.join('/') === (sh.path || []).join('/')) continue; const d = await LVShare.readJSON(h, [...q, LVShare.P], '측정.json'); if (d && d.id === sh.id) return { q, d }; } }
   return null;
 }
 async function mgOne(h, code) {   // 배출구 하나를 공유 폴더와 맞춤 → null(바뀐 것 없음) · { ch, more, who, moved }
@@ -5313,9 +5315,9 @@ async function mgRound(h) {   // 회차.json(배출구 목록·허가증): 나�
   RD.rb = { s: RD.stacks.slice(), P, revs: rv || [] }; if (R.site && RD.site !== R.site && q[0] === LVShare.safe(R.site)) RD.site = R.site; rdSave(); return ch;
 }
 // 공유 폴더와 맞춤: 보던 배출구를 먼저 보고, 바뀌었으면 같은 측정의 다른 배출구와 허가증도 (채취일은 배출구 모두의 날짜로 정해지므로 하나만 맞추면 폴더를 되돌려 놓음)
-async function mgSync(h, all) {
+async function mgSync(h, all) { mgSync.miss = [];
   mgOne.d = null; const r = await mgOne(h, RD ? RD.cur : ''); mgSync.have = !!mgOne.d; mgOne.cur = mgOne.d; let ch = !!r && r.ch, who = r ? r.who : ''; if (r) SHV.peer = Date.now();
-  if (RD && (r || all)) { const id = RD.id; for (const c of RD.stacks.slice()) { if (c === RD.cur) continue; const x = await mgOne(h, c).catch(e => { console.warn(e); return null; }); if (!RD || RD.id !== id) return null; if (!x) continue; SHV.peer = Date.now(); ch = ch || x.ch; who = who || x.who; if (x.more) { shPendSet(true, c); mgSync.left = true; } }
+  if (RD && (r || all)) { const id = RD.id; for (const c of RD.stacks.slice()) { if (c === RD.cur) continue; mgOne.d = null; const x = await mgOne(h, c).catch(e => { console.warn(e); return null; }); if (!RD || RD.id !== id) return null; { const j = (RD.jobs[c] || {}).sh; if (j && j.seen && Array.isArray(j.path) && j.path.length === 4) { if (mgOne.d) delete shMiss[j.id]; else mgSync.miss.push(j.id); } } if (!x) continue; SHV.peer = Date.now(); ch = ch || x.ch; who = who || x.who; if (x.more) { shPendSet(true, c); mgSync.left = true; } }
     if (await mgRound(h)) ch = true; if (mgRound.more && !SHV.busy) shAuto(600); rdStash(); rdSave(); }
   if (ch) mgShow(who); return r ? { more: r.more, ch } : null;
 }
@@ -5338,6 +5340,11 @@ async function mgTrim() {   // 오래전에 연 측정의 맞춘 값은 지움 (
 setTimeout(() => mgTrim().catch(() => {}), 45000);
 async function mgWait(h, path) {   // 다른 PC가 지금 쓰는 중이면 끝나기를 기다림 (길어야 20초). 시계가 어긋난 PC도 있어 오래된 표시도 2초는 지켜보고, 바뀌지 않는 표시는 다음부터 보지 않음
   for (let i = 0, k = ''; i < 30; i++) { const o = await LVShare.readJSON(h, [...path, LVShare.P], '편집중.json'); if (o && o.dev && o.dev !== LVShare.dev()) SHV.peer = Date.now(); if (!o || !o.w || !o.dev || o.dev === LVShare.dev()) return; const q = o.dev + o.at; if (q === mgWait.dead) return; if (i === 29 || (q === k && i >= 3 && !LVShare.savingBy(o))) { mgWait.dead = q; return; } k = q; await new Promise(r => setTimeout(r, 700)); } }
+async function rdDayMine() {   // 이 PC가 채취일을 고쳤는데 아직 공유 폴더에 쓰지 않은 배출구가 있는가 (모르면 있는 것으로)
+  if (!RD || !RD.rb || !mgEq(RD.rb.s, RD.stacks)) return true;   // 배출구를 더하거나 뺌
+  const sg = (I, E) => String((I || {}).sample || '') + '|' + Object.values((E || {}).samp || {}).flatMap(o => Object.values(o || {})).map(x => x && x.date && x.date.v || '').sort().join() + '|' + JSON.stringify(Object.entries((E || {}).wb || {}).map(([f, w]) => [f, w && w.date, w && w.days]).filter(x => x[1] || x[2]));
+  for (const c of RD.stacks) { const cur = c === RD.cur, j = RD.jobs[c] || {}, id = cur ? SHV.id : (j.sh || {}).id, I = cur ? info : j.info, E = cur ? entry : j.entry, r = id ? await mgGet(id, E) : null; if (!r || !r.last || !I) return true; try { const L = JSON.parse(r.last); if (sg(L.info, L.entry) !== sg(I, E)) return true; } catch (e) { return true; } } return false; }
+const shMiss = {};   // 측정 id → 공유 폴더에서 처음 안 보인 때
 async function shAutoRun() {
   clearTimeout(shTimer); if (window.__lvRead) { SHV.pending = false; return; }   // 뒤에서 여는 창이 읽기만 할 때
   if (SHV.busy) { SHV.again = true; return; }
@@ -5355,6 +5362,11 @@ async function shAutoRun() {
     if (SHV.path) {   // 다른 PC가 그 사이 저장한 값을 먼저 칸마다 합치고, 쓰는 동안 「쓰는 중」 표시를 둠 (서로 기다림)
       await mgWait(h, SHV.path); await mgSync(h); if ((RD && RD.cur) !== cur0) return;
       list = FILE_LIST.filter(f => isStarted(f) || (RD && RD.cur && rdFilesSafe().includes(f))); H = shHead(); const p2 = LVShare.jobPath(H.date, H.site, H.stack, '시험기록부', H.round); if (!p2) { SHV.msg = 'site'; return; } path = p2; key = path.join('/');
+      if (mgSync.have || !SHV.seen || SHV.path.length !== 4) delete shMiss[SHV.id]; else if (await shAlive(h) && !(await shGoneMark(h))) { const t = shMiss[SHV.id] = shMiss[SHV.id] || Date.now(); if (Date.now() - t < 5000) { shAuto(2600); return; } }   // 폴더가 안 보임: 다른 PC가 옮기는 중일 수 있어 조금 뒤 다시 찾아보고, 그래도 없을 때만 지워진 것으로 보고 다시 올림
+      if (mgSync.have && SHV.path.length === 4 && path.length === 4 && SHV.path[1] !== path[1] && RD && RD.stacks.length > 1) {   // 채취일이 달라져 폴더를 옮기기 직전: 회차는 배출구 모두의 날짜로 정해지므로 다른 배출구도 지금 값으로 맞춘 뒤에 정함 (못 읽은 배출구의 옛 날짜로 되돌려 놓지 않게)
+        await mgSync(h, true); if ((RD && RD.cur) !== cur0) return; const t = Date.now(), wait = mgSync.miss.filter(i => t - (shMiss[i] = shMiss[i] || t) < 5000); if (wait.length && await shAlive(h)) { shAuto(2600); return; }
+        list = FILE_LIST.filter(f => isStarted(f) || (RD && RD.cur && rdFilesSafe().includes(f))); H = shHead(); const p3 = LVShare.jobPath(H.date, H.site, H.stack, '시험기록부', H.round); if (!p3) { SHV.msg = 'site'; return; } path = p3; key = path.join('/'); if (!mgSync.have) { SHV.again = true; return; }
+        if (SHV.path[1] === path[1] || SHV.path[0] !== path[0] || SHV.path[3] !== path[3] || SHV.path[1].slice(0, 4) !== path[1].slice(0, 4) || await rdDayMine()) delete shMiss.day; else if (Date.now() - (shMiss.day = shMiss.day || Date.now()) < 60000) { path = SHV.path.slice(); key = path.join('/'); } else delete shMiss.day; }   // 이 PC는 채취일을 고치지 않았음: 다른 PC가 폴더를 옮기고 나머지 배출구의 값을 쓰는 중이므로 지금 자리에 저장하고 폴더를 되돌려 놓지 않음
       if (!list.length && !mgSync.have) return; if (mgSync.have && Date.now() - (SHV.peer || 0) < 36e5) { wOn = SHV.path; if (wOn.length === 4 && h.hold) { h.hold(wOn[0], wOn[1], wOn[3], true); hOn = wOn; } await LVShare.write(h, [...wOn, P], '편집중.json', LVShare.lockOf(shMe(), 1)); } }
     const same = !!SHV.path && SHV.path.join('/') === key, now = !same ? null : mgSync.have && !wOn ? mgOne.cur : await LVShare.readJSON(h, [...path, P], '측정.json');   // 한 시간 안에 같이 연 PC가 없으면 표시도 두지 않고 방금 읽은 것을 그대로 씀 (드라이브를 덜 부름)
     const left = async () => { if (!same || !now) return false; try { await fsStat(h, [...path, P], '측정.json'); return false; } catch (e) { return !!e && e.name === 'NotFoundError'; } };   // 쓰는 사이에 다른 PC가 채취일을 바꿔 폴더를 옮김: 옛 자리에 다시 만들지 않고 새 자리로
@@ -5376,6 +5388,8 @@ async function shAutoRun() {
         try { const o2 = await LVShare.readJSON(h, [...q, P], '측정.json'); if (!o2 || o2.id !== sh.id) continue; await mgWait(h, q);
           if (await h.moveRound(np[0], q[1], np[1], np[3])) { fsMoveKeys(q, np); sh.path = np; } } catch (e) { console.warn(e); } }
     }
+    if (old && !moved && !o0 && mgSync.have && old.length === 4 && path.length === 4 && old[0] === path[0] && old[3] === path[3] && old[1].slice(0, 4) === path[1].slice(0, 4) && (shMiss.mv = (shMiss.mv || 0) + 1) < 4) { shAuto(1500); return; }   // 있던 폴더를 옮기지 못함(그 사이 다른 PC가 옮김): 새 폴더를 만들지 않고 다시 맞춘 뒤에
+    shMiss.mv = 0;
     if (old) { const o = moved ? null : o0; if (o && o.id && o.id !== SHV.id && !confirm(`공유 폴더에 「${path.join(' › ')}」 측정이 이미 있습니다 (${o.who || ''} ${shWhen(o.saved)}). 이 측정으로 덮어쓸까요?`)) { SHV.msg = 'dup'; return; } if (!moved) SHV.saved = {}; }
     if (path.length === 4) { let no = shRepNo();   // 새로 만들 폴더의 번호: 기본정보의 성적서 번호 끝 숫자, 없으면 옮기기 전 폴더 번호
       if (!no && old && !moved && old.length === 4 && h.measures) { try { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), m = (await h.measures()).find(i => i.round === old[1] && nk(i.site) === nk(old[0]) && nk(i.stack) === nk(old[3])); if (m && m.y === path[1].slice(0, 4)) no = +m.no || 0; } catch (e) {} }
@@ -5398,7 +5412,7 @@ async function shAutoRun() {
         for (const s of Object.keys((entry.wb[f] || {}).raw || {})) await rawGet(f, s); if (rawLost(f)) continue; { let gone = false; for (const p of picsOf(f)) if (!(await picGet(f, p))) gone = true; if (gone) continue; }   // 그림을 못 찾으면 그림이 든 엑셀을 덮지 않음
         const bytes = fsSeal(await buildFile(f), SHV.id), ws = (String(FSEEN[fk] || '').match(/\|(wait|bad|skip)$/) || [])[1];
         if (un || ws) { try { const nn = await fsAside(h, p2, n, ws || ((fsTry[fk] || 0) >= 3 ? 'wait' : 'old')); if (nn) aside.push(nn); } catch (e) { console.warn(e); held.push(plain(title(f))); continue; } }   // 값으로 넣지 않은 사람의 파일: 덮지 않고 다른 이름으로 남김
-        if (await left()) { SHV.again = true; return; } const pv = FSEEN[fk]; fsOwn(p2, n); try { await LVShare.write(h, p2, n, bytes); } catch (e) { if (pv === undefined) delete FSEEN[fk]; else FSEEN[fk] = pv; console.warn(e); held.push(plain(title(f))); continue; } SHV.saved[kk] = hs; fsOwn(p2, n, bytes); try { fsAt[fk] = fsStamp(await fsStat(h, p2, n)); } catch (e) { delete fsAt[fk]; } fsMine[fk] = vs; delete fsTry[fk]; }   // 쓰기 전에도 표시: 쓰는 사이에 폴더 읽기가 이 파일을 「남이 고친 파일」로 읽지 않게
+        if (await left()) { SHV.again = true; return; } const pv = FSEEN[fk]; fsOwn(p2, n); try { await LVShare.write(h, p2, n, bytes); } catch (e) { if (pv === undefined) delete FSEEN[fk]; else FSEEN[fk] = pv; console.warn(e); if (e && e.name === 'NotFoundError' && await left()) { SHV.again = true; return; } held.push(plain(title(f))); continue; } SHV.saved[kk] = hs; fsOwn(p2, n, bytes); try { fsAt[fk] = fsStamp(await fsStat(h, p2, n)); } catch (e) { delete fsAt[fk]; } fsMine[fk] = vs; delete fsTry[fk]; }   // 쓰기 전에도 표시: 쓰는 사이에 폴더 읽기가 이 파일을 「남이 고친 파일」로 읽지 않게
     }
     { const bare = d => d.replace(/^[\d.~,]+\s+/, ''), dirs = [...new Set([...names].filter(n => n.includes('/')).map(n => n.split('/')[0]))];   // 앞 항목을 제외·삭제해 번호가 당겨짐(「03. 먼지」 → 「01. 먼지」): 사람이 옛 폴더에 넣어 둔 파일도 새 폴더로
       for (const e of await LVShare.list(h, path)) { if (e.kind !== 'directory' || !/^\d{2}\./.test(e.name) || dirs.includes(e.name)) continue; const to = dirs.find(d => bare(d) === bare(e.name)); if (to) await fsCarry(h, [...path, e.name], [...path, to], false); } }

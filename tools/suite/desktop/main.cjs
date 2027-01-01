@@ -55,9 +55,10 @@ async function answer(q) {
         if (lv < dep) for (const x of xs) if (x.kind === 'directory') { try { x.kids = await walk(path.join(dir, x.name), lv + 1); } catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') x.gone = 1; } }
         return xs; };
       return json(await walk(f, 0)); }
-    if (op === 'mkdir' && m === 'POST') { await fp.mkdir(f, { recursive: true }); return json({ ok: true }); }
+    const miss = async () => u.searchParams.get('n') === '1' && !(await fp.stat(path.dirname(f)).then(s => s.isDirectory(), () => false));   // n=1: 위 폴더가 없으면 만들지 않음
+    if (op === 'mkdir' && m === 'POST') { if (await miss()) return res(404); await fp.mkdir(f, { recursive: true }); return json({ ok: true }); }
     if (op === 'file' && m === 'GET') return st && st.isFile() ? res(200, await fp.readFile(f), 'application/octet-stream', { 'X-LV-Mtime': String(Math.floor(st.mtimeMs)) }) : res(404);
-    if (op === 'file' && m === 'PUT') { const b = Buffer.from(await q.arrayBuffer()); await fp.mkdir(path.dirname(f), { recursive: true }); await fp.writeFile(f, b); return json({ ok: true }); }
+    if (op === 'file' && m === 'PUT') { const b = Buffer.from(await q.arrayBuffer()); if (u.searchParams.get('n') !== '1') await fp.mkdir(path.dirname(f), { recursive: true }); else if (await miss()) return res(404); await fp.writeFile(f, b); return json({ ok: true }); }
     if (op === 'open' && m === 'POST') { if (!st) return res(404); if (NO_OPEN.test(f)) return res(403); const bad = TEST ? '' : await shell.openPath(f); return bad ? res(500, bad) : json({ ok: true }); }
     if (op === 'mv' && m === 'POST') { const t = u.searchParams.get('t') || ''; if (!t || /[\\/:*?"<>|]/.test(t) || t === '.' || t === '..' || f === root || path.relative(root, f) === '') return res(400); if (!st) return res(404); const to = path.join(path.dirname(f), t);   // 같은 자리에서 이름만 바꿈
       if (await fp.stat(to).then(() => true, e => e.code !== 'ENOENT')) return res(409); try { await fp.rename(f, to); } catch (e) { if (e.code === 'ENOENT') return res(404); throw e; } return json({ ok: true }); }

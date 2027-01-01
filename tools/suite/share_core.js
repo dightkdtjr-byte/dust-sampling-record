@@ -22,14 +22,14 @@
   async function ncall(op, path, opt) { const r = await fetch(NET.base + op + '?p=' + encodeURIComponent(path.join('/')) + ((opt && opt.q) || ''), { method: (opt && opt.method) || 'GET', body: opt && opt.body, headers: { 'X-LV-Key': NET.key }, cache: 'no-store' }); if (r.status === 404) throw nerr('NotFoundError'); if (!r.ok) throw nerr('NotAllowedError', '도우미 응답 ' + r.status); return r; }
   class NetFile { constructor(path) { this.kind = 'file'; this.path = path; this.name = path[path.length - 1]; }
     async getFile() { const r = await ncall('file', this.path); return new File([await r.blob()], this.name, { lastModified: Number(r.headers.get('X-LV-Mtime')) || Date.now() }); }
-    async createWritable() { const parts = [], path = this.path; return { write: async d => { parts.push(d); }, close: async () => { await ncall('file', path, { method: 'PUT', body: await new Blob(parts).arrayBuffer() }); } }; }
+    async createWritable() { const parts = [], path = this.path; return { write: async d => { parts.push(d); }, close: async () => { await ncall('file', path, { method: 'PUT', q: '&n=1', body: await new Blob(parts).arrayBuffer() }); } }; }   // n=1: 폴더가 없으면(다른 PC가 그 사이 이름을 바꿈) 만들지 않고 NotFoundError
     async isSameEntry(o) { return !!o && o.kind === 'file' && o.path && o.path.join('/') === this.path.join('/'); }
     async queryPermission() { return 'granted'; } async requestPermission() { return 'granted'; } }
   class NetDir { constructor(path, name) { this.kind = 'directory'; this.path = path; this.name = name || path[path.length - 1] || HOME_NAME; }
     async _stat(name) { try { return (await (await ncall('stat', [...this.path, name])).json()).kind; } catch (e) { if (e.name === 'NotFoundError') return ''; throw e; } }
     async at(parts) { if (!parts.length) return this; const q = [...this.path, ...parts], k = (await (await ncall('stat', q)).json()).kind; if (k !== 'directory') throw nerr('TypeMismatchError'); return new NetDir(q); }   // 깊은 폴더도 한 번에
-    async getDirectoryHandle(name, o) { const k = await this._stat(name); if (k === 'file') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('mkdir', [...this.path, name], { method: 'POST' }); } return new NetDir([...this.path, name]); }
-    async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', body: new Uint8Array(0) }); } return new NetFile([...this.path, name]); }
+    async getDirectoryHandle(name, o) { const k = await this._stat(name); if (k === 'file') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('mkdir', [...this.path, name], { method: 'POST', q: this.path.length ? '&n=1' : '' }); } return new NetDir([...this.path, name]); }
+    async getFileHandle(name, o) { const k = await this._stat(name); if (k === 'directory') throw nerr('TypeMismatchError'); if (!k) { if (!(o && o.create)) throw nerr('NotFoundError'); await ncall('file', [...this.path, name], { method: 'PUT', q: '&n=1', body: new Uint8Array(0) }); } return new NetFile([...this.path, name]); }
     async rename(name, to) { await ncall('mv', [...this.path, name], { method: 'POST', q: '&t=' + encodeURIComponent(to) }); }   // 이름만 바꿈 (복사하지 않음). 새 이름이 이미 있으면 던짐
     async removeEntry(name, o) { await ncall('rm', [...this.path, name], { method: 'DELETE', q: o && o.recursive ? '&r=1' : '' }); }
     async * entries() { const xs = await (await ncall('list', this.path)).json(); for (const x of xs) yield [x.name, x.kind === 'directory' ? new NetDir([...this.path, x.name]) : new NetFile([...this.path, x.name])]; }
@@ -184,7 +184,9 @@
     const kindDir = (site, round, kind) => mk(kind, {
       async getDirectoryHandle(n, o) {
         if (/^_/.test(n)) return (await rsub([...base(site, round), kind], C(o))).getDirectoryHandle(n, o);
-        const it = await find(site, round, n, C(o)); if (!it) throw nf(); return rsub([it.y, it.dir, ...PK(kind)], C(o)); },
+        const it = await find(site, round, n, C(o)); if (!it) throw nf(); const pk = PK(kind);
+        try { return await rsub([it.y, it.dir, ...pk], false); } catch (e) { if (!C(o) || !e || e.name !== 'NotFoundError') throw e; }
+        let d = await rsub([it.y, it.dir], false); for (const q of pk) d = await d.getDirectoryHandle(q, { create: true }); made([it.y, it.dir, ...pk]); return d; },   // 측정 폴더가 그 사이 옮겨졌으면 옛 이름으로 다시 만들지 않음
       async getFileHandle(n, o) { return (await rsub([...base(site, round), kind], C(o))).getFileHandle(n, o); },
       async removeEntry(n, o) {
         const it = /^_/.test(n) ? null : await find(site, round, n, false);
