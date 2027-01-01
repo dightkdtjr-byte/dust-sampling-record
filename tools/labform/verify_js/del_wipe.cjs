@@ -40,7 +40,7 @@ const PART = process.argv[3] || '1', GA = '가람산업(주)', GY = '견본산�
     R.chk(dN && dO && dA1 && dA2 && before['공유 폴더 측정 폴더'].length && before['공유 폴더 회차 자료'].length && before['PC localStorage'].length && before['PC IndexedDB'].length && before['화면 기억'].length, '0. 삭제하기 전에는 배출구 #A2 의 기록이 공유 폴더·이 PC·화면에 있음', X.brief(before));
     // 붙여 넣은 기기 자료의 보관함(IndexedDB labform/raw: 열쇠가 작업 표식이라 이름으로는 못 셈): 배출구마다 한 건씩 넣어 두고 건수를 셈
     const rawIds = await (await T.lf(p)).evaluate(async () => { rdStash(); const o = {}; for (const c of RD.stacks) { const j = ((RD.jobs[c] || {}).entry || {}).job; if (j && j.id) { o[c] = j.id; await rawDb.put({ key: j.id + '|시험기록부_염화수소.xlsx|0', grid: [['1.2']], name: '기기 자료', h: 'x' }); } } return o; });
-    const rawN = async id => !id ? -1 : await p.evaluate(id => new Promise(ok => { const r = indexedDB.open('labform'); r.onerror = () => ok(-2); r.onsuccess = () => { try { const q = r.result.transaction('raw').objectStore('raw').getAllKeys(); q.onsuccess = () => { ok(q.result.filter(k => String(k).startsWith(id + '|')).length); r.result.close(); }; q.onerror = () => ok(-2); } catch (e) { ok(-3); } }; }), id);
+    const rawN = async id => !id ? -1 : await p.evaluate(id => new Promise(ok => { const r = indexedDB.open('labform'); r.onerror = () => ok(-2); r.onsuccess = () => { try { const q = r.result.transaction('raw').objectStore('raw').getAllKeys(); q.onsuccess = () => { ok(q.result.filter(k => String(k).startsWith(id + '|') && !String(k).endsWith('|_mg|')).length); r.result.close(); }; q.onerror = () => ok(-2); } catch (e) { ok(-3); } }; }), id);
     const raw0 = [await rawN(rawIds['#A1']), await rawN(rawIds['#A2'])];
     // ① 배출구 하나: 폴더 화면에서 오른쪽 단추 › 삭제
     await menuDel(row(GA + ' #A2')); await gone(GA + ' #A2'); await seen();

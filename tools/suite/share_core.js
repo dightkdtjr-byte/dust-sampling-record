@@ -317,6 +317,10 @@
       const rm = async (parts, bare) => { try { if (bare && !(await none(await rsub(parts, false)))) return; await (await rsub(parts.slice(0, -1), false)).removeEntry(parts[parts.length - 1], { recursive: true }); } catch (e) {} };
       if (round && !all.some(i => nk(i.site) === nk(site) && i.round === round)) await rm(base(site, round));
       if (!all.some(i => nk(i.site) === nk(site))) { await rm(['기타', safe(site)], true); const q = await permit(site, false).catch(() => null); if (q) await rm(q, true); } });
+    // 다른 PC가 채취일을 바꿔 옮긴 사이 이 PC가 옛 이름으로 되살린 껍데기 폴더: 이 측정 것이고 사람 파일·측정값이 하나도 없고 옮긴 폴더가 따로 있을 때만 지움
+    root.dropShell = (site, round, stack, rid) => one(async () => { const all = await scan(), me = i => i.rid === rid && nk(i.stack) === nk(stack), t = all.find(i => me(i) && nk(i.site) === nk(site) && i.round === round); if (!rid || !t || !all.some(i => i !== t && me(i))) return false;
+      const own = async (d, p) => { for await (const [n, x] of d.entries()) { if (x.kind === 'file' ? !(p && (n === MF || n === '편집중.json' || /^기록_.*\.json$/.test(n))) : !(await own(x, n === P))) return false; } return true; };
+      if (!(await own(await rsub([t.y, t.dir], false), false))) return false; await (await rsub([t.y], false)).removeEntry(t.dir, { recursive: true }); await scan(); return true; });
     // 측정 폴더에 「이 측정이 만든 폴더」 표식을 남김 (이미 다른 측정 것이면 그대로 둠)
     root.own = (site, round, stack, rid) => { if (!rid) return null; TAG.set(wkey(site, round, stack), rid);
       return one(async () => { const it = (await items()).find(same(site, round, stack)); if (!it || it.rid) return it || null; const m = await rjson([it.y, it.dir, P], MF); if (!m || m.rid) return it;

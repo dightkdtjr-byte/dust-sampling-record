@@ -1410,12 +1410,16 @@ async function fwDel(h, ts) {   // 삭제: 하나든 여럿이든. 물어본 뒤
     for (const p of pms.filter(p => !p.k.keep)) { step(n++, total, '허가증'); if (Ms.some(x => pmKey(x.M.site) === pmKey(p.site) && !ok.includes(x))) continue; if (await pmDrop(p.site, p.k).catch(() => false)) { pd++; pmLocal(p.site); } }
     step(total - .4, total, '목록 읽는 중'); { const g = ok.filter(x => x.M).map(x => x.M); if (g.length) await fwWipe(h, g); } if (Ms.length) setTimeout(schedLoad, 100); if (!ok.length) { toast(msg || '삭제하지 못했습니다'); await fwAfter(); return; }
     toast(one ? `「${one.name}」${pd ? '과 허가증을' : ''} 삭제했습니다` : `${ok.length}개를 삭제했습니다${bad ? `, ${bad}개는 지우지 못함` : ''}`); FW.many.clear(); await fwAfter(); if (nx && !Ms.length && FW.view !== 'cols' && !FW.hits) fwShow(nx); }); }
+const mgWipe = xs => new Promise(r => {   // 이 PC가 공유 폴더와 맞춰 둔 값(labform/raw 의 「작업|_mg|」)과 그 작업의 기기 자료. xs = [[측정 표식, 배출구]…]
+  let q; try { q = indexedDB.open('labform'); } catch (e) { r(); return; } q.onerror = () => r(); q.onupgradeneeded = () => { try { q.transaction.abort(); } catch (e) {} };
+  q.onsuccess = () => { const b = q.result, end = () => { try { b.close(); } catch (e) {} r(); }; try { if (![...b.objectStoreNames].includes('raw')) { end(); return; } const t = b.transaction('raw', 'readwrite'), s = t.objectStore('raw'), g = s.getAllKeys(); t.oncomplete = end; t.onerror = t.onabort = end;
+    g.onsuccess = () => { const ks = g.result.map(String); for (const k of ks) if (k.endsWith('|_mg|')) { const o = s.get(k); o.onsuccess = () => { const v = o.result; if (v && v.rid && xs.some(([rid, c]) => rid === v.rid && ckey(c) === ckey(v.st))) for (const x of ks) if (x.startsWith(k.slice(0, -4))) s.delete(x); }; } }; } catch (e) { end(); } }; });
 async function fwWipe(h, xs) {   // 지운 측정의 흔적: 공유 폴더에 남은 빈 자리 · 이 PC에 적어 둔 것. xs = [{ y, dir, site, round, stack, rid }]
   if (h && h.wipe) for (const k of new Set(xs.map(m => m.site + '\n' + m.round))) try { await h.wipe(...k.split('\n')); } catch (e) { console.warn(e); }
   const at = xs.map(m => m.y + '/' + m.dir), hit = k => at.some(a => k === a || k.startsWith(a + '/')), cut = K => { const o = readLS(K, null); if (!o || typeof o !== 'object') return; let n = 0; for (const k of Object.keys(o)) if (hit(k)) { delete o[k]; n++; } if (n) writeLS(K, o); };
   cut(NDONE); cut(NWHY); for (const k of Object.keys(CAL.due)) if (hit(k)) delete CAL.due[k]; CAL.kept = JSON.stringify(CAL.due); writeLS('lv-cal-due-v2', CAL.due); for (const k of at) { delete FW.meta[k]; delete NEWS.st[k]; delete NEWS.files[k]; delete NEWS.bad[k]; if (NEWS.t) delete NEWS.t[k]; } FW.ms = (FW.ms || []).filter(m => !at.includes(m.y + '/' + m.dir)); metaKeep();
   const rk = xs.map(m => m.rid + '|' + ckey(m.stack)); if (rec().some(x => rk.includes(x))) { recL = rec().filter(x => !rk.includes(x)); writeLS(RECK, recL); }
-  outDrop(b => xs.some(m => m.rid && b.round === m.rid && ckey(b.stack) === ckey(m.stack)), xs.map(m => [m.rid, m.stack]));
+  outDrop(b => xs.some(m => m.rid && b.round === m.rid && ckey(b.stack) === ckey(m.stack)), xs.map(m => [m.rid, m.stack])); await mgWipe(xs.map(m => [m.rid, m.stack]));
   { const R0 = RD(), rids = [...new Set(xs.map(m => m.rid).filter(Boolean))].filter(r => !(R0 && R0.id === r) && !FW.ms.some(m => m.rid === r)), g = readLS('report-deleted-v1', null);   // 측정이 통째로 없어졌으면 그 측정의 「지운 성적서」 기록도 두지 않음 (배출구가 남아 있으면 다른 PC에 알릴 때까지 둠)
     if (rids.length && Array.isArray(g) && g.some(x => x && rids.includes(x.labRound))) writeLS('report-deleted-v1', g.filter(x => !(x && rids.includes(x.labRound)))); }
   try { const w = frames.labform && frames.labform.contentWindow; if (w && w.lvForgetM) w.lvForgetM(xs.map(m => [m.site, m.round, m.stack])); } catch (e) {}
@@ -1433,7 +1437,7 @@ window.lvFresh = async (site, round, code, rid) => { try { const day = String(ro
   const o = readLS('suite-results-v2', null), old = new Set(); for (const b of (o && o.batches) || []) if (b && b.round && !alive.has(b.round) && ckey(b.stack) === ckey(code) && pmKey(b.site) === pmKey(site) && b.sampleDate === day) old.add(b.round);
   let rw = frames.report && frames.report.contentWindow; if (!(rw && rw.__lvStale) && (await idbAll('report-store', 'reports')).some(x => x && x.labRound && !x.issued && !alive.has(x.labRound) && ckey(x.stackCode) === ckey(code))) rw = await winOf('report', repReady, 30000).catch(() => null);
   if (rw && rw.__lvStale) for (const x of await rw.__lvStale(site, day, code, [...alive])) old.add(x);
-  if (!old.size) return; outDrop(b => old.has(b.round) && ckey(b.stack) === ckey(code), [...old].map(r => [r, code]));
+  if (!old.size) return; await mgWipe([...old].map(r => [r, code])); outDrop(b => old.has(b.round) && ckey(b.stack) === ckey(code), [...old].map(r => [r, code]));
   const rk = [...old].map(r => r + '|' + ckey(code)); if (rec().some(x => rk.includes(x))) { recL = rec().filter(x => !rk.includes(x)); writeLS(RECK, recL); } } catch (e) { console.warn(e); } };
 window.lvSweep = () => { SWP.at = 0; LVShare.ready(false).then(h => h && fwSweep(h)).catch(() => {}); };
 async function fwSweep(hv) {
@@ -1449,7 +1453,7 @@ async function fwSweep(hv) {
     { const R2 = RD(), todo = [...SWP.seen].filter(([id, m]) => m && m.rid && m.stack && !SWP.done.has(id) && !(R2 && R2.id === m.rid) && !here(m.rid, m.stack));   // ② 열어 두지 않은 측정: 성적서 초안 · 보낸 결과 · 최근 목록
       if (todo.length) { const reps = await idbAll('report-store', 'reports'), hit = todo.filter(([, m]) => reps.some(x => x && x.labRound === m.rid && ckey(x.stackCode) === ckey(m.stack)));
         if (hit.length) { const w2 = await repWin(); if (w2 && w2.__lvDropRound) for (const [, m] of hit) await w2.__lvDropRound(m.rid, m.stack, true, true); }
-        outDrop(b => todo.some(([, m]) => b.round === m.rid && ckey(b.stack) === ckey(m.stack)), todo.map(([, m]) => [m.rid, m.stack]));
+        await mgWipe(todo.map(([, m]) => [m.rid, m.stack])); outDrop(b => todo.some(([, m]) => b.round === m.rid && ckey(b.stack) === ckey(m.stack)), todo.map(([, m]) => [m.rid, m.stack]));
         const rk = todo.map(([, m]) => m.rid + '|' + ckey(m.stack)); if (rec().some(x => rk.includes(x))) { recL = rec().filter(x => !rk.includes(x)); writeLS(RECK, recL); }
         for (const [id] of todo) SWP.done.add(id); } }
     if (SWP.pm !== ids.join()) { SWP.pm = ids.join(); const R3 = RD(), own = readLS(PSTORE, null), sites = new Set(); if (own && own.site) sites.add(String(own.site)); for (const x of await idbAll('report-store', 'permits')) if (x && x.site) sites.add(String(x.site));   // ③ 허가증까지 삭제한 사업장: 이 PC의 허가증 사본
