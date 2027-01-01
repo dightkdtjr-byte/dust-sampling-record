@@ -514,7 +514,7 @@ button.small.danger[data-delrep]{border:0;background:none;padding:0 4px;color:#8
 h1{font-size:22px;letter-spacing:-.01em}
 .chipbtn.on,nav a.on{background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1px #1f1f1f}
 .drop,.homedrop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;justify-content:start;gap:0 14px;min-height:0;padding:14px 16px;border:1px solid #cfcfcf;border-radius:4px;background:#fff;text-align:left} .drop:hover{border-color:#8c8c8c}
-.drop .dropicon{grid-row:1 / 3;width:34px;height:34px;margin:0;color:#6a6a6a} .drop .droptitle,.homedrop .droptitle{grid-column:2;font-size:15px;font-weight:600;letter-spacing:0} .drop .dropsub{grid-column:2;margin:0;font-size:13px;color:#6a6a6a} .drop > button{grid-column:3;grid-row:1 / 3} .drop > .help,.drop > #permitAsk{grid-column:1 / -1} .drop > .help:empty{display:none}
+.drop .dropicon{grid-row:1 / 3;width:34px;height:34px;margin:0;color:#6a6a6a} .drop .droptitle,.homedrop .droptitle{grid-column:2;font-size:15px;font-weight:600;letter-spacing:0} .drop .dropsub{grid-column:2;margin:0;font-size:13px;color:#6a6a6a} .drop > button{grid-column:3;grid-row:1 / 3} .drop > .help,.drop > #permitAsk,.drop > #quickStacks{grid-column:1 / -1} .drop > .help:empty{display:none}
 }
 </style>
 
@@ -3714,7 +3714,7 @@ function migrateReport(r){
   (r.pages||[]).forEach(pg=>{ if(pg.analysisStart===undefined){ const ds=[...String(pg.analysisPeriod||'').matchAll(/(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})/g)].map(m=>`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`); pg.analysisStart=ds[0]||''; pg.analysisEnd=ds[1]||''; } });
 }
 function composeAnalysis(pg){ const a=pg.analysisStart?SGS.fmtDateDots(pg.analysisStart):'', b=pg.analysisEnd?SGS.fmtDateDots(pg.analysisEnd):''; pg.analysisPeriod = (a||b) ? `${a}~${b}` : ''; }
-function renderIssueBtn(){ const r=state.cur; const b=$('#btnIssue'); if(!r||!b) return; nextPaint(); b.textContent = r.issued ? `발급완료 ${ymd(r.issuedAt)} 취소` : '발급완료 처리'; b.className = r.issued ? 'issued' : ''; b.title = r.issued ? '발급완료 취소' : '저장 후 발급완료로 표시'; const sp=$('#btnSplit'); if(sp) sp.style.display = r.issued ? 'none' : ''; }
+function renderIssueBtn(){ const r=state.cur; const b=$('#btnIssue'); if(!r||!b) return; nextPaint(); b.textContent = r.issued ? `발급완료 취소 (${ymd(r.issuedAt)})` : '발급완료 처리'; b.className = r.issued ? 'issued' : ''; b.title = r.issued ? '발급완료 취소' : '저장 후 발급완료로 표시'; const sp=$('#btnSplit'); if(sp) sp.style.display = r.issued ? 'none' : ''; }
 // 성적서 칸에 치는 중인가: 마지막으로 친 지 ms 안이거나 날짜를 치다 만 것
 let keyAt=0; for(const n of ['keydown','input']) document.addEventListener(n,(e)=>{ if(e.target.closest && e.target.closest('#v-edit')) keyAt=Date.now(); },true);
 function editTyping(ms){ const a=document.activeElement, t=Date.now()-keyAt; return !!(state.view==='edit' && a && a.closest && a.closest('#v-edit') && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea') && !a.readOnly && (t<ms || (a.type==='date' && a.validity && a.validity.badInput && t<30000))); }

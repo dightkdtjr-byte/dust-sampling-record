@@ -756,6 +756,7 @@
   body .rv .rv-hero { flex-direction:row; justify-content:flex-start; text-align:left; gap:12px; min-height:84px; padding:14px 16px; border:1px solid #cfcfcf; border-radius:4px; background:#fff; } body .rv .rv-hero:hover { border-color:#8c8c8c; background:#fafafa; } body .rv .rv-hero > .dz-doc { width:34px; height:41px; margin:0; } body .rv .rv-hero > b { font-size:16px; } .rv-hero .rv-b { margin:0 0 0 auto; }
   body .rv .pmv:has(label.pmv-emp) { background:none; } body .rv .pmv-box:has(label.pmv-emp) { height:auto; min-height:0; padding:0; overflow:visible; background:none; } .pmv-box > label.pmv-emp { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:12px; width:100%; height:auto; min-height:76px; margin:0; padding:12px 14px; border:1px solid #cfcfcf; border-radius:4px; background:#fff; text-align:left; } .pmv-box > label.pmv-emp:hover { border-color:#8c8c8c; } .pmv-emp .dz-doc { width:30px; height:36px; margin:0; } .pmv-emp .rv-b { margin:0 0 0 auto; }
   body .rv .rv-r:has(> .rv-c6:empty) > .rv-c4, body .rv .rv-r:has(> .rv-c6 > .rv-emp:only-child) > .rv-c4 { margin-left:-16px; }
+  @container (max-width:640px) { body .rv .rv-r:has(> .rv-c6:empty) > .rv-c4, body .rv .rv-r:has(> .rv-c6 > .rv-emp:only-child) > .rv-c4 { margin-left:0; } }
   main#app:has(> .qapage) { margin:0 !important; } .qapage > .empty { padding:20px 0; text-align:left; font-size:14px; }
   body .rv .rv-hd { min-height:34px; } body .rv .pmc-pick.on { padding:0; } .rc-v:has(.rc-dash) { display:none; }
   .rcol .rcard { border:0; border-radius:0; padding:0; background:none; } .rcard + .rcard { border-top:1px solid var(--line); padding-top:12px; } .rc-v { font-size:22px; } .rcol, .rcol .btn.fill.rc-send { border-radius:4px; } .rcol .btn.fill.rc-send { height:38px; min-height:38px; font-size:14px; font-weight:600 !important; }
@@ -5119,7 +5120,7 @@ window.addEventListener('storage', e => { if (e.key === 'lv-holidays-at') { holS
 function holChanged() { try { if (RD && RD.cur && rdMadeOk() && rdIssued(RD.cur) !== true) shAuto(500); shAllSoon(); } catch (e) { console.warn(e); } }   // 폴더에 있는 엑셀의 시험기한 식도 새 휴일로 (발급완료한 것은 그대로)
 async function shRefresh() {
   if (!window.LVShare) { SHV.st = 'nosupport'; } else { try { SHV.st = (await LVShare.state()).st; } catch (e) { SHV.st = 'bad'; } }
-  const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: '공유 폴더 연결됨, 자동 저장', prompt: '공유 폴더 다시 연결 필요', bad: '공유 폴더를 읽을 수 없음', none: '공유 폴더 연결 안 됨', nosupport: '폴더 연결은 Edge나 Chrome에서만 됩니다' }[SHV.st]; }
+  const b = $('#btnShare'); if (b) { b.dataset.st = SHV.st; b.title = { ok: '공유 폴더 연결됨, 자동 저장', prompt: '공유 폴더 다시 연결 필요', bad: '공유 폴더를 읽을 수 없음', none: '공유 폴더 연결 안 됨', nosupport: '폴더 연결은 Edge나 Chrome에서만 됩니다' }[SHV.st]; b.lastChild.data = '공유 폴더' + ({ prompt: ', 다시 연결 필요', bad: ', 읽을 수 없음', none: ', 연결 안 됨' }[SHV.st] || ''); }
   shPaint();
   if (SHV.st === 'ok' && !shRefresh.cfg) { shRefresh.cfg = true; cfgPull(); holSync(); qaPull(); stdPull(); stdLogSync(); }
 }
