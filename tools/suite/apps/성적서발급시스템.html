@@ -515,6 +515,10 @@ h1{font-size:22px;letter-spacing:-.01em}
 .chipbtn.on,nav a.on{background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1px #1f1f1f}
 .drop,.homedrop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;justify-content:start;gap:0 14px;min-height:0;padding:14px 16px;border:1px solid #cfcfcf;border-radius:4px;background:#fff;text-align:left} .drop:hover{border-color:#8c8c8c}
 .drop .dropicon{grid-row:1 / 3;width:34px;height:34px;margin:0;color:#6a6a6a} .drop .droptitle,.homedrop .droptitle{grid-column:2;font-size:15px;font-weight:600;letter-spacing:0} .drop .dropsub{grid-column:2;margin:0;font-size:13px;color:#6a6a6a} .drop > button{grid-column:3;grid-row:1 / 3} .drop > .help,.drop > #permitAsk,.drop > #quickStacks{grid-column:1 / -1} .drop > .help:empty{display:none}
+/* 허가증 넣기: 평소에는 위쪽 단추만, 읽는 동안과 쪽을 고를 때만 칸이 나옴. 파일은 화면 어디에 끌어 놓아도 됨 */
+.drop.slim{display:block;cursor:default;margin-bottom:14px} .drop.slim:not(:has(> .help:not(:empty))):not(:has(> #quickStacks:not([hidden]))):not(:has(> #permitAsk:not([hidden]))){display:none}
+#permitTable td:last-child{text-align:right;white-space:nowrap} #permitTable th.num,#permitTable td.num{text-align:right} #permitGrid > div > .panel{padding-top:0;border-top:0}
+#v-reports.over .panel,#v-permits.over .panel{outline:2px solid #1668e3;outline-offset:-2px;background:#eef4fe !important}
 }
 </style>
 
@@ -570,12 +574,10 @@ h1{font-size:22px;letter-spacing:-.01em}
       <input id="q" type="search" placeholder="성적서 번호, 사업장, 배출구 검색" style="width:270px">
       <button id="btnRawExport" title="목록에 보이는 성적서만">측정값 엑셀 내려받기</button>
       <button id="btnNewReport">빈 성적서로 시작</button>
+      <button class="primary" data-pick="quickPdf" title="PDF 또는 사진">허가증 넣기</button>
     </div>
   </div>
-  <div id="quickDrop" class="drop" style="margin-bottom:14px">
-    <svg class="dropicon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 23h14M17 28h14M17 33h8" fill="none" stroke="#a9b4c4" stroke-width="2"/><path d="M25 32h7.500v7.500H25z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.4"/><path d="M27.300 34v3.500M30.200 34v3.500" stroke="#d2453c" stroke-width="1.200"/></svg>
-    <div class="droptitle">허가증 넣기</div>
-    <div class="dropsub">PDF 또는 사진</div>
+  <div id="quickDrop" class="drop slim" style="margin-bottom:14px">
     <input type="file" id="quickPdf" accept="application/pdf,.pdf,image/*" multiple>
     <div id="quickProgress" class="help"></div>
     <div id="quickStacks" class="row" style="justify-content:center;margin-top:8px" hidden></div>
@@ -675,20 +677,17 @@ h1{font-size:22px;letter-spacing:-.01em}
 
 <!-- ============ 허가배출기준 ============ -->
 <section id="v-permits" class="view" hidden>
-  <div class="skyhead"><h1>허가증</h1></div>
+  <div class="row between" style="margin-bottom:14px"><div class="skyhead"><h1>허가증</h1></div>
+    <div class="row"><input id="permitQ" type="search" placeholder="사업장, 허가번호, 배출구, 물질 검색" style="width:290px"><button id="btnManualPermit">직접 만들기</button><button class="primary" data-pick="pdfFile" title="PDF 또는 사진">허가증 넣기</button></div></div>
   <div class="grid2 single" id="permitGrid">
     <div>
-      <div id="drop" class="drop">
-        <svg class="dropicon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M14 6h14l10 10v24a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M28 6v10h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 23h14M17 28h14M17 33h8" fill="none" stroke="#a9b4c4" stroke-width="2"/><path d="M25 32h7.500v7.500H25z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.4"/><path d="M27.300 34v3.500M30.200 34v3.500" stroke="#d2453c" stroke-width="1.200"/></svg>
-        <div class="droptitle">허가증 넣기</div>
-        <div class="dropsub">PDF 또는 사진</div>
+      <div id="drop" class="drop slim">
         <input type="file" id="pdfFile" accept="application/pdf,.pdf,image/*" multiple>
         <div id="parseProgress" class="help"></div>
         <div id="permitAsk" hidden style="margin-top:8px"></div>
       </div>
-      <div class="row" style="margin-top:10px"><button class="small" id="btnManualPermit">PDF 없이 직접 허가증 만들기</button></div>
-      <div class="panel" style="margin-top:14px">
-        <div class="row between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">저장된 허가증</h3><input id="permitQ" type="search" placeholder="사업장, 허가번호, 배출구, 물질 검색" style="flex:1;min-width:200px;max-width:340px"></div>
+      <div class="panel">
+        
         <div class="tablewrap"><table class="list" id="permitTable"><thead><tr><th>사업장</th><th>허가번호</th><th>배출구</th><th class="num">물질 수</th><th>수정일</th><th></th></tr></thead><tbody></tbody></table></div>
         <div id="permitEmpty" class="empty" hidden>저장된 허가증이 없습니다.</div>
       </div>
@@ -3675,12 +3674,17 @@ async function quickFromPdf(files){
     state.cur = JSON.parse(JSON.stringify(made[0])); state.curDirty=false; location.hash='#edit'; if(state.view==='edit') renderEditor();
   }catch(e){ console.error(e); prog.textContent='허가증을 읽지 못했습니다: '+(e&&e.message||e); reset(); }
 }
+document.addEventListener('click',(e)=>{ const b=e.target.closest&&e.target.closest('[data-pick]'); if(b) $('#'+b.dataset.pick).click(); });
 $('#quickPdf').addEventListener('change',(e)=>quickFromPdf(e.target.files));
 function homeUpload(files){ if(!files||!files.length) return; location.hash='#reports'; setTimeout(()=>quickFromPdf(files),0); }
 $('#homePdf').addEventListener('change',(e)=>{ const f=Array.from(e.target.files||[]); e.target.value=''; homeUpload(f); });
 (function(){ const d=$('#homeDrop'); ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.add('over');})); ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.remove('over');})); d.addEventListener('drop',(e)=>homeUpload(Array.from(e.dataTransfer.files||[]))); })();
 $('#homeBlank').addEventListener('click',()=>$('#btnNewReport').click());
-(function(){ const d=$('#quickDrop'); ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.add('over');})); ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,(e)=>{e.preventDefault();d.classList.remove('over');})); d.addEventListener('drop',(e)=>quickFromPdf(e.dataTransfer.files)); })();
+function fileDrop(sel,fn){ const d=$(sel), has=(e)=>[...((e.dataTransfer||{}).types||[])].includes('Files');   // 화면 어디에 놓아도 받음
+  ['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,(e)=>{ if(!has(e)) return; e.preventDefault(); d.classList.add('over'); }));
+  d.addEventListener('dragleave',(e)=>{ if(!d.contains(e.relatedTarget)) d.classList.remove('over'); });
+  d.addEventListener('drop',(e)=>{ d.classList.remove('over'); if(!has(e)) return; e.preventDefault(); fn(e.dataTransfer.files); }); }
+fileDrop('#v-reports',quickFromPdf);
 document.addEventListener('click',e=>{const d=e.target.closest('.drop');if(!d||e.target.closest('button,input,a,label,select,textarea,[data-act]'))return;const f=d.querySelector('input[type=file]');if(f)f.click();});
 $('#btnNewReport').addEventListener('click', ()=>{
   const s = settings();
@@ -4562,7 +4566,7 @@ async function handlePdf(files){
   }catch(e){ console.error(e); $('#parseProgress').textContent = '읽지 못했습니다: '+(e&&e.message||e); }
 }
 $('#pdfFile').addEventListener('change', (e)=>handlePdf(e.target.files));
-const drop=$('#drop'); ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.add('over');})); ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.remove('over');})); drop.addEventListener('drop',(e)=>handlePdf(e.dataTransfer.files));
+fileDrop('#v-permits',handlePdf);
 $('#permitQ').addEventListener('input', ()=>renderPermits());
 $('#btnManualPermit').addEventListener('click',()=>{ state.permitDraft={ id:SGS.uid('pm'), site:'', permitNo:'', permitDate:'', address:'', periods:[{label:'전체 기간',start:null}], stacks:[{code:'#A-1',control:'',items:[]}], createdAt:new Date().toISOString() }; renderPermitEditor(); });
 function limWithUnit(lim, unit){ const l=String(lim??'').trim(); if(!l || l==='-' || !unit || SGS.limitUnitOf(l)) return l; return `${l} ${unit}`; }
