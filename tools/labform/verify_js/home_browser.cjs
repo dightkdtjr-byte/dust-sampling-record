@@ -2,6 +2,7 @@
 //   연결 전 「폴더 연결」 한 가지 · 왼쪽 칸(진행 중인 측정·폴더 나무·메뉴) · 목록에서 폴더를 고르면 측정 요약과 「이어서 하기」 · 파일을 고르면 내용(엑셀 시트·글·그림·PDF)
 //   뒤로·앞으로 · 왼쪽 칸 접기(PC마다 기억) · 좁은 화면에서는 미리보기가 아래로
 //   node verify_js/home_browser.cjs <LABVAULT.html> [화면 저장할 폴더/앞글자]
+require('./_at.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'); const http = require('http');
 (async () => {
   const [html, shot] = process.argv.slice(2);

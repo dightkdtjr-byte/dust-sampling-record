@@ -1,4 +1,5 @@
 // 홈과 오가기: 3. 결과 수와 남은 항목 · 4. 저장된 허가증으로 새 측정(지난번 고른 것) · 6. 보던 줄·달력에서 바로 열기 · 10. 다음 측정·최근 측정 · 12. 날짜로 찾기·발급기한순
+require('./_at.cjs');
 const H = require('./_flow.cjs'), only = process.argv[3], shot = process.argv[4]; let bad = 0, n = 0; const ok = (c, m, x) => { n++; if (!c) bad++; console.log(`  ${c ? 'OK ' : '✕  '} ${m}${x === undefined ? '' : ' · ' + JSON.stringify(x).slice(0, 260)}`); };
 const until = async (fn, ms = 15000) => { for (let t = Date.now(); Date.now() - t < ms;) { const v = await fn().catch(() => null); if (v) return v; await new Promise(r => setTimeout(r, 200)); } return null; };
 const pic = async (p, k) => { if (shot) await p.screenshot({ path: `${shot}/${k}.png` }); };

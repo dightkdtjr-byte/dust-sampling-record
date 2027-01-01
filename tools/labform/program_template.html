@@ -4191,7 +4191,7 @@ let shAllWant = 'std', shAllBusy = false;   // 프로그램을 열 때도 한 �
 function shAllSoon(all) { if (all) shAllWant = 'all'; else if (!shAllWant) shAllWant = 'std'; }
 function shStale(code, all) {   // 이 배출구의 공유 폴더 파일이 지금 값과 다른가 (all: 값 전부의 지문 · 아니면 표준물질만)
   try { return withJob(code, () => { const sv = (code === RD.cur ? SHV.saved : (RD.jobs[code].sh || {}).saved) || {}, was = (entry.job && entry.job.std) || {};
-    const up = Array.isArray((code === RD.cur ? SHV : RD.jobs[code].sh || {}).path);   // 올린 자리가 있는데 기록에 없는 기록부(올리다 끊김)도 낡은 것
+    const sp = (code === RD.cur ? SHV : RD.jobs[code].sh || {}).path, up = Array.isArray(sp), np = all && up && rdFoldPath(code); if (np && np.length === 4 && sp.length === 4 && sp[1].slice(0, 4) !== np[1].slice(0, 4)) return true;   // 올린 자리가 있는데 기록에 없는 기록부(올리다 끊김)도 낡은 것
     return rdFilesSafe().some(f => { const k = sv[outKey(f)]; return k ? (all ? k !== fileHash(f) : stdSig(was, f) !== stdSig(std.v, f) || ((entry.job && entry.job.hol) || '') !== holTag()) : up; }); }); } catch (e) { return false; } }
 // 칸에 커서가 있어도, 최종값 칸을 고치지 않은 채 8초 넘게 손을 떼고 있으면 쓰는 중이 아님 (Enter로 다음 칸에 커서가 남아 있어도 폴더 읽기가 멈추지 않게)
 let keyAt = 0; for (const t of ['keydown', 'input', 'pointerdown']) document.addEventListener(t, () => { keyAt = Date.now(); }, true);
@@ -4208,9 +4208,9 @@ async function shAllStacks() {
   rdStash(); const back = RD.cur, others = RD.stacks.filter(c => c !== back && RD.jobs[c]);
   if (others.some(c => rdIssued(c) === null)) return;   // 성적서 쪽이 뜰 때까지 기다림
   const all = shAllWant === 'all', need = others.filter(c => rdIssued(c) !== true && shStale(c, all)); shAllWant = ''; if (!need.length) return;
-  const root = document.documentElement; shAllBusy = fsBusy = true; root.inert = true;
+  const root = document.documentElement, sgU = () => (e => mgS([e.samp, e.sug, e.job, e.wb]))(cleanEntry(JSON.parse(JSON.stringify(entry)))), u0 = (() => { try { return localStorage.getItem(SPSTORE); } catch (e) { return null; } })(), g0 = u0 && sgU(); shAllBusy = fsBusy = true; root.inert = true;
   try { for (const code of need) { try { await rdUse(code); await rawLoadAll().catch(() => {}); await calcRest(); await shAutoRun(); for (let i = 0; i < 200 && SHV.busy; i++) await new Promise(r => setTimeout(r, 100)); rdStash(); } catch (e) { console.warn(e); } }
-    if (RD.cur !== back && RD.jobs[back]) await rdUse(back); rdSave(); }
+    if (RD.cur !== back && RD.jobs[back]) await rdUse(back); rdSave(); if (u0 && RD.cur === back && sgU() === g0) try { localStorage.setItem(SPSTORE, u0); } catch (e) {} }   // 뒤에서 다른 배출구를 저장하고 와도 「되돌리기」가 그대로
   finally { root.inert = false; shAllBusy = fsBusy = false; keep(); shAllDone(); }
 }
 setInterval(() => { shAllStacks().catch(() => {}); }, 2000);
@@ -5914,9 +5914,10 @@ async function rdFolderScan() {
         if (Array.isArray(sh.path) && sh.path.join('/') === path.join('/') && Object.keys(sh.saved || {}).length && !SHV.err && !SHV.busy && !SHV.pending && !(await LVShare.readJSON(h, [...path, LVShare.P], '측정.json')) && await shAlive(h)) {
           sh.saved = {}; if (code === RD.cur) { shKeep(); shAuto(300); } else rdSave(); continue; } }   // 다른 배출구는 그 배출구를 열 때 다시 올림
       const ck = LVShare.kindPath(path, '채취기록부'), now = path.join('/'), olds = (RD.fd[code] || []).filter(x => x !== now).map(x => x.split('/'));
+      const sp0 = ((code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {}).path || []).slice();   // 지금까지 저장한 자리
+      if (sp0.length === 4 && path.length === 4 && sp0[1].slice(0, 4) !== path[1].slice(0, 4) && rdIssued(code) !== true && await LVShare.readJSON(h, [...sp0, LVShare.P], '측정.json')) { if (code === RD.cur) shAuto(300); else shAllSoon(true); continue; }   // 채취일의 해가 바뀜: 새 연도 폴더는 저장이 옮기면서 만듦 (빈 폴더를 먼저 만들어 같은 측정이 둘로 보이지 않게)
       const hd = path.length === 4 && h.hold && (sh => !!sh.seen && Array.isArray(sh.path) && sh.path.join('/') === path.join('/'))(code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {});   // 저장해 둔 측정의 폴더가 없으면 다른 PC가 옮긴 것: 옛 이름으로 다시 만들지 않음
       try { if (hd) h.hold(path[0], path[1], path[3], true); await LVShare.sub(h, path, true); if (ck) await LVShare.sub(h, ck, true); if (path.length === 4) await LVShare.sub(h, [path[0], path[1], '성적서'], true); } catch (e) { continue; } finally { if (hd && !SHV.busy) h.hold(path[0], path[1], path[3], false); }   // 폴더를 미리 만들어 둠
-      const sp0 = ((code === RD.cur ? SHV : (RD.jobs[code] || {}).sh || {}).path || []).slice();   // 만들기만 하고 아직 살펴보지 않은 옛 자리
       if (h.dropShell) for (const o of sp0.length === 4 && sp0.join('/') !== now && !olds.some(x => x.join('/') === sp0.join('/')) ? [...olds, sp0] : olds) { const k = RD.id + o.join('/'); if (o.length !== 4 || fsShell.has(k)) continue; fsShell.add(k); try { if (h.own) await h.own(path[0], path[1], path[3], RD.id); if (await h.dropShell(o[0], o[1], o[3], RD.id)) { RD.fd[code] = (RD.fd[code] || []).filter(x => x !== o.join('/')); rdSave(); } } catch (e) { console.warn(e); } }   // 채취일이 바뀌기 전에 만든 빈 측정 폴더(해가 바뀌면 옮기지 않고 새로 만듦): 사람 파일이 없으면 지움
       if (!(RD.fd[code] || []).includes(now)) { RD.fd[code] = [...(RD.fd[code] || []), now].slice(-4); rdSave(); }
       const rp0 = LVShare.kindPath(path, '로우데이터'); for (const dir of [path, ck, ...olds, rp0].filter(Boolean)) pre(dir);

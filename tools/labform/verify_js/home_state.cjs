@@ -1,6 +1,7 @@
 // 첫 화면의 상태 글: 왼쪽 칸 「측정 목록」은 배출구마다 한 줄 · 값 칸에 바로 넣은 결과도 「값을 넣은 시험기록부」로 셈 · 일부만 넣었으면 「결과 n/m」
 //   · 발급완료한 측정은 목록·미리보기·왼쪽 칸에 「발급완료 날짜」, 단추는 「열어 보기」 · 1280 폭에서도 측정 폴더 이름이 잘리지 않음
 //   node verify_js/home_state.cjs <LABVAULT.html> [화면 그림 앞글자]
+require('./_at.cjs');
 const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot = process.argv[3];
 (async () => { const T = await H.start(), R = H.report('home_state'); let p, f;
   const snap = async n => { if (shot) await p.screenshot({ path: `${shot}${n}.png` }); };

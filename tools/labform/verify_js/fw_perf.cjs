@@ -5,6 +5,7 @@
 //   ④ 줄을 고르면(미리보기 + 펼침) 그 줄과 새로 나온 줄만 바뀜 · 저절로 다시 읽기(fwTick)는 보이는 폴더만 적게 읽음
 //   ⑤ 들어갔다 바로 뒤로 가면 드라이브를 다시 읽지 않음 ⑥ 검색: 폴더를 여럿 함께 읽고, 글자를 더 쳐도 다시 훑지 않음
 //   node verify_js/fw_perf.cjs <LABVAULT.html>        (지연 ms 를 바꾸려면 FW_LAT=40)
+require('./_at.cjs');
 const fs = require('fs'); const F = require('./_flow.cjs');
 const LAT = +(process.env.FW_LAT || 40);
 // 시험용 공유 폴더: 측정 폴더 하나 = 폴더.json · 시험기록부(항목 폴더 4 · 엑셀 2 · 측정.json) · 채취기록부(엑셀 1) · 성적서(발급한 것은 엑셀 1)
