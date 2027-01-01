@@ -1,10 +1,11 @@
 // 측정 하나를 두 PC가 같이 열고 고침: 묻지 않고, 칸마다 합쳐 저장하고, 서로의 값이 저절로 들어오는가 (이름은 모두 지어낸 것)
-//   node verify_js/co_edit.cjs <시험기록부.html> <빈 임시 폴더> <1|2|3|4>
+//   node verify_js/co_edit.cjs <시험기록부.html> <빈 임시 폴더> <1|2|3|4|5>   (5: 3과 같은데 공유 폴더가 느릴 때. 옮긴 폴더를 다른 PC가 옛 이름으로 다시 만들지 않는가)
+if (process.argv[4] === '5') { const http = require('http'), mk = http.createServer; http.createServer = (...a) => { const i = a.findIndex(x => typeof x === 'function'), h = a[i]; a[i] = (q, r) => setTimeout(() => h(q, r), Math.random() * 120 * (Math.random() < .1 ? 6 : 1)); return mk.apply(http, a); }; }
 const { chromium, fs, path, start, pc, saved, idle, typeIn, newRound, J, tree, SITE, RND, DUST, DUSTV, SOX } = require('./_pc2.cjs');
 let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) pass++; else fail++; console.log((c ? '✓ ' : '✕ ') + m + (c || x === undefined ? '' : ' → ' + JSON.stringify(x).slice(0, 600))); };
 const D = c => '계산과정!' + c, sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const [html, tmp, part] = process.argv.slice(2), root = path.join(tmp, 'LABVAULT'); const S = start(html, root), b = await chromium.launch();
+  const [html, tmp, no] = process.argv.slice(2), slow = no === '5', part = slow ? '3' : no, root = path.join(tmp, 'LABVAULT'); const S = start(html, root), b = await chromium.launch();
   const open2 = async (p, st = '#1') => { await p.evaluate(a => shOpenPath(a), [SITE, RND, '시험기록부', st]); await p.waitForFunction(() => RD && RD.cur, null, { timeout: 30000 }); await idle(p); };
   const set = (p, o, f = DUST) => p.evaluate(([f, o]) => { for (const [c, v] of Object.entries(o)) entSet(f, c, v); saveEntry(); shAuto(50); }, [f, o]);
   const dirs = () => { const y = path.join(root, '2026'); return fs.readdirSync(y).filter(n => n !== '허가증'); };
@@ -53,7 +54,7 @@ const D = c => '계산과정!' + c, sleep = ms => new Promise(r => setTimeout(r,
       const n0 = dirs().length; await A.evaluate(() => { const m = { '2026-11-20': '2026-11-23' }; for (const c of RD.stacks) rdSetMeta(c, { days: m, sample: '2026-11-23', dayHand: '1' }); }); await idle(A); await A.evaluate(() => shAllSoon(true)); await sleep(6000); await idle(A);
       await B.evaluate(() => rdUse('#1')); await idle(B); await set(B, { [D('M3')]: '5.5' }); ok(await wait(async () => val(await scr(A), D('M3')) === '5.5'), '채취일을 바꾼 뒤에도 서로 이어짐', await A.evaluate(() => [SHV.path, SHV.msg])); await sleep(6000); await idle(A); await idle(B);
       await wait(async () => (await A.evaluate(() => SHV.path.join())) === (await B.evaluate(() => SHV.path.join())));   // 옮긴 자리는 몇 초마다 봄
-      const ps = [await A.evaluate(() => SHV.path), await B.evaluate(() => SHV.path)]; ok(ps[0][1] === '2026-11-23 회차' && ps[0].join() === ps[1].join(), '두 PC가 같은 새 채취일의 측정을 씀', ps); ok(dirs().length === n0, '측정 폴더가 더 생기지 않음', dirs());
+      const ps = [await A.evaluate(() => SHV.path), await B.evaluate(() => SHV.path)]; ok(ps[0][1] === '2026-11-23 회차' && ps[0].join() === ps[1].join(), '두 PC가 같은 새 채취일의 측정을 씀', ps); ok(dirs().length === n0, '측정 폴더가 더 생기지 않음', dirs()); if (slow) { await sleep(17000); ok(dirs().length === n0 && !dirs().some(d => /11\. 20/.test(d)), '폴더를 다시 살핀 뒤에도 그대로', dirs()); throw 0; }
       const r = await A.evaluate(() => rdSetNo('#1', 'MAMO-2026-77')); ok(!r.fail && await wait(() => B.evaluate(() => info.repno === 'MAMO-2026-77')) && await wait(async () => dirs().some(d => /^77\. /.test(d))) && dirs().length === n0, '성적서 번호도 바꿀 수 있고 다른 PC에 들어옴', [r, dirs()]);
       await set(B, { [D('F3')]: '23.3' }); ok(await wait(async () => val(await scr(A), D('F3')) === '23.3') && dirs().length === n0, '폴더 번호가 바뀐 뒤에도 이어짐', dirs());
       await A.evaluate(() => { const P = clone(pm.permit); P.stacks[0].items[0].limits = ['25(12)']; pm.permit = P; savePermit(); shAuto(50); }); await idle(A); await set(B, { [D('G3')]: '755' }); await idle(B); const R = J(root, '_프로그램용', '회차', fs.readdirSync(path.join(root, '_프로그램용', '회차')).find(n => /11-23/.test(n)), '_프로그램용', '회차.json'); ok(R && R.permit.stacks[0].items[0].limits[0] === '25(12)', '고친 허가증을 다른 PC가 되돌리지 않음', R && R.permit.stacks[0].items[0]);
@@ -70,6 +71,6 @@ const D = c => '계산과정!' + c, sleep = ms => new Promise(r => setTimeout(r,
         const B = e(), M = e(), T = e(); B.entry.wb[f] = w(R('a'), [P('p1')]); M.entry.wb[f] = w(R('a'), [P('p1'), P('p2')]); T.entry.wb[f] = w(R('b'), [P('p3')]); const X = mgAll(B, M, T, true).entry.wb[f]; return [X.raw[s].h, X.pics.map(p => p.k).sort().join()]; }); ok(c2.join('|') === 'b|p2,p3', '로우데이터 표와 그림도 더한 것은 남고 지운 것은 빠짐', c2);
     }
     for (const p of [A, B]) ok(!p.__errs.length, p.__name + ' 화면 오류 없음', p.__errs.slice(0, 3));
-  } catch (e) { fail++; console.log('✖ 시험 중 예외 ' + String(e && e.stack || e).slice(0, 900)); }
-  console.log(`co_edit${part}: ${pass}/${pass + fail}`); await b.close(); S.close(); process.exit(fail ? 1 : 0);
+  } catch (e) { if (e !== 0) fail++; if (e !== 0) console.log('✖ 시험 중 예외 ' + String(e && e.stack || e).slice(0, 900)); }
+  console.log(`co_edit${no}: ${pass}/${pass + fail}`); await b.close(); S.close(); process.exit(fail ? 1 : 0);
 })();
