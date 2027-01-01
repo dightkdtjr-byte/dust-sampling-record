@@ -617,7 +617,7 @@
   body .rv .rv-b { min-height:34px; padding:0 14px; border-radius:6px; border:0; background:#f1f1ee; font-size:13.5px; font-weight:600; color:var(--rv-ink); } body .rv .rv-b:hover { background:#e8e7e2; }
   body .rv .rv-b.pri { background:var(--rv-blue); color:#fff; } body .rv .rv-b.pri:hover { background:#1257c2; } body .rv .rv-b.ghost { background:none; color:var(--rv-sub); font-weight:500; } body .rv .rv-b.ghost:hover { background:#f1f1ee; color:var(--rv-ink); }
   body .rv .rv-b.tint { background:var(--rv-blue-bg); color:var(--rv-blue); } body .rv .rv-b:disabled { opacity:.4; cursor:default; }
-  body .rv .pmc-ft { margin-top:40px; padding:14px 0 16px; gap:12px; background:#fff; border-top:1px solid var(--rv-line); font-size:14px; } body .rv .pmc-ft .rv-b { min-height:44px; padding:0 18px; font-size:15px; } body .rv .pmc-ft .rv-b.pri { min-width:136px; font-weight:700; } body .rv .pmc-ft .rv-b.ghost { margin-left:-18px; }
+  body .rv .pmc-ft { box-shadow:-2px 0 0 #fff, 2px 0 0 #fff; margin-top:40px; padding:14px 0 16px; gap:12px; background:#fff; border-top:1px solid var(--rv-line); font-size:14px; } body .rv .pmc-ft .rv-b { min-height:44px; padding:0 18px; font-size:15px; } body .rv .pmc-ft .rv-b.pri { min-width:136px; font-weight:700; } body .rv .pmc-ft .rv-b.ghost { margin-left:-18px; }
   body .rv .rd-chips.ri-st { gap:6px; margin:0 0 28px; } body .rv .rd-chips.rp-st { margin:0 0 0 auto; } body .rv .ri-st .rd-chip { min-height:34px; padding:0 14px; border:0; border-radius:6px; background:#f1f1ee; font-size:14px; font-weight:600; color:var(--rv-sub); } body .rv .ri-st .rd-chip:hover { background:#e8e7e2; } body .rv .ri-st .rd-chip.on { background:var(--rv-ink); color:#fff; }
   /* 아래 막대(이전 · 다음)는 늘 화면 아래 끝에 */
   body:not(.rd-rep) main#app:has(> #round[data-step]) { min-height:100vh; display:flex; flex-direction:column; } body:not(.rd-rep) #round[data-step] { flex:1 0 auto; width:100%; display:flex; flex-direction:column; } body .rv .pmc-ft { margin-top:auto; }
@@ -4099,7 +4099,12 @@ function rdToggle(code) {
 // 배출구 하나의 기록부 표 (허가 물질 기록부 + 값을 넣은 기록부)
 function rdFiles() { return [...new Set([...(info.files || []).filter(f => FILES[f]), ...FILE_LIST.filter(isStarted)])].sort((a, b) => FILE_LIST.indexOf(a) - FILE_LIST.indexOf(b)); }
 function rdRoundDate() { const ds = rdDates(); return ds[0] || isoDate(info.sample || '') || String(RD.at || new Date().toISOString()).slice(0, 10); }
-function rdDates() { const ds = new Set(); for (const c of RD.stacks) withJob(c, () => jobDates().forEach(d => ds.add(d))); return [...ds].sort(); }
+// 제목 밑 날짜: 채취일을 정한 배출구만 (아직 안 정한 배출구에 저절로 들어간 오늘은 빼고)
+function rdDayTxt() {
+  const ds = RD ? rdDates(rdRealDay) : [], dl = ds.length ? (ds.length > 1 ? `${rdKDate(ds[0])} ~ ${rdKDate(ds[ds.length - 1]).replace(/^\d+년 /, '')}` : rdKDate(ds[0])) : '';
+  return RD && RD.stacks.length && !RD.stacks.some(c => rdRealDay(c)) ? '분석 전' : dl ? `${esc(dl)} 측정` : '채취일 없음'; }
+function rdDayShow() { const b = document.querySelector('#round:not([data-step="pm"]) .rv-hd p > .rv-site'); if (b && RD) { while (b.nextSibling) b.nextSibling.remove(); b.insertAdjacentHTML('afterend', rdDayTxt()); } }
+function rdDates(only) { const ds = new Set(); for (const c of RD.stacks) if (!only || only(c)) withJob(c, () => jobDates().forEach(d => ds.add(d))); return [...ds].sort(); }
 // ── 측정 화면 (v3.0): 허가증 → 배출구마다 시료채취기록부 → 시험기록부 → 성적서 한 줄 (tools/suite/design 구상)
 // 끌어 넣는 칸의 문서 그림: 넣을 파일이 엑셀인지 허가증인지 바로 보이게 (표 = 엑셀, 글줄·도장 = 허가증)
 const DZDOC = k => `<svg class="dz-doc" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 1.500h20.500L37 13v31a2.500 2.500 0 0 1-2.500 2.500h-29.500A2.500 2.500 0 0 1 2.500 44V4A2.500 2.500 0 0 1 5 1.500z" fill="#fff" stroke="#c9c8c2" stroke-width="1.500"/><path d="M25.500 1.500V11a2 2 0 0 0 2 2H37" fill="#f1f1ee" stroke="#c9c8c2" stroke-width="1.500"/>${k === 'xls' ? '<path d="M9 21h22v18H9z" fill="#e6f3ea"/><path d="M9 21h22v5H9z" fill="#2c8a55"/><path d="M9 21h22v18H9zM9 26h22M9 32.500h22M16.500 21v18M24 21v18" fill="none" stroke="#2c8a55" stroke-width="1.300"/>' : '<path d="M9 20h22M9 25.500h22M9 31h13M9 36.500h9" stroke="#a9b4c4" stroke-width="2" fill="none"/><path d="M23.500 31.500h8.500v8.500h-8.500z" fill="#fdf1f0" stroke="#d2453c" stroke-width="1.500"/><path d="M26 34v3.500M29.500 34v3.500" stroke="#d2453c" stroke-width="1.300"/>'}</svg>`;
@@ -4256,8 +4261,7 @@ function roundHtml() {
     <label class="rv-hero" id="rdPermitDrop">${DZDOC('pm')}<b>허가증 넣기</b><span>PDF 또는 사진</span><span class="rv-b pri">파일 고르기</span><input type="file" id="rdPermitFile" accept=".pdf,application/pdf,image/*" multiple hidden></label>
     ${reading ? `<p class="hint" id="rdMsg">${esc(pm.msg)}</p>` : ''}
     <ol class="rv-next"><li><b>측정할 배출구 고르기</b></li><li><b>시료채취기록부와 시험기록부 넣기</b></li><li><b>성적서 자동 작성</b></li></ol></section>`; }
-  const ds = RD ? rdDates() : [], dl = ds.length ? (ds.length > 1 ? `${rdKDate(ds[0])} ~ ${rdKDate(ds[ds.length - 1]).replace(/^\d+년 /, '')}` : rdKDate(ds[0])) : '';
-  const iss = !!RD && !!RD.cur && rdIssued(RD.cur) === true, day = RD && RD.stacks.length && !RD.stacks.some(c => rdRealDay(c)) ? '분석 전' : dl ? `${esc(dl)} 측정` : '채취일 없음';   // 채취일을 아직 안 정했으면 폴더 이름과 같이 「분석 전」
+  const iss = !!RD && !!RD.cur && rdIssued(RD.cur) === true, day = rdDayTxt();   // 채취일을 아직 안 정했으면 폴더 이름과 같이 「분석 전」
   const n = RD ? RD.stacks.length : 0, sts = RD ? RD.stacks.map(c => rdState(c).cls) : [], nd = sts.filter(c => c === 'done').length;
   const chips = P ? P.stacks.map(s => { const on = RD && RD.stacks.includes(s.code), k = s.items.filter(i => !i.skip).length;
     return `<button type="button" class="rd-chip${on ? ' on' : ''}" data-rd-stack="${esc(s.code)}" aria-pressed="${on}" title="${k}물질">${on ? RVI(RV.check) : ''}${esc(s.code || '번호 없음')}</button>`; }).join('') : '';
@@ -5182,6 +5186,7 @@ function rdSetMeta(code, v, only) {
     const el = cur && $('#ip-' + k); if (el) { el.value = x; el.classList.add('changed'); el.classList.remove('invalid'); } }
   if (only === 'own') { if (I.fr) { I.fr = Object.assign({}, I.fr); delete I.fr.sample; delete I.fr.dayHand; } } else { const q = only ? 'cp' : 'fr'; I[q] = Object.assign({}, I[q]); for (const k of META_F) if (v[k] !== undefined && I[k]) I[q][k] = String(I[k]); }   // cp: 옮겨 온 값은 원래 배출구에서 고치면 따라 바뀜 · fr: 성적서에서 온 그대로면 성적서에서 또 고쳐도 받음
   if (cur) { saveInfo(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(300); if (v.days) boardIdle(); } else { delete J._info; rdSave(); }
+  if (v.sample !== undefined || v.days) rdDayShow();
   if (!only) { let n = 0; for (const c of RD.stacks) { if (c === code || !RD.jobs[c] || rdIssued(c) === true) continue; const s = {}; withJob(c, () => { const can = k => { const x = String(info[k] || '').trim(); return !!v[k] && x !== v[k] && (!x || x === (info.cp || {})[k]); }; for (const k of ['reqno', 'reqdate']) if (can(k)) s[k] = v[k];
     if (!Object.values(entry.wb || {}).some(w => w && w.ana)) for (const k of ['ana1', 'ana2']) if (can(k) && v[k] >= String(info.sample || '')) s[k] = v[k]; }); if (Object.keys(s).length && rdSetMeta(c, s, true)) n++; } if (n) shAllSoon(true); }   // 성적서에서 넣은 의뢰문서와 분석기간은 비어 있거나 전에 여기서 옮겨 준 그대로인 다른 배출구에도 (항목마다 분석일자를 넣은 배출구와 채취일보다 이른 날은 빼고)
   return true;
