@@ -64,7 +64,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
   // 다른 PC처럼: 브라우저 값 지우고 공유 폴더에서 회차 열기
   const want = await p.evaluate(() => { const rd = window.__labTest.rd(); return rd; });
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^labform-/.test(k)) localStorage.removeItem(k); });
-  await p.goto(url + '#test'); await p.reload(); await p.waitForFunction(() => !!window.LVShare && window.__labTest, null, { timeout: 120000 }); await p.evaluate(() => { location.hash = ''; });
+  await p.goto('about:blank'); { const q = await p.context().newPage(); await q.route('**/지움', r => r.fulfill({ contentType: 'text/html', body: '' })); await q.goto(new URL('지움', url).href); await q.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^labform-/.test(k)) localStorage.removeItem(k); }); await q.close(); }   // 화면을 닫으면서 저장한 값까지 지움
+  await p.goto(url + '#test'); await p.waitForFunction(() => !!window.LVShare && window.__labTest, null, { timeout: 120000 }); await p.evaluate(() => { location.hash = ''; });
   chk(await p.evaluate(() => window.__labTest.rd() === null), '지운 뒤: 회차 없음');
   await p.evaluate(() => shDir(true));
   await p.evaluate(() => shOpenPath(['견본산업(주)', '2026-11-20 회차', '시험기록부', '#2']));

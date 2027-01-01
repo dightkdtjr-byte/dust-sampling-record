@@ -20,7 +20,7 @@ const H = require('./_flow.cjs');
   let v = await wait(async () => { const d = await dirs(), n = await no('#1'); return { ok: d.some(x => /^41\. .*#1$/.test(x)) && n === 'MAMO-2026-41', d, n }; }); R.chk(v.ok && v.d.length === 2, '② 기본정보에 번호를 넣으면 폴더와 이미 저장한 성적서도 41번', v);
   // ③ 성적서에서 번호를 고침
   await toRep('#1'); { const r = await T.rep(p); await r.fill('#f-issueNo', 'MAMO-2026-52'); await r.press('#f-issueNo', 'Tab'); }
-  v = await wait(async () => { const d = await dirs(), i = await inf('#1'), n = await no('#1'); return { ok: d.some(x => /^52\. .*#1$/.test(x)) && i === 'MAMO-2026-52' && n === 'MAMO-2026-52', d, i, n }; }); R.chk(v.ok && v.d.length === 2, '③ 성적서에서 고치면 기본정보와 폴더도 52번', v);
+  v = await wait(async () => { const d = await dirs(), i = await inf('#1'), n = await no('#1'); return { ok: d.length === 2 && d.some(x => /^52\. .*#1$/.test(x)) && i === 'MAMO-2026-52' && n === 'MAMO-2026-52', d, i, n }; }); R.chk(v.ok && v.d.length === 2, '③ 성적서에서 고치면 기본정보와 폴더도 52번', v);
   await p.waitForTimeout(7000); R.chk(await no('#1') === 'MAMO-2026-52' && await inf('#1') === 'MAMO-2026-52', '③ 옛 번호로 되돌아가지 않음', [await no('#1'), await inf('#1')]);
   // ④ 이 PC에 남은 옛 성적서 사본에 새 번호만 붙여 다른 PC가 고친 성적서를 덮지 않음
   const day = await f.evaluate(() => rdRoundDate().replace(/ 회차$/, '')), rp = ['_프로그램용', '회차', `가람산업(주) ${day} 회차`, '성적서', '_프로그램용', '성적서_#1.json'], q = await file(rp.slice());
