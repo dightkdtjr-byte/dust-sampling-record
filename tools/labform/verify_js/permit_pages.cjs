@@ -18,7 +18,7 @@ const PDF = `<!doctype html><meta charset="utf-8"><style>body{font-size:11px;mar
   await p.setInputFiles('#rdPermitFile', pdf);
   await p.waitForSelector('#modal.open #pmAskIn', { timeout: 60000 });
   const a = await p.evaluate(() => ({ t: document.querySelector('#modalTitle').textContent, v: document.querySelector('#pmAskIn').value, body: document.querySelector('#modalBody').innerText.replace(/\s+/g, ' ') }));
-  ok(/읽을 쪽/.test(a.t) && /모두 3쪽/.test(a.body) && a.v === '2', '3쪽 PDF → 읽을 쪽 창 · 허가배출기준 표가 있는 2쪽을 미리 적어 둠', a);
+  ok(/읽을 쪽/.test(a.t) && /전체 3쪽/.test(a.body) && a.v === '2', '3쪽 PDF → 읽을 쪽 창 · 허가배출기준 표가 있는 2쪽을 미리 적어 둠', a);
   await p.click('#pmAskNo'); await p.waitForTimeout(500);
   ok(await p.evaluate(() => !pm.permit && pm.state !== 'reading' && !document.querySelector('#modal.open')), '취소 → 읽지 않음');
   await p.setInputFiles('#rdPermitFile', pdf); await p.waitForSelector('#modal.open #pmAskIn', { timeout: 60000 });

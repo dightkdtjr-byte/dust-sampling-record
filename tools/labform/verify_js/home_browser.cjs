@@ -96,7 +96,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     await row('그림.png').click(); await p.waitForSelector('#fwPv img.fp-img'); await row('허가증.pdf').click(); await p.waitForSelector('#fwPv iframe.fp-pdf');
     const pdf = await p.evaluate(() => ({ src: document.querySelector('#fwPv iframe.fp-pdf').src.slice(0, 5), btn: [...document.querySelectorAll('#fwPv .fp-b button')].map(e => e.textContent) })); await snap('pdf');
     await row('알수없음.bin').click(); await p.waitForSelector('#fwPv .fp-none'); const t2 = await p.evaluate(() => ({ none: document.querySelector('#fwPv .fp-none').innerText, sub: document.querySelector('#fwPv .fp-t span').textContent }));
-    ok(/오설록이 남긴 글/.test(t1) && pdf.src === 'blob:' && pdf.btn.join() === '열기,경로 복사,내려받기' && /볼 수 없습니다/.test(t2.none) && /BIN, 1 B, \d\d\. \d+\. \d+\. \d\d:\d\d/.test(t2.sub), '⑦ 글은 내용 · 그림과 PDF는 보여 줌 · 못 보여 주는 파일은 이름·크기·날짜', [t1, pdf, t2]);
+    ok(/오설록이 남긴 글/.test(t1) && pdf.src === 'blob:' && pdf.btn.join() === '열기,경로 복사,내려받기' && /미리보기가 안 되는 파일/.test(t2.none) && /BIN, 1 B, \d\d\. \d+\. \d+\. \d\d:\d\d/.test(t2.sub), '⑦ 글은 내용 · 그림과 PDF는 보여 줌 · 못 보여 주는 파일은 이름·크기·날짜', [t1, pdf, t2]);
     await p.locator('#fwMain .fw-list').click({ position: { x: 300, y: 500 } }); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !FW.file && !document.querySelector('#fwMain .fw-row.on')), '⑦ 빈 곳을 누르면 고른 것이 풀림');
     // ⑧ 왼쪽 칸에서 사업장을 고르면 그 사업장 측정만 · 찾기
