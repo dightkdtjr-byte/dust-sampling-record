@@ -146,7 +146,8 @@
     // 만들기는 한 번에 하나씩 (자동 저장·폴더 읽기·다른 창이 같은 측정 폴더를 동시에 만들어 둘이 되지 않게)
     let mkq = Promise.resolve();
     const one = fn => { if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) return navigator.locks.request('labvault-mk', fn); const r = mkq.then(fn, fn); mkq = r.catch(() => {}); return r; };
-    async function find(site, round, stack, create) { const it = await find0(site, round, stack, false, create); return it || !create ? it : one(() => find0(site, round, stack, true)); }
+    const HOLD = new Set();   // 이미 있던 측정에 저장하는 중: 그 사이 다른 PC가 폴더를 옮기거나 지웠으면 옛 이름으로 새로 만들지 않음
+    async function find(site, round, stack, create) { const it = await find0(site, round, stack, false, create); if (!it && create && HOLD.has(wkey(site, round, stack))) throw Object.assign(nf(), { moved: true }); return it || !create ? it : one(() => find0(site, round, stack, true)); }
     const WANT = new Map(), DAY = new Map(), TAG = new Map();
     async function find0(site, round, stack, create, sure) {   // 측정 폴더 {y, dir, …} 또는 null
       let it = (await items()).find(same(site, round, stack));
@@ -342,6 +343,7 @@
     root.markOf = id => rjson([P, '삭제'], safe(id) + '.json');
     root.permitMark = async (site, on) => { if (on) { try { await wjson([P, '삭제'], pmTag(site) + '.json', { at: new Date().toISOString(), who: who() }); } catch (e) {} return true; } return rjson([P, '삭제'], pmTag(site) + '.json'); };
     root.permitHas = async site => !!(await permit(safe(site), false).catch(() => true));
+    root.hold = (site, round, stack, on) => { const k = wkey(site, round, stack); if (on) HOLD.add(k); else HOLD.delete(k); };
     root.wantNo = (site, round, stack, n) => { n = Math.floor(+n); if (n > 0 && n < 100000) WANT.set(wkey(site, round, stack), n); };
     return root;
   }
