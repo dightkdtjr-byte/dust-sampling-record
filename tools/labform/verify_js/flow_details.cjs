@@ -4,7 +4,7 @@ const H = require('./_flow.cjs');
 (async () => { const T = await H.start(), R = H.report('flow_details'); try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p);
   const IT = [{ name: '황화수소', unit: 'ppm', limits: ['5'], masterId: 'h2s' }, { name: '염화수소', unit: 'ppm', limits: ['3'], masterId: 'hcl' }], P = (id, site, codes) => ({ id, site, permitNo: '제2026-1호', periods: [], stacks: codes.map(code => ({ code, items: IT })) });
-  await T.make(p, f, { P: P('a', '견본산업(주)', ['#1', '#2', '#3']), stacks: ['#1', '#2', '#3'], repno: { '#1': 'MAMO-2026-51', '#2': 'MAMO-2026-52', '#3': 'MAMO-2026-53' } });
+  await T.make(p, f, { sample: '2026-12-20', P: P('a', '견본산업(주)', ['#1', '#2', '#3']), stacks: ['#1', '#2', '#3'], repno: { '#1': 'MAMO-2026-51', '#2': 'MAMO-2026-52', '#3': 'MAMO-2026-53' } });
   const cell = (dir, frag) => p.evaluate(async ([dir, frag]) => { try { let d = await navigator.storage.getDirectory(); for (const x of ['2026', dir, '시험기록부', '_프로그램용']) d = await d.getDirectoryHandle(x); const j = JSON.parse(await (await (await d.getFileHandle('측정.json')).getFile()).text()); return Object.entries((j.entry || {}).quick || {}).filter(([k]) => k.includes(frag) && !k.endsWith('|o2')).map(([, v]) => v.v)[0]; } catch (e) { return String(e.name); } }, [dir, frag]);
   const rep = () => T.rep(p), stacks = () => rep().then(r => r.evaluate(() => Object.values(window.__sgsTest.reports()).map(x => [x.stackCode, !!x.issued, x.issueNo])));
   // ① 폴더 하나만 삭제

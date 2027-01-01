@@ -4114,7 +4114,7 @@ async function renderCompare(){
   const bad = st.items.filter(i=>i.needsCheck).length;
   const skippedN = (permit.skipped||[]).length;
   renderCompareTable(r, permit, st, periods, idx);
-  const box = $('#compareImages'); box.innerHTML = '<div class="cap">'+waitMark()+'캡처를 불러오는 중…</div>';
+  const box = $('#compareImages'); box.innerHTML = '<div class="cap">캡처를 불러오는 중…</div>';
   const allPages = permit.imagePages||[]; const sitePg = new Set(permit.sitePages||[]);
   const stPages = new Set((st.items||[]).flatMap(it=>[it.page, it.selfPage]).filter(Boolean));
   let pages = allPages.filter(pg=>stPages.has(pg));
@@ -4320,9 +4320,8 @@ function renderDeadline(){
 }
 let previewTimer=null, previewSeq=0;
 function renderPreview(){ try{ compareSync(); }catch(e){} clearTimeout(previewTimer); previewTimer=setTimeout(renderPreviewReal, 250); }
-function waitMark(){ try{ return parent.LVShare.logo(13, true, true, document); }catch(e){ return ''; } }   // 읽는 동안 글 앞에 LABVAULT 표식 (LABVAULT 안에서 열렸을 때만. 그림은 share_core.js)
 async function renderPreviewReal(){
-  const r = state.cur; if(!r) return; const seq=++previewSeq; { const b=$('#preview'); if(b && !b.children.length) b.innerHTML='<p class="muted">'+waitMark()+'불러오는 중…</p>'; }
+  const r = state.cur; if(!r) return; const seq=++previewSeq; { const b=$('#preview'); if(b && !b.children.length) b.innerHTML='<p class="muted">불러오는 중…</p>'; }
   try{
     const tpl = await getTemplate();
     syncFlows();
@@ -4953,7 +4952,7 @@ function inboxOpen(p){
     model = r ? inboxRows(p, r, pageId) : null; o2v = r ? inboxO2(model.rows, r, pageId) : '';
     on.clear(); o2on=false; if(model) model.rows.forEach((x,i)=>{ if((x.kind==='new'||x.kind==='chg') && !x.hard.length) on.add(i); });
     let h=`<div class="muted" style="font-size:13px;margin-bottom:10px"><b style="color:var(--ink)">받은 결과 ${p.items.length}건</b>${inboxMeta(p)?' · '+esc(inboxMeta(p)):''}</div>`;
-    if(!cands.length){ body.innerHTML=h+(inbox.ready?'<div class="hempty">성적서가 없습니다. 먼저 성적서를 만드세요</div>':'<div class="hempty">'+waitMark()+'성적서를 불러오는 중입니다</div>'); count(); return; }
+    if(!cands.length){ body.innerHTML=h+(inbox.ready?'<div class="hempty">성적서가 없습니다. 먼저 성적서를 만드세요</div>':'<div class="hempty">성적서를 불러오는 중입니다</div>'); count(); return; }
     const live=inboxLive(), label=(x)=>[x.issueNo||'번호 없음', x.stackName||'-', (x.pages||[]).map(pg=>ymd(pg.sampleDate)).filter(Boolean).join(', ')].filter(Boolean).join(' · ')+(x.issued?' · 발급완료':live&&live.id===x.id?' · 작성 중':'');
     h+=`<div class="row inbox-pick"><label class="row">성적서 <select data-rep>${repId?'':'<option value="">성적서 고르기</option>'}${cands.map(x=>`<option value="${esc(x.id)}" ${x.id===repId?'selected':''}>${esc(label(x))}</option>`).join('')}</select></label>`;
     if(r && (r.pages||[]).length>1) h+=`<label class="row">회차 <select data-pg>${r.pages.map((pg,i)=>`<option value="${esc(pg.id)}" ${pg.id===pageId?'selected':''}>${i+1}회차${pg.sampleDate?' '+esc(ymd(pg.sampleDate)):''}</option>`).join('')}</select></label>`;
@@ -5266,7 +5265,6 @@ window.__lvPutReport=async(o)=>{ const rep=o&&o.report; if(!rep||!rep.id) return
 // LABVAULT: 다른 PC가 지운 성적서를 이 PC에서도 지움 (고치는 중이면 그대로 둠)
 window.__lvDropReport=async(id)=>{ const x=state.reports[id]; if(!x) return false; if(state.cur && state.cur.id===id && state.curDirty) return 'dirty';
   await Store.del('reports', id); delete state.reports[id]; if(state.cur && state.cur.id===id){ state.cur=null; state.curDirty=false; if(state.view==='edit') location.hash='#reports'; } if(state.view==='reports'){ try{ renderReports(); }catch(e){} } return true; };
-window.__waitMark=waitMark;   // 시험용
 window.__inboxState=()=>JSON.parse(JSON.stringify({ deleted:repGoneList(), ready:inbox.ready, batches:inbox.batches.map(b=>b.id), busy:inbox.busy, canWrite:Store.canWrite, mode:Store.mode, held:inboxHeld(), done:inboxDoneList(), reports:state.reports, permits:state.permits }));   // 시험용 (읽기만)
 $('#inboxBar').addEventListener('click',(e)=>{ const b=e.target.closest('[data-inbox]'); const p=inbox.show; if(!b||!p) return; if(b.dataset.inbox==='close'){ inboxMark(p.id,true); inboxRender(); } else inboxOpen(p); });
 window.addEventListener('storage',(e)=>{ if(e.key===INBOX_KEY||e.key===INBOX2_KEY||e.key===INBOX_DONE||e.key===INBOX_HOLD||e.key===null) inboxCheck(); });

@@ -2,7 +2,7 @@
 const H = require('./_flow.cjs');
 (async () => { const T = await H.start(), R = H.report('meta_back'); try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p), it = (name, l, masterId) => ({ name, unit: 'ppm', limits: [l], masterId });
-  await T.make(p, f, { P: { id: 'a', site: '가람산업(주)', permitNo: '1', periods: [], stacks: ['#1', '#2'].map(code => ({ code, items: [it('황화수소', '5', 'h2s')] })) }, stacks: ['#1', '#2'], repno: {} }); await T.idle(f);
+  await T.make(p, f, { P: { id: 'a', site: '가람산업(주)', permitNo: '1', periods: [], stacks: ['#1', '#2'].map(code => ({ code, items: [it('황화수소', '5', 'h2s')] })) }, stacks: ['#1', '#2'], repno: {}, sample: '2026-12-20' }); await T.idle(f);
   const wait = async (fn, ms = 40000) => { let v; for (let t = 0; t < ms; t += 500) { v = await fn(); if (v && v.ok) return v; await p.waitForTimeout(500); } return v || {}; };
   const inf = c => f.evaluate(c => { const i = c === RD.cur ? info : RD.jobs[c].info; return { client: i.client, reqno: i.reqno, reqdate: i.reqdate, sample: i.sample, receipt: i.receipt, ana1: i.ana1, ana2: i.ana2 }; }, c);
   await T.quick(f, '#1', '황화수소', '1.2'); await T.quick(f, '#2', '황화수소', '2.5'); await T.idle(f); await f.evaluate(c => rdUse(c), '#1'); await T.idle(f);
