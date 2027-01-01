@@ -284,7 +284,7 @@
     // 성적서 번호를 나중에 정하거나 바꿈: 열지 않은 측정의 기본정보·성적서(발급 전)·폴더 번호를 함께. 다른 PC가 열어 둔 측정·발급완료한 성적서는 그대로 둠
     root.putNo = async (site, round, stack, no, o) => { o = o || {}; no = String(no || '').trim().slice(0, 60); const it = await find(site, round, stack, false); if (!it || !no) return null;
       const mp = [it.y, it.dir, '시험기록부', P], j = await rjson(mp, '측정.json'); if (!j || !j.info || (o.id && j.id !== o.id)) return null;
-      const lk = lockedBy(await rjson(mp, '편집중.json')); if (lk) return { lock: lk };
+      { const lk = await rjson(mp, '편집중.json'); if (savingBy(lk)) return { lock: lk }; }
       const ck = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(site, round), '성적서', P], reps = [];
       const later = t => new Date(Math.max(Date.now(), (Date.parse(t || '') || 0) + 1)).toISOString(), prev = j.saved || '', has0 = String(j.info.repno || '').trim();
       if (o.at && has0 && has0 !== no && String(j.info.repnoAt || '') > o.at) return { stale: true, no: has0, at: j.info.repnoAt };   // 공유 폴더에 더 나중에 고친 번호가 있음
@@ -486,10 +486,11 @@
   const dev = () => { try { let d = localStorage.getItem(DEV); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(DEV, d); } return d; } catch (e) { return 'x'; } };
   const LIVE_MS = 15 * 60e3;   // 뒤에서 읽는 창은 15분 안에 새로 쓴 표시만 「편집 중」으로 봄 (연 PC는 일하는 동안 몇 분마다 다시 씀). 그 창이 남긴 표시(work)도 15분까지만
   const lockedBy = (lock, ms) => { if (!lock || !lock.at) return null; if (lock.dev ? lock.dev === dev() : (!lock.who || lock.who === who())) return null; const t = Date.parse(lock.at); return Number.isFinite(t) && Date.now() - t < (lock.work || window.__lvWorker ? LIVE_MS : ms || LOCK_MS) ? lock : null; };
-  const lockOf = name => JSON.stringify({ who: name || '담당 없음', dev: dev(), at: new Date().toISOString(), work: window.__lvWorkId || undefined }, null, 1);
+  const lockOf = (name, w) => JSON.stringify({ who: name || '담당 없음', dev: dev(), at: new Date().toISOString(), work: window.__lvWorkId || undefined, w: w || undefined }, null, 1);
+  const savingBy = lock => !!(lock && lock.dev && lock.dev !== dev() && lock.w && Math.abs(Date.now() - Date.parse(lock.at)) < 45e3);   // 다른 PC가 지금 이 측정을 쓰는 중
   async function mark(h, path, what, name) {   // 편집 중 + 이 PC 기록 (PC마다 파일 하나라 동기화 충돌 없음)
     const at = new Date().toISOString(), f = `기록_${dev()}.json`;
-    await write(h, [...path, P], '편집중.json', lockOf(name));
+    if (!savingBy(await readJSON(h, [...path, P], '편집중.json'))) await write(h, [...path, P], '편집중.json', lockOf(name));
     const log = (await readJSON(h, [...path, P], f)) || [];
     log.push({ at, who: name || '', what }); await write(h, [...path, P], f, JSON.stringify(log.slice(-200), null, 1));
   }
@@ -719,7 +720,7 @@
     const rd = ok.filter(f => isXL(f.name));
     if (inCK(S.path) && rd.length && S.opt.onRead) S.opt.onRead(rd);
   }
-  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, tree, treeOk, stat, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
+  window.LVShare = { auto, LIVE_MS, P, HOME_NAME, HOME_PATH, mkdir, getDir, state, pick, ready, who, setWho, safe, sub, write, readText, readJSON, list, tree, treeOk, stat, there, low, peek, whole, rename, remove, move, touch: fsTouch, pool, jobPath, jobs, siteDirs, KINDS, RKINDS, ROUND, kindAt, kindPath, jobOf, dev, lockedBy, savingBy, lockOf, mark, readme, browse, raw, phys, view: V, osOpen };
 })();
 // ── LABVAULT 표식 (검정 ㄱ자 테두리 · 그 안 오른쪽 아래의 초록 네모 문) 과 글자 로고 (소문자 labvault + 오른쪽 끝 밑줄에 맞춘 표식). 진행 창·읽는 동안 표시·프로그램 읽는 화면·왼쪽 위 제목이 모두 이것을 씀
 //   LVShare.logo(높이, 움직이는가, 글 앞에 붙는가, 문서) = 작은 표식 SVG 글. 움직이면 표식이 돎(한 바퀴 1.6초). 문 안에 흰 네모(.lv-hole)가 있는 그림이면 높이 14 미만에서는 뺌
