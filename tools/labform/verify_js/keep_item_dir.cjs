@@ -1,5 +1,6 @@
 // 채취일이 정해져 시험기록부 엑셀 이름(앞 날짜)만 바뀔 때 비어 있는 항목 폴더(「01. 먼지」)가 지워지지 않아야 함
 // (고치기 전: 만든 뒤 채취일을 넣거나 시료채취기록부를 넣으면 빈 항목 폴더가 모두 사라졌다가 다음 저장 때 다시 생김 → 그 사이 폴더 나무에서 사라지고, 열어 둔 탐색기 창이 닫힘)
+require('./_at.cjs');
 const H = require('./_flow.cjs');
 (async () => { const T = await H.start(), R = H.report('keep_item_dir'); try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p);

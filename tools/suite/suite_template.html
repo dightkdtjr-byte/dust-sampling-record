@@ -1246,7 +1246,7 @@ function fwMeasureHtml(m, p, picked) {
     <dl class="kv">${fwKv('사업장', `<button type="button" class="fp-lnk" data-go="site:${esc(m.site)}">${esc(m.site)}</button>`)}${fwKv('배출구', esc(m.stack))}${fwKv('채취일', esc(/^(?:분석|채취) 전/.test(m.dir) || (M && M.none && mine && rdNot(R)) ? '분석 전' : (M && dayText(M.days)) || mday(info.sample || roundDate(m.round))))}${fwKv('단계', iss || n ? esc(fwStateText(m, M)) : '읽는 중')}
     ${M && M.tpl.length && iss !== 2 ? fwKv('값을 넣은 시험기록부', `${pg.d} / ${pg.n}<u>${left > 0 ? (pg.left.length ? esc(pg.left.slice(0, 8).join(', ')) + (pg.left.length > 8 ? ` 외 ${pg.left.length - 8}개` : '') + ' 남음' : left + '개 남음') : '모두 넣음'}</u>`) : ''}${NEWS.st[m.y + '/' + m.dir] === 'ask' && (NEWS.files[m.y + '/' + m.dir] || []).length ? fwKv('넣지 않은 파일', `<span>${NEWS.files[m.y + '/' + m.dir].slice(0, 5).map(x => `${esc(x.split('/').pop())}<br><i class="soft">${esc(iss === 2 ? '발급완료 뒤에 넣은 파일' : readLS(NWHY, {})[m.y + '/' + m.dir + '/' + x] || '이 측정을 열어 확인하세요')}</i>`).join('<br>')}</span>`) : ''}${fwKv('발급기한', due && iss !== 2 ? esc(kdate(due.deadline)) + fwDd(due) : '')}${fwNoRow(m, M, info.repno || no, iss)}${M && M.saved ? fwKv('마지막 저장', esc([mday(M.saved, true), M.who === '담당 없음' ? '' : M.who].filter(Boolean).join(', '))) : ''}</dl>
     <button type="button" class="fp-go" data-fw-act="job">${iss === 2 ? '열어 보기' : '이어서 하기'}</button>
-    <div class="fp-sub">${picked ? '<button type="button" class="fp-q" data-fw-do="open">폴더 열기</button>' : ''}<button type="button" class="fp-q hm-del" data-fp-del="${esc(JSON.stringify([m.y, m.dir]))}">측정 삭제</button></div>${(() => { const c = fwPermit(m.site), s = c && c.stacks.find(x => ckey(x.code) === ckey(m.stack)), t = s && fwLimits(c, s, info.sample || roundDate(m.round)); return t ? `<div style="margin-top:28px">${t}</div>` : ''; })()}</div>`;
+    <div class="fp-sub">${picked ? '<button type="button" class="fp-q" data-fw-do="open">폴더 열기</button>' : ''}<button type="button" class="fp-q hm-del" data-fp-del="${esc(JSON.stringify([m.y, m.dir]))}">측정 삭제</button></div>${(() => { const c = fwRoundPm(m), s = c && c.stacks.find(x => ckey(x.code) === ckey(m.stack)), t = s && fwLimits(c, s, info.sample || roundDate(m.round)); return t ? `<div style="margin-top:28px">${t}</div>` : ''; })()}</div>`;
 }
 // 사업장 정보: 공유 폴더의 허가증(읽은 값)에서 허가번호 · 배출구 · 물질별 허가배출기준과 단위
 const fwPm = {};
@@ -1255,6 +1255,13 @@ function fwPermit(site) {   // 있으면 바로, 없으면 읽어 온 뒤 다시
   const o = fwPm[k]; if ((!o || Date.now() - o.t > 20000) && !(o && o.busy)) { const n = fwPm[k] = { t: Date.now(), c: o ? o.c : undefined, busy: true };
     (async () => { let c = null; try { const h = await LVShare.ready(false), j = h && await LVShare.readJSON(h, [LVShare.safe(site), '허가증', LVShare.P], '허가증.json'); c = j && j.permit && Array.isArray(j.permit.stacks) ? j.permit : null; n.f = null; if (!c && h) for (const x of await LVShare.list(h, [LVShare.safe(site), '허가증'])) if (x.kind === 'file' && isPermit(x)) { n.f = x; break; } } catch (e) {} n.busy = false; n.t = Date.now(); const ch = !!n.f || JSON.stringify(n.c || null) !== JSON.stringify(c); n.c = c; if (ch) fwPvPaint(); })(); }
   return (fwPm[k] || {}).c || null; }
+// 측정 폴더의 허가배출기준: 그 측정의 허가증(회차.json)으로. 사업장 허가증에는 이 측정에서 제외한 표시가 없어, 그것을 보이면 뺀 항목이 다시 나옴
+const fwRp = {};
+function fwRoundPm(m) {
+  const R = RD(); if (R && m.rid && m.rid === R.id) return fwPermit(m.site);   // 지금 하는 측정: 이 PC의 허가증에 제외한 표시가 있음
+  const k = [m.site, m.round, m.rid || ''].join('/'), o = fwRp[k]; if ((!o || Date.now() - o.t > 20000) && !(o && o.busy)) { const n = fwRp[k] = { t: Date.now(), c: o ? o.c : undefined, busy: true };
+    (async () => { let c = n.c === undefined ? null : n.c; try { const h = await LVShare.ready(false), j = h && await LVShare.readJSON(h, [m.site, m.round, LVShare.P], '회차.json'); c = j && (!m.rid || !j.id || j.id === m.rid) && j.permit && Array.isArray(j.permit.stacks) ? j.permit : null; } catch (e) {} n.busy = false; n.t = Date.now(); const ch = n.c === undefined || JSON.stringify(n.c) !== JSON.stringify(c); n.c = c; if (ch) fwPvPaint(); })(); }
+  const c = (fwRp[k] || {}).c; return c === undefined ? null : c || fwPermit(m.site); }
 const fwPmFile = site => (fwPm[pmKey(site)] || {}).f || null;   // 아직 읽지 않은 허가증 파일
 function fwPidx(c, day) { let k = -1; (c.periods || []).forEach((q, i) => { if (q && q.start && q.start <= String(day || '').slice(0, 7) && (k < 0 || q.start >= c.periods[k].start)) k = i; }); return Math.max(0, k); }   // 그 날 쓰는 기준 시기
 const fwUnit = u => esc(String(u || '').replace(/m\^?3/g, 'm³').replace(/\bSm3\b/g, 'Sm³'));
