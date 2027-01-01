@@ -1239,7 +1239,7 @@ async function fwNoSave() {
     if (!r) { toast('번호를 바꾸지 못했습니다. 측정을 열어 기본정보에서 바꾸세요'); return; }
     if (r.issued) { toast(ISSUED); return; }
     if (r.fail || r.stale) { toast('공유 폴더의 번호는 바꾸지 못했습니다. 연결을 확인하세요'); return; }
-    if (r.lock || r.newer) { toast('다른 PC에서 이 측정을 편집하고 있어 바꾸지 못했습니다'); return; }
+    if (r.lock) { toast('다른 PC에서 저장하고 있어 바꾸지 못했습니다. 잠시 뒤 다시 바꾸세요'); return; }
     step(1, 2, '목록 읽는 중'); if (h.rescan) await h.rescan(); const ms = h.measures ? await h.measures() : [], it = ms.find(i => i.site === m.site && i.round === m.round && i.stack === m.stack), dir = it ? it.dir : m.dir;
     delete FW.meta[m.y + '/' + m.dir]; if (FW.dsel === m.dir) FW.dsel = dir; if (dir !== m.dir) fwRenamed([m.y, m.dir], [m.y, dir]); if (FW.path[1] === m.dir) FW.path = [FW.path[0], dir, ...FW.path.slice(2)]; FW.noEd = ''; FW.nos = null; el.blur(); await fwLoad(); try { homeRedraw(); } catch (e) {}
     toast(r.busy ? `${no} 번호를 넣었습니다. 폴더 안의 파일이 열려 있어 폴더 번호는 그대로입니다` : r.same && r.same.length ? `${no} 번호를 넣었습니다. 같은 번호의 폴더가 또 있습니다: ${r.same.join(', ')}` : `${no} 번호를 넣었습니다`);

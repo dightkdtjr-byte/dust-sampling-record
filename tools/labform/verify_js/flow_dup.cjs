@@ -8,15 +8,12 @@ const H = require('./_flow.cjs');
   await T.make(p, f, { stacks: ['#1'], repno: {} }); await T.quick(f, '#1', '황화수소', '1.2'); await p.waitForTimeout(5500); await T.idle(f);
   const idA = await f.evaluate(() => RD.id), a0 = await meas(p); console.log('PC-A', idA, JSON.stringify(a0));
   R.chk(a0.length === 1 && a0[0].id && a0[0].vals > 50, '0. PC-A 가 값을 넣어 저장한 측정 하나', a0);
-  // PC-B (다른 PC): A 의 편집 중 표시가 살아 있음 → 같은 자리로 새 측정을 만들어도 저장되지 않음 → 삭제해도 A 폴더는 남음
+  // PC-B (다른 PC): A 가 열어 둔 채여도, 같은 자리로 새 측정을 만들면 그 측정을 같이 씀 (값 그대로, 폴더 하나)
   [p, f] = await otherPc(p);
-  await T.make(p, f, { stacks: ['#1'], repno: {} }); await p.waitForTimeout(3000); await T.idle(f);
-  const b1 = await f.evaluate(() => ({ lock: !!(SHV.msg && SHV.msg.lock), path: SHV.path, rid: RD.id })); console.log('PC-B 상태', JSON.stringify(b1));
-  R.chk(b1.lock && !b1.path && b1.rid !== idA, '1. PC-B 의 새 측정은 A 가 편집 중이라 저장되지 않음', b1);
-  await T.go(p, '#'); await p.waitForSelector('[data-cur-del]', { timeout: 20000 }); await p.click('[data-cur-del]'); await p.waitForTimeout(4000);
-  const a1 = await meas(p); console.log('PC-B 삭제 뒤', JSON.stringify(a1), T.dialogs.slice(-1));
-  R.chk(a1.length === 1 && a1[0].id === a0[0].id && a1[0].saved === a0[0].saved, '2. 저장된 적 없는 내 측정을 삭제해도 다른 PC가 저장한 같은 날 측정 폴더는 남음', a1);
-  R.chk(/공유 폴더/.test(T.dialogs.slice(-1)[0] || '') && !/서버/.test(T.dialogs.slice(-1)[0] || ''), '2b. 삭제 확인 글', T.dialogs.slice(-1));
+  await T.make(p, f, { stacks: ['#1'], repno: {} }); await f.waitForFunction(a => RD && RD.id === a, idA, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(3000); await T.idle(f);
+  const b1 = await f.evaluate(() => ({ msg: SHV.msg, path: !!SHV.path, rid: RD.id, q: Object.values(entry.quick || {}).map(x => x.v).join() + JSON.stringify(entry.wb) })), a1 = await meas(p);
+  R.chk(!b1.msg && b1.path && b1.rid === idA && /1\.2/.test(b1.q), '1. 다른 PC가 열어 둔 측정이면 묻지 않고 그 측정을 같이 엶', b1);
+  R.chk(a1.length === 1 && a1[0].id === a0[0].id && a1[0].vals >= a0[0].vals, '2. 측정 폴더는 하나이고 넣은 값 그대로', a1);
   // 다음 날(편집 중 표시가 8시간 넘음) 다른 PC가 같은 사업장·채취일·배출구(#1) + 새 배출구(#2)로 새 측정을 만듦
   await p.evaluate(async () => { const root = await navigator.storage.getDirectory(); for await (const [y, yd] of root.entries()) { if (!/^\d{4}$/.test(y)) continue; for await (const [n, d] of yd.entries()) { try { const pd = await (await d.getDirectoryHandle('시험기록부')).getDirectoryHandle('_프로그램용'), fh = await pd.getFileHandle('편집중.json'), L = JSON.parse(await (await fh.getFile()).text()); L.at = new Date(Date.now() - 9 * 3600e3).toISOString(); const w = await fh.createWritable(); await w.write(JSON.stringify(L)); await w.close(); } catch (e) {} } } });
   [p, f] = await otherPc(p); const n0 = T.dialogs.length;

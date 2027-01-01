@@ -283,8 +283,9 @@
     root.sameNo = async it => it && +it.no ? (await items()).filter(i => i.y === it.y && i.dir !== it.dir && +i.no === +it.no).map(i => i.dir) : [];   // 번호가 같은 다른 측정 폴더
     // 성적서 번호를 나중에 정하거나 바꿈: 열지 않은 측정의 기본정보·성적서(발급 전)·폴더 번호를 함께. 다른 PC가 열어 둔 측정·발급완료한 성적서는 그대로 둠
     root.putNo = async (site, round, stack, no, o) => { o = o || {}; no = String(no || '').trim().slice(0, 60); const it = await find(site, round, stack, false); if (!it || !no) return null;
-      const mp = [it.y, it.dir, '시험기록부', P], j = await rjson(mp, '측정.json'); if (!j || !j.info || (o.id && j.id !== o.id)) return null;
-      { const lk = await rjson(mp, '편집중.json'); if (savingBy(lk)) return { lock: lk }; }
+      const mp = [it.y, it.dir, '시험기록부', P];
+      for (let k = 0; ; k++) { const lk = await rjson(mp, '편집중.json'); if (!savingBy(lk)) break; if (k === 20) return { lock: lk }; await new Promise(r => setTimeout(r, 700)); }   // 다른 PC가 쓰는 중이면 끝나기를 기다림
+      const j = await rjson(mp, '측정.json'); if (!j || !j.info || (o.id && j.id !== o.id)) return null;
       const ck = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(site, round), '성적서', P], reps = [];
       const later = t => new Date(Math.max(Date.now(), (Date.parse(t || '') || 0) + 1)).toISOString(), prev = j.saved || '', has0 = String(j.info.repno || '').trim();
       if (o.at && has0 && has0 !== no && String(j.info.repnoAt || '') > o.at) return { stale: true, no: has0, at: j.info.repnoAt };   // 공유 폴더에 더 나중에 고친 번호가 있음

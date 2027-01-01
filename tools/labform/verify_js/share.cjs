@@ -2,7 +2,7 @@
 //   ① 연결·읽어보기.txt ② 폴더 화면 맨 위에 채취기록부(스택파일럿 엑셀) 끌어 놓기 → 바로 읽음 → 채취값 넣기
 //   ③ 자동 저장: 사업장\시험기록부\「채취일 배출구」(완성 엑셀·측정정보.txt·_프로그램용) + 사업장\채취기록부\「채취일 배출구」(원본), 사업장 폴더 4개
 //   ④ 값 하나 바꾸면 그 기록부만 다시 씀 ⑤ 배출구를 바꾸면 폴더가 옮겨짐 ⑥ 다른 PC처럼 브라우저 값 지우고 「이어서 하기」 → 같은 값
-//   ⑦ 허가증 저장·불러오기 ⑧ 다른 사람이 연 측정은 자동 저장 멈춤 → 「그래도 저장」 ⑨ 폴더 화면 순서·「이어서 하기」 ⑩ 화면 오류 없음
+//   ⑦ 허가증 저장·불러오기 ⑧ 다른 PC가 연 측정도 멈추지 않고 합쳐 저장 ⑨ 폴더 화면 순서·「이어서 하기」 ⑩ 화면 오류 없음
 //   node verify_js/share.cjs <시험기록부.html> <스택파일럿 견본 폴더(manifest.json)>
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const http = require('http');
 (async () => {
@@ -104,12 +104,10 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.click('#pmShared'); await p.waitForSelector('[data-shpermit]'); await p.click('[data-shpermit="0"]');
   chk(await p.evaluate(() => !!pm.permit && pm.permit.site === '견본산업(주)' && pm.stack === '1'), '허가증 불러옴');
   await p.evaluate(() => closeModal());
-  // ⑧ 다른 사람이 연 측정: 자동 저장 멈춤 → 그래도 저장
-  const at8 = await p.evaluate(async () => { const h = await LVShare.getDir(); await LVShare.write(h, [...SHV.path, LVShare.P], '편집중.json', JSON.stringify({ who: '다른사람', dev: 'otherpc', at: new Date().toISOString() })); SHV.lockOk = null; info.analysis = '2026-12-01'; saveInfo(); return SHV.at; });
-  await p.waitForFunction(() => SHV.msg && SHV.msg.lock && !SHV.busy, null, { timeout: 30000 });
-  chk(/다른사람님이 .* 자동 저장이 멈췄습니다/.test(await p.$eval('#shAutoSt', e => e.textContent)), '다른 사람이 열면 자동 저장 멈춤 표시');
-  await p.click('#shForce'); await saved(at8);
-  chk(await p.evaluate(async () => (await LVShare.readJSON(await LVShare.getDir(), [...SHV.path, LVShare.P], '측정.json')).info.analysis === '2026-12-01'), '「그래도 저장」 → 저장됨');
+  // ⑧ 다른 PC가 연 측정: 멈추지 않고, 그 PC가 저장한 값과 합쳐 저장
+  const at8 = await p.evaluate(async () => { const h = await LVShare.getDir(), q = [...SHV.path, LVShare.P], j = await LVShare.readJSON(h, q, '측정.json'); await LVShare.write(h, q, '편집중.json', JSON.stringify({ who: '다른사람', dev: 'otherpc', at: new Date().toISOString() })); j.info.reqno = '견본-8'; j.saved = new Date(Date.now() + 5).toISOString(); await LVShare.write(h, q, '측정.json', JSON.stringify(j)); info.analysis = '2026-12-01'; saveInfo(); return SHV.at; });
+  await saved(at8);
+  chk(await p.evaluate(async () => { const I = (await LVShare.readJSON(await LVShare.getDir(), [...SHV.path, LVShare.P], '측정.json')).info; return I.analysis === '2026-12-01' && I.reqno === '견본-8' && info.reqno === '견본-8' && !SHV.msg; }), '다른 PC가 열어 둔 측정도 멈추지 않고 두 PC의 값이 모두 저장됨');
   // ⑨ 폴더 화면: 맨 위 사업장 → 시험기록부·채취기록부·성적서·허가증 → 측정 「이어서 하기」
   await p.evaluate(() => shFolder([])); await p.waitForSelector('#modal .lvfs [data-fs-i]');
   const r0 = await p.$$eval('#modal .lvfs .fs-name span', x => x.map(e => e.textContent));
