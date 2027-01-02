@@ -1,21 +1,20 @@
-// 검사 구분(정기검사·가동개시·개선이행): 새 측정을 시작할 때 고르고, 달력에 색과 성적서 번호로 보임. 성적서에는 들어가지 않음
+// 검사 구분(정기검사·가동개시·개선이행): 기본정보에서 고르고, 달력에 색과 성적서 번호로 보임. 성적서에는 들어가지 않음
 const H = require('./_flow.cjs');
 (async () => { const T = await H.start(), R = H.report('cal_kind'), shot = process.argv[3]; try {
   const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p), it = (name, l, masterId) => ({ name, unit: 'ppm', limits: [l], masterId });
   const P = (id, site, st) => ({ id, site, permitNo: '1', periods: [], stacks: st.map(code => ({ code, items: [it('염화수소', '3', 'hcl')] })) }), Y = new Date().getFullYear(), day = `${Y}-${String(new Date().getMonth() + 1).padStart(2, '0')}-02`;
   const meta = st => p.evaluate(async st => { const h = await LVShare.ready(false), m = (await h.measures()).find(i => i.stack === st && !/나다/.test(i.site)); let d = await navigator.storage.getDirectory(); for (const x of [m.y, m.dir, '시험기록부', '_프로그램용']) d = await d.getDirectoryHandle(x); return JSON.parse(await (await (await d.getFileHandle('측정.json')).getFile()).text()).info.kind || ''; }, st);
   const wait = async (fn, ms = 30000) => { let v; for (let t = 0; t < ms; t += 400) { v = await fn().catch(e => ({ e: String(e).slice(0, 200) })); if (v && v.ok) return v; await p.waitForTimeout(400); } return v || {}; };
-  // ① 새 측정 첫 단계: 순서와 처음 상태, 배출구를 고르기 전에도 누를 수 있음
-  await f.evaluate(P => window.__labTest.setPermit(P), P('a', '가람산업(주)', ['#1', '#2'])); await f.waitForSelector('#round[data-step="pm"] [data-rd-kind]');
+  // ① 허가증 대조에는 없고, 기본정보에서 고름: 순서와 처음 상태
+  await f.evaluate(P => window.__labTest.setPermit(P), P('a', '가람산업(주)', ['#1', '#2'])); await f.waitForSelector('#round[data-step="pm"] .pmc-pick[data-rd-stack]'); R.chk(!await f.locator('#round [data-rd-kind]').count(), '허가증 대조 화면에는 검사 구분이 없음'); for (const c of ['#1', '#2']) { await f.click(`.pmc-pick[data-rd-stack="${c}"]`); await p.waitForTimeout(400); } if (shot) await p.screenshot({ path: shot + 'pm.png' }); await f.click('#rdStepNext'); await f.waitForSelector('#round[data-step="info"] [data-rd-kind]'); await f.click('.ri-st [data-rd-use="#1"]'); await p.waitForTimeout(600);
   const bs = () => f.evaluate(() => [...document.querySelectorAll('#round [data-rd-kind]')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
   R.chk(await bs() === '정기검사,가동개시,개선이행', '새 측정: 정기검사, 가동개시, 개선이행 순, 처음에는 아무것도 고르지 않음', await bs());
   const bg = () => f.evaluate(() => [...document.querySelectorAll('#round [data-rd-kind]')].map(b => getComputedStyle(b).backgroundColor).join(' ')), g0 = await bg(); await f.click('#round [data-rd-kind="개선이행"]'); const g3 = await bg(); await f.click('#round [data-rd-kind="개선이행"]'); await p.mouse.move(5, 5); const off = await bs(), g4 = await bg(); await f.click('#round [data-rd-kind="가동개시"]'); R.chk(off === '정기검사,가동개시,개선이행' && await bs() === '정기검사,가동개시*,개선이행', '하나만 골라지고, 다시 누르면 풀림', [off, await bs()]); R.chk(new Set([g0, g3, await bg()]).size === 3 && g4 === g0, '고른 단추는 구분마다 다른 색', [g0, g3, await bg(), g4]);
-  for (const c of ['#1', '#2']) { await f.click(`.pmc-pick[data-rd-stack="${c}"]`); await p.waitForTimeout(400); } R.chk(await bs() === '정기검사,가동개시*,개선이행', '배출구를 골라도 그대로', await bs());
-  if (shot) await p.screenshot({ path: shot + 'pm.png' });
-  // ② 기본정보에서는 보고 있는 배출구만
-  await f.click('#rdStepNext'); await p.waitForTimeout(500); await f.click('.ri-st [data-rd-use="#2"]'); await p.waitForTimeout(700); const two = await bs(); await f.click('#round [data-rd-kind="개선이행"]'); await p.waitForTimeout(300); if (shot) await p.screenshot({ path: shot + 'info.png' });
-  await f.fill('#ip-repno', `MAMO-${Y}-38`); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(500); await f.click('.ri-st [data-rd-use="#1"]'); await p.waitForTimeout(700); await f.fill('#ip-repno', `MAMO-${Y}-37`); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(500);
-  R.chk(two === '정기검사,가동개시*,개선이행' && await bs() === '정기검사,가동개시*,개선이행' && await f.evaluate(() => RD.jobs['#2'].info.kind) === '개선이행', '기본정보: 보고 있는 배출구만 바뀜', [two, await bs()]);
+  R.chk(await f.evaluate(() => RD.jobs['#2'].info.kind) === '가동개시', '아직 고르지 않은 배출구에는 같은 것이 들어감 (고쳐 눌러도 따라감)', await f.evaluate(() => RD.jobs['#2'].info.kind || ''));
+  // ② 따로 고른 배출구는 그것만
+  await f.click('.ri-st [data-rd-use="#2"]'); await p.waitForTimeout(700); const two = await bs(); await f.click('#round [data-rd-kind="개선이행"]'); await p.waitForTimeout(300); if (shot) await p.screenshot({ path: shot + 'info.png' });
+  await f.fill('#ip-repno', `MAMO-${Y}-38`); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(500); await f.click('.ri-st [data-rd-use="#1"]'); await p.waitForTimeout(700); await f.click('#round [data-rd-kind="정기검사"]'); await f.click('#round [data-rd-kind="가동개시"]'); await f.fill('#ip-repno', `MAMO-${Y}-37`); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(500);
+  R.chk(two === '정기검사,가동개시*,개선이행' && await bs() === '정기검사,가동개시*,개선이행' && await f.evaluate(() => RD.jobs['#2'].info.kind) === '개선이행', '따로 고른 배출구는 다른 배출구를 바꿔도 그대로', [two, await bs()]);
   await T.day(f, day); await f.evaluate(d => { info.dayHand = '1'; saveInfo(); rdStash(); rdSave(); }, day); await f.click('#rdInfoSave'); await wait(async () => ({ ok: /시험기록부/.test(await f.evaluate(() => (document.querySelector('.rv-stp.on') || {}).innerText || '')) })); await T.idle(f);
   let v = await wait(async () => { const a = [await meta('#1'), await meta('#2')]; return { ok: a.join() === '가동개시,개선이행', a }; }); R.chk(v.ok, '공유 폴더의 측정에 저장됨', v);
   // ③ 달력: 색, 구분, 번호

@@ -788,6 +788,96 @@
   }
   .kd { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .kd span { margin-right:6px; font-size:14px; color:var(--soft); } .kd button { min-height:40px; padding:0 16px; border:1px solid #cfcfcf; border-radius:6px; background:#fff; color:#1f1f1f; font:inherit; font-size:15px; font-weight:600; cursor:pointer; } .kd button:hover { background:#f4f4f4; } .kd button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
   .kd button[aria-pressed="true"] { font-weight:700; } .kd .k1[aria-pressed="true"] { background:#daf0e1; border-color:#7fbd95; color:#15502a; } .kd .k2[aria-pressed="true"] { background:#ffebb3; border-color:#e3b53c; color:#574000; } .kd .k3[aria-pressed="true"] { background:#fbdde5; border-color:#dd8ba2; color:#74223f; } .rv-hd > .kd { margin-left:auto; } .info .kd { margin:0 0 22px; } @media (max-width:760px), (pointer:coarse) { .kd button { min-height:44px; } }
+  /* 기록 화면: 왼쪽 폴더는 회색 바탕 위에 바로, 일하는 자리는 흰 판 하나. 결과 값이 줄마다 가장 큰 글자 */
+  @media screen {
+  :root { --g:#f3f3f3; --ink:#1b1b1b; --ink-2:#4a4a4a; --soft:#666; --faint:#6b6b6b; --line:#ececec; --line-2:#dedede; --fb:#f0f0f0; --fb2:#e6e6e6; --in:#f4f4f4; --acc:#1f6b3a; --acc-2:#17552d; }
+  .rv { --rv-ink:#1b1b1b; --rv-sub:#666; --rv-faint:#6b6b6b; --rv-line:#ececec; --rv-soft:#f6f6f6; --rv-bg:#fff; }
+  html, body { background:var(--g) !important; } html { scrollbar-width:thin; scrollbar-color:#cfcfcf var(--g); }
+  :where(button, a, label, [tabindex]):focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+
+  /* 흰 판: 창 높이를 늘 채우고, 글은 그 안에서 움직임 (둥근 모서리는 위에 얹은 바탕색 테두리가 만듦) */
+  main#app, body:has(> main > .qapage) main#app, main#app:has(> .qapage) { max-width:none !important; min-height:100vh; margin:0 10px !important; padding:16px 36px 10px !important; background:#fff; z-index:auto; } body:has(#rdFin) main#app { margin-left:0 !important; }
+  body::after { content:""; position:fixed; z-index:18; left:10px; right:10px; top:0; bottom:10px; border-radius:14px; box-shadow:0 0 0 48px var(--g); pointer-events:none; } body:has(#rdFin)::after { left:264px; } body.rd-rep::after { bottom:-60px; } .rd-rep main#app { padding-bottom:0 !important; }
+  .qapage { max-width:1180px; }
+
+  /* 왼쪽 폴더 */
+  .rv-fin, .rv-fin > .rv-bar, .rv-fin > .rv-tree, .rv-fx > .rv-tree { background:var(--g); } .rv-fin, .rv-tree { border-right:0; } .rv-fin { padding:0 8px 0 6px; box-sizing:border-box; }
+  .rv-fin > .rv-bar { padding:14px 6px 12px; gap:8px; } .rv-fin > .rv-bar > span.cur { flex:1; min-width:0; font-size:17px; font-weight:800; letter-spacing:-.03em; line-height:1.35; white-space:normal; overflow:visible; color:var(--ink); } .rv-bar .fb-nav { width:30px; height:32px; line-height:30px; border-radius:8px; } .rv-bar .fb-nav:hover { background:#e4e4e4; }
+  .rv-fin > .rv-bar button.fb-b, .rv-fin > .rv-bar label.fb-b { flex:1; height:36px; line-height:36px; border:0; border-radius:8px; background:#e7e7e7; font-size:14px; font-weight:600; color:var(--ink); text-align:center; } .rv-fin > .rv-bar button.fb-b:hover, .rv-fin > .rv-bar label.fb-b:hover { background:#ddd; }
+  .rv-fin .fb-hd { padding:6px 12px 6px; font-size:13px; color:var(--soft); } .rv-fin .fb-list { padding:0; } .rv-fin .fb-r, .rv-fin button.fb-r { min-height:40px; margin-bottom:1px; border-radius:8px; font-size:15px; font-weight:500; letter-spacing:-.015em; } .rv-fin .fb-r i { white-space:normal; overflow:visible; } .rv-fin .fb-r .rv-fold { width:22px; height:22px; }
+  .rv-fin .fb-r em { font-size:13px; color:var(--soft); } .rv-fin .fb-r.ok em { font-size:16px; font-weight:700; letter-spacing:-.02em; color:var(--ink); font-variant-numeric:tabular-nums; } .rv-fin .fb-r em.over { color:#c0392b; } .fb-tw, .rv-fin .fb-path i { color:#6b6b6b; }
+  .rv-fin .fb-list > .fb-r:hover, .rv-fin .fb-list > .fb-r.over { background:#eaeaea; } .rv-fin .fb-list > .fb-r.sel, .rv-fin .fb-r.pk, .rv-fin .fb-r.pk:hover { background:#e2e2e2; color:#111; font-weight:700; }
+  .rv-fin .fb-path { padding:12px 8px 14px; border-top:0; font-size:13px; color:var(--soft); } .fb-path button { min-height:30px; } .fb-path .cur { color:var(--ink); font-weight:600; }
+
+  /* 제목 · 단계 */
+  body .panel.round.rv[data-step] { padding-top:10px; } body .panel.round.rv[data-step] .rv-h1, body .rv .rv-h1, .qa-hd h1, .fhead h1 { font-size:36px !important; line-height:1.25; font-weight:800 !important; letter-spacing:-.045em !important; color:var(--ink); } body .panel.round.rv[data-step] .rv-hd p { font-size:17px; color:var(--rv-sub); } body .panel.round.rv[data-step] .rv-hd { margin-bottom:10px; }
+  body .rv .rv-steps { gap:26px; margin-bottom:20px; border-bottom:1px solid var(--rv-line); } body .rv .rv-steps button, body .rv .rv-stp { min-height:44px; padding:10px 0 12px; font-size:17px; font-weight:500; letter-spacing:-.02em; color:var(--rv-sub); } body .rv .rv-stp:hover { color:var(--ink); } body .rv .rv-stp.on { color:var(--ink); font-weight:700; border-bottom-color:var(--ink); }
+
+  /* 단추: 면만 */
+  body .rv .rv-b, body .rv .rv-sa .rv-b, .qapage .btn, .btn { min-height:36px; padding:0 14px; border:0; border-radius:8px !important; background:var(--fb); color:#333; font-size:14px; font-weight:600 !important; } body .rv .rv-b:hover, .qapage .btn:hover, .btn:hover { background:var(--fb2); } .rv-b .rv-i, .rv-get .rv-i { color:#6b6b6b; }
+  body .rv .rv-b.ghost { background:none; color:var(--rv-sub); } body .rv .rv-b.ghost:hover { background:var(--fb); color:var(--ink); } body .rv .rv-b.tint, body .rv .ck-a .rv-b.tint { background:#eaf3ed; border:0; color:var(--acc); } body .rv .rv-b.tint:hover, body .rv .ck-a .rv-b.tint:hover { background:#dcebe1; }
+  body .rv .rv-b.pri, .btn.fill { background:var(--acc); color:#fff; } body .rv .rv-b.pri:hover, .btn.fill:hover { background:var(--acc-2); } body .rv .rv-b.pri .rv-i { color:#fff; }
+  .linkbtn { min-height:30px; }
+
+  /* 배출구: 번호가 가장 크게 */
+  body .rv .rv-oh { align-items:center; } body .rv .rv-oh .rv-num, body .rv .rd-stack.cur .rv-oh .rv-num { margin-right:14px; font-size:40px; line-height:1.2; font-weight:800; letter-spacing:-.045em; color:var(--ink); } body .rv .rv-oh .rv-oi { font-size:16px; color:var(--rv-sub); } body .rv .rv-oh .rv-b.ghost { margin-right:-6px; margin-left:4px; }
+  body .rv .rv-rail { padding:4px 0 14px; gap:6px 24px; } body .rv .rv-st { gap:8px; } body .rv .rv-sl { font-size:14.5px; } body .rv .rv-sv { font-size:14.5px; font-weight:700; letter-spacing:-.015em; } body .rv .rv-stg.wait .rv-sv { color:var(--rv-sub); } body .rv .rv-sa .rv-b { min-height:34px; padding:0 12px; font-size:13.5px; }
+  body .rv .rv-list { gap:64px; } body .rv .rv-acts { padding:0 0 10px; }
+  /* 파일 넣는 칸: 옅은 회색 면, 흰 단추 */
+  body .rv .rv-spd:not(.has) { min-height:76px; padding:0 18px 0 24px; border-radius:8px; background:#f6f6f6; } body .rv .rv-spd:not(.has):hover { background:#f0f0f0; } body .rv .rv-spd:not(.has) b { font-size:18px; color:var(--ink); } body .rv .rv-spd:not(.has) .rv-sps { font-size:14.5px; color:var(--rv-sub); } body .rv .rv-spd:not(.has) .rv-b { min-height:42px; padding:0 20px; background:#fff; color:var(--acc); font-size:15px; font-weight:700 !important; }
+  body .rv .rv-spd.has { border:0; background:#f6f6f6; } body .rv .rv-spd.has:hover { background:#f0f0f0; } body .rv .rv-spd.has .rv-b { border:0; background:#fff; }
+
+  /* 항목 줄: 이름 | 넣는 칸 | 결과 값(가장 크게)과 단위 | 단추 */
+  body .rv .rv-tb { border-top:1px solid var(--rv-line); } body .rv .rv-r { grid-template-columns:204px minmax(0,1fr) auto minmax(0,max-content); grid-template-rows:auto 1fr; grid-template-areas:"n v a a" "l v s w"; gap:0 20px; padding:20px 0 18px; border-bottom:1px solid var(--rv-line); }
+  body .rv .rv-c1, body .rv .rv-r.multi .rv-c1 { padding-top:10px; font-size:20px; line-height:1.4; font-weight:800; letter-spacing:-.035em; } body .rv .rv-c3, body .rv .rv-r.multi .rv-c3 { padding-top:2px; font-size:14px; } body .rv .rv-c1 .rv-nsub { font-size:14px; font-weight:400; }
+  body .rv .rv-c2 .rv-qi { width:100%; height:48px; padding:0 14px; border:0; border-radius:8px; background:#fcfcfc; box-shadow:inset 0 0 0 1px #dcdcdc; font-size:19px; font-weight:600; letter-spacing:-.02em; color:var(--ink); } body .rv .rv-c2 .rv-qi:hover { background:#f6f6f6; } body .rv .rv-c2 .rv-qi:focus { background:#fff; outline:2px solid var(--acc); outline-offset:-2px; box-shadow:none; } body .rv .rv-c2 .rv-qi::placeholder { font-size:16px; color:#6f6f6f; font-weight:400; } body .rv .rv-q.bad > .rv-qi, body .rv .rv-qo.bad .rv-qi { background:#fdefed; outline:1px solid #c0392b; outline-offset:-1px; }
+  body .rv .rv-r:not(.multi) .rv-q { display:grid; grid-template-columns:136px 170px minmax(104px,max-content) minmax(0,1fr); align-items:center; gap:0 12px; }
+  body .rv .rv-r:not(.multi) .rv-q > .rv-qi { grid-column:1; grid-row:1; } body .rv .rv-r:not(.multi) .rv-q:not(:has(> .rv-qo)) > .rv-qi { grid-column:1 / 3; } body .rv .rv-r:not(.multi) .rv-qo { grid-column:2; grid-row:1; display:flex; gap:10px; margin:0; } body .rv .rv-qo > i { flex:none; font-size:14px; } body .rv .rv-r:not(.multi) .rv-qo .rv-qi { flex:1; min-width:0; width:auto; } .rv-qo > em { display:none; }
+  body .rv .rv-r:not(.multi) .rv-q > b { grid-column:3; grid-row:1; margin:0; text-align:right; } body .rv .rv-r:not(.multi) .rv-q > .rv-qu { grid-column:4; grid-row:1; align-self:center; font-size:15px; color:var(--rv-sub); } body .rv .rv-r:not(.multi) .rv-q:not(:has(> b)) > .rv-qu { grid-column:3; }
+  body .rv .rv-r:not(.multi) .rv-q > :is(.rv-qw, .rv-qh) { grid-column:1 / -1; grid-row:2; padding-top:6px; font-size:13.5px; } body .rv .rv-qh { display:none; } body .rv .rv-q:focus-within .rv-qh { display:block; visibility:visible; } body .rv .rv-qw { color:#a05a00; }
+  body .rv :is(.rv-q, .rv-c2) > b:is(.st-ok, .st-over, .st-nd) { font-size:34px; line-height:48px; font-weight:800; letter-spacing:-.045em; color:var(--ink); font-variant-numeric:tabular-nums; } body .rv :is(.rv-q, .rv-c2) > b.st-over { color:#c0392b; }
+  body .rv .rv-r:not(.multi) .rv-q > b:not(.st-ok, .st-over, .st-nd) { grid-column:3 / -1; text-align:left; font-size:14.5px; font-weight:600; } body .rv .rv-r:not(.multi) .rv-q:has(> b:not(.st-ok, .st-over, .st-nd)) > .rv-qu { display:none; }
+  body .rv .rv-r.multi .rv-q { min-height:48px; gap:4px 12px; } body .rv .rv-r.multi .rv-q > .rv-qi, body .rv .rv-r.multi .rv-qo .rv-qi { width:128px; height:42px; } body .rv .rv-r.multi .rv-q > i { font-size:15px; color:var(--ink); font-weight:500; } body .rv .rv-r.multi .rv-q > b:is(.st-ok, .st-over, .st-nd), body .rv .rv-multi b:is(.st-ok, .st-over, .st-nd) { font-size:22px; line-height:30px; font-weight:800; letter-spacing:-.03em; } body .rv .rv-multi i { font-size:15px; } .rv-ql { font-size:13.5px; }
+  /* 날짜 */
+  body .rv .rv-c2 .rv-when, .rv-when { margin-top:10px; } .rv-when > span { gap:8px 20px; } .rv-when i { font-size:14px; } .rv-when input { height:36px; padding:0 10px; border:0; border-radius:8px; background:#fcfcfc; box-shadow:inset 0 0 0 1px #dcdcdc; font-size:14.5px; } .rv-when input:not([data-day]):not(:focus) { color:var(--rv-sub); } .rv-when input:hover { background:#f6f6f6; } .rv-when input:focus { box-shadow:none; outline:2px solid var(--acc); outline-offset:-2px; background:#fff; } .rv-when .linkbtn, .rv-rawb, .rv-toq { font-size:14px; font-weight:600; } input[type=date]::-webkit-calendar-picker-indicator { opacity:.45; }
+  body .rv .rv-c6, body .rv .rv-c4, body .rv .rv-r.multi .rv-c6 { align-self:end; justify-self:end; margin:0 !important; padding:10px 0 3px; line-height:30px; } body .rv .rv-c6, body .rv .rv-r.multi .rv-c6 { justify-self:start; max-width:220px; } body .rv .rv-src.plain { white-space:nowrap; } body .rv .rv-r.multi :is(.rv-c4, .rv-c6) { align-self:start; } body .rv .rv-src span { white-space:normal; overflow-wrap:anywhere; } body .rv .rv-r .rv-c4 .linkbtn.rv-rawb, body .rv .rv-r .linkbtn.rv-toq { min-height:30px; font-size:14px; font-weight:600; } body .rv .rv-src, body .rv .rv-src.plain { font-size:14px; color:var(--rv-sub); }
+  /* 줄 끝 단추: 「받기」가 늘 맨 오른쪽 */
+  body .rv .rv-c5 { height:48px; gap:4px; } body .rv .rv-get { height:40px; min-height:40px; padding:0 14px 0 12px; margin-left:4px; border:0; border-radius:8px; background:var(--fb); font-size:14.5px; font-weight:600; color:#333; } body .rv .rv-get:hover { background:var(--fb2); color:var(--ink); } body .rv .rv-ib { width:36px; height:36px; border-radius:8px; color:#6b6b6b; } body .rv .rv-ib:hover { background:var(--fb); } body .rv .rv-r .rv-c5 .rv-ib { opacity:.75; }
+  /* 넣은 로우데이터 파일 이름이 있는 줄: 이름은 값 칸 아래 제 줄에 온전히 */
+  @container (min-width:640.1px) { body .rv .rv-r:has(.rv-src:not(.plain)) { grid-template-rows:auto 1fr auto; grid-template-areas:"n v a a" "l v w w" ". s s s"; } body .rv .rv-r:has(.rv-src:not(.plain)) .rv-c6 { display:flex; flex-wrap:wrap; align-items:center; gap:2px 16px; max-width:none; justify-self:start; padding:6px 0 0; } body .rv .rv-r.multi > .rv-c2 { min-width:0; } }
+  @media (max-width:1360px) { body .rv .rv-r { grid-template-columns:176px minmax(0,1fr) auto minmax(0,max-content); gap:0 14px; } body .rv .rv-r:not(.multi) .rv-q { grid-template-columns:104px 136px minmax(74px,max-content) minmax(0,1fr); gap:0 8px; } body .rv .rv-c3 { font-size:13.5px; } body .rv .rv-qo { gap:6px !important; } body .rv .rv-c2 .rv-qi { padding:0 11px; } body .rv :is(.rv-q, .rv-c2) > b:is(.st-ok, .st-over, .st-nd) { font-size:30px; } body .rv .rv-c5 { gap:0; } body .rv .rv-get { padding:0 11px 0 9px; margin-left:3px; } .rv-when > span { gap:8px 11px; } .rv-when label { gap:6px; } .rv-when input { width:126px; padding:0 8px; } main#app { padding-left:28px !important; padding-right:28px !important; } }
+  @container (max-width:640px) { body .rv .rv-r { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto; grid-template-areas:"n a" "l a" "v v" "s w"; } .rv-when > span { flex-wrap:wrap; } }
+
+  /* 아래 막대 */
+  body .rv .pmc-ft { bottom:10px; padding:14px 0 16px; border-top-color:var(--rv-line); box-shadow:none; } body .rv .pmc-ft .rv-b { min-height:56px; padding:0 24px; font-size:17px; } body .rv .pmc-ft .rv-b.pri { min-width:200px; font-weight:700 !important; } body .rv .pmc-ft .rv-b.ghost { margin-left:-24px; }
+
+  /* 허가증 대조 · 기본정보 · 검증 · 새 측정: 같은 색과 모서리 */
+  body .rv .rv-spd b, body .rv .pmc-h b, .rv-pli b, body .rv .pmv-box > label.pmv-emp > b { color:var(--ink) !important; } .rv-pli, .rv-pli span, .rv-pli em, .rv-plm, body .rv .pmc-r .linkbtn, .pmv-box > label.pmv-emp > span:not(.rv-b) { color:var(--soft) !important; } .rv-pli, body .rv .pmc-r { border-bottom-color:#f1f1f1; } .rv-pli i { background:#f0f0f0; } .rv-pli:hover i { background:#e6e6e6; } .rv-plh input { border:0; background:var(--in); }
+  body .rv .pmc-h { border-bottom-color:var(--ink); } body .rv .pmc-s:not(.on) .pmc-h { border-bottom-color:#d6d6d6; } body .rv .pmc-ck { border-color:#b5b5b5; } body .rv .pmv, body .rv .pmv:has(label.pmv-emp) { margin:-20px -36px 0 0; background:#f6f6f6; } body .rv .pmv:has(label.pmv-emp:hover) { background:#f0f0f0; } body .rv .pmc + .pmc-ft { margin-right:-36px; padding-right:36px; } body .rv .pmc-pick { border:0; background:var(--fb); } body .rv .pmc-pick.on { background:none; }
+  @media (max-width:1360px) { body .rv .pmv, body .rv .pmv:has(label.pmv-emp) { margin-right:-28px; } body .rv .pmc + .pmc-ft { margin-right:-28px; padding-right:28px; } }
+  body .rv .field label { font-size:14px; } body .rv .field input, body .rv .panel.info.slim select, body .rv .field input.changed, body .rv .panel.info.slim select.changed { height:46px; border:0; border-radius:8px; background:#fcfcfc !important; box-shadow:inset 0 0 0 1px #dcdcdc; font-size:16px; } body .rv .field input:hover { background:#f6f6f6 !important; } body .rv .field input:focus, body .rv .panel.info.slim select:focus { background:#fff !important; outline:2px solid var(--acc); outline-offset:-2px; box-shadow:none; } body .rv .field input.invalid { background:#fdefed !important; outline:1px solid #c0392b; outline-offset:-1px; } body .rv .field .hint { font-size:13px; color:var(--rv-sub); } body .rv .panel.info.slim .info-h h2 { font-size:22px; font-weight:800; letter-spacing:-.035em; }
+  body .rv .rd-chips.ri-st { gap:2px; width:max-content; max-width:100%; padding:3px; border-radius:8px; background:#efefef; } body .rv .ri-st .rd-chip { min-height:36px; padding:0 18px; border:0; border-radius:6px; background:none; font-size:15px; font-weight:600; color:#5c5c5c; } body .rv .ri-st .rd-chip:hover { background:#e4e4e4; } body .rv .ri-st .rd-chip.on { border:0; background:#fff; color:var(--ink); font-weight:700; }
+  .kd { gap:2px; } .kd button { border:0; border-radius:8px; background:var(--fb); } .kd button:hover { background:var(--fb2); } .kd .k1[aria-pressed="true"] { background:#cfebd8; color:#124c27; } .kd .k2[aria-pressed="true"] { background:#ffe59c; color:#503a00; } .kd .k3[aria-pressed="true"] { background:#fbd3de; color:#6f1c3a; } .kd { gap:6px; } .rv-hd > .kd { align-items:center; }
+  body .rv .ck-h .rv-num { font-size:32px; font-weight:800; letter-spacing:-.04em; } body .rv .ck-top b { font-size:20px; font-weight:800; letter-spacing:-.03em; } body .rv .ck-n { font-size:17px; font-weight:700; } body .rv .ck-r { border-bottom-color:#f1f1f1; }
+  .qa-p { border:0; border-radius:8px; background:var(--fb); } .qa-p[aria-pressed="true"] { border:0; background:#1b1b1b; color:#fff; } .qa-tab input, .qa-add input, .qa-mine select, .qa-by select, .stdpage td input, .stdpage td textarea { border:0; border-radius:8px; background:#fcfcfc; box-shadow:inset 0 0 0 1px #dcdcdc; } .stdpage td input.ch, .stdpage td textarea.ch { background:#eef6f1; } .qa-tab input:focus, .qa-add input:focus, .stdpage td input:focus, .stdpage td textarea:focus { background:#fff; outline:2px solid var(--acc); outline-offset:-2px; box-shadow:none; } .qa-tab .qa-g th { font-size:16px; font-weight:800; letter-spacing:-.02em; } .std-lot { color:var(--soft); }
+  .ein, .ef-date input { border:0; border-radius:8px; background:#fcfcfc; box-shadow:inset 0 0 0 1px #dcdcdc; } .ein:focus, .ef-date input:focus { background:#fff; outline:2px solid var(--acc); outline-offset:-2px; box-shadow:none; } .ftab, .ftab[aria-current="page"] { font-size:16px; min-height:44px; } .ftab[aria-current="page"] { font-weight:700; border-bottom-color:var(--ink); } .rc-v { font-size:34px; font-weight:800; letter-spacing:-.045em; } .rcol { border-radius:8px; background:#f6f6f6; border:0; } .entry .eblk h2, .entry .eblk summary { font-size:20px; font-weight:800; letter-spacing:-.03em; }
+  #rdPv .rp-ti b { font-size:22px; font-weight:800; letter-spacing:-.03em; white-space:normal; } #rdPv .pv-tabs { padding:3px; gap:2px; border:0; border-radius:8px; background:#efefef; } #rdPv .pv-tab, #rdPv .pv-tab[aria-pressed="true"] { min-height:30px; border-radius:6px; } #rdPv .pv-tab[aria-pressed="true"] { background:#fff; font-weight:700; } #rdPv .rp-t button.on { border-bottom-color:var(--ink); font-weight:700; }
+  @media (prefers-reduced-motion:reduce) { body .rv .rv-ib, body .rv .rv-spd { transition:none !important; } }
+  }
+
+  /* ── 마지막 손질 ── */
+  @media screen {
+  body .rv .rv-c2 .rv-qi, .rv-when input, body .rv .field input, body .rv .panel.info.slim select, body .rv .field input.changed, body .rv .panel.info.slim select.changed, .qa-tab input, .qa-add input, .qa-mine select, .qa-by select, .stdpage td input:not(.ch), .stdpage td textarea:not(.ch), .ein, .ef-date input { background:#f3f3f3; box-shadow:none; } body .rv .field input:not(:focus):not(.invalid), body .rv .panel.info.slim select:not(:focus) { background:#f3f3f3 !important; }
+  body .rv .rv-c2 .rv-qi:hover, .rv-when input:hover, body .rv .field input:not(:focus):not(.invalid):hover { background:#ebebeb !important; } body .rv .rv-c2 .rv-qi:focus, .rv-when input:focus, .ein:focus, .ef-date input:focus, .qa-tab input:focus, .qa-add input:focus, .stdpage td input:focus, .stdpage td textarea:focus { background:#fff !important; } body .rv .rv-q.bad > .rv-qi, body .rv .rv-qo.bad .rv-qi { background:#fdefed; }
+  body .rv .rv-r:not(.multi) .rv-q:not(:has(> .rv-qo)) > .rv-qi { grid-column:1; }
+  body .rv .rv-stp, body .rv .rv-steps button { min-width:32px; } .rv sup { font-size:.8em; line-height:0; }
+  }
+  /* 메뉴를 펴서 줄이 좁을 때: 날짜와 오른쪽 글자가 겹치지 않게 */
+  @media screen {
+  body .rv .rv-r:not(.multi) .rv-q > .rv-qu { white-space:nowrap; }
+  @container (min-width:800.1px) and (max-width:900px) { body .rv .rv-r { grid-template-columns:160px minmax(0,1fr) auto minmax(0,max-content); gap:0 12px; } body .rv .rv-c3 { font-size:13px; } body .rv .rv-r:not(.multi) .rv-q { grid-template-columns:92px 122px minmax(60px,max-content) minmax(0,1fr); gap:0 8px; } body .rv .rv-c2 .rv-qi { padding:0 10px; } .rv-when > span { flex-wrap:wrap; gap:6px 10px; } body .rv :is(.rv-q, .rv-c2) > b:is(.st-ok, .st-over, .st-nd) { font-size:28px; } }
+  @container (min-width:640.1px) and (max-width:800px) { body .rv .rv-r, body .rv .rv-r:has(.rv-src:not(.plain)) { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto; grid-template-areas:"n a" "l a" "v v" "s w"; gap:0 14px; } body .rv .rv-c2 { padding-top:8px; } }
+  }
 </style>
 </head>
 <body>
@@ -1679,8 +1769,8 @@ function infoActs() { const pf = permitFiles();
   return `${pf.length ? `<button class="btn fill" id="btnPermitZip">허가 물질 기록부 ${pf.length}종 내려받기 (ZIP)</button>` : ''}${infoFilled() ? '<button class="btn" id="btnInfoClear">기본정보 지우기</button>' : ''}${dateNote()}`; }
 function dateNote() { const w = []; if (info.sample && info.receipt && info.receipt < info.sample) w.push('시료인수일이 채취일보다 앞섬'); if (info.analysis && (info.receipt || info.sample) && info.analysis < (info.receipt || info.sample)) w.push('분석일자가 인수일보다 앞섬');
   return w.length ? `<span class="note" style="margin:0">${w.join(', ')}</span>` : ''; }
-// 검사 구분 단추: 새 측정을 시작할 때는 이 측정의 배출구 모두, 기본정보에서는 보고 있는 배출구만. 다시 누르면 풀림
-const kindHtml = all => `<div class="kd" role="group" aria-label="검사 구분"><span>검사 구분</span>${KINDS.map((k, i) => `<button type="button" class="k${i + 1}" data-rd-kind="${k}"${all ? ' data-all' : ''} aria-pressed="${info.kind === k}">${k}</button>`).join('')}</div>`;
+// 검사 구분 단추: 기본정보에서 고름. 아직 고르지 않은 배출구에는 같은 것이 들어가고, 그 배출구에서 따로 고르면 그것만 바뀜. 다시 누르면 풀림
+const kindHtml = () => `<div class="kd" role="group" aria-label="검사 구분"><span>검사 구분</span>${KINDS.map((k, i) => `<button type="button" class="k${i + 1}" data-rd-kind="${k}" aria-pressed="${info.kind === k}">${k}</button>`).join('')}</div>`;
 const kindWait = new Set();   // 공유 폴더에 아직 적지 못한 배출구 (엑셀은 그대로라 뒤에서 저장하는 대상에 들지 않아 따로 적음)
 async function kindPut() {
   if (kindPut.busy || !kindWait.size) return; kindPut.busy = true; try { for (const w of [...kindWait]) { const at = w.indexOf('|'), c = w.slice(at + 1), J = RD && RD.id === w.slice(0, at) && RD.jobs[c]; if (!J || c === RD.cur) { kindWait.delete(w); if (J && rdMadeOk()) shAuto(300); continue; }
@@ -1693,7 +1783,10 @@ function rdSetKind(k, codes) {   // codes 를 안 주면 이 측정의 배출구
   if (RD) { for (const c of L) { const J = RD.jobs[c]; if (c === RD.cur || !J) continue; J.info = J.info || {}; if (put(J.info)) { delete J._info; other = true; kindWait.add(RD.id + '|' + c); } } if (other) { rdSave(); kindPut(); } }
   for (const b of document.querySelectorAll('[data-rd-kind]')) b.setAttribute('aria-pressed', String(info.kind === b.dataset.rdKind));
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rd-kind]'); if (b) rdSetKind(b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.rdKind, b.dataset.all === undefined && RD && RD.cur ? [RD.cur] : null); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rd-kind]'); if (b) kindPick(b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.rdKind); });
+const kindAuto = new Set();   // 다른 배출구를 따라 들어간 배출구 (아직 따로 고르지 않음)
+function kindPick(k) { if (!RD || !RD.cur) { rdSetKind(k); return; } const me = c => RD.id + '|' + c, L = [RD.cur]; kindAuto.delete(me(RD.cur));
+  for (const c of RD.stacks) { const J = c !== RD.cur && RD.jobs[c]; if (J && rdIssued(c) !== true && (kindAuto.has(me(c)) || (k && !(J.info || {}).kind))) { kindAuto.add(me(c)); L.push(c); } } rdSetKind(k, L); }
 function infoPanel(slim) {
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis', 'reqdate', 'ana1', 'ana2'].includes(f) && info[f] && !dateOk(info[f]));
   const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
@@ -1704,7 +1797,7 @@ function infoPanel(slim) {
     <div class="info-h"><h2>기본정보</h2><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
     <div class="cols">
       <div>
-        ${kindHtml(false)}
+        ${kindHtml()}
         <div class="fields">
           ${fld('client', 'text', '', '', 'wide')}
           ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
@@ -3004,7 +3097,7 @@ document.addEventListener('keydown', e => {
 });
 $('#modalClose').onclick = closeByHand;
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeByHand(); });
-let inY = 0;   // 「프로그램에서 입력」을 누르기 전에 보던 자리
+let inY = 0;   // 연필을 누르기 전에 보던 자리
 window.addEventListener('hashchange', () => { render(); const y = !location.hash.slice(1) && RD && rdStep === 'in' ? inY : 0; if (!/^#f=/.test(location.hash)) inY = 0; window.scrollTo(0, y); });
 function toast(m, act) {
   if (window.__lvWorker || lvPrint.on) { lvWork.say.push(String(m)); return; }   // 뒤에서 읽는 창: 알림은 첫 화면이 모아서 보여 줌
@@ -3663,7 +3756,7 @@ document.addEventListener('change', e => {
   if (t.dataset.sendTick !== undefined && sendState) { sendState.tick[t.dataset.sendTick] = t.checked; renderSend(); }
 });
 async function toQuick(f) {   // 프로그램에서 입력한 것을 버리고 최종값 칸으로 되돌림 (채취기록부에서 읽은 값과 전에 넣은 최종값은 그대로)
-  const w = entry.wb[f]; if (!w) return false; if (!confirm(`${plain(title(f))}: 프로그램에서 입력한 값과 기기 자료를 지우고 최종값만 넣을까요?\n\n시료채취기록부에서 읽은 값은 남습니다.`)) return false;
+  const w = entry.wb[f]; if (!w) return false; if (!confirm(`${plain(title(f))}: 넣은 채취 값·분석 값과 기기 자료를 지우고 최종값만 넣을까요?\n\n시료채취기록부에서 읽은 값은 남습니다.`)) return false;
   const J = entry.job; w.vals = {}; w.gone = {}; w.raw = {}; w.src = null; w.on = Object.keys(entry.samp[f] || {}).length > 0; w.at = new Date().toISOString(); if (!w.on && !w.pics) delete entry.wb[f];
   delete CALC[f]; const o = loadCalc(); delete o[f]; try { localStorage.setItem(CSTORE, JSON.stringify(o)); } catch (e) {}
   if (J) for (const r of (ENTRY[f] && ENTRY[f].raw) || []) rawDb.del(`${J.id}|${f}|${r.slot}`); for (const k of Object.keys(RAWG)) if (k.startsWith(f + '|')) delete RAWG[k];
@@ -4253,13 +4346,12 @@ function rdRowHtml(code, x) {
   const qo2 = x.needO2 && !x.live ? `<span class="rv-qo${x.mo && x.res.some(r => r.st === 'o2') ? ' bad' : ''}"><i>실측산소</i><input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|o2" value="${esc(x.mo || '')}" placeholder="%" aria-label="${esc(plain(x.name))} 실측산소"${x.moAuto ? ' title="시료채취기록부에서 읽은 값"' : ''}>${x.moAuto ? '<em>시료채취기록부</em>' : ''}</span>` : '';
   const qin = r => `<span class="rv-q${r.st === 'bad' ? ' bad' : r.warn ? ' warn' : ''}">${one ? '' : `<i>${chem(r.label)}</i>`}<input class="rv-qi" inputmode="decimal" autocomplete="off" data-rd-q="${esc(code)}|${esc(x.f)}|${esc(r.row)}" value="${esc(r.raw)}" placeholder="최종값" aria-label="${esc(plain(chem(r.label)) || plain(x.name))} 최종값"><span class="rv-qu">${chem(r.unit || '')}</span>${one ? qo2 : lim(r)}${r.text ? `<b class="st-${r.st}">${esc(r.text)}</b>` : ''}${r.warn ? `<span class="rv-qw">${esc(r.warn)}</span>` : `<span class="rv-qh">${esc(quickRule(x.f, r.row))}</span>`}</span>`;
   const res = !x.live ? `<span class="rv-qs">${x.res.map(qin).join('')}${one ? '' : qo2}</span>` : one ? val(x.res[0]) : `<span class="rv-multi">${x.res.map(r => `<span><i>${chem(r.label)}</i>${val(r)}${lim(r)}</span>`).join('')}</span>`;
-  const src = x.src ? `<span class="rv-src" title="${esc(x.src.name)}">${RVI(RV.doc)}<span>${esc(x.src.name)}</span></span>` : x.live || x.quick ? (x.live ? '<span class="rv-src plain">프로그램에서 입력</span>' : '<span class="rv-src plain">직접 입력</span>') : '<span class="rv-emp">—</span>';
+  const src = x.src ? `<span class="rv-src" title="${esc(x.src.name)}">${RVI(RV.doc)}<span>${esc(x.src.name)}</span></span>` : x.live || x.quick ? (x.live ? '' : '<span class="rv-src plain">직접 입력</span>') : '<span class="rv-emp">—</span>';
   const toQ = x.live ? `<button type="button" class="linkbtn tall rv-toq" data-rd-toq="${esc(code)}|${esc(x.f)}">최종값만 입력</button>` : '';
   const raw = `<button type="button" class="linkbtn rv-rawb" data-rd-raw="${esc(code)}|${esc(x.f)}" aria-label="${esc(plain(x.name))} 로우데이터">${x.raw || x.pics ? `로우데이터 ${[x.raw ? `표 ${x.raw}${x.rawN > 1 ? `/${x.rawN}` : ''}개` : '', x.pics ? `그림 ${x.pics}장` : ''].filter(Boolean).join(', ')}` : '로우데이터 넣기'}</button>`;
   const sub = one && x.res[0].label && !plain(chem(x.res[0].label)).includes(plain(x.name)) && !plain(x.name).includes(plain(chem(x.res[0].label))) ? `<span class="rv-nsub">${chem(x.res[0].label)}</span>` : '';
   const A = `data-rd-entry="${esc(code)}" data-f="${esc(x.f)}"`, B = `data-rd-attach="${esc(code)}|${esc(x.f)}"`;
-  const act = x.live ? `<button type="button" class="rv-get rv-in" ${A} aria-label="${esc(plain(x.name))} 수정">${RVI(RV.pen)}<span>수정</span></button><button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" data-tip="미리보기" aria-label="${esc(plain(x.name))} 미리보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${B} data-tip="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`
-    : `<button type="button" class="rv-get rv-in" ${A} aria-label="${esc(plain(x.name))} 프로그램에서 입력">${RVI(RV.pen)}<span>프로그램에서 입력</span></button><button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" data-tip="미리보기" aria-label="${esc(plain(x.name))} 미리보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib" ${B} data-tip="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
+  const pn = x.live ? '수정' : '입력', act = `<button type="button" class="rv-ib rv-see" data-fb-pv="${esc(code)}|${esc(x.f)}" data-tip="미리보기" aria-label="${esc(plain(x.name))} 미리보기">${RVI(RV.eye)}</button><button type="button" class="rv-ib rv-in" ${A} data-tip="${pn}" aria-label="${esc(plain(x.name))} ${pn}">${RVI(RV.pen)}</button><button type="button" class="rv-ib" ${B} data-tip="파일 첨부" aria-label="${esc(plain(x.name))} 파일 첨부">${RVI(RV.clip)}</button><button type="button" class="rv-get" data-rd-get="${esc(code)}|${esc(x.f)}" title="${esc(plain(x.name))} 시험기록부 엑셀 받기">${RVI(RV.down)}받기</button>`;
   return `<div class="rv-r${x.live ? '' : x.quick ? ' quick' : ' todo'}${!x.live && x.res.length > 1 ? ' multi' : ''}"><div class="rv-c1">${chem(one && /·/.test(plain(x.name)) && x.res[0].label ? x.res[0].label : x.name)}${sub}</div><div class="rv-c2">${res}${whenHtml(code, x)}</div><div class="rv-c3">${one ? lims[0] ? `${esc(lims[0])}${x.res[0].unit && /\d/.test(lims[0]) ? ` <i class="rv-u">${chem(unitTxt(x.res[0].unit))}</i>` : ''}` : '' : ''}</div><div class="rv-c4">${raw}</div><div class="rv-c6">${src}${toQ}</div><div class="rv-c5">${act}</div></div>`;
 }
 function rdStackHtml(code) {
@@ -4369,7 +4461,7 @@ function roundHtml() {
     ${iss ? '<p class="note">발급완료한 배출구입니다. 고치려면 성적서에서 「수정하기」를 누르세요.</p>' : ''}${iss ? infoPanel(true).replace(/<(input|select)\b/g, '<$1 disabled').replace(/<button type="button" class="linkbtn"[^>]*data-repno-ex[^>]*>[^<]*<\/button>[^<]*/, '') : infoPanel(true)}
     <div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="pm"${P ? '' : ' disabled'}>이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="in" id="rdInfoSave"${rdMakeOn ? ' disabled' : ''}>${rdMakeOn ? (RD.made ? '저장하는 중…' : '만드는 중…') : RD.made ? '저장하고 다음' : '만들기'}</button></div></section>`;
   if (step === 'ck') return `<section class="panel round rv" id="round" data-step="ck"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p><span class="rv-day">${day}</span></p></div></div>${rdStepsHtml('ck')}<div class="shauto" id="shStop" hidden></div>${ckStepHtml()}</section>`;
-  if (step === 'pm') return `<section class="panel round rv" id="round" data-step="pm"><div class="rv-hd"><div><h2 class="rv-h1">${esc(P.site || (RD && RD.site) || '허가증')}</h2><p>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div>${RD ? kindHtml(true) : ''}</div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
+  if (step === 'pm') return `<section class="panel round rv" id="round" data-step="pm"><div class="rv-hd"><div><h2 class="rv-h1">${esc(P.site || (RD && RD.site) || '허가증')}</h2><p>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div></div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
   return `<section class="panel round rv" id="round" data-step="in">
     <div class="rv-hd"><div><h2 class="rv-h1">${esc((RD && RD.site) || (P && P.site) || '측정')}</h2><p><span class="rv-day">${day}</span></p></div>
       <div class="rv-prog">${n ? `<span>배출구 ${n}곳 중 ${nd}곳 발급 준비 완료</span>` : ''}

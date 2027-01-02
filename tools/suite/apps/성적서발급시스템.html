@@ -521,6 +521,20 @@ h1{font-size:22px;letter-spacing:-.01em}
 #permitTable td:last-child{text-align:right;white-space:nowrap} #permitTable th.num,#permitTable td.num{text-align:right} #permitGrid > div > .panel{padding-top:0;border-top:0}
 #v-reports.over .panel,#v-permits.over .panel{outline:2px solid #1f6b3a;outline-offset:-2px;background:#f2f8f4 !important}
 }
+/* 성적서 창: 흰 판 안에 드는 쪽. 단추는 면만, 넣는 칸은 옅은 선, 모서리 8px (성적서 종이 모양과 열 너비는 그대로) */
+@media screen {
+:root { --muted:#666 !important; --r-sm:8px !important; --r-md:8px !important; --r-lg:8px !important; --line:#ececec !important; --line-strong:#dcdcdc !important; }
+html { scrollbar-width:thin; scrollbar-color:#cfcfcf transparent; }
+h1, .hero-title { font-size:30px !important; letter-spacing:-.04em !important; } html.lv-tab h1, html.lv-pane h1 { font-size:22px !important; }
+main button:not(.linkbtn, .primary, .zl) { border-color:transparent; border-radius:8px; background:#f0f0f0; color:#333; font-weight:600; } main button:not(.linkbtn, .primary, .zl):not(:disabled):hover { background:#e6e6e6; border-color:transparent; } main button:not(:disabled):active { transform:none; }
+main button.small:not(.linkbtn, .primary, .zl) { height:32px; border-radius:8px; font-size:13px; } main button.danger:not(.linkbtn) { color:#b42318; } main button.danger:not(.linkbtn):not(:disabled):hover { background:#fbe4e1; }
+main button.primary { border-color:transparent; border-radius:8px; background:#1f6b3a; box-shadow:none; font-weight:700; } main button.primary:not(:disabled):hover { background:#17552d; border-color:transparent; }
+main button.issued { background:#e4f2e9 !important; color:#1a5c32 !important; } main :is(button, a, select):focus-visible { outline:2px solid #1f6b3a; outline-offset:2px; box-shadow:none; }
+#q, main input[type=search] { border:0 !important; border-radius:8px; background:#f3f3f3; } #q:focus { outline:2px solid #1f6b3a; outline-offset:-2px; background:#fff; }
+#reportTable td:first-child b, #permitTable td b { font-size:16px !important; font-weight:700 !important; letter-spacing:-.02em; } #reportTable td, #permitTable td { border-bottom-color:#f1f1f1 !important; } #reportTable tbody tr:hover td, #permitTable tbody tr:hover td { background:#f8f8f8; }
+#reportTable .badge, #reportStats .chip { font-size:13px !important; } .empty { color:#666 !important; }
+@media (prefers-reduced-motion:reduce) { main button { transition:none; } }
+}
 </style>
 
 <header class="topbar">

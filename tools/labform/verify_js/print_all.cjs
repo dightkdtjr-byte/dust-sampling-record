@@ -10,7 +10,7 @@ const PAGES = { 이황화탄소: 2, PAHs: 10, 'SOx, CO, NOx': 3, VOCs: 25, 먼�
   await T.make(p, f, {}); await T.quick(f, '#1', '황화수소', '1.2'); await T.quick(f, '#1', '염화수소', '0.5');
   // ② 줄 단추 차례
   const ord = await f.evaluate(() => [...document.querySelectorAll('[data-rd-o="#1"] .rv-r:not(.hd) .rv-c5')].map(c => [...c.querySelectorAll('button')].map(b => ({ t: b.dataset.tip || b.innerText.trim(), x: Math.round(b.getBoundingClientRect().left), y: Math.round(b.getBoundingClientRect().top + b.offsetHeight / 2) }))));
-  R.chk(ord.length >= 3 && ord.every(r => r.map(b => b.t).join() === '프로그램에서 입력,미리보기,파일 첨부,받기' && r.every((b, i) => !i || b.x > r[i - 1].x) && r.every(b => Math.abs(b.y - r[0].y) <= 2)), '줄 단추: 프로그램에서 입력, 미리보기, 파일 첨부, 받기 차례로 한 줄', ord);
+  R.chk(ord.length >= 3 && ord.every(r => r.map(b => b.t).join() === '미리보기,입력,파일 첨부,받기' && r.every((b, i) => !i || b.x > r[i - 1].x) && r.every(b => Math.abs(b.y - r[0].y) <= 2)), '줄 단추: 미리보기, 연필, 파일 첨부, 받기 차례로 한 줄', ord);
   // ③ 메모 이름표
   const eye = f.locator('[data-rd-o="#1"] .rv-r:not(.hd) .rv-see').first(); await eye.scrollIntoViewIfNeeded(); await eye.hover(); await f.waitForSelector('#memoTip', { timeout: 3000 });
   const tip = await f.evaluate(() => { const m = document.getElementById('memoTip'), s = getComputedStyle(m), r = m.getBoundingClientRect(), b = document.querySelector('[data-rd-o="#1"] .rv-r:not(.hd) .rv-see').getBoundingClientRect(); return { t: m.textContent, bg: s.backgroundColor, rad: s.borderRadius, sh: s.boxShadow, near: Math.abs(r.left + r.width / 2 - b.left - b.width / 2) < 40 && Math.abs(r.bottom - b.top) < 60, in: r.right <= innerWidth && r.top >= 0, title: !!document.querySelector('.rv-see[title]') }; });
