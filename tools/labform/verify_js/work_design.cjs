@@ -26,7 +26,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     const bar = await p.evaluate(() => { const m = document.querySelector('.mtop').getBoundingClientRect(), fr = document.querySelector('.frame[data-app="labform"]').getBoundingClientRect(); return { h: Math.round(m.height), top: Math.round(fr.top), here: (document.querySelector('#crumb .here') || {}).textContent || '' }; });
     ok(bar.h === 52 && bar.top === 52 && /측정|분석 전/.test(bar.here), '위 막대는 첫 화면과 같은 52px, 작업 화면은 그 바로 아래', bar);
     const s1 = await look(); await snap('_1pm');
-    ok(s1.step === 'pm' && s1.h1 === '가람산업(주)' && s1.size === 22 && s1.weight >= 700, '1단계: 제목은 업체명 (22px)', s1);
+    ok(s1.step === 'pm' && s1.h1 === '가람산업(주)' && s1.size === 30 && s1.weight >= 700, '1단계: 제목은 업체명 (30px)', s1);
     ok(s1.fills.length === 1 && s1.fills[0] === '다음' && s1.over <= 0 && s1.ftBottom === 0, '1단계: 채운 단추는 「다음」 하나, 아래 막대는 화면 아래 끝, 옆으로 넘치지 않음', s1);
     await f.click('#rdStepNext'); await p.waitForTimeout(400); const s2 = await look(); await snap('_2info');
     const inf = await f.evaluate(() => ({ labels: [...document.querySelectorAll('#infoPanel .field label')].map(l => l.textContent.trim()), ex: !!document.querySelector('[data-repno-ex]'), dot: /·/.test([...document.querySelectorAll('#infoPanel .field .hint')].map(e => e.textContent).join('')), hgt: Math.round(document.querySelector('#ip-client').getBoundingClientRect().height), bg: getComputedStyle(document.querySelector('#ip-client')).backgroundColor }));
@@ -73,7 +73,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const http
     for (const [hash, name, h1] of [['#qa', '_6qa', 'QA/QC'], ['#std', '_7std', '표준물질']]) {
       await p.evaluate(h => { location.hash = h; }, hash); await p.waitForTimeout(1800); await snap(name);
       const q = await f.evaluate(() => { const h = document.querySelector('.qa-hd h1'), cs = getComputedStyle(h), pg = document.querySelector('.qapage'); return { h1: h.textContent, size: parseFloat(cs.fontSize), weight: +cs.fontWeight, border: getComputedStyle(pg).borderTopWidth, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, fills: [...document.querySelectorAll('.btn.fill')].filter(e => e.getBoundingClientRect().height > 0).length }; });
-      ok(q.h1 === h1 && q.size === 22 && q.weight >= 700 && q.border === '0px' && q.over <= 0 && q.fills === 0, `${h1}: 같은 제목 크기(22px), 상자 없이, 옆으로 넘치지 않음`, q);
+      ok(q.h1 === h1 && q.size === 30 && q.weight >= 700 && q.border === '0px' && q.over <= 0 && q.fills === 0, `${h1}: 같은 제목 크기(30px), 상자 없이, 옆으로 넘치지 않음`, q);
     }
     await p.evaluate(() => { location.hash = '#work'; }); await p.waitForTimeout(1200);
     await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(1200); await f.evaluate(() => rdSetStep('in')); await p.waitForTimeout(900); const w3 = await look(); await snap('_3in_1920');

@@ -15,6 +15,13 @@ for a in man['apps']:
     apps.append({k: a.get(k) for k in ('id', 'title', 'kicker', 'desc', 'color', 'version')} | {'ready': ready})
     if ready:
         blobs.append(f'<script type="application/octet-stream" id="app-{a["id"]}">{base64.b64encode(open(f, "rb").read()).decode()}</script>')
+import re
+font = ''   # 화면 글꼴 Pretendard (SIL OFL 1.1): 성적서 앱에 든 것을 첫 화면과 시험기록부도 같이 씀
+for a in man['apps']:
+    f = a.get('file') and os.path.join(base, a['file'])
+    if not font and f and os.path.exists(f):
+        m = re.search(r'font-family:"Pretendard Variable"[^}]*?base64,([A-Za-z0-9+/=]+)', open(f, encoding='utf8').read())
+        font = m.group(1) if m else ''
 tpl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'suite_template.html'), encoding='utf8').read()
 title = man.get('title', '실험실 프로그램')
 from html import escape as H
@@ -22,6 +29,7 @@ J = lambda o: json.dumps(o, ensure_ascii=False).replace('</', '<\\/')
 html = (tpl.replace('"__MANIFEST__"', J(apps)).replace('"__TITLE_JS__"', J(title))
            .replace('/*__SHARE__*/', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'share_core.js'), encoding='utf8').read().replace('</script', '<\\/script'))
            .replace('/*__WORDMARK__*/', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor', 'sp_wordmark.js'), encoding='utf8').read().replace('</script', '<\\/script'))
+           .replace('__UIFONT__', font)
            .replace('__APPS__', '\n'.join(blobs))
            .replace('__TITLE_SPACED__', H(' '.join(title.replace(' ', ''))))
            .replace('__TITLE__', H(title))

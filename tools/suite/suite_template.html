@@ -9,7 +9,7 @@
   :root {
     --ink:#1f1f1f; --ink-2:#535353; --soft:#6a6a6a; --faint:#8c8c8c; --line:#e5e5e5; --line-2:rgba(0,0,0,.16);
     --hover:rgba(0,0,0,.06); --side:#f7f7f7; --paper:#fff; --acc:#1668e3; --ok:#448361; --ok-bg:#edf3ec; --warn:#cb7b37; --warn-bg:#fbf3db; --bad:#d44c47; --bad-bg:#fdebec;
-    --sw:252px; --font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif;
+    --sw:252px; --font:"LV Pretendard","Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic","맑은 고딕",sans-serif;
   }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; }
@@ -354,7 +354,7 @@
   @media print { #lvSplash { display:none; } }
   /* ── 꾸밈 빼기: 상태는 점 대신 글자로, 미리보기는 왼쪽 맞춤, 큰 그림·단계 띠 없음 ── */
   .auto:not(:empty)::before, .set-c .tag::before, .srvline .d { display:none; } .srvline.warn { color:#b4610e; } .srvline.bad { color:var(--bad); }
-  .ph h1, .cal-h h1 { font-size:22px; } .fw-hero h2 { font-size:22px; }
+  .ph h1, .cal-h h1 { font-size:28px; font-weight:800; letter-spacing:-.025em; } .fw-hero h2 { font-size:26px; font-weight:800; letter-spacing:-.025em; }
   .path span.here { font-weight:600; font-size:14px; }
   .fw-vs, #fw.dock .fw-vs { background:none; border:1px solid #d0d0d0; padding:0; overflow:hidden; } .fw-vs button, #fw.dock .fw-vs button { height:32px; border-radius:0; } .fw-vs button + button { border-left:1px solid #d0d0d0; } .fw-vs button.on { background:#ebebeb; }
   #fw.dock #fwSort { font-weight:500; } #fwBar .btn:not(.fill) { font-weight:500; } #fwBar .btn.fill { font-weight:600; }
@@ -473,7 +473,7 @@ const I = {
 };
 
 // ── 프로그램 틀 (시험기록부·성적서는 각각 한 파일 그대로, 같은 출처라 브라우저 저장을 같이 씀). 틀 안 하늘 배경·위 막대는 숨김 (흰 바탕)
-const PLAIN = '#round[data-step=new] ~ * { display:none !important; } .top{display:none !important} #app > .pagehead.skyhead:first-child{display:none !important}'
+const PLAIN = 'body,button,input,select,textarea{font-family:var(--font) !important} #round[data-step=new] ~ * { display:none !important; } .top{display:none !important} #app > .pagehead.skyhead:first-child{display:none !important}'
   + ' html,body{background:#fff !important;background-image:none !important}'
   + ' .panel,.rcol,.card{box-shadow:none !important;border-color:rgba(0,0,0,.12) !important} .btn{border-radius:6px !important;box-shadow:none !important}'
   + ' main#app{max-width:1800px !important;padding:20px 32px 0 !important} .btn.tall{min-height:32px !important;padding:4px 12px !important} .btn{font-weight:500 !important}'
@@ -485,18 +485,18 @@ const PLAIN = '#round[data-step=new] ~ * { display:none !important; } .top{displ
   + ' .panel.info{margin-top:0 !important}'
   + ' .rv-prog{display:none !important} .qapage{border:0 !important;box-shadow:none !important;background:none !important}';
 const PLAIN_REPORT = '.solo,.appinfo>div:nth-child(2){display:none !important}:root{--accent:#1668e3 !important;--accent-soft:#e8f0fd !important;--fg:#1f1f1f !important;--ink:#1f1f1f !important;--muted:#6a6a6a !important;--line:#e5e5e5 !important;--line-strong:#d8d8d8 !important;--ring:0 0 0 3px rgba(22,104,227,.16) !important;--r-sm:4px !important;--r-md:4px !important;--r-lg:6px !important;--ctl-h:36px !important;'
-  + '--font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕",sans-serif !important}'
+  + '--font:"LV Pretendard","Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic","맑은 고딕",sans-serif !important}'
   + ' .topbar{display:none !important} html.lv-pane #btnBack,html.lv-pane #btnDup,html.lv-pane #btnDel{display:none !important} html.lv-pane main{padding:14px 18px 60px !important} html.lv-pane h1{font-size:20px !important}'
   + ' html.lv-tab #btnBack,html.lv-tab #btnDup,html.lv-tab #btnDel{display:none !important} html.lv-tab main{padding:20px 32px 60px !important} html.lv-tab h1{font-size:20px !important}'
   + ' html.lv-pane:not(.lv-edit) .editor{display:block !important} html.lv-pane:not(.lv-edit) .editor > :not(.previewcol){display:none !important} html.lv-pane .previewcol{position:static !important;max-height:none !important} html.lv-pane:not(.lv-edit) #btnIssue{display:none !important} html.lv-pane.lv-edit .previewcol{display:none !important} html.lv-pane.lv-edit .editor{display:block !important}'
   + ' body::before{display:none !important} .topbar{position:static !important;background:#fff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border-bottom:1px solid rgba(0,0,0,.1) !important;padding-block:4px !important;gap:8px !important}'
   + ' .topbar .brand{display:none !important} nav a{font-weight:500 !important;padding:5px 10px !important;border-radius:5px !important;color:#777777 !important;opacity:1 !important} nav a:hover{background:rgba(0,0,0,.06) !important}'
   + ' nav a.on{background:rgba(0,0,0,.08) !important;color:#353535 !important;font-weight:600 !important}'
-  + ' main{max-width:1800px !important;padding:40px 32px 80px !important} h1,.hero-title{font-size:22px !important;font-weight:700 !important;letter-spacing:-.01em !important} #q{border-color:rgba(0,0,0,.2) !important}'
+  + ' main{max-width:1800px !important;padding:40px 32px 80px !important} h1,.hero-title{font-size:28px !important;font-weight:800 !important;letter-spacing:-.025em !important} button.primary[data-pick],.row > button,.row > input[type=search]{min-height:40px !important;font-size:14.5px !important} button.primary[data-pick]{padding:0 20px !important;font-weight:700 !important} #permitTable td{padding-block:13px !important;font-size:15px !important} #permitTable td b{font-size:16px !important;font-weight:700 !important} #reportTable td{font-size:14.5px !important} #q{border-color:rgba(0,0,0,.2) !important}'
   + ' .panel{box-shadow:none !important;border-color:#e5e5e5 !important;border-radius:4px !important} #reportStats{gap:4px 16px !important;margin-bottom:8px !important} #reportStats .chip{border:0 !important;background:none !important;padding:0 !important;font-size:12.5px !important;font-weight:400 !important;letter-spacing:0 !important;color:#6a6a6a !important} #reportStats .chip.warn{color:#b26a00 !important;font-weight:600 !important} #reportStats .chip.bad{color:#c0392b !important;font-weight:600 !important}'
-  + ' .drop,.homedrop{background:#f3f5f7 !important;border:0 !important;border-radius:6px !important;padding:16px 20px !important;min-height:0 !important;box-shadow:none !important} .rowbtn{display:flex;gap:8px}'
+  + ' .drop,.homedrop{background:#eaf1fe !important;border:0 !important;border-radius:6px !important;padding:16px 20px !important;min-height:0 !important;box-shadow:none !important}'
   + ' #reportTable .badge{background:none !important;padding:0 !important;font-size:12px !important;font-weight:600 !important;margin-left:4px} #reportTable .badge.good,#reportTable .badge.gray{color:#6a6a6a !important;font-weight:400 !important}'
-  + ' table.list th{font-weight:500 !important;color:#6a6a6a !important;background:none !important} .empty{border:0 !important;color:#8c8c8c !important} .panel.tablewrap:has(> #reportTable){padding:0 !important} #reportTable th{padding:8px 10px !important;border-bottom:1px solid #e5e5e5 !important} #reportTable td{padding:5px 10px !important;border-bottom-color:#e5e5e5 !important} #reportTable th:first-child,#reportTable td:first-child{padding-left:16px !important} #reportTable th:last-child,#reportTable td:last-child{padding-right:16px !important} #reportTable th:nth-child(5){text-align:right !important} #reportTable td:first-child b{font-weight:600 !important;color:#1f1f1f !important}'
+  + ' table.list th{font-weight:500 !important;color:#6a6a6a !important;background:none !important} .empty{border:0 !important;color:#8c8c8c !important} .panel.tablewrap:has(> #reportTable){padding:0 !important} #reportTable th{padding:8px 10px !important;border-bottom:1px solid #e5e5e5 !important} #reportTable td{padding:10px 10px !important;border-bottom-color:#e5e5e5 !important} #reportTable th:first-child,#reportTable td:first-child{padding-left:16px !important} #reportTable th:last-child,#reportTable td:last-child{padding-right:16px !important} #reportTable th:nth-child(5){text-align:right !important} #reportTable td:first-child b{font-weight:600 !important;color:#1f1f1f !important}'
   + ' @media (max-width:760px){main{padding:16px 14px 64px !important}}';
 const frames = {};
 // 두 프로그램의 글은 이 파일 맨 끝에 있음: 첫 화면을 먼저 띄우고 뒤이어 읽음. LABVAULT.exe 는 따로 받아 더 빨리 뜸 (desktop/main.cjs 의 page)
@@ -506,6 +506,15 @@ async function appBytes(id) {
   if (el.dataset.src) { for (let i = 0; ; i++) try { const r = await fetch(el.dataset.src); if (!r.ok) throw new Error(r.status); return new Uint8Array(await r.arrayBuffer()); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 400)); } }
   const bin = atob(el.textContent.trim()), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes;
 }
+// 화면 글꼴: 한 번만 풀어 틀(시험기록부·성적서)에도 나눠 줌. 인터넷이 없어도 어느 PC에서나 같은 글꼴
+let uiFont = null;
+function useFont(w) {
+  try {
+    if (!uiFont) { const t = document.getElementById('uiFont'), v = t && t.textContent.trim(); if (!v) return; uiFont = Uint8Array.from(atob(v), c => c.charCodeAt(0)).buffer; t.remove(); }
+    const F = new w.FontFace('LV Pretendard', uiFont, { weight: '45 920' }); w.document.fonts.add(F); F.load().catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', () => useFont(window));
 function frameOf(id) {
   if (frames[id]) return frames[id];
   if (!(APPS.find(a => a.id === id) || {}).ready) return null;
@@ -516,7 +525,7 @@ function frameOf(id) {
     $('#loading').classList.remove('on'); splashReady();
     try { f.contentWindow.addEventListener('keydown', homeKey, true); } catch (e) {}
     try { f.contentWindow.addEventListener('click', e => { dlClose(); if (VS.st === 'prompt' && e.isTrusted) vaultFix(); }, true); } catch (e) {}   // 틀 안 첫 누름에도 서버 허락
-    try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN + (id === 'report' ? PLAIN_REPORT : ''); f.contentDocument.head.appendChild(s); } catch (e) {}
+    useFont(f.contentWindow); try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN + (id === 'report' ? PLAIN_REPORT : ''); f.contentDocument.head.appendChild(s); } catch (e) {}
   });
   $('.main').appendChild(f); frames[id] = f;
   appBytes(id).then(b => { if (!b) throw new Error('없음'); f.srcdoc = new TextDecoder('utf-8').decode(b); }).catch(e => { console.warn(e); $('#loading').classList.remove('on'); splashReady(); toast('프로그램을 읽지 못했습니다. 새로고침하세요'); });
@@ -2516,6 +2525,7 @@ if (window.LVShare && LVShare.auto) LVShare.auto().then(async ok => { if (!ok) r
 setInterval(async () => { const before = VS.st; await vaultState(); paintVault(); if (before !== VS.st && !document.body.classList.contains('app')) homeRedraw(); }, 20000);
 setInterval(() => watch(true), 8000); addEventListener('focus', () => { AUTO.per = AUTO.next = 0; NEWS.next = 0; NEWS.t = {}; }); setTimeout(watch, 1500);
 </script>
+<script type="application/octet-stream" id="uiFont">__UIFONT__</script>
 __APPS__
 </body>
 </html>
