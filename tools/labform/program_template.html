@@ -411,7 +411,7 @@
   .btn.fill { background:var(--acc); border-color:var(--acc); color:#fff; } .btn.fill:hover { background:var(--acc-2); border-color:var(--acc-2); }
   .btn.lg { padding:8px 16px; font-size:14px; } .btn.sm { min-height:28px; padding:3px 10px; }
   .btn:focus-visible, .card:focus-visible, .linkbtn:focus-visible, .stat:focus-visible, .seg button:focus-visible, .rd-chip:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
-  /* 줄마다 되풀이되는 버튼은 옅게: 화면에서 파란 채움은 '지금 할 일' 하나만 */
+  /* 줄마다 되풀이되는 버튼은 옅게: 화면에서 초록 채움은 '지금 할 일' 하나만 */
   .btab .btn, .card .btn, .sptab .btn { border-color:transparent; background:rgba(0,0,0,.06); } .btab .btn:hover, .card .btn:hover, .sptab .btn:hover { background:rgba(0,0,0,.12); }
   .btab .btn.fill, .card .btn.fill, .rd-stack:not(.cur) .btn.fill { background:var(--acc-bg); color:var(--acc-ink); border-color:transparent; } .btab .btn.fill:hover, .card .btn.fill:hover { background:#dfefe5; }
   .panel, .card { background:#fff; box-shadow:none; border-color:var(--line); border-radius:6px; }
@@ -708,7 +708,7 @@
   body .panel.round.rv[data-step="rep"] .rv-h1 { font-size:28px; } body .panel.round.rv[data-step="rep"] .rv-hd { align-items:flex-start; margin-bottom:24px; } body .panel.round.rv[data-step="rep"] .rv-hd p { font-size:15px; margin-top:6px; }
   /* 값 넣기 줄: 아이콘 단추는 줄에 올리거나 칸에 들어갔을 때만, 자릿수 안내는 그 칸에 들어갔을 때만 */
   @media (hover:hover) and (pointer:fine) { body .rv .rv-r .rv-c5 .rv-ib { opacity:.45; transition:opacity .12s; } body .rv .rv-r:hover .rv-c5 .rv-ib, body .rv .rv-r:focus-within .rv-c5 .rv-ib { opacity:1; } }
-  /* 끌어 넣는 칸: 넣기 전(옅은 바탕 + 문서 그림) → 끌고 오는 중(파란 바탕) → 넣은 뒤(파일 이름). 점선·화살표 없음 */
+  /* 끌어 넣는 칸: 넣기 전(옅은 바탕 + 문서 그림) → 끌고 오는 중(초록 바탕) → 넣은 뒤(파일 이름). 점선·화살표 없음 */
   .dz-doc { flex:none; width:34px; height:41px; display:block; }
   body .rv .rv-spd { min-height:76px; padding:14px 16px 14px 18px; gap:16px; border:2px solid transparent; border-radius:6px; background:#f7f7f7; transition:background .12s, border-color .12s; }
   body .rv .rv-spd .dz-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; } body .rv .rv-spd .rv-sps { flex:none; font-size:13px; line-height:1.45; }
@@ -717,9 +717,9 @@
   body .rv .rv-hero { border:2px solid transparent; background:#f7f7f7; border-radius:6px; min-height:360px; } body .rv .rv-hero > .dz-doc { width:72px; height:87px; margin-bottom:18px; } body .rv .rv-hero > b { font-size:22px; } body .rv .rv-hero:hover { background:#f1f1f1; border-color:transparent; }
   body .rv .pmv:has(label.pmv-emp) { border:0; background:#f7f7f7; } .pmv-emp .dz-doc { width:52px; height:62px; margin:0 auto 8px; } body .rv .pmv-emp .rv-b { background:#fff; border:1px solid #dbdbdb; }
   .rawpaste { border:2px solid transparent; background:#f7f7f7; } .rawpaste:focus { outline:0; border-color:var(--rv-blue, #1f6b3a); background:#fff; } .spdrop { border-style:solid; }
-  body .rv .rv-o .rv-tb { position:relative; } .dz-ov { display:none; position:absolute; inset:0; z-index:5; pointer-events:none; background:rgba(214,230,255,.9); border:2px solid #1668e3; border-radius:6px; }
-  .dz-ov b { position:sticky; top:40vh; bottom:40vh; margin:auto; display:flex; align-items:center; gap:14px; padding:12px 0; font-size:20px; letter-spacing:-.01em; color:#0f4fb8; } body.dz-on:not(.dz-pic) .rv .rd-stack:not(:has(.rv-spd.over)) .dz-ov { display:flex; }
-  body.dz-on .rv .rv-tb .rv-r.dz-r { background:#d6e6ff; box-shadow:inset 0 0 0 2px #1668e3; border-radius:6px; }
+  body .rv .rv-o .rv-tb { position:relative; } .dz-ov { display:none; position:absolute; inset:0; z-index:5; pointer-events:none; background:rgba(219,237,225,.9); border:2px solid #1f6b3a; border-radius:6px; }
+  .dz-ov b { position:sticky; top:40vh; bottom:40vh; margin:auto; display:flex; align-items:center; gap:14px; padding:12px 0; font-size:20px; letter-spacing:-.01em; color:#17552d; } body.dz-on:not(.dz-pic) .rv .rd-stack:not(:has(.rv-spd.over)) .dz-ov { display:flex; }
+  body.dz-on .rv .rv-tb .rv-r.dz-r { background:#e2f1e7; box-shadow:inset 0 0 0 2px #1f6b3a; border-radius:6px; }
   body.dz-on .rv .rv-hero, body.dz-on .rawpaste { background:#f4faf6; border:2px solid #bfdfca; } body.dz-on .rv .rv-spd.has.over { border-width:2px; padding:8px 16px 8px 18px; }
   body.dz-on .rv .rv-spd.over, body.dz-on .rv .rv-hero.over, body.dz-on .rawbox.over .rawpaste { background:#ebf5ef; border-color:#1f6b3a; } body.dz-on .rv .rv-hero > *, body.dz-on .rv .rv-spd > * { pointer-events:none; }
   .rv-when { display:grid; gap:8px; margin-top:0; } .rv-when > span { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; } .rv-when label { display:flex; align-items:center; gap:8px; } .rv-when i { font-style:normal; font-size:13px; color:var(--rv-sub); } .rv-when input { height:32px; padding:0 8px; border:1px solid #e1e1e1; border-radius:4px; background:#fff; font:inherit; font-size:14px; color:var(--rv-ink); } .rv-when input.invalid { border-color:#c33; } .rv-when .linkbtn { font-size:13px; white-space:nowrap; }
@@ -1491,7 +1491,7 @@ function rdTint() {   // 폴더의 파일을 읽어 값이 들어오면 그 줄�
   if (!RD || !document.body.classList.contains('rd-in')) { rdSeen = null; return; } const now = {}, els = {}, seen = {};
   document.querySelectorAll('[data-rd-o] .rv-r').forEach(r => { const o = r.closest('[data-rd-o]').dataset.rdO, b = r.querySelector('[data-f], [data-fb-pv], [data-rd-q]'), f = b ? b.dataset.f || (b.dataset.fbPv || b.dataset.rdQ).split('|')[1] : ''; let k = o + '|' + f; if (seen[k]) k += '|' + seen[k]++; else seen[k] = 1; const t = (r.innerText + [...r.querySelectorAll('input')].map(i => i.value).join()).replace(/\s+/g, ''); now[k] = t; els[k] = r; });
   const old = rdSeen; rdSeen = { id: RD.id, m: now }; if (!old || old.id !== RD.id || calm() || Date.now() - rdTyped < 4000) return;
-  Object.keys(now).filter(k => old.m[k] !== undefined && old.m[k] !== now[k] && !/계산중/.test(now[k])).slice(0, 40).forEach(k => els[k].animate([{ backgroundColor:'#cfe0fb' }, { backgroundColor:'#dfeafc', offset:.5 }, {}], { duration:1500 })); }
+  Object.keys(now).filter(k => old.m[k] !== undefined && old.m[k] !== now[k] && !/계산중/.test(now[k])).slice(0, 40).forEach(k => els[k].animate([{ backgroundColor:'#dbede1' }, { backgroundColor:'#e6f3eb', offset:.5 }, {}], { duration:1500 })); }
 async function pmScanPages(data) {   // PDF 쪽수 · 「허가배출기준」 표 쪽 · 자가측정(TMS) 표 쪽
   const doc = await pdfjsLib.getDocument({ data }).promise;
   const hits = [], self = [], texts = {}; let blank = 0;

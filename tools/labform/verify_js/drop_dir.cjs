@@ -1,5 +1,5 @@
 // 창에 놓은 파일이 제 폴더에 들어가는지: 시험기록부 19종은 「01. 먼지」 같은 항목 폴더에, 시료채취기록부는 채취기록부에, 기기 자료 표는 로우데이터\항목 폴더에
-//   끌어오는 동안 측정값 칸만 파랗게 · 왼쪽 폴더 나무 · 왼쪽과 첫 화면에서 끌어 옮기기
+//   끌어오는 동안 측정값 칸만 초록으로 · 왼쪽 폴더 나무 · 왼쪽과 첫 화면에서 끌어 옮기기
 //   node verify_js/drop_dir.cjs <LABVAULT.html> [1|2|3] [스크린샷 앞머리]   1·2 = 기록부 절반씩, 3 = 화면과 끌기, 없으면 모두   (이름은 모두 지어낸 것)
 const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs'), part = +process.argv[3] || 0, shot = process.argv[4] || '';
 (async () => { const T = await H.start(), R = H.report('drop_dir' + (part || '')), J = JSON.stringify; try {
@@ -25,7 +25,7 @@ const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs'), part = +proces
     await f.waitForFunction(() => document.querySelectorAll('#rdTree .fb-r').length > 5, null, { timeout: 20000 }).catch(() => {}); let t = await tree(); R.chk(J(t.map(x => x[1])) === J(['채취기록부', '시험기록부', D[1], M[1], S[1], '로우데이터', '성적서']) || (t.length === 7 && t.some(x => x[1] === M[1]) && !t.some(x => /\.xls|시험기록부$/.test(x[1]) && x[1] !== '시험기록부')), '① 왼쪽에 채취기록부, 시험기록부와 그 안의 항목 폴더, 성적서가 폴더로 보임', t);
     // ② 끌어오는 동안
     const XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', vis = () => f.evaluate(() => { const o = document.querySelector('.rd-stack .dz-ov'), s = document.querySelector('.rv-spd'), g = o.getBoundingClientRect(), b = o.parentElement.getBoundingClientRect(); return { on: getComputedStyle(o).display, bg: getComputedStyle(o).backgroundColor, fit: Math.abs(g.width - b.width) < 2 && Math.abs(g.height - b.height) < 3, sp: getComputedStyle(s).backgroundColor, row: document.querySelectorAll('.rv-r.dz-r').length }; });
-    const v0 = await vis(); await f.evaluate(X => t_drop('h1, body', [['a.xlsx', 'AA==', X]], 'dragover'), XL); const v1 = await vis(); if (shot) await p.screenshot({ path: shot + '_drag.png' }); await p.waitForTimeout(900); const v2 = await vis(); R.chk(v0.on === 'none' && v1.on === 'flex' && v1.fit && v1.sp === v0.sp && v2.on === 'none', '② 엑셀을 끌어오면 측정값 칸만 파래지고 나가면 꺼짐', [v0, v1, v2]);
+    const v0 = await vis(); await f.evaluate(X => t_drop('h1, body', [['a.xlsx', 'AA==', X]], 'dragover'), XL); const v1 = await vis(); if (shot) await p.screenshot({ path: shot + '_drag.png' }); await p.waitForTimeout(900); const v2 = await vis(); R.chk(v0.on === 'none' && v1.on === 'flex' && v1.fit && v1.sp === v0.sp && v2.on === 'none', '② 엑셀을 끌어오면 측정값 칸만 초록이 되고 나가면 꺼짐', [v0, v1, v2]);
     await f.evaluate(() => t_drop('.rv-tb .rv-r:not(.hd)', [['a.png', 'AA==', 'image/png']], 'dragover')); const v3 = await vis(); R.chk(v3.on === 'none' && v3.row === 1, '② 그림을 끌어오면 그 항목 줄만', v3); await p.waitForTimeout(800);
     // ③ 금속 파일, 시료채취기록부, 금속 기기 자료 표
     const b = await SP.form(f, '#1', '중금속'); await f.evaluate(() => t_settle()); await f.evaluate(b => t_drop('body', [['ICP 결과.xlsm', b]]), b); await ask(); let l = []; for (let k = 0; k < 60 && !l.includes('ICP 결과.xlsm'); k++) { await p.waitForTimeout(150); l = await f.evaluate(d => t_ls(d), M[1]); } R.chk(l.includes('ICP 결과.xlsm'), '③ 금속 엑셀은 금속 폴더에', [M[1], l]);
