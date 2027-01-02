@@ -730,7 +730,7 @@
   body .rv .rv-qh { visibility:hidden; } body .rv .rv-q:focus-within .rv-qh { visibility:visible; }
   .field input:not(:placeholder-shown) ~ .hint [data-repno-ex] { display:none; }
   .fb-path .sg { white-space:nowrap; gap:5px; }
-  /* 표준물질: 긴 이름이 잘리지 않게 표준물질명 칸을 넓게 */
+  /* 표준물질: 긴 이름이 잘리지 않게 이름 칸을 넓게 */
   .stdpage:not(.stdlog) .qa-tab table { table-layout:fixed; width:100%; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:140px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:144px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:150px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:214px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:198px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:92px; } .stdpage:not(.stdlog) td input, .stdpage:not(.stdlog) td input[type=date] { min-width:0; width:100%; }
   .stdpage td textarea { display:block; box-sizing:border-box; width:100%; min-height:38px; padding:8px 10px; border:1px solid #d8d8d8; border-radius:4px; background:#fff; color:inherit; font:inherit; font-size:14px; line-height:20px; resize:none; field-sizing:content; } .stdpage td textarea:hover { border-color:#b7b7b7; } .stdpage td textarea:focus { outline:none; border-color:#1f6b3a; box-shadow:0 0 0 3px rgba(31,107,58,.16); } .stdpage td textarea.ch { border-color:#1f6b3a; background:#f6faf7; }
   @media (max-width:1200px) { .stdpage:not(.stdlog) .qa-tab :is(th,td) { padding-left:4px; padding-right:4px; } .stdpage:not(.stdlog) td input { padding-left:7px; padding-right:7px; font-size:13px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:124px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:124px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:128px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:184px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:166px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:88px; } }
@@ -823,7 +823,7 @@ const ESTORE = 'labform-editions-v1';   // 사용자가 더한 개정 (새 개�
 const EV = "__EV__";
 const INFO = "__INFO__";   // 기록부별 기본정보 칸·허가배출기준 칸·탭색 지도 (prefill_map.py)
 const ENTRY = "__ENTRY__";   // 기록부별 값 넣기 칸·결과 칸·기기 자료 자리 (entry_map.py, entry_rules.json). 지도가 없으면 {}
-const STD = "__STD__";   // 기록부별 표준물질 칸 (표준물질명·제조사·파기일·농도·lot/cat NO.) — 설정에서 고치면 모든 기록부에 들어감
+const STD = "__STD__";   // 기록부별 표준물질 칸 (이름·제조사·파기일·농도·lot/cat NO.) — 설정에서 고치면 모든 기록부에 들어감
 const QA = "__QA__";   // 기록부별 QA/QC 칸: 정확도·정밀도·방법바탕시료·방법검출한계·정량한계 (qc_rules.qa_table). 실험자마다 값이 다름
 const ISTORE = 'labform-info-v1';
 // 창을 둘 띄우면 이 PC의 저장 자리(측정·기본정보·값·폴더 자리)를 함께 써서, 새로고침했을 때 서로 다른 측정 것이 섞일 수 있었음.
@@ -1996,7 +1996,7 @@ async function stdLogOldLoad() {   // 묶음 파일로 옮긴 옛 연혁 (연혁
 const stdLogAll = () => stdLogMerge(stdLogOld || [], stdLog.log).filter(e => Object.keys(e.ch).length).sort((a, b) => stdLogKey(a) < stdLogKey(b) ? 1 : stdLogKey(a) > stdLogKey(b) ? -1 : 0);   // 최근 것부터
 const stdLogOf = id => stdLog.log.filter(e => e.g === id && Object.keys(e.ch).length).length;
 const stdLotName = s => String(s || 'lot NO.').replace(/^\s*([a-z]+)\s*NO\.?\s*$/i, (m, a) => ({ certi: '인증서', cylinder: '실린더' }[a.toLowerCase()] || a.toLowerCase()) + ' 번호');   // 화면에는 「lot 번호」「cat 번호」「인증서 번호」「실린더 번호」 (양식의 칸 이름은 lot NO. · Lot NO. · cat NO. 로 제각각)
-const stdKName = (k, gid) => k === 'lot' ? stdLotName((STD_G.find(g => g.id === gid) || {}).lot) : { name: '표준물질명', maker: '제조사', exp: '파기일', conc: '농도' }[k];
+const stdKName = (k, gid) => k === 'lot' ? stdLotName((STD_G.find(g => g.id === gid) || {}).lot) : { name: '표준물질', maker: '제조사', exp: '파기일', conc: '농도' }[k];
 const stdWhen = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return [dots(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`), `${p(d.getHours())}:${p(d.getMinutes())}`]; };
 function renderStdLog() {
   const G = stdView.g ? STD_G.find(g => g.id === stdView.g) : null, all = stdLogAll().filter(e => !stdView.g || e.g === stdView.g), n = stdView.n || 200;
@@ -2035,12 +2035,12 @@ function renderStdPage() {
   if (stdView) { renderStdLog(); stdLogOldLoad(); return; }
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const rows = STD_G.map((g, i) => { const ex = stdVal(g, 'exp'), over = ex && ex < today, ch = k => std.v[g.id] && std.v[g.id][k] ? ' class="ch"' : '';
-    return `<tr><td class="std-use">${stdUseName(g).map(chem).join(', ')}</td><td>${stdVal(g, 'name').length > 30 ? `<textarea data-std="${i}" data-k="name" rows="1"${ch('name')} aria-label="표준물질명">${esc(stdVal(g, 'name'))}</textarea>` : `<input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명">`}</td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}${g.use.some(u => 'exp' in u.d) ? '' : '<span class="std-lot">기록부에 칸 없음</span>'}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(stdLotName(g.lot))}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}" title="양식 값으로 되돌리기">되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
+    return `<tr><td class="std-use">${stdUseName(g).map(chem).join(', ')}</td><td>${stdVal(g, 'name').length > 30 ? `<textarea data-std="${i}" data-k="name" rows="1"${ch('name')} aria-label="표준물질">${esc(stdVal(g, 'name'))}</textarea>` : `<input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질">`}</td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}${g.use.some(u => 'exp' in u.d) ? '' : '<span class="std-lot">기록부에 칸 없음</span>'}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(stdLotName(g.lot))}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}" title="양식 값으로 되돌리기">되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>표준물질</span></nav>
   <section class="panel qapage stdpage">
     <div class="qa-hd"><h1>표준물질</h1><button class="btn sm" type="button" data-std-log="">연혁</button></div>
-    <div class="qa-tab"><table><thead><tr><th>물질명</th><th>표준물질명</th><th>제조사</th><th>파기일</th><th>농도</th><th>번호</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="qa-tab"><table><thead><tr><th>물질명</th><th>표준물질</th><th>제조사</th><th>파기일</th><th>농도</th><th>번호</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="qa-ft"><span class="hint"></span></div>
   </section>`;
   stdHint();
