@@ -321,14 +321,28 @@
       for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) { const c = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(g.site, g.round), '성적서', P]; if (!all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round && c(i.stack) === c(g.stack))) try { const d = await rsub(rp, false), xs = []; for await (const [n, x] of d.entries()) if (x.kind !== 'directory' && /^성적서_.*\.json$/.test(n)) { const q = await rjson(rp, n), r = q && q.report; if (r && c(r.stackCode) === c(g.stack)) xs.push(n); } for (const n of xs) await d.removeEntry(n); } catch (e) {} continue; }   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
       await scan(); return gone.length; });
-    // 전체 삭제: 물어볼 때 센 측정(list)만 지움. 그 뒤에 다른 PC가 만든 측정은 둠. 목록은 처음과 끝에 한 번씩만 읽음 → { gone, bad }
-    root.dropAll = (list, step = () => {}) => one(async () => { const k = i => i.y + '/' + i.dir, want = new Set(list.map(k)), id = new Set(list.filter(i => i.rid).map(i => i.rid + '|' + nk(i.stack))), all = (await scan()).filter(i => want.has(k(i)) || (i.rid && id.has(i.rid + '|' + nk(i.stack)))), gone = [], bad = [];
-      for (const it of all) { step(gone.length + bad.length, all.length + 1, it.dir); const j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json').catch(() => null);
-        try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); } catch (e) { if (!(e && e.name === 'NotFoundError')) { bad.push(it); continue; } }
-        gone.push(it); const rd = it.rid || (j && j.round) || ''; if (j && j.id) try { await wjson([P, '삭제'], safe(j.id) + '.json', Object.assign({ at: new Date().toISOString(), who: who(), no: it.no, stack: it.stack }, rd ? { rid: rd } : {})); } catch (e) {} }   // 삭제 표식: 다른 PC가 되살리지 않게
-      const left = await scan(); for (const rd of new Set(gone.map(i => i.rid).filter(Boolean))) if (!left.some(i => i.rid === rd)) try { await wjson([P, '삭제'], safe(rd) + '.json', { at: new Date().toISOString(), who: who(), rid: rd }); } catch (e) {}
-      return { gone, bad }; });
-    root.permitSites = async () => { const o = []; for (const y of (await names([], true)).filter(n => /^\d{4}$/.test(n))) for (const n of await names([y, '허가증'], true).catch(() => [])) if (!/^[_.]/.test(n) && !o.includes(n)) o.push(n); return o; };   // 허가증 폴더가 있는 사업장
+    // 전체 삭제에서 씀: 못 읽은 것을 「없음」으로 보지 않음 (드라이브가 끊기면 던짐)
+    const look = async parts => { const o = []; for await (const [n, x] of (await rsub(parts, false)).entries()) o.push([n, x]); return o; };
+    root.alive = async () => { if (!(await look([])).some(([n]) => n === P)) throw nerr('NotAllowedError', '공유 폴더가 보이지 않음'); return true; };
+    const absent = async (y, dir) => { await root.alive(); if (!(await look([])).some(([n]) => n === y)) return true; return !(await look([y])).some(([n]) => n === dir); };
+    // 전체 삭제: 물어볼 때 센 측정(list)만 지움. 그 뒤에 다른 PC가 만든 측정은 둠 (폴더 이름이 같아도 측정 표식이 다르면 다른 측정) → { gone, bad, off } · off = 도중에 드라이브가 끊김
+    //   측정 폴더의 「_프로그램용」(폴더.json)은 맨 나중에: 엑셀이 열려 있어 일부가 남아도 다시 누르면 찾아서 지움
+    root.dropAll = (list, step = () => {}) => one(async () => { await root.alive(); const k = i => i.y + '/' + i.dir, now = await scan(), all = [], gone = [], bad = []; let off = false; await root.alive();
+      for (const L of list) { const hit = now.filter(i => L.rid && i.rid ? L.rid === i.rid && nk(L.stack) === nk(i.stack) : k(L) === k(i)); if (hit.length) { for (const i of hit) if (!all.includes(i)) all.push(i); continue; }
+        if (!now.some(i => k(i) === k(L)) && !(await absent(L.y, L.dir))) bad.push(L); }   // 폴더는 있는데 표식을 못 읽음
+      for (const it of all) { if (off) { bad.push(it); continue; } step(gone.length + bad.length, all.length + 1, it.dir); const at = [it.y, it.dir], j = await rjson([...at, '시험기록부', P], '측정.json').catch(() => null), rd = it.rid || (j && j.round) || ''; let cut = 0, err = false;
+        try { for (const [n] of (await look(at)).sort((a, b) => (a[0] === P) - (b[0] === P))) { if (n === P && err) break; try { await (await rsub(at, false)).removeEntry(n, { recursive: true }); cut++; } catch (e) { err = true; } }
+          if (!err) await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); } catch (e) { err = true; }
+        try { if (err) { if (await absent(it.y, it.dir)) err = false; } else if (!(await absent(it.y, it.dir))) err = true; } catch (e) { err = off = true; }
+        if ((cut || !err) && j && j.id) try { await wjson([P, '삭제'], safe(j.id) + '.json', Object.assign({ at: new Date().toISOString(), who: who(), no: it.no, stack: it.stack }, rd ? { rid: rd } : {})); } catch (e) {}   // 삭제 표식: 다른 PC가 되살리지 않게
+        (err ? bad : gone).push(it); }
+      if (!off) try { await root.alive(); const left = await scan(); await root.alive(); for (const rd of new Set(gone.map(i => i.rid).filter(Boolean))) if (!left.some(i => i.rid === rd)) try { await wjson([P, '삭제'], safe(rd) + '.json', { at: new Date().toISOString(), who: who(), rid: rd }); } catch (e) {} } catch (e) { off = true; }
+      return { gone, bad, off }; });
+    // 허가증 폴더가 있는 사업장 → [{ y, n, files }] · files = 물어볼 때 있던 파일과 날짜·크기
+    const pmFiles = async (parts, pre = '') => { const o = {}; for (const [n, x] of await look(parts)) { if (/^[_.~]/.test(n)) continue; if (x.kind === 'directory') Object.assign(o, await pmFiles([...parts, n], pre + n + '/')); else { const f = await x.getFile(); o[pre + n] = f.lastModified + ':' + f.size; } } return o; };
+    root.permitSites = async () => { await root.alive(); const o = []; for (const [y] of (await look([])).filter(([n]) => /^\d{4}$/.test(n))) { if (!(await look([y])).some(([n]) => n === '허가증')) continue; for (const [n, x] of await look([y, '허가증'])) if (x.kind === 'directory' && !/^[_.]/.test(n)) o.push({ y, n, files: await pmFiles([y, '허가증', n]) }); } return o; };
+    root.permitDrop = async q => { const d = (await look([q.y, '허가증']).catch(async () => { await root.alive(); return []; })).some(([n]) => n === q.n); if (!d) return true; const f = await pmFiles([q.y, '허가증', q.n]); if (Object.keys(f).some(n => f[n] !== q.files[n])) return false;   // 물어본 뒤에 새로 넣은 허가증이 있으면 둠
+      await (await rsub([q.y, '허가증'], false)).removeEntry(q.n, { recursive: true }); return true; };
     // 측정을 지운 뒤 남은 빈 자리: 그 회차에 측정이 없으면 회차 자료, 사업장에 측정이 없으면 비어 있는 기타·허가증 폴더 (파일이 하나라도 있으면 둠)
     root.wipe = (site, round) => one(async () => { const all = await scan(), none = async d => { for await (const [, x] of d.entries()) if (x.kind === 'file' || !(await none(x))) return false; return true; };
       const rm = async (parts, bare) => { try { if (bare && !(await none(await rsub(parts, false)))) return; await (await rsub(parts.slice(0, -1), false)).removeEntry(parts[parts.length - 1], { recursive: true }); } catch (e) {} };

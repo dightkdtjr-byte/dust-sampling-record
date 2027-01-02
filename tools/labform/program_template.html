@@ -2083,8 +2083,8 @@ function qaCell(f, c) { const i = c.lastIndexOf('!'), sh = c.slice(0, i), ref = 
 function qaRefs(f, c) { const i = c.lastIndexOf('!'), sh = c.slice(0, i), ref = c.slice(i + 1), out = []; for (const e of QA[f] || []) if (e.sheet === sh) e.rows.forEach((r, k) => { for (const [kk, rf] of Object.entries(r.c)) if (rf === ref) out.push(`${f}|${e.from || e.sheet}|${k}|${kk}`); }); return out; }
 function qaKnown(f, c, v) { const n = parseNum(v); if (n.blank || n.bad) return false; const ks = qaRefs(f, c); return ks.length > 0 && Object.values(qa.people).some(P => ks.some(k => P.v[k] === n.n)); }
 // 이 PC 사용자 이름(설정)과 같은 실험자가 있으면 그 사람을 이 PC 실험자로. 이름이 바뀐 때 한 번만 (그 뒤에 QA/QC에서 직접 고른 것은 그대로)
-function qaMine(n) { const was = qa.me; qa.me = own(qa.people, n) ? n : ''; delete qa.was; qaSeed(was); qaSave(); qaApplied(); }
-function qaFollow() { const w = qaName(window.LVShare && LVShare.who ? LVShare.who() : ''); if (!w || qa.by === w) return; if (!own(qa.people, w)) return; qa.by = w; if (qa.me === w) { qaSave(); return; } qaMine(w); qaLater(); }
+function qaMine(n, auto) { const was = qa.me; qa.me = own(qa.people, n) ? n : ''; delete qa.was; qaSeed(was, auto); qaSave(); qaApplied(); }   // auto: 이미 값을 넣은 기록부의 담당은 건드리지 않음
+function qaFollow() { const w = qaName(window.LVShare && LVShare.who ? LVShare.who() : ''); if (!w || qa.by === w) return; if (!own(qa.people, w)) return; qa.by = w; if (qa.me === w) { qaSave(); return; } qaMine(w, true); qaLater(); }
 window.addEventListener('storage', e => { if (e.key === 'suite-share-who') qaFollow(); });
 function qaDirty(n) { qaDirtySet.add(n); clearTimeout(qaT); qaT = setTimeout(qaPush, 1500); }
 async function qaPush() {
@@ -2143,9 +2143,9 @@ function renderQaPage() {
   </section>`;
 }
 function qaApplied() { for (const k in CALC) delete CALC[k]; try { if (rdIssued(RD && RD.cur) !== true) shAuto(1500); shAllSoon(true); if (typeof boardIdle === 'function' && !route()) boardIdle(); } catch (e) {} }   // QA 값·이 PC 실험자가 바뀜 → 공유 폴더의 기록부도 다시 씀 (다른 배출구 포함)
-function qaSeed(was) {   // 값을 넣기 전의 빈 기록부는 측정을 만든 사람 것 (entry.job.qa): 그 사람이 이 PC 실험자를 바꾸면 같이 바뀜
+function qaSeed(was, auto) {   // 값을 넣기 전의 빈 기록부는 측정을 만든 사람 것 (entry.job.qa): 그 사람이 이 PC 실험자를 바꾸면 같이 바뀜
   const set = j => { if (j && (!j.qa || j.qa === was)) { if (qa.me) j.qa = qa.me; else delete j.qa; } };
-  const mine = e => { if (!was && qa.me) for (const w of Object.values((e && e.wb) || {})) if (w && w.on && w.pick && w.pick.qa === '') w.pick.qa = qa.me; };   // 실험자가 없던 PC에서 실험자를 정함: 담당 없이 넣은 기록부도 따라감
+  const mine = e => { if (!auto && !was && qa.me) for (const w of Object.values((e && e.wb) || {})) if (w && w.on && w.pick && w.pick.qa === '') w.pick.qa = qa.me; };   // 실험자가 없던 PC에서 실험자를 정함: 담당 없이 넣은 기록부도 따라감
   try { set(entry.job); mine(entry); _saveEntry(); if (RD) { for (const c of RD.stacks) { const J = RD.jobs[c]; if (c !== RD.cur && J && J.entry) { set(J.entry.job); mine(J.entry); delete J._entry; } } rdTouch(); } } catch (e) {} }
 function qaTouch(n) { const P = qa.people[n]; if (P) P.at = new Date().toISOString(); qaSave(); qaDirty(n); qaApplied(); }
 document.addEventListener('submit', e => { if (e.target.id !== 'qaAddForm') return; e.preventDefault(); const n = qaName($('#qaNew').value); if (!n) return; if (own(qa.people, n)) { qaEdit = n; render(); return; }
@@ -2155,7 +2155,7 @@ document.addEventListener('click', e => { const t = e.target.closest && e.target
   if (t.id === 'qaDel') { const n = qaEdit; if (!own(qa.people, n) || !confirm(`「${n}」의 QA/QC 값을 지울까요?`)) return; delete qa.people[n]; qa.gone[n] = new Date().toISOString(); if (qa.me === n) qa.me = ''; qaSave(); qaDirty(n); qaApplied(); qaEdit = ''; render(); return; }
   qaEdit = t.dataset.qaP; render(); });
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches) return;
-  if (t.id === 'qaMe') { qaMine(t.value); return; }
+  if (t.id === 'qaMe') { qa.by = qaName(window.LVShare && LVShare.who ? LVShare.who() : ''); qaMine(t.value); return; }
   if (t.id === 'entQa') { const f = route(); if (!f) return; const w = wbOf(f); if (t.value && own(qa.people, t.value)) w.pick.qa = t.value; else delete w.pick.qa; saveEntry(); for (const k in CALC) delete CALC[k]; renderEntry(f); return; }
   if (!t.matches('input[data-qa]')) return; const P = qa.people[qaEdit], key = t.dataset.qa; if (!P || !QA_KEYS.has(key)) return;
   const p = parseNum(t.value); if (p.bad) { t.classList.add('bad'); t.title = '숫자만'; return; }

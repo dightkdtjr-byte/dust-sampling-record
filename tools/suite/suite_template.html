@@ -1056,13 +1056,13 @@ function fwSeen() {   // 지금 목록에서 보이는 측정 폴더 (연도/폴
 async function fwMetaRead(R, m) {   // 바뀌었으면 true
     // 측정.json 은 날짜·크기가 지난번과 같으면 내용을 받아 오지 않음 (fm = 지난번에 읽은 파일의 때:크기. 큰 파일을 볼 때마다 받지 않게)
     let fm = ''; fwMetaRead.n = (fwMetaRead.n || 0) + 1; const tm = Date.now(), k = m.y + '/' + m.dir, o = FW.meta[k], jp = fwDir(R, [m.y, m.dir, '시험기록부', LVShare.P]).then(async d => { const f = await LVShare.peek(await d.getFileHandle('측정.json')); fm = f.lastModified + ':' + f.size; if (o && o.saved && o.fm === fm) return o; fwMetaRead.j = (fwMetaRead.j || 0) + 1; return JSON.parse(await (await LVShare.whole(f)).text()); }).catch(() => null), rp = fwDir(R, [m.y, m.dir, '성적서']).then(d => LVShare.list(d, [])).catch(() => []), j = await jp; if (!j && o && o.saved) { o.t = Date.now(); return false; }   // 잠깐 못 읽은 것이면 읽어 둔 값을 그대로 둠
-    let issued = false, issuedAt = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
-    try { const hit = async x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; const t = x.mod || (x.handle ? await LVShare.peek(x.handle).then(f => f.lastModified).catch(() => 0) : 0); if (t > issuedAt) issuedAt = t; } };
+    let issued = false, issuedAt = 0, part = 0;   // 발급완료한 성적서 엑셀이 있나 · 그 날
+    try { const hit = async x => { if (x.kind === 'file' && /^시험성적서.*\.xlsx$/.test(x.name)) { issued = true; if (/-\d{4}-\d+-\d+\)\.xlsx$/.test(x.name)) part++; const t = x.mod || (x.handle ? await LVShare.peek(x.handle).then(f => f.lastModified).catch(() => 0) : 0); if (t > issuedAt) issuedAt = t; } };
       for (const e of await rp) { if (/^_/.test(e.name)) continue; if (e.kind === 'file') await hit(e); else for (const q of await LVShare.list(e.handle, [])) await hit(q); } } catch (e) {}
-    if (j && j === o) { const n = Object.assign({}, o, { t: Date.now(), issued, issuedAt }); FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8)); return o.issued !== issued || o.issuedAt !== issuedAt; }   // 측정.json 이 그대로: 성적서 폴더에서 읽은 발급 상태만 새로
+    if (j && j === o) { const n = Object.assign({}, o, { t: Date.now(), issued, issuedAt, part }); FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8)); return o.issued !== issued || o.issuedAt !== issuedAt || o.part !== part; }   // 측정.json 이 그대로: 성적서 폴더에서 읽은 발급 상태만 새로
     const info = (j && j.info) || {}, en = (j && j.entry) || {}, wb = en.wb || {}, tpl = Array.isArray(info.files) ? info.files : [];
     const qk = Object.keys(en.quick && typeof en.quick === 'object' ? en.quick : {}).filter(k => !k.endsWith('|o2') && String((en.quick[k] || {}).v ?? '').trim() !== '');   // 값 칸에 바로 넣은 결과도 값이 있는 것으로 침
-    const n = { t: Date.now(), round: (j && j.round) || '', info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, sd: entSpDays(en), saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, days: entDays(info, en), none: entNone(info, en), fm }; { const g = j && j.prog; if (g && Array.isArray(g.done) && Number.isInteger(g.n)) { n.prog = { n: g.n, left: Array.isArray(g.left) ? g.left.map(String) : [] }; n.any = n.on; n.on = [...new Set(g.done.map(String))]; } } const sig = x => JSON.stringify([x.prog, x.any, x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt]);
+    const n = { t: Date.now(), round: (j && j.round) || '', info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, sd: entSpDays(en), saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, part, days: entDays(info, en), none: entNone(info, en), fm }; { const g = j && j.prog; if (g && Array.isArray(g.done) && Number.isInteger(g.n)) { n.prog = { n: g.n, left: Array.isArray(g.left) ? g.left.map(String) : [] }; n.any = n.on; n.on = [...new Set(g.done.map(String))]; } } const sig = x => JSON.stringify([x.prog, x.any, x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt, x.part]);
     FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8));   // 드라이브가 느리면 덜 자주
     return !o || sig(o) !== sig(n);
 }
@@ -1081,14 +1081,19 @@ const goT = (m, M) => fwIssued(m, M === undefined ? fwMeta(m) : M) === 2 ? '수�
 // 「수정하기」: 발급완료한 성적서는 잠겨 있어, 한 번 묻고 측정을 연 뒤 그 배출구의 성적서를 발급 전으로 되돌림 (번호는 그대로, 고친 뒤 다시 발급완료)
 const edR = (rid, c) => rid ? ` data-edit="${esc(JSON.stringify([rid, c || '']))}"` : '', edA = (m, M) => m && fwIssued(m, M === undefined ? fwMeta(m) : M) === 2 ? edR(m.rid, m.stack) : '';
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-edit]'); if (!b) return; if (!confirm('발급완료한 성적서입니다. 수정할까요?\n\n성적서가 발급 전으로 돌아가고 번호는 그대로입니다. 고친 뒤 「발급완료 처리」를 다시 누르면 됩니다.')) { e.preventDefault(); e.stopImmediatePropagation(); return; } const [rid, c] = JSON.parse(b.dataset.edit); setTimeout(() => editOpen(rid, c), 0); }, true);
-async function editOpen(rid, c) { let rw = null;
-  for (let i = 0; i < 160; i++) { await new Promise(r => setTimeout(r, 300)); const R = RD(); if (!R || R.id !== rid || (c && ckey(R.cur) !== ckey(c)) || LVShare.busyOn()) continue; rw = rw || await winOf('report', repReady, 30000).catch(() => null); if (rw && rw.__lvReopen && await rw.__lvReopen(rid, c || R.cur)) return true; }
-  toast('성적서를 수정 상태로 바꾸지 못했습니다. 성적서 탭에서 「수정하기」를 누르세요'); return false; }
+async function editOpen(rid, c) { const me = editOpen.n = (editOpen.n || 0) + 1; let rw = null, idle = 0, came = false;
+  const on = () => { const R = RD(); return me === editOpen.n && !!R && R.id === rid && (!c || ckey(R.cur) === ckey(c)) && where().v === 'work' && !LVShare.busyOn(); };
+  for (let i = 0; i < 200; i++) { await new Promise(r => setTimeout(r, 300)); if (me !== editOpen.n) return false; if (LVShare.busyOn()) { idle = 0; continue; }
+    if (!on()) { if (came || ++idle > 30) return false; continue; } came = true;   // 다른 곳으로 갔거나 열기를 그만둠
+    rw = rw || await winOf('report', repReady, 30000).catch(() => null); if (!rw || !rw.__lvReopen || !on()) continue;
+    if (!(await repSync()) || !on()) continue;   // 다른 PC가 고친 성적서를 먼저 받은 뒤에 (예전 사본을 풀어 덮지 않게)
+    const r = await rw.__lvReopen(rid, RD().cur); if (!r.have) continue; if (r.parts > 1) toast('나눠서 발급한 성적서입니다. 고칠 번호의 성적서에서 「수정하기」를 누르세요'); return true; }
+  if (me === editOpen.n) toast('성적서를 수정 상태로 바꾸지 못했습니다. 성적서 탭에서 「수정하기」를 누르세요'); return false; }
 const rdAllIss = R => !!(R && R.stacks.length && ISS && ISS.rid === R.id && R.stacks.every(c => (ISS.by[c] || {}).all));
 function fwIssued(m, M) { const R = RD();
   if (R && m && m.rid && m.rid === R.id && ISS && ISS.rid === R.id) { const c = R.stacks.find(c => ckey(c) === ckey(m.stack)), v = c && ISS.by[c]; if (v) return v.all ? 2 : v.at ? 1 : 0; }
   if (!M || !M.issued) return 0;
-  return (SCHED || []).some(x => repOf(x, m, M)) ? 1 : 2; }
+  return M.part === 1 || (SCHED || []).some(x => repOf(x, m, M)) ? 1 : 2; }   // part: 나눠 발급한 엑셀(…-1)이 하나뿐 = 나머지는 아직
 function fwIssuedDay(m, M) { const R = RD(); if (R && m && m.rid === R.id && ISS && ISS.rid === R.id) { const c = R.stacks.find(c => ckey(c) === ckey(m.stack)), v = c && ISS.by[c]; if (v && v.at) return mday(v.at); } return M && M.issuedAt ? mday(M.issuedAt) : ''; }
 const fwProg = M => !M ? { d: 0, n: 0, left: [] } : { d: M.on.length, n: M.prog ? M.prog.n : M.tpl.length, left: M.prog ? M.prog.left : [] };   // 결과가 있는 항목 · 항목 수 · 남은 항목 이름
 const fwResText = M => { const p = fwProg(M); return !p.n ? '' : !p.d ? '결과 없음' : p.d < p.n ? `결과 ${p.d}/${p.n}` : '결과 모두 넣음'; };
@@ -1400,11 +1405,11 @@ const WIPE = '전체 삭제';
 async function wipeAsk() {
   if (wipeAsk.on || $('#wipeQ')) return; wipeAsk.on = true;
   try { const h = await LVShare.ready(true).catch(() => null); if (!h || !h.dropAll) { toast('먼저 공유 폴더를 연결하세요'); return; }
-    const got = await LVShare.busy('확인하는 중', async step => { step(0, 3, '측정'); const ms = (await h.rescan()).slice(); step(1, 3, '허가증'); const pm = await h.permitSites(); step(2, 3, '성적서'); const reps = (await idbAll('report-store', 'reports')).filter(Boolean); return { ms, pm, reps }; });
+    const got = await LVShare.busy('확인하는 중', async step => { step(0, 3, '측정'); await h.alive(); const ms = (await h.rescan()).slice(); step(1, 3, '허가증'); const pm = await h.permitSites(); step(2, 3, '성적서'); const reps = (await idbAll('report-store', 'reports')).filter(Boolean); return { ms, pm, reps }; });
     const { ms, pm, reps } = got, R = RD(), iss = reps.filter(x => x.issued).length, on = ms.filter(m => NEWS.st[m.y + '/' + m.dir] === 'busy');
     if (!ms.length && !pm.length && !reps.length && !R) { toast('삭제할 것이 없습니다'); return; }
     const d = document.createElement('dialog'); d.id = 'wipeQ'; d.className = 'wq';
-    d.innerHTML = `<form method="dialog"><h2>${WIPE}</h2><dl class="kv">${fwKv('측정', `${ms.length}개`)}${fwKv('성적서', `${reps.length}개${iss ? ` (발급완료 ${iss}개)` : ''}`)}${fwKv('허가증', `사업장 ${pm.length}곳`)}</dl>
+    d.innerHTML = `<form method="dialog"><h2>${WIPE}</h2><dl class="kv">${fwKv('측정', `${ms.length}개`)}${fwKv('성적서', `${reps.length}개${iss ? ` (발급완료 ${iss}개)` : ''}`)}${fwKv('허가증', `사업장 ${new Set(pm.map(q => pmKey(q.n))).size}곳`)}</dl>
       <p>공유 폴더에서 지워져 다른 PC에서도 없어집니다. 되돌릴 수 없습니다.</p>${on.length ? `<p class="no">다른 PC에서 편집 중인 측정도 지워집니다: ${esc(on.slice(0, 3).map(m => fwNm(m.dir)).join(', '))}${on.length > 3 ? ` 외 ${on.length - 3}개` : ''}</p>` : ''}
       <p class="sub">표준물질, QA/QC, 설정, 직접 만든 폴더는 그대로 둡니다.${BK.st === 'ok' ? ' 백업 폴더에 복사한 파일도 남습니다.' : ''}</p>
       <label><span>아래 칸에 「${WIPE}」라고 쓰면 지울 수 있습니다</span><input type="text" autocomplete="off" aria-label="${WIPE} 확인"></label>
@@ -1412,18 +1417,21 @@ async function wipeAsk() {
     document.body.appendChild(d); d.addEventListener('close', () => d.remove()); const i = d.querySelector('input'), b = d.querySelector('.wq-go'), ok = () => i.value.replace(/\s+/g, '') === WIPE.replace(/\s+/g, '');
     i.addEventListener('input', () => { b.disabled = !ok(); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (ok() && !e.isComposing) b.click(); } }); d.querySelector('[data-x]').onclick = () => d.close(); b.onclick = () => { if (!ok()) return; d.close(); wipeRun(h, got); }; d.showModal(); i.focus();
   } catch (e) { console.warn(e); toast('공유 폴더를 읽지 못해 아무것도 지우지 않았습니다'); } finally { wipeAsk.on = false; } }
-async function wipeRun(h, { ms, pm }) { let bad = [], n = 0, pbad = 0;
-  try { await LVShare.busy('전체 삭제하는 중', async step => { step(0, 20, '준비');
+async function wipeRun(h, { ms, pm }) { let bad = [], n = 0, pbad = 0, began = false;
+  try { await LVShare.busy('전체 삭제하는 중', async step => { step(0, 20, '준비'); await h.alive();
     let w = null; if (RD() || readLS(PSTORE, null)) w = await winOf('labform', lfReady, 30000).catch(() => null); if (w && w.shSettle) try { await w.shSettle(); } catch (e) {}   // 돌고 있는 저장을 끝낸 뒤에
-    const r = await h.dropAll(ms, step.part(.05, .7)); bad = r.bad; n = r.gone.length; const keep = new Set(bad.map(m => m.rid).filter(Boolean)), R = RD(); step(14, 20, '이 PC의 기록');
+    { const R = RD(); if (R) for (const m of await h.rescan()) if (m.rid && m.rid === R.id && !ms.some(x => x.y === m.y && x.dir === m.dir)) ms.push(m); }   // 방금 저장돼 폴더가 새로 생긴 이 PC의 측정도
+    began = true; const r = await h.dropAll(ms, step.part(.05, .7)); bad = r.bad; n = r.gone.length; if (r.off) throw new Error('off'); const keep = new Set(bad.map(m => m.rid).filter(Boolean)), R = RD(); step(14, 20, '허가증');
+    const left = (await h.measures()).map(m => pmKey(LVShare.safe(m.site))), names = new Map(ms.map(m => [pmKey(LVShare.safe(m.site)), m.site])), by = new Map(); for (const q of pm) { const k = pmKey(q.n); if (left.includes(k)) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(q); } const pgone = [];
+    for (const [k, qs] of by) { let all = true; for (const q of qs) try { if (!(await h.permitDrop(q))) all = false; } catch (e) { all = false; pbad++; } if (all) pgone.push(names.get(k) || qs[0].n); }
+    await h.alive(); step(15, 20, '이 PC의 기록');
     if (R && w) { const stay = R.stacks.filter(c => bad.some(m => m.rid === R.id && ckey(m.stack) === ckey(c))); if (!stay.length) { if (w.__lvDropRound) w.__lvDropRound(); } else if (w.__lvDropStack) for (const c of R.stacks.slice()) if (!stay.includes(c)) await w.__lvDropStack(c); }
     else if (R && !keep.has(R.id)) try { localStorage.removeItem(RSTORE); } catch (e) {}
-    step(15, 20, '허가증'); const left = (await h.measures()).map(m => pmKey(LVShare.safe(m.site))), raw = LVShare.raw(h), names = new Map(ms.map(m => [pmKey(LVShare.safe(m.site)), m.site]));
-    for (const s of pm) { if (left.includes(pmKey(s))) continue; const site = names.get(pmKey(s)) || s; try { for (const y of (await LVShare.list(raw, [])).filter(e => e.kind === 'directory' && /^\d{4}$/.test(e.name))) { const at = [y.name, '허가증']; if (await LVShare.there(raw, at, s)) if (!(await LVShare.remove(raw, at, s, true))) throw new Error(s); } if (h.permitMark) await h.permitMark(site, true); } catch (e) { pbad++; continue; } pmForget(site); if (w && w.__lvPermitGone) w.__lvPermitGone(site); }
+    for (const site of pgone) { if (h.permitMark) await h.permitMark(site, true); pmForget(site); if (w && w.__lvPermitGone) w.__lvPermitGone(site); }
     step(17, 20, '성적서'); const rw = await winOf('report', repReady, 30000).catch(() => null); if (rw && rw.__lvDropAll) await rw.__lvDropAll([...keep]); outDrop(b => !keep.has(b.round), r.gone.map(m => [m.rid, m.stack]));
     step(18, 20, '목록'); await fwWipe(h, r.gone); if (!bad.length) { recL = []; writeLS(RECK, []); FW.site = ''; } FW.path = []; FW.dsel = null; FW.file = null; FW.many.clear(); await fwAfter(); setTimeout(schedLoad, 100); });
     toast(bad.length || pbad ? `${n}개를 삭제했습니다. 지우지 못한 측정 ${bad.length}개${pbad ? `, 허가증 ${pbad}곳` : ''}: 엑셀로 열려 있으면 닫고 다시 누르세요` : '모두 삭제했습니다');
-  } catch (e) { console.warn(e); toast('끝까지 지우지 못했습니다. 연결을 확인하고 다시 누르세요'); } if (where().v === 'home') homeRedraw(); else location.hash = ''; }
+  } catch (e) { console.warn(e); toast(began && n ? `공유 폴더 연결이 끊겨 ${n}개만 삭제했습니다. 연결한 뒤 다시 누르세요` : '공유 폴더를 읽지 못해 아무것도 지우지 않았습니다'); FW.nos = null; fwAfter().catch(() => {}); } if (where().v === 'home') homeRedraw(); else location.hash = ''; }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-wipe]')) wipeAsk(); });
 // 파인더에서 직접: 새 폴더 · 이름 바꾸기 · 삭제 (오른쪽 단추 메뉴 · 아래 단추 · Delete / F2)
 const fwSel = () => FW.many.size ? (FW.many.size === 1 ? fwSels()[0] : null) : FW.file ? { path: fwAt().slice(), name: FW.file.name, kind: 'file' } : FW.dsel ? { path: fwAt().slice(), name: FW.dsel, kind: 'directory' } : FW.view === 'cols' && !FW.hits && FW.path.length ? { path: FW.path.slice(0, -1), name: FW.path[FW.path.length - 1], kind: 'directory' } : null;   // 고른 것: 파일 · 목록에서 고른 폴더 · (칸 보기) 지금 폴더
@@ -1880,7 +1888,7 @@ async function repSync() {
   if (repSyncBusy || VS.st !== 'ok' || !window.LVShare || LVShare.busyOn()) return; const r = RD(), f = frames.report, w = f && f.contentWindow; let p = r && rdPath(r);
   if (r && !p) { try { const sp = frames.labform.contentWindow.eval("typeof SHV !== 'undefined' && RD && RD.id === " + JSON.stringify(r.id) + " && SHV.path"); if (Array.isArray(sp) && /^\d{4}-\d{2}-\d{2} 회차$/.test(sp[1] || '')) p = sp.slice(0, 2); } catch (e) {} }   // 지금 열려 있는 배출구의 서버 위치는 시험기록부 화면이 알고 있음
   if (!r || !p || !w || !repReady(w) || typeof w.__lvPutReport !== 'function') return;
-  repSyncBusy = true;
+  repSyncBusy = true; let done = false;   // 돌려줌: true = 공유 폴더의 것까지 다 맞춤
   try {
     const h = await LVShare.ready(false); if (!h) return; const dir = [...p, '성적서', '_프로그램용'];
     const st = w.__inboxState(); if (st.busy) return;
@@ -1889,7 +1897,7 @@ async function repSync() {
       for (const x of Object.values(st.reports || {})) { if (!x || x.labRound !== r.id || x.issueNo || x.folderNo) continue; ms = ms || await h.measures();
         const sk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ''), m = ms.find(i => sk(i.site) === sk(p[0]) && i.round === p[1] && ckey(i.stack) === ckey(x.stackCode)), n = m && +((String(m.dir).match(/^\d+/) || [m.no])[0]); if (n) w.__lvFolderNo(x.id, n); } } } catch (e) {}
     const local = {}; for (const x of Object.values(st.reports || {})) if (x && x.labRound === r.id) { const k = ckey(x.stackCode) + '|' + (x.splitPart || ''); if (!local[k] || String(x.updatedAt || '') > String(local[k].updatedAt || '')) local[k] = x; }
-    const server = {}, byId = {}, marks = {}; for (const e of await LVShare.list(h, dir)) { if (e.kind === 'file' && /^삭제_.*\.json$/.test(e.name)) { const m = await LVShare.readJSON(h, dir, e.name); if (m && m.id) marks[m.id] = { at: String(m.at || ''), name: e.name }; continue; }
+    const server = {}, byId = {}, marks = {}; for (const e of await LVShare.list(h, dir, true)) { if (e.kind === 'file' && /^삭제_.*\.json$/.test(e.name)) { const m = await LVShare.readJSON(h, dir, e.name); if (m && m.id) marks[m.id] = { at: String(m.at || ''), name: e.name }; continue; }
       if (e.kind !== 'file' || !/^성적서_.*\.json$/.test(e.name)) continue; const j = await repRead(h, dir, e); if (!j || !j.report || j.report.labRound !== r.id) continue;
       const k = ckey(j.report.stackCode) + '|' + (j.report.splitPart || ''), o = byId[j.report.id];   // 일부 먼저 발급하면 같은 성적서가 「-1」 파일로 옮겨 감: 예전 파일은 지움
       if (o && String(o.j.report.updatedAt || '') >= String(j.report.updatedAt || '')) { await LVShare.remove(h, dir, e.name).catch(() => {}); continue; }
@@ -1928,7 +1936,8 @@ async function repSync() {
       if (!L.issued || !L.stackCode || XLS[L.id] === L.updatedAt) continue; XLS[L.id] = L.updatedAt;
       try { const x = await w.__lvXlsx(L.id); if (x) { const d = [...p, '성적서', L.stackCode]; for (const e of await LVShare.list(h, d).catch(() => [])) if (e.kind === 'file' && /^시험성적서\(.*\)\.xlsx$/.test(e.name) && e.name !== x.name && XLN[L.id] === e.name) await LVShare.remove(h, d, e.name).catch(() => {}); await LVShare.write(h, d, x.name, x.blob); XLN[L.id] = x.name; lvWrote([p[0], p[1], '', L.stackCode]); } } catch (e) { delete XLS[L.id]; } }
     if (got) { toast(`다른 PC에서 수정한 성적서 ${got}건을 반영했습니다`); if (document.body.classList.contains('rep')) repFit(w); }
-  } catch (e) {} finally { repSyncBusy = false; }
+    done = true;
+  } catch (e) {} finally { repSyncBusy = false; } return done;
 }
 let repSyncAt = 0, repSeen = 0; setInterval(async () => { if (where().v === 'work' || where().v === 'rep') repSeen = Date.now(); if (document.hidden || Date.now() < repSyncAt || repSyncBusy || Date.now() - repSeen > 60000) return;   /* 홈으로 나온 뒤에도 1분은 돌아 방금 저장·발급한 것을 마저 씀 */ const t = Date.now(); await repSync(); repSyncAt = Date.now() + Math.min(20000, (Date.now() - t) * 6); }, 3000);
 let repBusy = false;
@@ -2441,7 +2450,7 @@ function siteHtml(site) {
   const rs = Object.keys(s.rounds).sort().reverse();
   const rows = rs.map((rn, i) => { const js = s.rounds[rn], last = js.map(j => j.meta).sort((a, b) => String(b.saved).localeCompare(String(a.saved)))[0] || {}, mine = r && js.some(j => j.meta.round === r.id), fm = (FW.ms || []).filter(m => pmKey(m.site) === pmKey(site) && roundDate(m.round) === roundDate(rn)), done = fm.length > 0 && fm.every(m => fwIssued(m, fwMeta(m)) === 2), part = !done && fm.some(m => fwIssued(m, fwMeta(m)));
     return `<tr class="${mine ? 'cur' : ''}"><td style="white-space:nowrap"><span class="name">${I.cal}${esc(kdate(roundDate(rn)))}</span>${done ? ' <span class="tag" style="vertical-align:middle">발급완료</span>' : part ? ' <span class="tag" style="vertical-align:middle">일부 발급</span>' : mine ? ' <span class="tag blue" style="vertical-align:middle">진행 중</span>' : ''}</td><td>${js.map(j => j.path[3]).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(c => `<span class="tag">${esc(c)}</span>`).join('')}</td><td class="sub">${esc(last.who === '담당 없음' ? '' : last.who || '')} ${esc(when(last.saved))}</td>
-      <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}"${done ? edR((js[0].meta || {}).round) : ''}>${done ? '수정하기' : '이어서 하기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
+      <td class="act"><button class="btn sm fill" type="button" data-open-round="${i}"${done ? edR((js[0].meta || {}).round, js[0].path[3]) : ''}>${done ? '수정하기' : '이어서 하기'}</button> <button class="btn sm" type="button" data-files="${i}">파일</button></td></tr>`; }).join('');
   const old = s.old.map((j, i) => `<tr><td><span class="name">${I.page}${esc(j.name)}</span> <span class="tag">예전 판</span></td><td><span class="tag">${esc((j.meta.head || {}).stack || '')}</span></td><td class="sub">${esc(j.meta.who || '')} ${esc(when(j.meta.saved))}</td><td class="act"><button class="btn sm" type="button" data-open-old="${i}">열기</button></td></tr>`).join('');
   return head + `<div class="props">${prop(I.page, '허가증', '<span id="sitePermit" class="sub">—</span>')}${prop(I.cal, '측정', rs.length + '개')}</div>
     <div class="h2"><h2>측정</h2><span class="grow"></span><button class="tbtn" type="button" data-files-site>폴더 열기</button></div>
