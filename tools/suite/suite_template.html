@@ -209,6 +209,67 @@
   @media (max-width:1300px) { .cal-b { gap:20px; } .cal-p { width:250px; padding-left:20px; } }
   @media (max-width:1180px) { body.cal #home { overflow:auto; } body.inner.cal .doc, body.cal .sheetbox, .cal { height:auto; } .cal-b { flex-direction:column; } .cal-d { flex:none; grid-template-rows:none; overflow:visible; } .cal-p { width:auto; padding:0; border:0; } }
   @media (max-width:1000px) { .cal-k { display:none; } }
+  /* 달력: 위 막대 아래를 꽉 채우는 두 칸 (달 / 고른 날) */
+  body.inner.cal .doc { padding:0; }
+  .cal { gap:0; } .cal-b { gap:0; } .cal-off { margin:0; padding:14px 24px; border-bottom:1px solid var(--line); }
+  .cal-h { flex:none; gap:0; min-height:84px; padding:0 20px 0 14px; }
+  .cal-h h1 { margin:0 20px 0 0; min-width:0; font-size:30px; line-height:38px; font-weight:700; letter-spacing:-.025em; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .cal-v { display:inline-flex; flex:none; } .cal-v .btn { border-radius:0; margin-left:-1px; position:relative; } .cal-v .btn:first-child { margin-left:0; border-radius:4px 0 0 4px; } .cal-v .btn:last-child { border-radius:0 4px 4px 0; } .cal-v .btn:focus-visible { z-index:1; }
+  .cal-l { margin-left:14px; white-space:nowrap; }
+  .cal-k { font-size:13px; } .cal-k i { width:12px; height:12px; margin:0 6px 0 16px; border-radius:3px; } .cal-k i.d { background:#d4d4d4; }
+  .cal-w { flex:none; font-size:13px; padding:0; } .cal-w span { padding:0 0 10px 14px; } .cal-w span:first-child { color:#c43d38; }
+  /* 날짜 칸 */
+  .cal-d { border-top:1px solid var(--line); }
+  .cal-c { min-height:104px; gap:4px; padding:8px 6px 12px; border-bottom-color:#eeeeee; } .cal-c:nth-last-child(-n+7) { border-bottom-color:transparent; }
+  .cal-c.sat, .cal-c:nth-child(7n+1) { background:#fafafa; } .cal-c:hover { background:#f6f6f6; } .cal-c[aria-pressed="true"] { background:#eeeeee; }
+  .cal-n { min-height:30px; gap:4px; padding:0; margin-bottom:2px; align-items:center; }
+  .cal-n b, .cal-c.now .cal-n b { flex:none; min-width:0; margin:0; padding:0 7px; border-radius:6px; font-size:18px; line-height:29px; font-weight:600; letter-spacing:-.02em; text-align:left; }
+  .cal-n small { font-size:12px; color:#c43d38; }
+  .cal-c.off .cal-n b { color:#c43d38; } .cal-c.sat .cal-n b { color:#757575; } .cal-c.out .cal-n, .cal-c.out .cal-e { opacity:.38; }
+  .cal-c[aria-pressed="true"] .cal-n b { background:var(--ink); color:#fff; font-weight:700; } .cal-c[aria-pressed="true"] .cal-n { opacity:1; }
+  .cal-c.now .cal-n b { background:var(--acc); color:#fff; font-weight:700; } .cal-c.now .cal-n { opacity:1; }
+  /* 일정: 채취는 초록 칸, 기한은 회색 칸. 급한 것은 「기한」 글자만 색 */
+  .cal-e { padding:4px 7px 5px; border:0; border-radius:5px; font-size:12.5px; line-height:17px; font-weight:600; }
+  .cal-e u { display:inline-block; max-width:100%; vertical-align:top; text-decoration:none; font-weight:500; }
+  .cal-e.s { background:#d8eadf; color:#124324; } .cal-e.s u { color:#2f6343; }
+  .cal-e.d { background:#f0f0f0; color:#3d3d3d; } .cal-e.d.warn, .cal-e.d.bad { color:var(--ink); } .cal-e.d i { font-weight:600; color:var(--soft); font-size:12px; line-height:16px; }
+  .cal-e.d.warn i { font-weight:700; color:#a8560f; } .cal-e.d.bad i { font-weight:700; color:#c62f29; }
+  .cal-e.d.done { background:none; color:var(--soft); font-weight:500; } .cal-e.d.done i { font-weight:500; color:#8a8a8a; }
+  .cal-c[aria-pressed="true"] .cal-e.d:not(.done) { background:#fff; } .cal-c[aria-pressed="true"] .cal-e.s { background:var(--acc); color:#fff; } .cal-c[aria-pressed="true"] .cal-e.s u { color:#d9eadf; } .cal-c.out[aria-pressed="true"] .cal-e { opacity:1; }
+  .cal-m { padding:2px 7px 0; font-size:12.5px; font-weight:500; }
+  /* 오른쪽: 고른 날 */
+  .cal-p { width:356px; padding:0 28px 36px; }
+  .cal-ph { display:flex; flex-wrap:wrap; align-items:flex-start; gap:8px 12px; min-height:84px; padding:25px 0 16px; } .cal-ph h2 { flex:1 1 0; min-width:max-content; margin:0; font-size:25px; line-height:34px; font-weight:700; letter-spacing:-.025em; font-variant-numeric:tabular-nums; } .cal-p h2 small { display:block; margin:0; font-size:14px; line-height:20px; letter-spacing:0; font-weight:600; color:#c43d38; white-space:nowrap; }
+  .cal-ph .cal-o { margin:0; } .cal-ph.ed .cal-o { flex:1 1 100%; min-width:0; } .cal-ph.ed input { width:0; }
+  .cal-0 { margin:0 0 28px; font-size:15px; }
+  .cal-p h3 { align-items:baseline; margin:12px 0 2px; font-size:13.5px; font-weight:500; color:var(--soft); } .cal-p .cal-ph + h3 { margin-top:0; }
+  .cal-p h3.w { margin:20px -28px 4px; padding:24px 28px 0; border-top:1px solid var(--line); font-size:17px; font-weight:700; letter-spacing:-.01em; color:var(--ink); } .cal-p h3.w u { font-size:15px; font-weight:500; color:var(--soft); }
+  .cal-r { align-items:center; gap:16px; padding:10px 0; border:0; } .cal-r small { margin-top:1px; font-size:13px; font-variant-numeric:tabular-nums; }
+  .cal-r button { font-size:15px; line-height:22px; } .cal-r .cal-s { font-weight:600; } .cal-r .cal-s { margin-right:6px; } .cal-t { display:inline-block; } .cal-t button { margin:0 6px 0 0; }
+  .cal-r em { font-size:21px; line-height:28px; font-weight:700; letter-spacing:-.02em; text-align:right; white-space:nowrap; } .cal-r em.bad { font-size:14px; letter-spacing:0; font-weight:600; color:#c0332d; } .cal-r em b { margin-right:2px; font-size:21px; font-weight:700; letter-spacing:-.02em; } .cal-r em.warn { color:#a8560f; } .cal-r em.done { font-size:14px; letter-spacing:0; }
+  @media (min-width:1700px) { .cal-p { width:420px; padding-left:36px; padding-right:36px; } .cal-p h3.w { margin-left:-36px; margin-right:-36px; padding-left:36px; padding-right:36px; } .cal-e { font-size:13.5px; line-height:19px; } .cal-e i { font-size:13px; } }
+  @media (max-width:1300px) { .cal-c { padding-left:4px; padding-right:4px; } .cal-w span { padding-left:12px; } .cal-h { padding-left:12px; } .cal-r { gap:12px; } .cal-r button { font-size:14px; } .cal-p { width:300px; padding-left:20px; padding-right:20px; } .cal-p h3.w { margin-left:-20px; margin-right:-20px; padding-left:20px; padding-right:20px; } .cal-h h1 { font-size:26px; } .cal-ph h2 { font-size:21px; }  }
+  @media (max-width:1180px) { .cal-g { flex:none; } .cal-p { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:48px; width:auto; padding:0 20px 36px; border-top:1px solid var(--line); } .cal-p > :not(.cal-r) { grid-column:1/-1; } .cal-r { align-self:start; } .cal-r button { font-size:15px; } }
+  .cal-g { overflow:visible; }
+  .cal-h { min-height:60px; padding:0 20px 0 14px; border-bottom:1px solid var(--line); }
+  .cal-h h1 { font-size:22px; line-height:30px; letter-spacing:-.02em; margin-right:16px; }
+  .cal-k { font-size:12.5px; } .cal-k i, .cal-k i.d { width:12px; height:12px; box-sizing:border-box; } .cal-k i.s { background:#d8eadf; border:1px solid #9fc5ad; } .cal-k i.d { background:#ebebeb; border:1px solid #c4c4c4; } .cal-k i.w { background:#a8560f; } .cal-k i.b { background:#c62f29; }
+  .cal-d { border-top:0; grid-template-rows:auto repeat(var(--r),minmax(max-content,1fr)); scroll-padding-top:34px; }
+  .cal-w { grid-column:1 / -1; position:sticky; top:0; z-index:1; background:#fff; border-bottom:1px solid var(--line); } .cal-w span { padding:7px 0 7px 14px; line-height:19px; }
+  .cal-c:nth-child(7n+1) { background:none; } .cal-c.sat, .cal-c.off, .cal-c:nth-child(7n+2) { background:#fafafa; } .cal-c:hover { background:#f6f6f6; } .cal-c[aria-pressed="true"] { background:#eeeeee; }
+  .cal-n b, .cal-c.now .cal-n b { font-size:16px; line-height:26px; padding:0 6px; border-radius:5px; } .cal-n { min-height:26px; }
+  .cal-e.d { background:#ebebeb; color:var(--ink); } .cal-e.d i { display:inline; margin:0; font-size:12px; line-height:1; } .cal-e.d.done { color:var(--soft); } .cal-e.d.done i { color:var(--soft); }
+  .cal-c[aria-pressed="true"] .cal-e.s { background:#c3dfcd; color:#0f3d20; } .cal-c[aria-pressed="true"] .cal-e.s u { color:#1f5635; }
+  .cal-ph { min-height:60px; padding:13px 0; border-bottom:1px solid var(--line); margin:0 -28px 18px; padding-left:28px; padding-right:28px; align-items:center; } .cal-ph h2 { font-size:19px; line-height:28px; letter-spacing:-.015em; }
+  .cal-p h3.w { font-size:15px; margin-top:16px; padding-top:20px; } .cal-p h3.w u { font-size:13.5px; }
+  .cal-r button { font-size:14.5px; } .cal-r em { font-size:15px; line-height:22px; letter-spacing:0; } .cal-r em.bad, .cal-r em.done { font-size:14px; } .cal-r em b { font-size:inherit; margin:0; letter-spacing:0; }
+  @media (min-width:1700px) { .cal-ph { margin-left:-36px; margin-right:-36px; padding-left:36px; padding-right:36px; } }
+  @media (max-width:1300px) { .cal-h h1 { font-size:20px; } .cal-ph { margin-left:-20px; margin-right:-20px; padding-left:20px; padding-right:20px; } .cal-ph h2 { font-size:18px; } }
+  @media (max-width:1180px) { .cal-d { grid-template-rows:none; } }
+  @media (max-width:1000px) { .cal-k { display:flex; } .cal-k i, .cal-k i.d { margin-left:12px; } }
+  .cal-ph { padding-top:12px; padding-bottom:12px; }
+  .cal-e { padding:4px 6px 5px; letter-spacing:-.02em; } .cal-e.d { font-weight:500; }
+  @media (min-width:1301px) and (max-width:1699px) { .cal-p { width:324px; padding-left:20px; padding-right:20px; } .cal-ph, .cal-p h3.w { margin-left:-20px; margin-right:-20px; padding-left:20px; padding-right:20px; } }
   body.inner #home { background:#fff; } body.inner .sheetbox { border:0; border-radius:0; padding:0; background:none; }
   .set-g { border:1px solid #e5e5e5; border-radius:6px; margin-top:16px; overflow:hidden; background:#fff; } .set-g h2 { margin:0; padding:8px 16px; font-size:12.5px; color:var(--soft); font-weight:600; background:#f7f7f7; border-bottom:1px solid #e5e5e5; }
   .set-r { display:flex; align-items:center; gap:16px; padding:12px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; } .set-r:last-child { border-bottom:0; } .set-t { flex:1 1 260px; min-width:0; display:flex; flex-direction:column; gap:2px; } .set-t b { font-size:14px; font-weight:600; } .set-t span { font-size:13px; color:var(--soft); overflow-wrap:anywhere; }
@@ -1062,7 +1123,8 @@ async function fwMetaRead(R, m) {   // 바뀌었으면 true
     if (j && j === o) { const n = Object.assign({}, o, { t: Date.now(), issued, issuedAt, part }); FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8)); return o.issued !== issued || o.issuedAt !== issuedAt || o.part !== part; }   // 측정.json 이 그대로: 성적서 폴더에서 읽은 발급 상태만 새로
     const info = (j && j.info) || {}, en = (j && j.entry) || {}, wb = en.wb || {}, tpl = Array.isArray(info.files) ? info.files : [];
     const qk = Object.keys(en.quick && typeof en.quick === 'object' ? en.quick : {}).filter(k => !k.endsWith('|o2') && String((en.quick[k] || {}).v ?? '').trim() !== '');   // 값 칸에 바로 넣은 결과도 값이 있는 것으로 침
-    const n = { t: Date.now(), round: (j && j.round) || '', info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, sd: entSpDays(en), saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, part, days: entDays(info, en), none: entNone(info, en), fm }; { const g = j && j.prog; if (g && Array.isArray(g.done) && Number.isInteger(g.n)) { n.prog = { n: g.n, left: Array.isArray(g.left) ? g.left.map(String) : [] }; n.any = n.on; n.on = [...new Set(g.done.map(String))]; } } const sig = x => JSON.stringify([x.prog, x.any, x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt, x.part]);
+    const n = { t: Date.now(), round: (j && j.round) || '', info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, sd: entSpDays(en), saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, part, days: entDays(info, en), none: entNone(info, en), fm }; if (j && j.idays && typeof j.idays === 'object' && Object.keys(j.idays).length) n.idays = j.idays;   // 둘째 날에 채취한 물질의 채취일
+    { const g = j && j.prog; if (g && Array.isArray(g.done) && Number.isInteger(g.n)) { n.prog = { n: g.n, left: Array.isArray(g.left) ? g.left.map(String) : [] }; n.any = n.on; n.on = [...new Set(g.done.map(String))]; } } const sig = x => JSON.stringify([x.prog, x.any, x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt, x.part, x.idays]);
     FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8));   // 드라이브가 느리면 덜 자주
     return !o || sig(o) !== sig(n);
 }
@@ -2262,10 +2324,10 @@ const calMade = rid => { const n = /^R[0-9a-z]{8,9}$/.test(rid || '') ? parseInt
 // 날짜 칸에는 채취일이 확정된 측정만: 넣은 시료채취기록부에서 채취일을 읽었거나(sd) · 채취일을 손으로 고쳤거나(dayHand) · 성적서를 발급함. 그 전의 날짜는 측정을 만든 날일 수 있어 「채취일이 정해지지 않은 측정」에만 둠
 const calRd = () => { let s = null; try { s = localStorage.getItem(RSTORE); } catch (e) {} if (s !== CAL.rs) { CAL.rs = s; CAL.r = RD(); } return CAL.r; };   // 이 PC에서 열어 둔 측정 (바뀌었을 때만 다시 풂)
 const calJob = m => { const R = calRd(), c = R && m.rid && m.rid === R.id ? R.stacks.find(c => ckey(c) === ckey(m.stack)) : null; return (c && R.jobs && R.jobs[c]) || null; };   // 열어 둔 측정은 방금 넣은 값으로 봄 (폴더에서 읽어 둔 값은 늦음)
-const calSure = (m, M) => { const j = calJob(m), sd = j ? entSpDays(j.entry) : M && (M.sd || (M.sp ? [1] : [])), i = j ? j.info : M && M.info; return !!(sd && sd.length || i && i.dayHand || M && M.issued || j && fwIssued(m, M)); };   // sd 가 없는 것은 전에 읽어 둔 값: 파일 수(sp)로
+const calSure = (m, M) => { const j = calJob(m), sd = j ? entSpDays(j.entry) : M && (M.sd || (M.sp ? [1] : [])), i = j ? j.info : M && M.info; return !!(sd && sd.length || i && i.dayHand || M && M.idays || M && M.issued || j && fwIssued(m, M)); };   // sd 가 없는 것은 전에 읽어 둔 값: 파일 수(sp)로
 const calAll = (m, M) => { const j = calJob(m), ds = j ? entDays(j.info, j.entry) : M && M.days; return ds && ds.length ? ds : [roundDate(m.round)].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)); };   // 적혀 있는 날 (확정 전 것도)
 const calNoDay = (m, M) => !!(M || calJob(m)) && !calSure(m, M);   // 읽어 보니 아직 확정 전 (아직 못 읽은 측정은 어느 쪽에도 넣지 않음)
-const calSig = (days, M, iss) => JSON.stringify([days, M.info.receipt || '', M.info.hour || '', M.tpl, iss]);
+const calSig = (days, M, iss) => JSON.stringify([days, M.info.receipt || '', M.info.hour || '', M.tpl, iss, ...(M.idays ? [M.idays] : [])]);
 const calDays = (m, M) => calSure(m, M) ? calAll(m, M) : [];
 const CALWIN = () => { const mon = calMon(), now = calIso(new Date()); return { from: calIso(new Date(Date.parse(mon + '-01') - 75 * 864e5)), end: mon + '-31', yr: calIso(new Date(Date.now() - 365 * 864e5)), now }; };
 function calLocOf(m, M) {   // 이 측정의 것일 수 있는 이 PC의 성적서만 고름 (회차·배출구와 이름으로 묶어 둠). 측정마다 모든 성적서를 견주면 그릴 때마다 0.1초씩 걸림
@@ -2302,19 +2364,21 @@ function calHtml(wait) {
   const put = (d, kind, o) => { (by[d] = by[d] || []).push({ kind, o }); };
   for (const o of all) { for (const d of o.days) put(d, 's', o); if (o.due) put(o.due, 'd', o); }
   for (const k of Object.keys(by)) by[k].sort((a, b) => a.o.site.localeCompare(b.o.site, 'ko', { numeric: true }) || calByStack(a.o, b.o));
+  const at1 = o => o.id ? `data-sched="${esc(o.id)}"` : `data-cal-m="${esc(o.key)}"`;
   const first = new Date(y, mm - 1, 1), n = Math.ceil((first.getDay() + new Date(y, mm, 0).getDate()) / 7) * 7; let cells = '';
   for (let i = 0; i < n; i++) { const dt = new Date(y, mm - 1, 1 - first.getDay() + i), iso = calIso(dt), off = H.list.includes(iso), g = new Map();
     for (const { kind, o } of by[iso] || []) { const tone = kind === 'd' ? calTone(o) : '', k = kind + tone + '|' + o.site, e = g.get(k) || { kind, tone, site: o.site, st: [], o }; if (o.stack && !e.st.includes(o.stack)) e.st.push(o.stack); g.set(k, e); }   // 같은 사업장의 배출구는 한 줄로
     const es = [...g.values()].sort((a, b) => a.kind === b.kind ? 0 : a.kind === 'd' ? -1 : 1), show = es.length > CALMAX ? es.slice(0, CALMAX - 1) : es;
-    cells += `<button type="button" class="cal-c${dt.getMonth() !== mm - 1 ? ' out' : ''}${off || !dt.getDay() ? ' off' : dt.getDay() === 6 ? ' sat' : ''}${iso === today ? ' now' : ''}" data-cal-day="${iso}" aria-pressed="${iso === CAL.day}"><span class="cal-n"><b>${dt.getDate()}</b>${off && H.names[iso] ? `<small>${esc(H.names[iso])}</small>` : ''}</span>${show.map(e => { const t = `${e.site}${e.st.length ? ' ' + e.st.join(' ') : ''}`; return `<span class="cal-e ${e.kind}${e.tone}" ${e.o.id ? `data-sched="${esc(e.o.id)}"` : `data-cal-m="${esc(e.o.key)}"`} title="${esc((e.kind === 's' ? '채취 ' : e.tone === ' done' ? '발급완료 ' : '발급기한 ') + t)}">${e.kind === 's' ? '' : `<i>${e.tone === ' done' ? '발급' : '기한'}</i>`}${calShort(t)}</span>`; }).join('')}${es.length > show.length ? `<span class="cal-m">외 ${es.length - show.length}건</span>` : ''}</button>`; }
-  const at1 = o => o.id ? `data-sched="${esc(o.id)}"` : `data-cal-m="${esc(o.key)}"`;
+    cells += `<button type="button" class="cal-c${dt.getMonth() !== mm - 1 ? ' out' : ''}${off || !dt.getDay() ? ' off' : dt.getDay() === 6 ? ' sat' : ''}${iso === today ? ' now' : ''}" data-cal-day="${iso}" aria-pressed="${iso === CAL.day}"><span class="cal-n"><b>${dt.getDate()}</b>${off && H.names[iso] ? `<small>${esc(H.names[iso])}</small>` : ''}</span>${show.map(e => { const t = `${e.site}${e.st.length ? ' ' + e.st.join(' ') : ''}`; return `<span class="cal-e ${e.kind}${e.tone}" ${at1(e.o)} title="${esc((e.kind === 's' ? '채취 ' : e.tone === ' done' ? '발급완료 ' : '발급기한 ') + t)}">${e.kind === 's' ? '' : `<i>${e.tone === ' done' ? '발급' : '기한'}</i> `}${calShort(e.site)}${e.st.length ? ` <u>${calShort(e.st.join(' '))}</u>` : ''}</span>`; }).join('')}${es.length > show.length ? `<span class="cal-m">외 ${es.length - show.length}건</span>` : ''}</button>`; }
+  const fig = s => esc(s).replace(/^(\d+)(일 지남)$/, '<b>$1</b>$2');   // 「14일 지남」: 숫자만 크게
   const rows = (os, f) => { const g = new Map(); for (const o of os) { const [sub, dd, tone] = f(o), k = o.id || [o.site, sub, dd].join('|'); (g.get(k) || g.set(k, { sub, dd, tone, os: [] }).get(k)).os.push(o); }   // 같은 사업장, 같은 내용이면 배출구만 나란히
-    return [...g.values()].map(({ sub, dd, tone, os }) => `<div class="cal-r"><div><button type="button" class="cal-s" ${at1(os[0])}>${esc(os[0].site)}</button>${os[0].stack ? `<span class="cal-t">${os.sort(calByStack).map(o => `<button type="button" ${at1(o)}>${esc(o.stack)}</button>`).join('')}</span>` : ''}<small>${esc(sub)}</small></div>${dd ? `<em class="${tone.trim()}">${esc(dd)}</em>` : ''}</div>`); };
+    return [...g.values()].map(({ sub, dd, tone, os }) => `<div class="cal-r"><div><button type="button" class="cal-s" ${at1(os[0])}>${esc(os[0].site)}</button>${os[0].stack ? `<span class="cal-t">${os.sort(calByStack).map(o => `<button type="button" ${at1(o)}>${esc(o.stack)}</button>`).join('')}</span>` : ''}<small>${esc(sub)}</small></div>${dd ? `<em class="${tone.trim()}">${fig(dd)}</em>` : ''}</div>`); };
   const at = by[CAL.day] || [], S = at.filter(x => x.kind === 's'), D = at.filter(x => x.kind === 'd'), cd = new Date(CAL.day + 'T00:00:00');
-  const left = all.filter(o => o.due && !o.done).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0), late = left.filter(o => o.due < today), next = left.filter(o => o.due >= today), nod = all.filter(o => o.none && !o.done).sort((a, b) => a.made === b.made ? 0 : (a.made || '') < (b.made || '') ? 1 : -1), sec = (t, h, c) => h ? `<h3>${t}${c ? `<u>${c}</u>` : ''}</h3>${h}` : '';
-  return `<div class="cal"><div class="cal-h"><h1>${y}년 ${mm}월</h1><button type="button" class="btn" data-cal-go="-1" aria-label="앞 달">‹</button><button type="button" class="btn" data-cal-go="0">오늘</button><button type="button" class="btn" data-cal-go="1" aria-label="다음 달">›</button>${wait || CAL.wait ? '<span class="cal-l">읽는 중</span>' : ''}<span class="grow"></span><span class="cal-k"><i class="s"></i>채취일<i class="d"></i>발급기한<i class="w"></i>이틀 이내<i class="b"></i>기한 지남</span></div>
-    <div class="cal-b"><div class="cal-g"><div class="cal-w">${[...WD].map(w => `<span>${w}</span>`).join('')}</div><div class="cal-d" style="--r:${n / 7}">${cells}</div></div>
-    <aside class="cal-p"><h2>${kdate(CAL.day)} (${WD[cd.getDay()]})${H.list.includes(CAL.day) && H.names[CAL.day] ? `<small>${esc(H.names[CAL.day])}</small>` : ''}</h2>${calHol(H, cd)}
+  const left = all.filter(o => o.due && !o.done).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0), late = left.filter(o => o.due < today), next = left.filter(o => o.due >= today), nod = all.filter(o => o.none && !o.done).sort((a, b) => a.made === b.made ? 0 : (a.made || '') < (b.made || '') ? 1 : -1), sec = (t, h, c) => h ? `<h3${c ? ' class="w"' : ''}>${t}${c ? `<u>${c}</u>` : ''}</h3>${h}` : '';
+  const chev = d => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  return `<div class="cal"><div class="cal-b"><div class="cal-g"><div class="cal-h"><h1>${y}년 ${mm}월</h1><span class="cal-v"><button type="button" class="btn" data-cal-go="-1" aria-label="앞 달">${chev('M14.500 6l-6 6 6 6')}</button><button type="button" class="btn" data-cal-go="0">오늘</button><button type="button" class="btn" data-cal-go="1" aria-label="다음 달">${chev('M9.500 6l6 6-6 6')}</button></span>${wait || CAL.wait ? '<span class="cal-l">읽는 중</span>' : ''}<span class="grow"></span><span class="cal-k"><i class="s"></i>채취일<i class="d"></i>발급기한<i class="w"></i>이틀 이내<i class="b"></i>기한 지남</span></div>
+    <div class="cal-d" style="--r:${n / 7}"><div class="cal-w">${[...WD].map(w => `<span>${w}</span>`).join('')}</div>${cells}</div></div>
+    <aside class="cal-p"><div class="cal-ph${CAL.add === CAL.day ? ' ed' : ''}"><h2>${kdate(CAL.day)} (${WD[cd.getDay()]})${H.list.includes(CAL.day) && H.names[CAL.day] ? `<small>${esc(H.names[CAL.day])}</small>` : ''}</h2>${calHol(H, cd)}</div>
       ${D.length || S.length ? sec('발급기한', rows(D.map(x => x.o), o => [o.step, calDd(o), calTone(o)]).join('')) + sec('채취', rows(S.map(x => x.o), o => [o.done ? o.step : o.due ? '발급기한 ' + kdate(o.due) : o.step, '', '']).join('')) : `<p class="cal-0">${wait ? '읽는 중' : '채취, 발급기한 없음'}</p>`}
       ${sec('기한 지남', rows(late, o => [kdate(o.due), calDd(o), calTone(o)]).slice(0, 8).join(''), late.length)}${sec('다가오는 발급기한', rows(next, o => [kdate(o.due), calDd(o), calTone(o)]).slice(0, 8).join(''), next.length)}${sec('채취일 미정', rows(nod, o => [[o.step, o.made ? '만든 날 ' + kdate(o.made) : ''].filter(Boolean).join(', '), '', '']).join(''), nod.length)}</aside></div></div>`;
 }
@@ -2354,7 +2418,7 @@ async function calLoad() {   // 측정 상태와 기한을 읽음. 기한은 저
         for (const x of g) { const mine = Object.values(by).filter(r => ckey(r.stackCode) === ckey(x.m.stack) && !(gone[r.id] && gone[r.id] >= String(r.updatedAt || '')));
           if (bad || !rj && !mine.length) { CAL.fail[x.k] = round + x.sig; CAL.failT = Date.now(); continue; }   // 못 읽은 것은 저장하지 않고 다음에 다시
           const st = (((rj && rj.permit) || {}).stacks || []).find(s => ckey(s.code) === ckey(x.m.stack)), it = ((st && st.items) || []).filter(i => i && !i.skip).map(i => ({ id: i.masterId || '', name: i.name || i.rawName || '' })), reps = mine.map(r => ({ id: r.id, d: w.__lvDue({ report: r }), iss: !!r.issued, at: String(r.updatedAt || '') }));
-          CAL.due[x.k] = { t: Date.now(), s: x.sig, h: HK, reps, open: reps.some(r => !r.iss), d: reps.length || !it.length ? '' : w.__lvDue({ days: x.days, receipt: x.M.info.receipt || '', hour: x.M.info.hour ?? '', items: it }) }; }
+          CAL.due[x.k] = { t: Date.now(), s: x.sig, h: HK, reps, open: reps.some(r => !r.iss), d: reps.length || !it.length ? '' : w.__lvDue({ days: x.days, idays: x.M.idays || {}, receipt: x.M.info.receipt || '', hour: x.M.info.hour ?? '', items: it }) }; }
         calSoon(); }); };
     let n = 0, stop = false, lost = false;   // lost: 회차 자료 폴더가 없음 = 알고 있는 측정 목록이 예전 것일 수 있음 (채취일이 바뀌어 회차 이름이 바뀐 바로 뒤)
     const keep = () => { if (n) metaKeep(); const s = JSON.stringify(CAL.due); if (s !== CAL.kept) { CAL.kept = s; try { localStorage.setItem('lv-cal-due-v2', s); } catch (e) {} } };   // 바뀐 것이 있을 때만 이 PC에 적음

@@ -2467,20 +2467,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     (report.pages || []).forEach((pg) => {
       const start = toISODate(pg.receiptDate) || toISODate(pg.sampleDate);
       const items = (report.items || []).filter((it) => it.pageId === pg.id);
-      let testDays = -1, driver = '', basis = '';
+      let testDays = -1, driver = '', basis = '', from = start;
+      const aft = pg.afternoon !== false;   // 기본값: 13시 이후 접수
+      const end = (s, total) => addWorkdays(aft || !total ? s : addCalendarDays(s, -1), total, holidays);   // 13시 전 접수: 접수일도 셈 (접수일이 주말·공휴일이면 안 셈)
+      const days = pageDays(pg), late = pg.itemDays && typeof pg.itemDays === 'object' ? pg.itemDays : {};   // 이틀 넘게 나간 측정: 둘째 날에 채취한 물질은 그 날부터 (성적서의 채취일에 없는 날은 안 봄)
+      let last = '';
       for (const it of items) {
         const m = master.find((x) => x.id === it.masterId);
         const has = (v) => v !== undefined && v !== null && v !== '';
         const d = has(it.testDays) ? +it.testDays : (m && has(m.testDays) ? +m.testDays : defDays);
-        if (d > testDays) { testDays = d; driver = it.name; basis = (m && m.testDaysBasis) || (has(it.testDays) || (m && has(m.testDays)) ? '' : '기본값'); }
+        const own = toISODate(late[it.masterId]), s0 = start && own && own > start && days.includes(own) ? own : start, e = s0 ? end(s0, d + extra) : '';   // 물질마다 제 기한을 세어 가장 늦은 것
+        if (e > last || (e === last && d > testDays)) { last = e; from = s0; testDays = d; driver = it.name; basis = (m && m.testDaysBasis) || (has(it.testDays) || (m && has(m.testDays)) ? '' : '기본값'); }
       }
       if (testDays < 0) { testDays = defDays; basis = '기본값'; }
       const total = testDays + extra;
       const analysisEnd = analysisEndDate(pg.analysisPeriod);
       if (!start) { out.push({ pageId: pg.id, sampleDate: '', deadline: '', testDays, extra, total, driver, basis, analysisEnd }); return; }
-      const aft = pg.afternoon !== false;   // 기본값: 13시 이후 접수
-      const deadline = addWorkdays(aft || !total ? start : addCalendarDays(start, -1), total, holidays);   // 13시 전 접수: 접수일도 셈 (접수일이 주말·공휴일이면 안 셈)
-      out.push({ pageId: pg.id, sampleDate: toISODate(pg.sampleDate), receipt: start, afternoon: aft, testDays, extra, total, driver, basis, deadline, analysisEnd });
+      const deadline = end(from, total);
+      out.push({ pageId: pg.id, sampleDate: toISODate(pg.sampleDate), receipt: from, afternoon: aft, testDays, extra, total, driver, basis, deadline, analysisEnd });
     });
     const valid = out.filter((o) => o.deadline);
     const final = valid.length ? valid.map((o) => o.deadline).sort().pop() : '';
@@ -4848,7 +4852,8 @@ function inboxParse(raw){
   }
   if(!items.length && o.noItems!==true) return null;   // 결과가 아직 없어도 의뢰문서·제외 항목·실측산소·유량은 받음 (묶음 v2)
   const flows=(Array.isArray(o.flows)?o.flows:[]).slice(0,15).map(x=>x && typeof x==='object' ? { kind:['먼지','금속','PAHs','수은','유량'].includes(x.kind)?x.kind:'', hr:inboxNum(x.hr), o2:inboxNum(x.o2), day:SGS.toISODate(inboxCut(x.day,20))||'' } : null).filter(x=>x && x.hr!=null && x.hr>0 && x.hr<1e9);   // 시료채취기록부의 건조 배출가스 유량 (Sm³/hr)
-  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), sampleDays:(Array.isArray(o.sampleDays)?o.sampleDays:[]).slice(0,7).map(d=>SGS.toISODate(inboxCut(d,20))).filter(Boolean), receiptDate:SGS.toISODate(inboxCut(o.receiptDate,20))||'', items, flows };
+  return { id, client:inboxCut(o.client,80), site:inboxCut(o.site,80), stack:inboxCut(o.stack,40), sampleDate:SGS.toISODate(inboxCut(o.sampleDate,20)), sampleDays:(Array.isArray(o.sampleDays)?o.sampleDays:[]).slice(0,7).map(d=>SGS.toISODate(inboxCut(d,20))).filter(Boolean), receiptDate:SGS.toISODate(inboxCut(o.receiptDate,20))||'', items, flows,
+    idays:Object.fromEntries(Object.entries(o.idays && typeof o.idays==='object' && !Array.isArray(o.idays) ? o.idays : {}).slice(0,200).map(([k,d])=>[inboxCut(k,40), SGS.toISODate(inboxCut(d,20))]).filter(([k,d])=>k && d)) };   // 첫날보다 늦게 채취한 물질의 채취일
 }
 function inboxDoneList(){ let a=[]; try{ const t=inboxGet(INBOX_DONE)||''; if(t && t.length<20000) a=JSON.parse(t); }catch(e){} a=Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; return a.concat(inbox.mine.filter(x=>!a.includes(x))).slice(-INBOX_DONE_MAX); }
 function inboxMark(id, on){ inbox.mine=inbox.mine.filter(x=>x!==id); if(on) inbox.mine.push(id); inbox.mine=inbox.mine.slice(-INBOX_DONE_MAX); const a=inboxDoneList().filter(x=>x!==id); if(on) a.push(id); inboxSet(INBOX_DONE, JSON.stringify(a.slice(-INBOX_DONE_MAX))); }
@@ -5118,6 +5123,7 @@ async function inboxAutoOne(p, only){
     put('analysisStart', p.anaStart, 'a1:'+pg.id); put('analysisEnd', p.anaEnd, 'a2:'+pg.id); if(pg.analysisStart!==a || pg.analysisEnd!==b2) composeAnalysis(pg); }
   const handDays=!!pg && (pg.sampleDays||[]).join()!==String(r.labMeta['sds:'+pg.id]||'');   // 성적서에서 날짜를 더하거나 지웠으면 그대로 둠
   if(pg){ const mk='sds:'+pg.id, was=(pg.sampleDays||[]).join(), now=(p.sampleDays||[]).join(); if(was!==now && was===String(r.labMeta[mk]||'')){ if(now) pg.sampleDays=p.sampleDays.slice(); else delete pg.sampleDays; extra=true; } if((pg.sampleDays||[]).join()===now && String(r.labMeta[mk]||'')!==now){ r.labMeta[mk]=now; extra=true; } }   // 이틀 넘게 채취한 날
+  if(pg && p.idays){ const a=JSON.stringify(p.idays); if(JSON.stringify(pg.itemDays||{})!==a){ if(a==='{}') delete pg.itemDays; else pg.itemDays=JSON.parse(a); extra=true; } }
   if(pg && p.sampleDate && !handDays){ const c0=SGS.toISODate(pg.sampleDate)||'', mk='sd:'+pg.id; if(c0!==p.sampleDate && (!c0 || c0===r.labMeta[mk])){ pg.sampleDate=p.sampleDate; r.labMeta[mk]=p.sampleDate; refreshLimitsFor(r, pm); extra=true; } else if(c0===p.sampleDate && r.labMeta[mk]!==p.sampleDate){ r.labMeta[mk]=p.sampleDate; extra=true; } }
   if(pg){ const put=(k, v, mk)=>{ if(!v) return; if(pg[k]===v){ if(r.labMeta[mk]!==v){ r.labMeta[mk]=v; extra=true; } return; } if(String(pg[k]??'').trim()==='' || pg[k]===r.labMeta[mk]){ pg[k]=v; r.labMeta[mk]=v; extra=true; } }; put('receiptDate', p.receiptDate, 'rc:'+pg.id); const h0=pg.receiptHour; if(pg.afternoon!==false || String(h0??'').trim()!=='') put('receiptHour', p.receiptHour, 'rh:'+pg.id); if(pg.receiptHour!==h0) pg.afternoon=+pg.receiptHour>=13; }   // 인수일: 발급기한이 이 날부터
   if(p.client && (made || (r.client===p.client && r.labMeta.client!==p.client))){ r.labMeta.client=p.client; extra=true; } else if(p.client && r.client!==p.client && (String(r.client??'').trim()==='' || r.client===r.labMeta.client)){ r.client=p.client; r.labMeta.client=p.client; extra=true; }   // 의뢰기관
@@ -5203,7 +5209,7 @@ window.__lvSchedule=()=>reportList().filter(r=>!r.issued).map(r=>{ let d={pages:
   const sample=(d.pages||[]).map(x=>x.sampleDate).filter(Boolean).sort()[0]||''; return { id:r.id, round:r.labRound||'', stack:r.stackCode||'', no:r.issueNo||'', name:r.stackName||'', client:r.client||'', sample, sampleLeft: sample?SGS.daysUntil(sample):null, deadline:d.deadline||'', left: d.deadline?SGS.daysUntil(d.deadline):null }; });
 // LABVAULT 달력: 발급기한 하나 (성적서가 있으면 그 성적서로, 없으면 채취일과 항목으로) · 공휴일과 이름
 window.__lvDue=q=>{ try{ let r=q.report; if(!r){ const h=String(q.hour??'').trim(), d=(q.days||[]).filter(Boolean).sort()[0]; if(!d) return ''; const M=master();   // 성적서와 같게: 접수일을 비우면 첫 채취일부터, 물질목록에 없는 항목은 이름으로 검사기간을 정함
-      r={pages:[{id:'p',sampleDate:d,receiptDate:q.receipt||d,afternoon:h===''||+h>=13}],items:(q.items||[]).map(i=>{ const m=M.find(x=>x.id===i.id)||SGS.matchMaster(i.name,M); return {pageId:'p',name:i.name,masterId:m?m.id:null,testDays:m?'':SGS.inferTestDays(i.name)[0]}; })}; } return SGS.computeDeadlines(r, master(), settings()).deadline||''; }catch(e){ return ''; } };
+      r={pages:[{id:'p',sampleDate:d,sampleDays:(q.days||[]).filter(Boolean),itemDays:q.idays||{},receiptDate:q.receipt||d,afternoon:h===''||+h>=13}],items:(q.items||[]).map(i=>{ const m=M.find(x=>x.id===i.id)||SGS.matchMaster(i.name,M); return {pageId:'p',name:i.name,masterId:m?m.id:null,testDays:m?'':SGS.inferTestDays(i.name)[0]}; })}; } return SGS.computeDeadlines(r, master(), settings()).deadline||''; }catch(e){ return ''; } };
 window.__lvHolidays=()=>{ const s=settings(), list=SGS.effectiveHolidays(s.holidays); let k=7; for(const c of JSON.stringify([s.extraDays,s.defaultTestDays,list,master().map(m=>[m.id,m.name,m.testDays])])) k=(k*31+c.charCodeAt(0))|0; return { list, names:Object.assign({}, SGS.DEFAULT_HOLIDAY_NAMES, s.holidayNames||{}), key:'2.'+k }; };   // key: 기한 계산에 쓰는 설정이 바뀌면 달라짐
 window.__lvCal=()=>reportList().map(r=>{ let d={pages:[],deadline:''}; try{ d=SGS.computeDeadlines(r, master(), settings()); }catch(e){} return { id:r.id, round:r.labRound||'', stack:r.stackCode||'', no:r.issueNo||'', name:r.stackName||'', sample:(d.pages||[]).map(x=>x.sampleDate).filter(Boolean).sort()[0]||'', deadline:d.deadline||'', issued:!!r.issued, at:String(r.updatedAt||'') }; });
 // 시험기록부가 물음: 이 회차·배출구의 성적서가 모두 발급완료인가 (아직 못 읽었으면 null)

@@ -4694,11 +4694,15 @@ function recO2days(rows) {   // 기록지가 없을 때: 기록부에 적은 회
     return [{ date: info.sample && dateOk(info.sample) ? info.sample : '', o2s: ls[0] }];
   } catch (e) { return []; }
 }
+// 이틀 넘게 나간 측정: 첫날보다 늦게 채취한 물질의 채취일 { 물질 id: 날 }. 발급기한을 물질마다 제 채취일부터 셈 (기록부 엑셀의 시험기한과 같은 날 = sampleFor)
+function itemDays() { const d1 = [info.sample, ...jobDates()].filter(d => d && dateOk(d)).sort()[0], o = {}; if (!d1) return o;
+  for (const [id, item] of Object.entries(MID)) for (const f of new Set(DATA.filter(r => r.item === item).map(r => r.file))) { if (rdLeftOut(f) || !entry.wb[f]) continue; const d = isoDate(sampleFor(f) || ''); if (d && dateOk(d) && d > d1 && d > (o[id] || '')) o[id] = d; }
+  return o; }
 function buildPayload(rows) {   // 성적서 inboxParse 가 읽는 꼴 (spec D2)
   const J = ensureJob(), ds = jobDates().filter(d => d && dateOk(d)), d1 = ds[0] || info.sample || '';
   return { v: 1, id: `labform-${J.id}-${Date.now().toString(36)}`, at: new Date().toISOString(), from: 'labform',
     client: info.client, site: info.site || J.site || '', stack: info.stack || J.stack || '',
-    sampleDate: d1, sampleDays: ds.length > 1 ? ds.slice(0, 7) : [], receiptDate: info.receipt || d1,   /* 인수일을 비우면 시료채취일 */ receiptHour: String(info.hour ?? '').trim() !== '' && hourOk(info.hour) ? String(+info.hour) : '17', analysisDate: info.analysis || '', reqNo: String(info.reqno || '').trim(), reqDate: info.reqdate || '', anaStart: info.ana1 || anaSpan()[0], anaEnd: info.ana2 || anaSpan()[1], o2days: (() => { const by = {}; for (const x of (J.files || []).slice().reverse()) if (Array.isArray(x.o2s) && x.o2s.length && !by[x.day || '']) by[x.day || ''] = x.o2s.slice(0, 3);   // 같은 날 기록지를 다시 넣으면 나중 것
+    sampleDate: d1, sampleDays: ds.length > 1 ? ds.slice(0, 7) : [], idays: itemDays(), receiptDate: info.receipt || d1,   /* 인수일을 비우면 시료채취일 */ receiptHour: String(info.hour ?? '').trim() !== '' && hourOk(info.hour) ? String(+info.hour) : '17', analysisDate: info.analysis || '', reqNo: String(info.reqno || '').trim(), reqDate: info.reqdate || '', anaStart: info.ana1 || anaSpan()[0], anaEnd: info.ana2 || anaSpan()[1], o2days: (() => { const by = {}; for (const x of (J.files || []).slice().reverse()) if (Array.isArray(x.o2s) && x.o2s.length && !by[x.day || '']) by[x.day || ''] = x.o2s.slice(0, 3);   // 같은 날 기록지를 다시 넣으면 나중 것
         let ks = Object.keys(by).sort(); if (ks.length > 1 && ks[0] === '') ks = ks.slice(1); return ks.length ? ks.slice(0, 3).map(d => ({ date: d, o2s: by[d] })) : recO2days(rows); })(),   // 가스분석기 실측산소: 날짜마다 1·2·3회 (이틀이면 두 묶음)
     items: rows.slice(0, 200).map(x => ({ masterId: Object.keys(MID).find(k => MID[k] === x.item) || '', item: x.item, unit: x.unit, value: x.value, text: x.text, nd: x.text.startsWith('불검출'),
       limit: x.limit, o2: x.o2, file: x.f, row: x.row, over: / \(초과\)$/.test(x.text), hash: entryHash(x.f) })),
@@ -4766,7 +4770,7 @@ function rdBatch(code, rows, all) {   // 성적서로 가는 묶음 하나 (지�
   // 전에 성적서로 보낸 기록부에서 결과가 없어진 물질: 성적서가 그때 넣은 값을 비움 (계산 중·확인 필요로 멈춘 줄은 넣지 않음)
   const blank = []; for (const r of (all || sendRows())) { if (!r.gone || r.ok || !(entry.wb[r.f] && entry.wb[r.f].sent) || rows.some(o => o.item === r.item) || blank.some(o => o.item === r.item)) continue; blank.push({ masterId: Object.keys(MID).find(k => MID[k] === r.item) || '', item: r.item }); }
   const skips = S ? S.items.filter(i => i.skip).map(i => ({ masterId: i.masterId || '', name: i.name || i.rawName || '' })) : [];   // 허가증 대조에서 「제외」한 물질: 성적서에서도 뺌
-  const sig = fnvs(JSON.stringify([p.client, p.site, code, p.sampleDate, p.items.map(i => [i.masterId, i.item, i.unit, i.value, i.text, i.o2]), p.flows, p.o2days, skips, blank, p.reqNo, p.reqDate, p.anaStart, p.anaEnd, p.receiptDate, p.receiptHour, ...(p.sampleDays.length ? [p.sampleDays] : []), S ? S.items.filter(i => !i.skip).map(i => [i.name || i.rawName || '', i.unit || '', i.limits || []]) : []]));
+  const sig = fnvs(JSON.stringify([p.client, p.site, code, p.sampleDate, p.items.map(i => [i.masterId, i.item, i.unit, i.value, i.text, i.o2]), p.flows, p.o2days, skips, blank, p.reqNo, p.reqDate, p.anaStart, p.anaEnd, p.receiptDate, p.receiptHour, ...(p.sampleDays.length ? [p.sampleDays] : []), ...(Object.keys(p.idays).length ? [p.idays] : []), S ? S.items.filter(i => !i.skip).map(i => [i.name || i.rawName || '', i.unit || '', i.limits || []]) : []]));
   return Object.assign(p, { id: `labform-${RD.id}-${rdCodeKey(code) || 'x'}-${sig}`, round: RD.id, stack: code,
     permit: P ? { site: P.site, permitNo: P.permitNo, fileName: P.fileName, periods: P.periods, stacks: S ? [S, ...P.stacks.filter(x => x !== S)].map(x => Object.assign({}, x, { items: x.items.filter(i => !i.skip) })) : [] } : null, skips, blank });
 }
@@ -5493,7 +5497,7 @@ async function shAutoRun() {
     if (same && now) { const n2 = await LVShare.readJSON(h, [...path, P], '측정.json'); if (!n2 && await left()) { SHV.again = true; return; } const mt = mgTail(MG[SHV.id]); if (n2 && n2.id === SHV.id && n2.saved && (n2.saved !== SHV.seen || (mt && mgTail(n2) && mgTail(n2) !== mt)) && (SHV.redo = (SHV.redo || 0) + 1) < 6) { SHV.again = true; return; } }   // 쓰는 사이에 다른 PC가 저장함: 그 값을 합쳐 다시
     SHV.redo = 0; const mg0 = await mgGet(SHV.id, entry), rev = shNewId(), revs = [...((mg0 && mg0.revs) || []), rev].slice(-60), sent = JSON.stringify({ info, entry }); if ((RD && RD.cur) !== cur0) return;
     const savedAt = noStamp(SHV.seen), prog = rdProg(); SHV.prog = JSON.stringify(prog); SHV.progOf = RD ? RD.cur + (SHV.path || []).join('/') : '';
-    await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, round: RD ? RD.id : '', saved: savedAt, who, head: H, info, entry, prog: prog || undefined, files: SHV.saved, seen: fsSeenOf(path), revs }, null, 1));
+    await LVShare.write(h, [...path, P], '측정.json', JSON.stringify({ app: '시험기록부', version: '__VERSION__', id: SHV.id, round: RD ? RD.id : '', saved: savedAt, who, head: H, info, entry, idays: itemDays(), prog: prog || undefined, files: SHV.saved, seen: fsSeenOf(path), revs }, null, 1));
     mgPut(SHV.id, { last: sent, pre: mg0 ? mg0.last : null, sv: Object.assign({}, SHV.saved), pv: mg0 ? mg0.sv : null, rev, revs, seen: savedAt }, entry);
     SHV.seen = savedAt; try { if (!window.__lvRead && !window.__lvWorker && parent !== window && parent.lvWrote) parent.lvWrote(path, old); } catch (e) {}   // 홈의 「상태」가 바로 바뀌게
     const first = !SHV.path || old || !SHV.at;
