@@ -26,16 +26,18 @@ def rows(wb):   # [{sheet, c:{고칠 칸}, d:{양식 값}, lot:'번호 칸 이�
         if ws.sheet_state != 'visible' or re.search('raw', ws.title, re.I): continue
         for row in ws.iter_rows(min_row=1, max_row=150, max_col=20):
             if not any(sq(c.value) in NAME for c in row): continue
-            cells, d, e = {}, {}, {'lot': 'lot NO.'}
-            for h in row:
-                k = KIND(sq(h.value))
-                if not k or k in d: continue
-                at = ws.cell(h.row + 1, h.column); v = value(wb, ws, at.coordinate)
-                if not (isinstance(at.value, str) and at.value.startswith('=')): cells[k] = at.coordinate
-                if isinstance(v, (datetime.date, datetime.datetime)): v = v.strftime('%Y-%m-%d')
-                elif k == 'exp' and v is not None:
-                    assert day(v), (ws.title, at.coordinate, v); v = day(v); e['t'] = 1
-                d[k] = '' if v is None else str(v).strip()
-                if k == 'lot': e['lot'] = str(h.value).strip()
-            if d.get('name') and 'maker' in d: out.append({'sheet': ws.title, 'c': cells, 'd': d, **e})
+            top = next(c for c in row if sq(c.value) in NAME); k = 1
+            while k == 1 or re.match(r'd\d+-', str(ws.cell(top.row + k, top.column).value or '')):   # 아래로 이어지는 내부표준물질 줄 (is_rows.py)
+                cells, d, e = {}, {}, {'lot': 'lot NO.'}; n, k = k, k + 1
+                for h in row:
+                    q = KIND(sq(h.value))
+                    if not q or q in d: continue
+                    at = ws.cell(h.row + n, h.column); v = value(wb, ws, at.coordinate)
+                    if not (isinstance(at.value, str) and at.value.startswith('=')): cells[q] = at.coordinate
+                    if isinstance(v, (datetime.date, datetime.datetime)): v = v.strftime('%Y-%m-%d')
+                    elif q == 'exp' and v is not None:
+                        assert day(v), (ws.title, at.coordinate, v); v = day(v); e['t'] = 1
+                    d[q] = '' if v is None else str(v).strip()
+                    if q == 'lot': e['lot'] = str(h.value).strip()
+                if d.get('name') and 'maker' in d: out.append({'sheet': ws.title, 'c': cells, 'd': d, **e})
     return out
