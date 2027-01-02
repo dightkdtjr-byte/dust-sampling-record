@@ -1668,7 +1668,7 @@ function repnoEx() {
   if ((REPNO_EX.key !== key || Date.now() - REPNO_EX.at > 5000) && !REPNO_EX.busy && window.LVShare && typeof SHV !== 'undefined' && SHV.st === 'ok') { REPNO_EX.busy = true; const first = REPNO_EX.key !== key; REPNO_EX.key = key; if (first) { REPNO_EX.n = 0; REPNO_EX.me = false; }
     (async () => { let n = 0; try { const h = await LVShare.ready(false), ms = h && h.measures ? await h.measures() : null;
         if (ms) { const nk = v => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').toLowerCase(), q = c => RD && typeof rdFoldPath === 'function' ? rdFoldPath(c) : null, at = c => { const p = q(c); return p && p.length === 4 ? ms.find(i => i.round === p[1] && nk(i.site) === nk(p[0]) && nk(i.stack) === nk(p[3])) : null; };
-          const me = RD && RD.cur ? at(RD.cur) : null, mx = Math.max(0, ...ms.filter(i => i.y === y).map(i => +i.no || 0));
+          const me = RD && RD.cur ? at(RD.cur) : null, nos = (() => { try { const M = JSON.parse(localStorage.getItem('lv-meta-v1') || '{}'); return ms.map(i => String((((M[i.y + '/' + i.dir] || {}).info) || {}).repno || '').match(/(\d{4})-(\d+)$/)).filter(m => m && m[1] === y).map(m => +m[2]); } catch (e) { return []; } })(), mx = Math.max(0, ...nos, ...ms.filter(i => i.y === y).map(i => +i.no || 0));   // 해를 넘긴 측정이 쓴 번호도 셈
           REPNO_EX.me = !!(me && me.y === y && +me.no); n = me && me.y === y && +me.no ? +me.no : mx + 1 + (RD && RD.cur ? RD.stacks.slice(0, RD.stacks.indexOf(RD.cur)).filter(c => !+(at(c) || {}).no).length : 0); } } catch (e) {}
       REPNO_EX.busy = false; REPNO_EX.at = Date.now(); if (REPNO_EX.key !== key) return; REPNO_EX.n = n; REPNO_EX.y = y;
       const ex = repnoEx(), b = document.querySelector('[data-repno-ex]'), el = $('#ip-repno'); if (b && b.dataset.repnoEx !== ex) { b.dataset.repnoEx = ex; b.textContent = ex + ' 넣기'; } if (el && el.placeholder !== ex) el.placeholder = ex; })(); }
@@ -2680,7 +2680,7 @@ async function anaSet(code, f, v) {
   if (v && info.cp && info.cp.ana1 && info.ana1 === info.cp.ana1 && (info.ana2 || '') === (info.cp.ana2 || '')) {   // 다른 배출구에서 온 분석기간뿐이었으면, 이제부터 이 배출구는 항목 분석일자로 (나머지 항목에는 보이던 날을 적어 둠)
     for (const x of rdFiles()) if (x !== f && ENTRY[x] && !anaOwn(x)) wbOf(x).ana = info.ana1; info.ana1 = info.ana2 = ''; delete info.cp.ana1; delete info.cp.ana2; saveInfo(); }
   if (v && v !== info.analysis) w.ana = v; else delete w.ana;
-  saveEntry(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(600); if (sw || !v) render();
+  saveEntry(); rdStash(); rdSave(); autoSendSoon(); if (rdMadeOk()) shAuto(600); if (sw || !v) render(); calcSoon();
 }
 document.addEventListener('change', e => { const t = e.target, q = t.dataset && t.dataset.rdAna; if (!q || !RD) return; const [code, f] = q.split('|'), v = t.value; if (v && !(dateOk(v) && v >= '2000')) { t.classList.add('invalid'); return; } t.classList.remove('invalid'); anaSet(code, f, v); });
 // 한 항목의 채취일을 고친 뒤 옛 날이 남은 항목: 그 줄에 「모두 같은 날로」. 시료채취기록부에서 온 날과 이틀 채취한 항목은 치지 않음
@@ -2713,7 +2713,7 @@ async function whenSet(code, f, fn) {
   const first = [...new Set(fs.filter(x => !free(x)).concat(f).map(whenDay))].filter(Boolean).sort()[0]; let moved = false;
   if (first && first !== old) { for (const x of fs) if (x !== f && !free(x) && whenDay(x) === old) wbOf(x).date = old; else if (free(x)) moved = true; saveEntry(); rdSetMeta(code, { sample: first, dayHand: '1' }, 'own'); }
   for (const x of fs) if (entry.wb[x] && entry.wb[x].date === info.sample) entry.wb[x].date = null;
-  saveEntry(); rdStash(); rdSave(); if (isStarted(f)) scheduleCalc(f, 300); autoSendSoon(); if (rdMadeOk()) shAuto(600);
+  saveEntry(); rdStash(); rdSave(); if (isStarted(f)) scheduleCalc(f, 300); calcSoon(); autoSendSoon(); if (rdMadeOk()) shAuto(600);
   const all0 = !!WHENALL, pw = WHENALL, from = pw && pw.id === RD.id && pw.code === code && pw.f === f && pw.to === was[0] ? pw.from : was[0];   // 같은 항목을 또 고치면 처음 날을 기억
   WHENALL = was.length === 1 && l.length === 1 && from && from !== l[0] ? { id: RD.id, code, f, from, to: l[0] } : null;
   if (sw || moved || l.join() !== raw || l.length !== was.length || all0 || whenLeft(code, f).length) render();   // 배출구를 바꿨거나 줄이 달라짐
@@ -3422,8 +3422,11 @@ async function calcOne(f, h) {   // 화면 계산 하나 (늦게 끝난 옛 계�
   try { r = await computeFile(f); if (!r) return null; } catch (e) { err = String(e && e.message || e); console.warn(e); }
   if (h !== entryHash(f)) return null;   // 계산하는 사이 값이 바뀜 → 다음 계산이 맡음
   const iss = issuesOf(f), c = { h, at: new Date().toISOString(), rows: ENTRY[f].results.map(x => rowResult(f, x, r, iss, err)), der: (ENTRY[f].derived || []).map(d => ({ c: d.c, v: r ? r.values[d.c] : null })) };
-  CALC[f] = c; saveCalc(f, c); if (RD && RD.cur) autoSendSoon(); return c;
+  CALC[f] = c; saveCalc(f, c); if (RD && RD.cur) { autoSendSoon(); calcPaint(); } return c;
 }
+// 날짜나 다른 항목의 값이 바뀌어 묵은 결과: 멈추면 다시 계산하고 그 줄을 다시 그림
+function calcPaint() { clearTimeout(calcPaint.t); calcPaint.t = setTimeout(() => { const rd = $('#round'), a = document.activeElement; if (!rd || route() || document.documentElement.inert) return; if (a && /^(date|time)$/.test(a.type || '') && rd.contains(a)) { calcPaint.t = setTimeout(calcPaint, 700); return; } const y = window.scrollY, back = qHold(); rdSwap(rd); window.scrollTo(0, y); if (typeof shPaint === 'function') shPaint(); back(); }, 150); }
+function calcSoon() { clearTimeout(calcSoon.t); calcSoon.t = setTimeout(async () => { const id = RD && RD.id + '|' + RD.cur; await calcRest(); clearTimeout(calcSoon.t2); calcSoon.t2 = setTimeout(async () => { for (const f of FILE_LIST.filter(isLive)) { if (!RD || id !== RD.id + '|' + RD.cur) return; if (!calcOf(f)) try { await calcNow(f); } catch (e) { console.warn(e); } } }, 900); }, 300); }
 // ── 화면: 값 넣기 ──
 const routeIn = () => /&t=in$/.test(location.hash);
 const unitTxt = u => u === 'm3' ? 'm³' : unitShow(String(u || '').replace(/H2O/i, 'H₂O'));
@@ -4076,7 +4079,7 @@ function dayTyped(prev) {
 function receiptFollow(I, oldS) { if (RD && I.receipt && I.sample !== oldS && (I.receipt === oldS || I.receipt < I.sample)) I.receipt = ''; }
 function rdSameDate(oldS, oldR) {   // 한 배출구 채취일이 정해지면 같은 회차의 다른 배출구도 (비었거나 예전 날 그대로인 것만)
   if (!RD) return;
-  for (const c of RD.stacks) { const J = RD.jobs[c]; if (c === RD.cur || !J || !J.info) continue;
+  for (const c of RD.stacks) { const J = RD.jobs[c]; if (c === RD.cur || !J || !J.info) continue; if (J.info.sample && (J.info.dayHand || withJob(c, () => spDays().includes(info.sample)))) continue;   // 제 시료채취기록부나 손으로 정한 날은 그대로
     if (!J.info.sample || J.info.sample === oldS) { if (!J.info.receipt || J.info.receipt === oldR) J.info.receipt = info.receipt || ''; const os = J.info.sample; J.info.sample = info.sample; receiptFollow(J.info, os); limitsByDay(J.info, c, os); delete J._info; } }
   rdSave();
 }
@@ -4500,6 +4503,7 @@ function rdQuickSet(k3, val) {   // 「코드|기록부|줄」 값 넣기 → �
     saveEntry(); shAuto(1200); rdStash(); rdSave(); for (const c in CALC) delete CALC[c];   // 최종값은 다 친 뒤 1초쯤이면 폴더에 (검증을 누르지 않아도)
     try { autoSend(); } catch (e) { console.warn(e); }
     const rd = $('#round'); if (rd && !route()) { const y = window.scrollY, back = qHold(); rdSwap(rd); window.scrollTo(0, y); if (typeof shPaint === 'function') shPaint(); back(); }
+    calcSoon();
   }).catch(e => console.warn(e)).finally(() => { rdQuickSet.n--; }); }, 0);
 }
 // 칸을 벗어나지 않고 떠남(홈·새로고침·닫기): 치던 최종값을 그대로 넣음

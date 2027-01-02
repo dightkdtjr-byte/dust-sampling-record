@@ -126,7 +126,8 @@
     const X = { items: null, at: 0, g: '', p: null }, NM = new Map();
     const nf = () => nerr('NotFoundError'), C = o => !!(o && o.create);
     const rsub = async (parts, create) => { if (R instanceof NetDir && !create) return R.at(parts); if (create && parts.length) { try { return await rsub(parts, false); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } } if (!create) return deep(R, parts, (d, q) => d.getDirectoryHandle(q)); let d = R; for (const q of parts) d = await d.getDirectoryHandle(q, { create: true }); made(parts); return d; };
-    const rjson = async (parts, name) => { try { return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
+    const rjson = async (parts, name) => { try { if (R instanceof NetDir) return JSON.parse(await (await new NetFile([...R.path, ...parts, name]).getFile()).text());   // 실행 파일: 폴더와 파일이 있는지 따로 묻지 않고 한 번에
+      return JSON.parse(await (await (await (await rsub(parts, false)).getFileHandle(name)).getFile()).text()); } catch (e) { return null; } };
     const wjson = async (parts, name, v) => { const w = await (await (await rsub(parts, true)).getFileHandle(name, { create: true })).createWritable(); await w.write(JSON.stringify(v, null, 1)); await w.close(); };
     const there = async parts => { try { await rsub(parts, false); return true; } catch (e) { if (e && /^(NotFoundError|TypeMismatchError)$/.test(e.name)) return false; throw e; } };   // 있나 · 없나. 드라이브가 대답하지 않으면 던짐 (모르는 것을 없다고 하지 않음)
     const has = async parts => { try { await rsub(parts, false); return true; } catch (e) { return false; } };
@@ -316,15 +317,18 @@
       await scan(); return n; });
     // 측정 삭제: 그 측정이 만든 폴더만 지움. 폴더.json 의 측정 표식(rid)이 같거나, 시험기록부\_프로그램용\측정.json 의 id 가 이 측정 것일 때만 (같은 날 다른 측정·다른 PC의 측정은 그대로)
     root.dropMine = (rid, ids, at) => one(async () => { ids = Array.isArray(ids) ? ids.filter(Boolean) : []; if (!rid && !ids.length) return 0;
-      const all = await scan(), gone = [], marks = [], twin = [];
-      for (const it of all) { const m = (await rjson([it.y, it.dir, P], MF)) || {}, j = await rjson([it.y, it.dir, '시험기록부', P], '측정.json');
+      let all = at ? await items(true) : null; if (!all || !all.some(i => i.y === at.y && i.dir === at.dir)) all = await scan();   // 고른 폴더 하나면 적어 둔 목록으로 (모두 다시 읽지 않음)
+      const gone = [], marks = [], twin = [];
+      const near = at ? all.filter(i => (i.y === at.y && i.dir === at.dir) || !i.rid || i.rid === rid) : all, read = await pool(near, 8, async it => [(await rjson([it.y, it.dir, P], MF)) || {}, await rjson([it.y, it.dir, '시험기록부', P], '측정.json')]);   // 고른 폴더를 지울 때는 그 측정의 폴더만 읽음 (측정이 수백 개여도 빠르게)
+      for (let k = 0; k < near.length; k++) { const it = near[k], [m, j] = read[k];
         const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue; if (at && (it.y !== at.y || it.dir !== at.dir)) { twin.push(j && j.id); continue; }   // at: 고른 폴더 하나만 (같은 측정의 옛 폴더·복사본은 둠)
         try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it, j.round || m.rid || rid || '']); } catch (e) {} }
       if (gone.length) { if (rid) marks.push([rid, null, rid]);   // 삭제 표식: 그 측정을 열어 둔 다른 PC가 폴더를 되살리지 않게 (시험기록부가 봄)
         for (const [id, it, rd] of marks) { if (twin.includes(id)) continue; try { await wjson([P, '삭제'], safe(id) + '.json', Object.assign({ at: new Date().toISOString(), who: who() }, it ? { no: it.no, stack: it.stack } : {}, rd ? { rid: rd } : {})); } catch (e) {} } }
       for (const g of gone) { if (all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round)) { const c = v => nk(String(v || '').replace(/^#+/, '')), rp = [...base(g.site, g.round), '성적서', P]; if (!all.some(i => !gone.includes(i) && nk(i.site) === nk(g.site) && i.round === g.round && c(i.stack) === c(g.stack))) try { const d = await rsub(rp, false), xs = []; for await (const [n, x] of d.entries()) if (x.kind !== 'directory' && /^성적서_.*\.json$/.test(n)) { const q = await rjson(rp, n), r = q && q.report; if (r && c(r.stackCode) === c(g.stack)) xs.push(n); } for (const n of xs) await d.removeEntry(n); } catch (e) {} continue; }   // 그 회차에 다른 측정이 남아 있으면 회차 자료는 둠
         try { const b = base(g.site, g.round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {} }
-      await scan(); return gone.length; });
+      if (at && gone.length) { X.items = all.filter(i => !gone.includes(i)); X.at = Date.now(); NM.clear(); await saveIdx(); } else await scan();
+      return gone.length; });
     // 전체 삭제에서 씀: 못 읽은 것을 「없음」으로 보지 않음 (드라이브가 끊기면 던짐)
     const look = async parts => { const o = []; for await (const [n, x] of (await rsub(parts, false)).entries()) o.push([n, x]); return o; };
     root.alive = async () => { if (!(await look([])).some(([n]) => n === P)) throw nerr('NotAllowedError', '공유 폴더가 보이지 않음'); return true; };

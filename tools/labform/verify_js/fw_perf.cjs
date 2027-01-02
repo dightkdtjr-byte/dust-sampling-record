@@ -102,9 +102,9 @@ const INIT = () => {
     R.chk(tBack !== null && tBack < 700 && b7.n - a7.n <= 20, '⑤ 바로 뒤로 가면 폴더 목록을 다시 읽지 않고 곧 뜸 (읽기 = 측정 목록 + 고른 측정의 상태뿐)', { ms: tBack, reads: b7.n - a7.n });
     // ⑥ 검색 (지난해 폴더 안, 측정 110개): 여럿 함께 읽음 · 글자를 더 쳐도 다시 훑지 않음
     await p.evaluate(y => { FW.path = [y]; FW.site = ''; FW.dsel = null; FW.file = null; return fwLoad(); }, fx.y0); await p.waitForTimeout(300); await calm();
-    const a8 = await N(); await p.click('#fwQ'); await p.keyboard.type('가람'); const tHit = await until(() => !!FW.hits && FW.hits.length > 0 && !!document.querySelector('#fwMain .fw-row.hit'), null, 22000); const b8 = await N();
+    const a8 = await N(); await p.click('#fwQ'); await p.keyboard.type('가람'); const tHit = await until(() => !!FW.hits && FW.part !== 'day' && FW.hits.length > 0 && !!document.querySelector('#fwMain .fw-row.hit'), null, 22000); const b8 = await N();
     R.chk(tHit !== null, '⑥ 「가람」 검색 결과가 22초 안에 나옴', { ms: tHit, reads: b8.n - a8.n });
-    if (tHit !== null) { await p.keyboard.type(' #12'); const tMore = await until(() => !!FW.hits && FW.q === '가람 #12' && FW.hits.length > 0 && FW.hits.every(x => /가람/.test(x.name) && /#12/.test(x.name)), null, 6000); const c8 = await N(); const hs = await p.evaluate(() => ({ n: FW.hits.length, file: FW.hits.filter(x => x.kind === 'file').every(x => x.mod > 0 && x.size > 0), rows: document.querySelectorAll('#fwMain .fw-row.hit').length }));
+    if (tHit !== null) { await p.keyboard.type(' #12'); const tMore = await until(() => !!FW.hits && FW.part !== 'day' && FW.q === '가람 #12' && FW.hits.length > 0 && FW.hits.every(x => /가람/.test(x.name) && /#12/.test(x.name)), null, 6000); const c8 = await N(); const hs = await p.evaluate(() => ({ n: FW.hits.length, file: FW.hits.filter(x => x.kind === 'file').every(x => x.mod > 0 && x.size > 0), rows: document.querySelectorAll('#fwMain .fw-row.hit').length }));
       R.chk(tMore !== null && tMore < 3000 && c8.n - b8.n <= 60, '⑥ 글자를 더 치면 다시 훑지 않고 곧 걸러짐', { ms: tMore, reads: c8.n - b8.n });
       R.chk(hs.n > 0 && hs.n === hs.rows && hs.file, '⑥ 찾은 것이 목록에 나오고 파일의 날짜·크기가 채워짐', hs); }
     else { R.chk(false, '⑥ 글자를 더 치면 다시 훑지 않고 곧 걸러짐', 'skip'); R.chk(false, '⑥ 찾은 것이 목록에 나오고 파일의 날짜·크기가 채워짐', 'skip'); }
