@@ -20,7 +20,7 @@ const H = require(process.env.HARN || './_flow.cjs');
   const at = d => p.evaluate(d => [...document.querySelectorAll(`[data-cal-day="${d}"] .cal-e, [data-cal-day="${d}"] .cal-m`)].map(x => x.innerText.replace(/\s+/g, ' ')), d);
   const due = await p.evaluate(() => CAL.due), L = await p.evaluate(() => calList()), exp = await p.evaluate(() => { const w = frames.report.contentWindow; return w.__lvDue({ days: ['2026-12-17'], items: [['dust', '먼지'], ['h2s', '황화수소'], ['hcl', '염화수소'], ['nh3', '암모니아']].map(([id, name]) => ({ id, name })) }); });
   const d10 = await at('2026-12-10'), d17 = await at('2026-12-17'), g = L.find(o => o.site === '(주)가나다' && o.stack === '#1');
-  R.chk(d10.some(t => /^견본산업\(주\) #1 #2/.test(t)) && !d10.some(t => /가람산업/.test(t)), '채취일 칸에 업체명 전체와 배출구 (채취일만 적어 둔 측정은 칸에 없음)', d10);
+  R.chk(d10.some(t => /^(\d+\. )?견본산업\(주\) #1 #2/.test(t)) && !d10.some(t => /가람산업/.test(t)), '채취일 칸에 업체명 전체와 배출구 (채취일만 적어 둔 측정은 칸에 없음)', d10);
   R.chk(d17.length === 5 && !d17.some(t => /외 \d+건/.test(t)), '다섯 곳인 날은 다섯 줄 모두', d17);
   R.chk(g && g.due === exp && /^202[67]-/.test(exp), '성적서가 없는 측정의 기한 = 성적서 화면의 계산', [g, exp]);
   const F = L.filter(o => o.site === '견본산업F(주)'); R.chk(F.length === 2 && F.every(o => o.done), '발급완료는 따로 표시', F);

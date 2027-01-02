@@ -132,8 +132,17 @@ async function rawAreas(zip, f) {   // 넣은 표가 인쇄에 다 나오게: �
     const a = A.map(q => q.split(':').map(splitRef)), cover = a.length ? a.some(q => q[0][0] <= 1 && q[0][1] <= 1 && q[1] && q[1][0] >= n && q[1][1] >= m) : false; if (cover) continue; const p = await sheetPath(zip, R.sheet); if (!p) continue;
     if (a.length) await setPrintArea(zip, R.sheet, [`A1:${end}`]); let x = await zip.file(p).async('string'); const w = {}; for (const c of x.matchAll(/<col\b[^>]*>/g)) for (let i = +xattr(c[0], 'min'), z = Math.min(+xattr(c[0], 'max'), m); i <= z; i++) w[i] = /hidden="(1|true)"/.test(c[0]) ? 0 : +xattr(c[0], 'width'); let W = 0; for (let i = 1; i <= m; i++) W += (w[i] ?? 8.43) * 8 + 5; zip.file(p, fitWidth(x, W > 1000)); }
 }
+async function dropSample(zip, f) {   // 넣은 그림이 없는 측정: 로우데이터 시트에 있던 양식의 예시 기기 그림(다른 측정의 자료)을 뺌. 시트의 글은 그대로
+  const wb = await zip.file('xl/workbook.xml').async('string'), names = [...wb.matchAll(/<sheet\b[^>]*\/?>/g)].map(m => xmlText(xattr(m[0], 'name') || '')); let ct = await zip.file('[Content_Types].xml').async('string'), n = 0;
+  for (const sh of names.filter(x => isPicSheet(f, x))) { const path = await sheetPath(zip, sh), rp = path && partRels(path); if (!path || !zip.file(rp)) continue; let x = await zip.file(path).async('string'), rx = await zip.file(rp).async('string'); const d = /<drawing\b[^>]*r:id="([^"]+)"[^>]*\/>/.exec(x); if (!d) continue;
+    const dp = pvRels(rx, path.replace(/[^/]+$/, ''))[d[1]], gone = [dp]; if (!dp) continue; if (zip.file(partRels(dp))) gone.push(partRels(dp), ...Object.values(pvRels(await zip.file(partRels(dp)).async('string'), dp.replace(/[^/]+$/, ''))));
+    zip.file(path, x.replace(d[0], '')); rx = rx.replace(new RegExp(`<Relationship\\b(?=[^>]*\\bId="${d[1]}")[^>]*/>`), ''); zip.file(rp, rx);
+    const used = new Set(); for (const q of Object.keys(zip.files).filter(q => /\.rels$/.test(q) && !gone.includes(q))) for (const t of Object.values(pvRels(await zip.file(q).async('string'), q.replace(/_rels\/[^/]+$/, '')))) used.add(t);
+    for (const g of new Set(gone)) if (zip.file(g) && !used.has(g)) { zip.remove(g); ct = ct.replace(new RegExp(`<Override\\b[^>]*PartName="/${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*/>`), ''); n++; } }
+  if (n) zip.file('[Content_Types].xml', ct);
+}
 async function putPics(zip, f) {   // 넣은 그림을 로우데이터 시트에 위에서 아래로, 쪽에 걸치지 않게
-  const L = []; let lost = 0; for (const p of picsOf(f)) { const u8 = await picGet(f, p); if (u8) L.push({ p, u8 }); else lost++; } if (lost) toast(`${plain(title(f))}: 이 PC와 공유 폴더에 없는 로우데이터 그림 ${lost}장은 빠졌습니다`); if (!L.length) return;
+  const L = []; let lost = 0; for (const p of picsOf(f)) { const u8 = await picGet(f, p); if (u8) L.push({ p, u8 }); else lost++; } if (lost) toast(`${plain(title(f))}: 이 PC와 공유 폴더에 없는 로우데이터 그림 ${lost}장은 빠졌습니다`); if (!L.length) { if (RD) await dropSample(zip, f); return; }
   let wb = await zip.file('xl/workbook.xml').async('string'), wr = await zip.file('xl/_rels/workbook.xml.rels').async('string'), ct = await zip.file('[Content_Types].xml').async('string'); const names = [...wb.matchAll(/<sheet\b[^>]*\/?>/g)].map(m => xmlText(xattr(m[0], 'name') || '')), num = re => Math.max(0, ...Object.keys(zip.files).map(k => +((re.exec(k) || [])[1] || 0))) + 1, ovr = (p, t) => { if (!ct.includes(`PartName="/${p}"`)) ct = ct.replace('</Types>', `<Override PartName="/${p}" ContentType="${t}"/></Types>`); }, CT = 'application/vnd.openxmlformats-officedocument.';
   let sh = names.find(n => isPicSheet(f, n)), path = sh && await sheetPath(zip, sh);
   if (path) {   // 양식의 예시 그림(다른 측정의 기기 자료)은 파일에서도 뺌

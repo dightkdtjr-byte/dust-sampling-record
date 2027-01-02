@@ -152,6 +152,7 @@ button.issued{background:var(--good-soft);color:var(--good);border-color:var(--g
 .pagecard .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
 .edrows{display:grid;gap:6px}.edrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:8px}.edrow.hd{font-size:12px;color:#777777}.edrow input{width:100%;min-width:0;box-sizing:border-box}
 .dgr{font-size:11px;color:var(--muted);line-height:1.35;margin-top:2px;max-width:130px}
+#masterTable .dgr{display:none}
 .deadline{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .deadline .k{font-size:11px;color:var(--muted)} .deadline .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 details.stack{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:10px} details.stack summary{cursor:pointer;font-weight:600}
@@ -2325,7 +2326,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   // 정확한 소숫점 맺음(문자열 연산, 부동소수 오차 없음). mode: 'half-up'(사사오입, 엑셀 ROUND 동일) | 'even'(KS Q 5002 짝수 맺음)
   function roundDecimalStr(s, n, mode) {
-    const m = String(s).trim().replace(/,/g, '').match(/^([-+])?(\d*)(?:\.(\d*))?(?:e([-+]?\d+))?$/i);
+    const m = String(s).replace(/[\s,]/g, '').match(/^([-+])?(\d*)(?:\.(\d*))?(?:e([-+]?\d+))?$/i);
     if (!m || (!m[2] && !m[3])) return null;
     n = Number.isInteger(+n) && +n >= 0 ? +n : 1;
     let sign = m[1] === '-' ? '-' : '', int = m[2] || '0', frac = m[3] || '';
@@ -2822,7 +2823,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const o2m = fr && fr.vO2 !== '' && fr.vO2 != null ? fr.vO2 : fl.o2;
       pg.items.forEach((it, k) => {
         const r = 13 + k, c = tp.cols;
-        setV(`${c.name}${r}`, richName(it.name));
+        setV(`${c.name}${r}`, richName(it.name)); { const q = ws.getCell(`${c.name}${r}`); q.alignment = Object.assign({}, q.alignment, { shrinkToFit: true, wrapText: false }); }   // 긴 이름은 칸에 맞게 줄임
         setV(`${c.unit}${r}`, it.unit || '');
         setN(`${c.dl}${r}`, numIfExact(it.dlNote || it.dl));
         setN(`${c.limit}${r}`, numIfExact(it.limit));
@@ -2897,7 +2898,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   /* ---------- 8. 로우데이터 엑셀 ---------- */
-  function firstNumber(v) { const m = String(v == null ? '' : v).replace(/\s+/g, '').match(/-?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
+  function firstNumber(v) { const m = String(v == null ? '' : v).replace(/[\s,]+/g, '').match(/-?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
   // 단위: 같은 종류(질량농도 ng·µg·mg/Sm³, 부피농도 ppb·ppm)끼리만 10의 거듭제곱으로 바꿈
   function unitKey(u) { return String(u || '').replace(/\s/g, '').replace(/㎥/g, 'm³').replace(/m3$/i, 'm³').replace(/^(ug|μg|㎍)/i, 'µg').replace(/^㎎/, 'mg').replace(/^㎚g/, 'ng').toLowerCase().replace(/\/m³$/, '/sm³'); }
   const UNIT_POW = { 'ng/sm³': [-6, 'm'], 'µg/sm³': [-3, 'm'], 'mg/sm³': [0, 'm'], 'ppb': [-3, 'v'], 'ppm': [0, 'v'] };
@@ -3277,7 +3278,7 @@ function deadlineBadge(r){
 async function toggleIssued(r, force){
   if(r.issued && !force && !confirm(`${r.issueNo||'성적서'} 발급완료한 성적서입니다. 수정할까요?\n\n발급 전으로 돌아가고 번호는 그대로입니다. 고친 뒤 「발급완료 처리」를 다시 누르면 됩니다.`)) return;
   if(!r.issued && !force){ const no=(r.items||[]).filter(it=>String(resultInputOf(it)??'').trim()==='').map(it=>it.name), fl=flowMissing(r), an=(r.pages||[]).map((p,i)=>p.analysisStart&&p.analysisEnd?0:i+1).filter(Boolean), df=(r.items||[]).filter(it=>labDiff(it,r)).map(it=>it.name);
-    const own=(r.issueNo||'').trim(), ob=r.splitBase&&r.splitPart?r.splitBase:own, m=[r.labRound && (!own || ob===r.sugNo)?`성적서 번호를 넣지 않음, ${own||suggestIssueNo(r.id)} 번호로 발급`:'', no.length?`결과가 빈 항목: ${no.join(', ')}`:'', fl.length?`산소보정 유량이 빈 회차: ${fl.join(', ')}회차`:'', an.length?`분석기간이 빈 회차: ${an.join(', ')}회차`:'', (r.requestNo||'').trim()?'':'의뢰문서 번호가 비어 있음', df.length?`시험기록부와 다른 항목: ${df.join(', ')}`:''].filter(Boolean);
+    const own=(r.issueNo||'').trim(), ob=r.splitBase&&r.splitPart?r.splitBase:own, m=[r.labRound && (!own || ob===r.sugNo)?`성적서 번호를 넣지 않음, ${own||suggestIssueNo(r.id)} 번호로 발급`:'', Object.values(state.reports).some(x=>x && x.id!==r.id && own && (x.issueNo||'').trim()===own)?`${own} 번호를 쓰는 성적서가 또 있음`:'', no.length?`결과가 빈 항목: ${no.join(', ')}`:'', fl.length?`산소보정 유량이 빈 회차: ${fl.join(', ')}회차`:'', an.length?`분석기간이 빈 회차: ${an.join(', ')}회차`:'', (r.requestNo||'').trim()?'':'의뢰문서 번호가 비어 있음', df.length?`시험기록부와 다른 항목: ${df.join(', ')}`:''].filter(Boolean);
     if(m.length && !confirm(m.join('\n')+'\n그대로 발급완료로 할까요?')){ if(state.view==='edit' && state.cur && state.cur.id===r.id){ const e=[...$$('#itemTable [data-ik=result]'),...$$('[data-pk=analysisStart],[data-pk=analysisEnd]'),$('#f-requestNo')].find(x=>x && x.offsetParent && !x.value.trim()); if(e){ e.scrollIntoView({block:'center'}); e.focus({preventScroll:true}); } } return; } }
   const wasIssued = !!r.issued;
   if(!wasIssued && !(r.issueNo||'').trim()){ r.issueNo = r.sugNo = suggestIssueNo(r.id); }
@@ -3900,7 +3901,7 @@ function limitO2(r, p){
 }
 // 유량 종류 (시료채취 기록부의 시트)
 const FLOW_KINDS=['먼지','금속','PAHs','수은','유량'];
-const FLOW_MAX=5, O2_N=3, DAY_MAX=3;   // 여러 날 측정: 날짜마다 실측산소 3회 묶음
+const FLOW_MAX=5, O2_N=3, DAY_MAX=7;   // 여러 날 측정: 날짜마다 실측산소 3회 묶음
 // 날짜(측정일)마다 묶음: { date, runs:[{kind,hr,after,afterManual}], o2s:[실측산소 3회] }  — 날짜가 다르면 실측산소도 따로
 function normRun(x){ if(x.hr==null || x.hr===''){ const b=numV(x.before); x.hr = b!=null ? String(Math.round(b*60*100)/100) : ''; } if(x.kind==null) x.kind=''; delete x.date; delete x.o2; delete x.time; return x; }
 function ensureRuns(p){ p.flow=p.flow||{}; const f=p.flow;
@@ -4440,7 +4441,7 @@ $$('[data-copyval]').forEach(b=>b.addEventListener('click',(e)=>{ e.preventDefau
 $('#btnIssue').addEventListener('click', async(e)=>{ const r=state.cur, b=e.currentTarget; if(!r || b.dataset.busy || e.detail>1) return; if(Date.now()-(nextPaint.at||0)<800) return; b.dataset.busy='1'; const was=!!r.issued; try{ if((state.curDirty || !state.reports[r.id]) && !(await saveByUser())) return; if(!was && r.labRound){ const v0=repSeen(r); inboxCheck(); for(let i=0;i<50 && inbox.busy;i++) await new Promise(ok=>setTimeout(ok,60)); await inboxAuto(); if(!state.cur || state.cur.id!==r.id) return; if(repSeen(state.cur)!==v0) return; }   // 치는 동안 미뤄 둔 새 결과가 있으면 먼저 넣고 보여 줌
   await toggleIssued(state.cur); if(!was && state.cur && state.cur.issued) nextPaint.at=Date.now(); }finally{ delete b.dataset.busy; } });
 $('#btnBack').addEventListener('click', ()=>{ location.hash='#reports'; });
-$('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; delete c.sugNo; delete c.lvIssue; delete c.lvAt; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('결과값을 비우고 복제했습니다'); });
+$('#btnDup').addEventListener('click', ()=>{ const c=JSON.parse(JSON.stringify(state.cur)); c.id=SGS.uid('rep'); c.issueNo=''; for(const k of ['sugNo','lvIssue','lvAt','labRound','labVals','labMeta','labFlow','labO2s','labFlowO2','labO2Used','labLim','labSkipped','splitBase','splitPart','xlsxGone','xlsxGoneAt']) delete c[k]; c.issued=false; c.issuedAt=''; c.createdAt=new Date().toISOString(); c.items.forEach(it=>{ if(esOn(it)) esSet(it,''); else it.result=''; }); state.cur=c; state.curDirty=true; renderEditor(); toast('결과값을 비우고 복제했습니다'); });
 // ── 일부 먼저 발급: 고른 항목(기준 초과 등)만 이 성적서에 남기고, 나머지는 같은 측정의 새 성적서로. 발급번호는 원래 번호-1, -2 …
 const itOver=(it)=>{ try{ return SGS.exceedFlag(it.result, it.dl, it.limit, it.unit, it.digits)==='초과'; }catch(e){ return false; } };
 async function splitReport(pickIds){
@@ -4676,39 +4677,39 @@ document.addEventListener('click', async (ev)=>{ if(!ev.target.closest('#btnAddE
   try{ await Store.set('settings','main',s); state.settings=s; $('#edLines').value=''; renderEditions(); toast(`${ymd(d)} 시행 개정에 번호 변경 ${out.length}건을 추가했습니다`); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 
 /* ---------------- 물질목록 ---------------- */
-let masterDraft=null;
+let masterDraft=null, masterDirty=false, setDirty=false;   // 저장 단추를 누르지 않은 물질목록 · 성적서 설정
 function renderMaster(){
   if(!masterDraft) masterDraft = JSON.parse(JSON.stringify(master()));
   const rows = masterDraft.slice().sort((a,b)=>a.order-b.order);
   $('#masterTable tbody').innerHTML = rows.map(m=>`<tr data-id="${esc(m.id)}">
-    <td><input type="number" data-mk="order" value="${esc(m.order)}" style="width:48px"></td>
+    <td><input type="number" data-mk="order" value="${esc(m.order)}" style="width:58px"></td>
     <td><input type="checkbox" data-mk="active" ${m.active!==false?'checked':''}></td>
     <td><input data-mk="name" value="${esc(m.name)}" style="width:150px">${m.auto?' <span class="badge warn" title="허가증에서 자동 등록, 검출한계와 측정분석방법을 넣으세요">자동</span>':''}</td>
     <td><input data-mk="aliases" value="${esc((m.aliases||[]).join(', '))}" style="width:115px"></td>
-    <td><input data-mk="unit" value="${esc(m.unit)}" style="width:62px"></td>
+    <td><input data-mk="unit" value="${esc(m.unit)}" style="width:74px"></td>
     <td><input data-mk="dl" value="${esc(m.dl)}" style="width:60px;text-align:center"></td>
-    <td><input data-mk="method" value="${esc(String(m.method||'').replace(/\n/g,' / '))}" style="width:160px"></td>
+    <td><input data-mk="method" value="${esc(String(m.method||'').replace(/\n/g,' / '))}" style="width:232px"></td>
     <td><input data-mk="instrument" value="${esc(m.instrument)}" style="width:86px"></td>
     <td><input type="number" min="0" max="8" data-mk="digits" value="${esc(m.digits)}" style="width:56px" title="${esc(digitsLabel(m.digits))}"><div class="dgr">${esc(digitsRule(m.digits))}</div></td>
     <td><input type="number" min="0" data-mk="testDays" value="${esc(m.testDays??'')}" style="width:60px" placeholder="기본" title="0이면 현장측정"> <span class="badge" data-fieldbadge ${+m.testDays===0&&m.testDays!==''?'':'hidden'}>현장측정</span></td>
     <td><input data-mk="testDaysBasis" value="${esc(String(m.testDaysBasis||'').replace(/별표\s*2(?!\d)/g,'별표 2'))}" style="width:108px" placeholder="별표 2 / 준용(…)"></td>
     <td><button class="small danger" data-act="del">✕</button></td></tr>`).join('');
   $$('#masterTable tbody tr').forEach(tr=>{ const m=masterDraft.find(x=>x.id===tr.dataset.id);
-    $$('[data-mk]',tr).forEach(el=>el.addEventListener('input',()=>{ const k=el.dataset.mk;
+    $$('[data-mk]',tr).forEach(el=>el.addEventListener('input',()=>{ masterDirty=true; const k=el.dataset.mk;
       if(k==='active') m.active=el.checked; else if(k==='aliases') m.aliases=el.value.split(',').map(s=>s.trim()).filter(Boolean); else if(k==='order'||k==='digits') m[k]=el.value===''?'':+el.value; else if(k==='testDays'){ m.testDays=el.value===''?'':+el.value; m.testDaysUser=true;
         const field = m.testDays===0; const bd=$('[data-fieldbadge]',tr); if(bd) bd.hidden=!field;
         const bi=$('[data-mk=testDaysBasis]',tr);
         if(!field && /현장측정/.test(m.testDaysBasis||'')){ m.testDaysBasis='직접 입력'; if(bi) bi.value=m.testDaysBasis; }
         else if(field && !/현장측정/.test(m.testDaysBasis||'')){ m.testDaysBasis='현장측정'; if(bi) bi.value=m.testDaysBasis; } } else if(k==='method') m.method=el.value.replace(/\s*\/\s*/g,'\n'); else { m[k]=el.value; if(k==='dl') m.dlUser=true; } }));
-    $('[data-act=del]',tr).addEventListener('click',()=>{ masterDraft=masterDraft.filter(x=>x.id!==m.id); renderMaster(); });
+    $('[data-act=del]',tr).addEventListener('click',()=>{ masterDirty=true; masterDraft=masterDraft.filter(x=>x.id!==m.id); renderMaster(); });
   });
 }
-$('#btnAddMaster').addEventListener('click',()=>{ if(!masterDraft) masterDraft=JSON.parse(JSON.stringify(master())); masterDraft.push({id:SGS.uid('m'),order:(Math.max(0,...masterDraft.map(m=>+m.order||0))+1),name:'',aliases:[],unit:'ppm',dl:'',method:'대기오염공정시험기준 ES ',instrument:'',digits:1,testDays:'',active:true}); renderMaster(); });
-$('#btnResetMaster').addEventListener('click',()=>{ masterDraft=JSON.parse(JSON.stringify(SGS.DEFAULT_MASTER)); renderMaster(); toast('기본값을 불러왔습니다. 「물질목록 저장」을 눌러야 적용됩니다'); });
+$('#btnAddMaster').addEventListener('click',()=>{ if(!masterDraft) masterDraft=JSON.parse(JSON.stringify(master())); masterDraft.push({id:SGS.uid('m'),order:(Math.max(0,...masterDraft.map(m=>+m.order||0))+1),name:'',aliases:[],unit:'ppm',dl:'',method:'대기오염공정시험기준 ES ',instrument:'',digits:1,testDays:'',active:true}); masterDirty=true; renderMaster(); const n=$('#masterTable tbody tr:last-child [data-mk=name]'); if(n){ n.scrollIntoView({block:'center'}); n.focus(); } });
+$('#btnResetMaster').addEventListener('click',()=>{ masterDraft=JSON.parse(JSON.stringify(SGS.DEFAULT_MASTER)); masterDirty=true; renderMaster(); toast('기본값을 불러왔습니다. 「물질목록 저장」을 눌러야 적용됩니다'); });
 $('#btnSaveMaster').addEventListener('click',async()=>{ if(!masterDraft) return; if(!Store.canWrite){ toast('저장 권한이 없습니다'); return; }
   const bad = masterDraft.find(m=>!m.name.trim()); if(bad){ toast('이름이 비어 있는 물질이 있습니다'); return; }
   const doc = { items: masterDraft, updatedAt:new Date().toISOString() };
-  try{ await Store.set('settings','master',doc); state.master=doc; toast('물질목록을 저장했습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
+  try{ await Store.set('settings','master',doc); state.master=doc; masterDirty=false; toast('물질목록을 저장했습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 
 /* ---------------- 설정 ---------------- */
 async function renderStoreInfo(){
@@ -4734,7 +4735,7 @@ async function renderStoreInfo(){
 }
 function renderSettings(){
   const s = settings();
-  $$('#v-settings [data-sk]').forEach(el=>{ el.value = s[el.dataset.sk] ?? ''; });
+  if(!setDirty) $$('#v-settings [data-sk]').forEach(el=>{ el.value = s[el.dataset.sk] ?? ''; });   // 저장하지 않은 값은 그대로 둠
   holDraft = { list: SGS.effectiveHolidays(s.holidays).slice(), names: Object.assign({}, SGS.DEFAULT_HOLIDAY_NAMES, s.holidayNames||{}), year: holDraft && holDraft.year || new Date().getFullYear() }; renderHolidays();
   $$('[data-rsn]').forEach(el=>{ const k=el.dataset.rsn; el.textContent = k==='reports' ? `(${Object.keys(state.reports).length}건)` : `(${Object.keys(state.permits).length}건)`; });
   renderBackupInfo();
@@ -4742,7 +4743,7 @@ function renderSettings(){
   renderStoreInfo();
 }
 // ---- 공휴일: 연도별 표 (날짜·요일·이름), 추가·삭제, 기본값 ----
-let holDraft=null;
+let holDraft=null; document.addEventListener('input',e=>{ if(e.target.closest && e.target.closest('#v-settings [data-sk]')) setDirty=true; });
 function renderHolidays(){
   const box=$('#holBox'); if(!box||!holDraft) return; const WD='일월화수목금토';
   const years=[...new Set([...holDraft.list.map(d=>+d.slice(0,4)), holDraft.year, new Date().getFullYear()])].sort((a,b)=>a-b);
@@ -4784,7 +4785,7 @@ $('#btnReset').addEventListener('click', async ()=>{
   try{
     if(sel.includes('reports')){ for(const id of Object.keys(state.reports)) await Store.del('reports', id); state.reports={}; state.cur=null; state.curDirty=false; }
     if(sel.includes('permits')){ for(const pm of Object.values(state.permits)){ for(const pg of (pm.imagePages||[])){ try{ await Store.del('permitImages', `${pm.id}_p${pg}`); }catch(e){} } await Store.del('permits', pm.id); } state.permits={}; if(Store.clearCol) try{ await Store.clearCol('permitImages'); }catch(e){} }
-    if(sel.includes('settings')){ try{ await Store.del('settings','main'); }catch(e){} try{ await Store.del('settings','master'); }catch(e){} state.settings=null; state.master=null; masterDraft=null; holDraft=null; try{ localStorage.removeItem('lv-holidays-at'); }catch(e){} saveHolidays(); }
+    if(sel.includes('settings')){ try{ await Store.del('settings','main'); }catch(e){} try{ await Store.del('settings','master'); }catch(e){} state.settings=null; state.master=null; masterDraft=null; masterDirty=setDirty=false; holDraft=null; try{ localStorage.removeItem('lv-holidays-at'); }catch(e){} saveHolidays(); }
     toast('초기화했습니다: '+what); $$('[data-rs]').forEach(el=>el.checked=false); renderSettings();
   }catch(e){ console.error(e); toast('초기화하지 못했습니다: '+(e&&e.message||e)); }
   finally{ btn.disabled=false; btn.textContent='선택한 것 초기화'; }
@@ -4793,7 +4794,7 @@ $('#btnSaveSettings').addEventListener('click',async()=>{ if(!Store.canWrite){ t
   const s = Object.assign({}, settings()); $$('#v-settings [data-sk]').forEach(el=>{ s[el.dataset.sk] = el.type==='number' ? (el.value===''?'':+el.value) : el.value; });
   if(holDraft){ s.holidays = [...new Set(holDraft.list)].sort(); s.holidayNames = Object.fromEntries(s.holidays.map(d=>[d, holDraft.names[d]||''])); if(JSON.stringify([s.holidays,s.holidayNames])!==JSON.stringify([SGS.effectiveHolidays(settings().holidays).slice().sort(),Object.fromEntries(s.holidays.map(d=>[d, Object.assign({}, SGS.DEFAULT_HOLIDAY_NAMES, settings().holidayNames||{})[d]||'']))])) s.holAt=new Date().toISOString(); }
   s.updatedAt=new Date().toISOString();
-  try{ await Store.set('settings','main',s); state.settings=s; saveHolidays(); toast('설정을 저장했습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
+  try{ await Store.set('settings','main',s); state.settings=s; setDirty=false; saveHolidays(); toast('설정을 저장했습니다'); }catch(e){ toast('저장하지 못했습니다: '+(e&&e.code||e)); } });
 async function listImages(){
   const out={};
   for(const p of Object.values(state.permits)){ for(const pg of (p.imagePages||[])){ try{ const d=await Store.getDoc('permitImages', `${p.id}_p${pg}`); if(d) out[`${p.id}_p${pg}`]=d; }catch(e){} } }
@@ -5214,6 +5215,7 @@ window.__lvHolidays=()=>{ const s=settings(), list=SGS.effectiveHolidays(s.holid
 window.__lvCal=()=>reportList().map(r=>{ let d={pages:[],deadline:''}; try{ d=SGS.computeDeadlines(r, master(), settings()); }catch(e){} return { id:r.id, round:r.labRound||'', stack:r.stackCode||'', no:r.issueNo||'', name:r.stackName||'', sample:(d.pages||[]).map(x=>x.sampleDate).filter(Boolean).sort()[0]||'', deadline:d.deadline||'', issued:!!r.issued, at:String(r.updatedAt||'') }; });
 // 시험기록부가 물음: 이 회차·배출구의 성적서가 모두 발급완료인가 (아직 못 읽었으면 null)
 window.__lvIssuedAt=(rid,code)=>{ if(!inbox.ready) return ''; const k=inboxKey(String(code||'').replace(/^#+/,'')); const l=Object.values(state.reports||{}).filter(x=>x && rid && x.labRound===rid && inboxKey(String(x.stackCode||'').replace(/^#+/,''))===k && x.issued); return l.map(x=>String(x.issuedAt||'')).sort().pop()||''; };   // 그 배출구 성적서를 발급완료한 때 (시험기록부가 「발급 때 표준물질」 날짜로 씀)
+window.__lvReopened=(rid,code)=>{ if(!inbox.ready) return null; const k=inboxKey(String(code||'').replace(/^#+/,'')); const l=Object.values(state.reports||{}).filter(x=>x && rid && x.labRound===rid && inboxKey(String(x.stackCode||'').replace(/^#+/,''))===k); return l.length>0 && l.every(x=>x.issued || !!x.xlsxGoneAt); };   // 발급완료했던 성적서를 「수정하기」로 연 것
 window.__lvIssued=(rid,code)=>{ if(!inbox.ready) return null; const k=inboxKey(String(code||'').replace(/^#+/,'')); const l=Object.values(state.reports||{}).filter(x=>x && rid && x.labRound===rid && inboxKey(String(x.stackCode||'').replace(/^#+/,''))===k); return l.length>0 && l.every(x=>!!x.issued); };
 // 기본정보의 시험성적서 번호 → 발급번호 (발급완료한 성적서는 그대로). at: 번호를 고친 때 · solo: 이 배출구의 성적서가 하나(나눈 것은 하나로 침). 하나가 아니면 손으로 고친 번호는 둠
 window.__lvIssueNo=(id,no,at,solo)=>{ no=String(no||'').trim().slice(0,60); if(!no || !state.reports[id]) return false; const el=$('#f-issueNo'), isCur=!!state.cur && state.cur.id===id; 
@@ -5312,8 +5314,8 @@ async function boot(){
   // 예전 판이 읽어 둔 허가증의 TMS 표시는 잘못 붙은 것이 많아 쓰지 않음 (다시 읽으면 새 규칙으로 표시)
   const oldTms=(map)=>{ Object.values(map).forEach(pm=>{ if(pm && pm.tmsv!==2) (pm.stacks||[]).forEach(s=>{ s.tms=false; (s.items||[]).forEach(i=>{ i.tms=false; i.tmsGuess=false; }); }); }); };
   Store.subscribe('permits',(map)=>{ if(map){ oldTms(map); const quiet = state.permitQuietUntil && Date.now()<state.permitQuietUntil; if(quiet){ Object.keys(map).forEach(k=>{ if(!state.permits[k]) state.permits[k]=map[k]; }); return; } state.permits=map; if(state.view==='permits') renderPermits(); if(state.view==='edit') renderEditor(); } });
-  Store.subscribe('settings',(map)=>{ if(map){ state.master=map.master||null; state.settings=map.main||null; saveHolidays(); masterDraft=null; if(state.view==='master') renderMaster(); if(state.view==='settings') renderSettings(); if(state.view==='reports') renderReports(); if(state.view==='edit') renderEditor(); } });
-  window.addEventListener('beforeunload',(e)=>{ if(state.curDirty){ e.preventDefault(); e.returnValue=''; } });
+  Store.subscribe('settings',(map)=>{ if(map){ const same=JSON.stringify(map.master||null)===JSON.stringify(state.master||null); state.master=map.master||null; state.settings=map.main||null; saveHolidays(); if(!masterDirty || !same){ masterDraft=null; masterDirty=false; if(state.view==='master') renderMaster(); } if(state.view==='settings') renderSettings(); if(state.view==='reports') renderReports(); if(state.view==='edit') renderEditor(); } });
+  window.addEventListener('beforeunload',(e)=>{ if(state.curDirty || masterDirty || setDirty){ e.preventDefault(); e.returnValue=''; } });
 }
 boot();
 })();

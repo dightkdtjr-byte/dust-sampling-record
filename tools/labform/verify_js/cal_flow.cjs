@@ -24,7 +24,7 @@ const H = process.env.HARN ? require(process.env.HARN) : need('_flow.cjs'), SP =
   await T.go(p, '#cal=' + mon); await p.evaluate(() => calPaint()); const b = await list(), bc = await cells(), bn = await nod();
   R.chk(b['#1'] && b['#1'][0] === D + ',' + D2 && b['#1'][1] === false, '2. #1 은 넣자마자 두 채취일에', b);
   R.chk(b['#2'] && b['#2'].join('|') === '|true|', '2. 기록부를 넣지 않은 #2 는 그대로 확정 전', b);
-  R.chk((bc[D] || []).join() === '가람산업(주) #1 MAMO-2026-37' && (D2.slice(0, 7) !== mon || (bc[D2] || []).join() === '가람산업(주) #1 MAMO-2026-37') && !(bc[today] || []).length, '2. 칸에 업체명 전체와 배출구, 성적서 번호 (만든 날 칸에는 없음)', bc);
+  R.chk((bc[D] || []).join() === '37. 가람산업(주) #1' && (D2.slice(0, 7) !== mon || (bc[D2] || []).join() === '37. 가람산업(주) #1') && !(bc[today] || []).length, '2. 칸에 업체명 전체와 배출구, 성적서 번호 (만든 날 칸에는 없음)', bc);
   R.chk(bn.length === 1 && /^가람산업\(주\) ?#2 /.test(bn[0]), '2. 목록에는 #2 만 남음', bn);
   // 저장되고 폴더를 다시 읽은 뒤에도 같고, 기한이 채워짐
   await T.idle(f); await p.evaluate(async () => { await fwLoad(); for (const k of Object.keys(FW.meta)) FW.meta[k].t = 0; return calLoad(); }); await p.waitForFunction(() => !CAL.busy && FW.ms.some(m => m.stack === '#1' && (fwMeta(m) || {}).sp === 1) && calList().some(o => o.stack === '#1' && o.due), null, { timeout: 40000 }).catch(() => {});
