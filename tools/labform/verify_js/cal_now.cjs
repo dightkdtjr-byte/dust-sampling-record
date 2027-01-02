@@ -2,7 +2,7 @@
 const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs'); let bad = 0, n = 0; const ok = (c, m, x) => { n++; if (!c) bad++; console.log(`  ${c ? 'OK ' : '✕  '} ${m}${x === undefined ? '' : ' · ' + JSON.stringify(x).slice(0, 220)}`); };
 (async () => { const Ts = []; try {
   const run = async fn => { const T = await H.start(); Ts.push(T); const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p); await T.make(p, f, {}); await T.idle(f); const D = await p.evaluate(() => calIso(new Date(Date.now() - 4 * 864e5))); await fn(p, f, D, SP.make(D), T); ok(!T.errs.length, '화면 오류 없음', T.errs); };
-  const cell = (p, D, st) => p.waitForFunction(([d, st]) => [...document.querySelectorAll(`.cal-c[data-cal-day="${d}"] .cal-e.s`)].some(e => e.innerText.includes(st)), [D, st], { timeout: 20000, polling: 100 }).then(() => true, () => false);
+  const cell = (p, D, st) => p.waitForFunction(([d, st]) => [...document.querySelectorAll(`.cal-c[data-cal-day="${d}"] .cal-e.s, .cal-e.sp[data-cal-on~="${d}"]`)].some(e => e.innerText.includes(st)), [D, st], { timeout: 20000, polling: 100 }).then(() => true, () => false);
   const put = (f, b, nm) => f.locator('input[type=file][data-rd-file="#1"]').first().setInputFiles({ name: nm, mimeType: 'application/octet-stream', buffer: Buffer.from(b, 'base64') }), modal = f => f.evaluate(() => document.querySelector('#modal').classList.contains('open'));
   const cnt = f => f.evaluate(() => withJob('#1', () => ((entry.job || {}).files || []).length));
   await Promise.all([run(async (p, f, D, b64, T) => {

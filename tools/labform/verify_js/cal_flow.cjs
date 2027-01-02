@@ -7,7 +7,7 @@ const H = process.env.HARN ? require(process.env.HARN) : need('_flow.cjs'), SP =
   await T.quick(f, '#1', '먼지', '1.2'); await T.idle(f);
   const iso = n => p.evaluate(n => calIso(new Date(Date.now() - n * 864e5)), n), today = await iso(0), D = await iso(4), D2 = await iso(3), mon = D.slice(0, 7);
   const list = () => p.evaluate(() => Object.fromEntries(calList().map(o => [o.stack, [o.days.join(), !!o.none, o.due]])));
-  const cells = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.cal-c')].map(c => [c.dataset.calDay, [...c.querySelectorAll('.cal-e.s')].map(e => e.innerText.replace(/\s+/g, ' ').trim())]).filter(x => x[1].length)));
+  const cells = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.cal-c')].map(c => [c.dataset.calDay, [...document.querySelectorAll(`.cal-e.sp[data-cal-on~="${c.dataset.calDay}"]`), ...c.querySelectorAll('.cal-e.s')].map(e => e.innerText.replace(/\s+/g, ' ').trim())]).filter(x => x[1].length)));
   const nod = () => p.evaluate(() => { const h = [...document.querySelectorAll('.cal-p h3')].find(h => /채취일 미정/.test(h.textContent)), rs = []; for (let e = h && h.nextElementSibling; e && e.tagName !== 'H3'; e = e.nextElementSibling) rs.push(e.innerText.replace(/\s+/g, ' ').trim()); return rs; });
   await T.go(p, '#cal'); await p.waitForFunction(() => !CAL.busy && FW.ms && FW.ms.length === 2 && FW.ms.every(m => fwMeta(m)), null, { timeout: 30000 }).catch(() => {}); await p.evaluate(() => calPaint());
   const a = await list(), ac = await cells(), an = await nod();
