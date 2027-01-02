@@ -62,6 +62,15 @@ def qa_line(m):   # 총탄화수소 검출한계 3 ppm 은 양식 값에서 뺌 
                 for r in t['rows']: k += r['d'].pop('mdl', None) is not None
     print('총탄화수소 검출한계 뺌', k); return 'const QA = ' + json.dumps(Q, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';'
 html2, k = re.subn(r'^const QA = (\{.*?\});', qa_line, html2, count=1, flags=re.M); assert k == 1
+def std_line(m):   # 표준물질 표: 지금 양식에서 다시 읽음 (std_rows.py)
+    import io, warnings, openpyxl, std_rows; warnings.filterwarnings('ignore')
+    was = json.loads(m.group(1)); F = json.loads(re.search(r'^const FILES = (\{.*?\});', html2, re.M).group(1)); S = {}
+    for f in F:
+        l = std_rows.rows(openpyxl.load_workbook(io.BytesIO(base64.b64decode(F[f]))))
+        if l: S[f] = l
+    assert all(f in S and len(S[f]) >= len(l) for f, l in was.items()), '전에 있던 표준물질이 빠짐'
+    print('표준물질 표', len(S), '종', sum(map(len, S.values())), '곳'); return 'const STD = ' + json.dumps(S, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';'
+html2, k = re.subn(r'^const STD = (\{.*?\});', std_line, html2, count=1, flags=re.M); assert k == 1
 html = html2
 # 공정시험기준 개정 이력은 전 프로그램 것이 아니라 저장소 revisions.py 것 (시행일을 고치면 바로 반영)
 sys.path.insert(0, HERE)

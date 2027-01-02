@@ -731,8 +731,9 @@
   .field input:not(:placeholder-shown) ~ .hint [data-repno-ex] { display:none; }
   .fb-path .sg { white-space:nowrap; gap:5px; }
   /* 표준물질: 긴 이름이 잘리지 않게 표준물질명 칸을 넓게 */
-  .stdpage:not(.stdlog) .qa-tab table { table-layout:fixed; width:100%; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:140px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:132px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:150px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:186px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:198px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:92px; } .stdpage:not(.stdlog) td input, .stdpage:not(.stdlog) td input[type=date] { min-width:0; width:100%; }
-  @media (max-width:1200px) { .stdpage:not(.stdlog) .qa-tab :is(th,td) { padding-left:4px; padding-right:4px; } .stdpage:not(.stdlog) td input { padding-left:7px; padding-right:7px; font-size:13px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:124px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:118px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:128px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:164px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:166px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:88px; } }
+  .stdpage:not(.stdlog) .qa-tab table { table-layout:fixed; width:100%; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:140px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:144px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:150px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:214px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:198px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:92px; } .stdpage:not(.stdlog) td input, .stdpage:not(.stdlog) td input[type=date] { min-width:0; width:100%; }
+  .stdpage td textarea { display:block; box-sizing:border-box; width:100%; min-height:38px; padding:8px 10px; border:1px solid #d8d8d8; border-radius:4px; background:#fff; color:inherit; font:inherit; font-size:14px; line-height:20px; resize:none; field-sizing:content; } .stdpage td textarea:hover { border-color:#b7b7b7; } .stdpage td textarea:focus { outline:none; border-color:#1f6b3a; box-shadow:0 0 0 3px rgba(31,107,58,.16); } .stdpage td textarea.ch { border-color:#1f6b3a; background:#f6faf7; }
+  @media (max-width:1200px) { .stdpage:not(.stdlog) .qa-tab :is(th,td) { padding-left:4px; padding-right:4px; } .stdpage:not(.stdlog) td input { padding-left:7px; padding-right:7px; font-size:13px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(1) { width:124px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(3) { width:124px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(4) { width:128px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(5) { width:184px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(6) { width:166px; } .stdpage:not(.stdlog) .qa-tab th:nth-child(7) { width:88px; } }
   /* 자세히 넣는 화면: 아무것도 넣기 전에는 빈칸을 빨갛게 하지 않음 · 결과 상자는 선 하나 · 꼬리표는 글자만 */
   .entry.fresh .e-red .ein { border-color:#d8d8d8; background:#fff; } .entry.fresh .e-red .emsg { color:#8c8c8c; }
   .rcard, .rcard.st-ok, .rcard.st-over, .rcard.st-nd, .rcard.st-need, .rcard.st-o2, .rcard.st-raw, .rcard.st-empty, .rcard.st-err { border-left:1px solid #e5e5e5; } .rcard.st-over, .rcard.st-err { border-color:#e9b7b2; }
@@ -1881,7 +1882,11 @@ const wbOf = f => (entry.wb[f] = entry.wb[f] || { on: false, date: null, vals: {
 // 같은 표준물질(이름+번호가 같은 양식 값)은 한 줄로 묶어, 한 번 고치면 그것을 쓰는 모든 기록부·시트에 들어간다
 const STDSTORE = 'labform-std-v1', STD_K = ['name', 'maker', 'exp', 'conc', 'lot'], STD_DIR = ['_공통'], STD_FILE = '표준물질.json';
 const stdNz = t => String(t ?? '').replace(/\s+/g, ' ').trim();   // 양식 칸의 줄바꿈은 빈칸 하나로 봄
-const STD_G = (() => { const m = new Map(); for (const [f, l] of Object.entries(STD)) for (const e of l) { for (const k of Object.keys(e.d)) e.d[k] = stdNz(e.d[k]); const id = (e.d.name + '|' + (e.d.lot || '')).replace(/\s/g, ''); if (!m.has(id)) m.set(id, { id, d: e.d, lot: e.lot, use: [], files: [] }); const g = m.get(id); g.use.push({ f, sheet: e.sheet, c: e.c }); if (!g.files.includes(f)) g.files.push(f); } return [...m.values()]; })();
+const STD_G = (() => { const m = new Map(); for (const [f, l] of Object.entries(STD)) for (const e of l) { for (const k of Object.keys(e.d)) e.d[k] = stdNz(e.d[k]); const id = (e.d.name + '|' + (e.d.lot || '')).replace(/\s/g, ''); if (!m.has(id)) m.set(id, { id, d: e.d, lot: e.lot, use: [], files: [] }); const g = m.get(id); g.use.push({ f, sheet: e.sheet, c: e.c, d: e.d, t: e.t }); if (!g.files.includes(f)) g.files.push(f); } return [...m.values()]; })();
+// 화면에 보이는 이름: 한 기록부에 표준물질이 둘 이상이면(VOCs: 혼합 표준가스와 염화바이닐) 시트가 하나뿐인 쪽은 그 물질 이름으로
+const stdUseName = g => g.files.map(f => { const u = g.use.filter(x => x.f === f), r = u.length === 1 && STD_G.some(x => x !== g && x.files.includes(f)) ? DATA.find(d => d.file === f && d.sheet === u[0].sheet) : null; return r ? r.item : title(f); });
+// 같은 표준물질(이름·번호가 같음)인데 시트마다 달리 적힌 칸(VOCs 제조사): 화면에 보이는 값으로 맞춰 적음. 고친 값(stdWrites)과 따로 두어 계산 지문은 그대로
+const stdEven = f => { const out = []; for (const g of STD_G) for (const u of g.use) if (u.f === f) for (const k of ['maker', 'conc']) if (u.c[k] && (u.d[k] || '') !== (g.d[k] || '')) out.push([u.sheet, u.c[k], g.d[k] || '', true]); return out; };
 function cleanStd(o) { const out = { at: '', v: {} }; if (!o || typeof o !== 'object') return out; if (typeof o.at === 'string') out.at = cut(o.at, 30);
   for (const g of STD_G) { const x = o.v && o.v[g.id]; if (!x || typeof x !== 'object') continue; const r = {}; for (const k of STD_K) if (typeof x[k] === 'string' && stdNz(x[k]) !== '' && stdNz(x[k]) !== (g.d[k] || '')) { const t = cut(stdNz(x[k]), 80); if (k !== 'exp' || /^\d{4}-\d{2}-\d{2}$/.test(t)) r[k] = t; } if (Object.keys(r).length) out.v[g.id] = r; }
   return out; }
@@ -1901,7 +1906,7 @@ const stdUse = () => { const j = entry.job; return j && j.std && rdIssued(String
 const stdSig = (V, f) => JSON.stringify(stdWritesOf(V, f));
 function stdWrites(f) { return stdWritesOf(stdUse(), f); }
 function stdWritesOf(V, f) {   // [[시트, 칸, 값, 글자?]] 고친 칸만 (안 고친 칸은 양식 값 그대로)
-  const out = []; for (const g of STD_G) { const v = V[g.id]; if (!v) continue; for (const u of g.use) if (u.f === f) for (const k of STD_K) if (v[k] && u.c[k]) out.push(k === 'exp' ? [u.sheet, u.c[k], xlDay(v[k]), false] : [u.sheet, u.c[k], v[k], true]); }
+  const out = []; for (const g of STD_G) { const v = V[g.id]; if (!v) continue; for (const u of g.use) if (u.f === f) for (const k of STD_K) if (v[k] && u.c[k]) out.push(k === 'exp' ? (u.t ? [u.sheet, u.c[k], dots(v[k]), true] : [u.sheet, u.c[k], xlDay(v[k]), false]) : [u.sheet, u.c[k], v[k], true]); }
   return out; }
 function stdSave() { try { localStorage.setItem(STDSTORE, JSON.stringify(std)); localStorage.setItem(STDSTORE + '-ch', JSON.stringify(stdCh)); } catch (e) {} }
 function stdApplied() { for (const k in CALC) delete CALC[k]; try { if (rdIssued(RD && RD.cur) !== true) shAuto(1500); shAllSoon(false); } catch (e) {} }   // 지금 배출구는 곧, 다른 배출구는 한가할 때 다시 씀
@@ -1954,7 +1959,7 @@ function stdLogAdd(g, was) {   // was: 고치기 전에 보이던 값 { 칸: 값
   let e = null, last = null; for (const x of stdLog.log) if (x.g === g.id && (!last || stdLogKey(x) >= stdLogKey(last))) last = x;   // 그 줄의 가장 나중 건 (다른 PC가 고친 것 포함)
   if (last && last.dev === dev && last.who === who) { const t = now - Date.parse(last.at); if (t >= 0 && t < STDLOG_GROUP) e = last; }   // 그것이 방금 내가 고친 것일 때만 거기에 묶음. 사이에 다른 PC가 고쳤으면 새 건
   if (e) { for (const k of Object.keys(ch)) { if (e.ch[k]) e.ch[k] = [e.ch[k][0], ch[k][1]]; else e.ch[k] = ch[k]; if (e.ch[k][0] === e.ch[k][1]) delete e.ch[k]; } e.to = iso > e.to ? iso : e.to; e.name = stdVal(g, 'name'); }
-  else { e = { id: dev.slice(0, 8) + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6), at: iso, to: iso, who, dev, g: g.id, use: g.files.map(f => title(f)).join(', '), name: stdVal(g, 'name'), ch }; stdLog.log.push(e); }
+  else { e = { id: dev.slice(0, 8) + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 6), at: iso, to: iso, who, dev, g: g.id, use: stdUseName(g).join(', '), name: stdVal(g, 'name'), ch }; stdLog.log.push(e); }
   stdLog.up[e.id] = 1; stdLogSave(); clearTimeout(stdLogT); stdLogT = setTimeout(stdLogSync, 1500);
 }
 async function stdLogRead(h, name) {   // { ok, log, before } · 파일이 없으면 빈 것 · 읽지 못했거나 깨져 있으면 ok:false (그때는 덮어쓰지 않음)
@@ -1990,7 +1995,7 @@ async function stdLogOldLoad() {   // 묶음 파일로 옮긴 옛 연혁 (연혁
   stdLogOld = out; if (out.length) stdShow(); }
 const stdLogAll = () => stdLogMerge(stdLogOld || [], stdLog.log).filter(e => Object.keys(e.ch).length).sort((a, b) => stdLogKey(a) < stdLogKey(b) ? 1 : stdLogKey(a) > stdLogKey(b) ? -1 : 0);   // 최근 것부터
 const stdLogOf = id => stdLog.log.filter(e => e.g === id && Object.keys(e.ch).length).length;
-const stdLotName = s => String(s || 'lot NO.').replace(/^\s*(lot|cat)\s*NO\.?\s*$/i, (m, a) => a.toLowerCase() + ' 번호');   // 화면에는 「lot 번호」「cat 번호」 (양식의 칸 이름은 lot NO. · Lot NO. · cat NO. 로 제각각)
+const stdLotName = s => String(s || 'lot NO.').replace(/^\s*([a-z]+)\s*NO\.?\s*$/i, (m, a) => ({ certi: '인증서', cylinder: '실린더' }[a.toLowerCase()] || a.toLowerCase()) + ' 번호');   // 화면에는 「lot 번호」「cat 번호」「인증서 번호」「실린더 번호」 (양식의 칸 이름은 lot NO. · Lot NO. · cat NO. 로 제각각)
 const stdKName = (k, gid) => k === 'lot' ? stdLotName((STD_G.find(g => g.id === gid) || {}).lot) : { name: '표준물질명', maker: '제조사', exp: '파기일', conc: '농도' }[k];
 const stdWhen = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return [dots(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`), `${p(d.getHours())}:${p(d.getMinutes())}`]; };
 function renderStdLog() {
@@ -2030,12 +2035,12 @@ function renderStdPage() {
   if (stdView) { renderStdLog(); stdLogOldLoad(); return; }
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const rows = STD_G.map((g, i) => { const ex = stdVal(g, 'exp'), over = ex && ex < today, ch = k => std.v[g.id] && std.v[g.id][k] ? ' class="ch"' : '';
-    return `<tr><td class="std-use">${g.files.map(f => chem(title(f))).join(', ')}</td><td><input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명"></td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(stdLotName(g.lot))}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}" title="양식 값으로 되돌리기">되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
+    return `<tr><td class="std-use">${stdUseName(g).map(chem).join(', ')}</td><td>${stdVal(g, 'name').length > 30 ? `<textarea data-std="${i}" data-k="name" rows="1"${ch('name')} aria-label="표준물질명">${esc(stdVal(g, 'name'))}</textarea>` : `<input data-std="${i}" data-k="name" value="${esc(stdVal(g, 'name'))}"${ch('name')} aria-label="표준물질명">`}</td><td><input data-std="${i}" data-k="maker" value="${esc(stdVal(g, 'maker'))}"${ch('maker')} aria-label="제조사"></td><td><input type="date" data-std="${i}" data-k="exp" value="${esc(ex)}"${ch('exp')} aria-label="파기일">${over ? '<i class="std-over">지남</i>' : ''}${g.use.some(u => 'exp' in u.d) ? '' : '<span class="std-lot">기록부에 칸 없음</span>'}</td><td><input data-std="${i}" data-k="conc" value="${esc(stdVal(g, 'conc'))}"${ch('conc')} aria-label="농도"></td><td><input data-std="${i}" data-k="lot" value="${esc(stdVal(g, 'lot'))}"${ch('lot')} aria-label="${esc(g.lot)}"><span class="std-lot">${esc(stdLotName(g.lot))}</span></td><td class="std-act">${std.v[g.id] ? `<button class="btn sm" type="button" data-std-reset="${i}" title="양식 값으로 되돌리기">되돌리기</button>` : ''}${stdLogOf(g.id) ? `<button class="linkbtn" type="button" data-std-log="${i}">연혁 ${stdLogOf(g.id)}건</button>` : ''}</td></tr>`; }).join('');
   $('#app').innerHTML = `
   <nav class="crumb"><button class="linkbtn" data-home>기록부 목록</button><span>/</span><span>표준물질</span></nav>
   <section class="panel qapage stdpage">
     <div class="qa-hd"><h1>표준물질</h1><button class="btn sm" type="button" data-std-log="">연혁</button></div>
-    <div class="qa-tab"><table><thead><tr><th>물질명</th><th>표준물질명</th><th>제조사</th><th>파기일</th><th>농도</th><th>lot, cat 번호</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="qa-tab"><table><thead><tr><th>물질명</th><th>표준물질명</th><th>제조사</th><th>파기일</th><th>농도</th><th>번호</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="qa-ft"><span class="hint"></span></div>
   </section>`;
   stdHint();
@@ -3101,7 +3106,7 @@ function cwTrack(zip, name, base) {   // 바탕 엑셀에서 바뀐 안쪽 파�
 }
 async function prepareZip(name, { entry = true } = {}) {
   const base = await baseBytes(name), zip = cwTrack(await JSZip.loadAsync(base), name, base); await dueDays(zip);
-  { const q = stdWrites(name); if (q.length) await applyEntry(zip, name, q); }   // 설정에서 고친 표준물질
+  { const q = [...stdEven(name), ...stdWrites(name)]; if (q.length) await applyEntry(zip, name, q); }   // 설정에서 고친 표준물질
   { const q = qaWrites(name); if (q.length) await applyEntry(zip, name, q.map(x => [x[0], x[1], x[2], false])); }   // 실험자 QA/QC (값 넣기 화면에서 따로 고친 칸은 아래에서 다시 씀)
   if (entry && isLive(name)) await applyEntry(zip, name);   // 값 넣기 화면이 켜진 기록부
   else if (entry && spOnly(name)) await applyEntry(zip, name, spWrites(name));   // 나머지: 스택파일럿 채취값·시료번호만
