@@ -7,7 +7,7 @@ const H = require('./_flow.cjs'), SP = require('./_sp_make.cjs'); let bad = 0, n
   const cnt = f => f.evaluate(() => withJob('#1', () => ((entry.job || {}).files || []).length));
   await Promise.all([run(async (p, f, D, b64, T) => {
     await put(f, b64('e.xlsx'), '시료채취기록부.xlsx'); await p.evaluate(m => { location.hash = '#cal=' + m; }, D.slice(0, 7)); ok(await cell(p, D, '#1'), '가. 작업 화면에 넣고 바로 달력을 열어도 채취일 칸에 뜸'); ok(!(await modal(f)), '가. 고를 것이 없으면 확인 창 없이 바로 들어감');
-    await T.idle(f); await T.go(p, '#work'); ok(await cnt(f) === 1, '라. 넣은 뒤 채취기록부 1개', await cnt(f)); await f.evaluate(() => undoSP()); ok(await cnt(f) === 0, '라. 되돌리면 넣기 전으로', await cnt(f));
+    await T.idle(f); await T.go(p, '#work'); await f.waitForFunction(() => !document.documentElement.inert && !shAllBusy && RD.cur === '#1', null, { timeout: 40000 }); ok(await cnt(f) === 1, '라. 넣은 뒤 채취기록부 1개', await cnt(f)); await f.evaluate(() => undoSP()); ok(await cnt(f) === 0, '라. 되돌리면 넣기 전으로', await cnt(f));
     await put(f, b64('b.xlsx'), '다른 사업장.xlsx'); await f.waitForFunction(() => document.querySelector('#modal').classList.contains('open'), null, { timeout: 15000 }).catch(() => {}); ok(await modal(f), '다. 사업장이 다른 파일은 저절로 넣지 않고 확인 창'); ok(await cnt(f) === 0, '다. 확인하기 전에는 들어가지 않음');
   }), run(async (p, f, D, b64, T) => {
     await T.go(p, '#cal=' + D.slice(0, 7)); await p.waitForTimeout(3000); const dir = await p.evaluate(() => { const m = FW.ms.find(m => m.stack === '#1'); return [m.y, m.dir]; });
