@@ -10,7 +10,7 @@ let n = 0, bad = 0; const ck = (c, m, d) => { n++; if (!c) bad++; console.log((c
   const line = p => p.evaluate(() => document.querySelector('.srvline[data-vault] .vt').textContent), until = async (p, t, ms) => { for (let i = 0; i < ms / 250; i++) { if (await line(p) === t) return true; await p.waitForTimeout(250); } return false; };
   try {
     const v1 = put('v1'); let p = await open(v1); await p.waitForTimeout(3000);
-    ck(await line(p) !== '연결됨' && !fs.existsSync(path.join(drive, '협업 문서함')), '드라이브 로그인 전: 연결 안 됨, 폴더를 만들지도 않음', await line(p)); { const t = await p.evaluate(() => (document.querySelector('#vault') || {}).innerText || ''); ck(/브리티 드라이브 연결 필요/.test(t) && /저절로 연결/.test(t) && !/폴더 선택|폴더 연결/.test(t), '그때 화면에 브리티 드라이브 안내가 나옴 (폴더를 고르라고 하지 않음)', t.replace(/\s+/g, ' ')); if (process.env.SHOT0) await p.screenshot({ path: process.env.SHOT0 }); }
+    ck(await line(p) !== '연결됨' && !fs.existsSync(path.join(drive, '협업 문서함')), '드라이브 로그인 전: 연결 안 됨, 폴더를 만들지도 않음', await line(p)); { const t = await p.evaluate(() => (document.querySelector('#vault') || {}).innerText || ''); ck(/Brity Drive 연결 필요/.test(t) && /자동으로 연결/.test(t) && !/폴더 선택|폴더 연결/.test(t), '그때 화면에 Brity Drive 안내가 나옴 (폴더를 고르라고 하지 않음)', t.replace(/\s+/g, ' ')); if (process.env.SHOT0) await p.screenshot({ path: process.env.SHOT0 }); }
     fs.mkdirSync(root, { recursive: true }); ck(await until(p, '연결됨', 15000), '폴더가 보이면 누르지 않아도 연결', await line(p));
     await p.waitForTimeout(1500); ck(fs.existsSync(path.join(root, '_공통')) && fs.existsSync(path.join(root, '기타')), '공유 폴더에 기본 폴더를 만듦', fs.readdirSync(root));
     await p.evaluate(() => { localStorage.setItem('lv-test-keep', '1'); }); await a.close();

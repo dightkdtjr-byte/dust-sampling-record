@@ -5524,8 +5524,8 @@ function shStatus() {   // 이번 측정 판에 보이는 자동 저장 상태: 
   if (!hasVals()) return null;
   if (SHV.st === 'none') return ['공유 폴더(K:\\협업 문서함\\LABVAULT)에 연결되지 않았습니다', '<button class="btn sm tall" id="btnShare2">폴더 연결</button>'];
   if (SHV.st === 'prompt') return ['공유 폴더 연결이 끊겨 자동 저장이 멈췄습니다', '<button class="btn sm tall fill" id="shAgain">다시 연결</button>'];
-  if (SHV.st === 'login') return ['공유 폴더 내용이 보이지 않습니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
-  if (SHV.st === 'bad') return ['공유 폴더를 읽지 못했습니다. 브리티 로그인을 확인하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
+  if (SHV.st === 'login') return ['공유 폴더 내용이 보이지 않습니다. Brity Drive에 로그인한 뒤 다시 연결하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
+  if (SHV.st === 'bad') return ['공유 폴더를 읽지 못했습니다. Brity Drive 로그인을 확인하세요', '<button class="btn sm tall" id="btnShare2">공유 폴더</button>'];
   if (SHV.busy) return ['공유 폴더에 저장하는 중…', ''];
   if (SHV.msg === 'site') return ['사업장명이 없어 공유 폴더에 저장하지 않았습니다', ''];
   if (SHV.msg === 'dup' && SHV.dup) return ['사업장, 채취일, 배출구가 같은 측정이 공유 폴더에 있어 저장을 멈췄습니다', '<button class="btn sm tall fill" id="shDupOpen">공유 폴더의 측정 이어서 하기</button>'];
@@ -6192,7 +6192,7 @@ function shPermitLoad(i) {
 async function shPanel() {   // 위 막대 「LABVAULT 서버」
   await shRefresh();
   const dir = window.LVShare ? await LVShare.getDir() : null;
-  const st = { ok: `「${esc(dir && dir.name || '')}」 연결됨`, prompt: `「${esc(dir && dir.name || '')}」 다시 연결 필요 (브라우저를 새로 열 때마다 한 번)`, bad: '폴더를 읽지 못했습니다. 브리티 로그인과 폴더 위치를 확인하세요', none: '연결 안 됨. 「폴더 연결」을 누르고 열린 창의 「폴더」 칸에 복사된 경로(K:\\협업 문서함\\LABVAULT)를 붙여넣은 뒤 「폴더 선택」을 누르세요', nosupport: '폴더 연결은 Edge나 Chrome에서만 됩니다' }[SHV.st];
+  const st = { ok: `「${esc(dir && dir.name || '')}」 연결됨`, prompt: `「${esc(dir && dir.name || '')}」 다시 연결 필요 (브라우저를 새로 열 때마다 한 번)`, bad: '폴더를 읽지 못했습니다. Brity Drive 로그인과 폴더 위치를 확인하세요', none: '연결 안 됨. 「폴더 연결」을 누르고 열린 창의 「폴더」 칸에 복사된 경로(K:\\협업 문서함\\LABVAULT)를 붙여넣은 뒤 「폴더 선택」을 누르세요', nosupport: '폴더 연결은 Edge나 Chrome에서만 됩니다' }[SHV.st];
   $('#modalTitle').textContent = '공유 폴더';
   $('#modalBody').innerHTML = `<div class="shv"><p><span class="shdot" data-st="${SHV.st}"></span> ${st}</p>
     ${SHV.path ? `<p class="hint">지금 측정: ${esc(SHV.path.join(' › '))}</p>` : ''}

@@ -1132,12 +1132,12 @@ function fwRows(c, items) {
     return gh + `<div class="fw-row ${dir ? 'd' : fwKind(it.name)}${on ? ' on' : ''}${open ? ' op' : ''}" style="--d:${d}" data-fw-p="${esc(xk)}" data-fw-k="${it.kind}" title="${esc(fwNm(it.name))}">${dir ? `<button type="button" class="fw-x" data-fw-x aria-expanded="${open}" aria-label="${open ? '접기' : '펼치기'}">${FWI.chev}</button>` : '<i></i>'}${dir ? FWI.fo : FWI.doc}<span class="n">${esc(fwNm(it.name))}</span><span class="t${FW.sort === 'no' ? '' : st.cls || ''}">${esc(FW.sort === 'no' ? fwNoOf(at, it) || '' : st.t)}</span><span class="t k4">${put ? '<button type="button" class="fw-put" data-fw-put>파일 넣기</button>' : dir && p.length === 4 && p[2] === '시험기록부' && /^\d{2}\./.test(it.name) && fwMs(p) ? fwGetB(p) : m ? (due ? esc(kdate(due.deadline)) + fwDd(due) : '') : ms ? '' : fwKindName(it)}</span><span class="t">${dir ? (M && M.saved ? fwDay(Date.parse(M.saved)) : fwDay(fwDateOf(it))) : fwDay(it.mod)}</span><span class="s">${fwSize(it.size)}</span></div>` + (kids ? kids.length ? rows(p, kids, d + 1) : `<div class="fw-nil" style="--d:${d + 1}">빈 폴더</div>` : ''); }).join(''); })(c.path, items, 0);
 }
 const fwCrumbs = file => [`<button type="button" data-fw-up="0">전체 폴더</button>`, ...(file && FW.file ? fwAt() : FW.path).map((p, i) => `${FWI.chev}<button type="button" data-fw-up="${i + 1}">${esc(fwNm(p))}</button>`), ...(file && FW.file ? [`${FWI.chev}<b>${esc(FW.file.name)}</b>`] : [])].join('');
-const EXE = /\bElectron\//.test(navigator.userAgent);   // LABVAULT.exe: 폴더를 고르지 않음. K: 가 안 보이면 브리티 드라이브에 로그인만 하면 됨 (보이는 대로 저절로 연결)
+const EXE = /\bElectron\//.test(navigator.userAgent);   // LABVAULT.exe: 폴더를 고르지 않음. K: 가 안 보이면 Brity Drive에 로그인만 하면 됨 (보이는 대로 저절로 연결)
 function fwHero() {   // 공유 폴더에 연결 전: 같은 틀 안에 「폴더 연결」 한 가지만
-  const BR = '브리티 드라이브 연결 필요', T = EXE && VS.st !== 'nosupport' ? [BR, '브리티 드라이브에 로그인하면 저절로 연결됩니다.', ''] : { prompt: ['공유 폴더를 다시 연결하세요', '브라우저가 물을 때 「방문할 때마다 허용」을 고르면 다음부터 묻지 않습니다.', '폴더 연결'],
-    bad: [BR, `브리티 드라이브에 로그인한 뒤 누르세요. ${HOME_PATH} 폴더가 보여야 합니다.`, '다시 연결'], login: [BR, `브리티 드라이브에 로그인한 뒤 누르세요. ${HOME_PATH} 폴더가 보여야 합니다.`, '다시 연결'],
+  const BR = 'Brity Drive 연결 필요', T = EXE && VS.st !== 'nosupport' ? [BR, 'Brity Drive에 로그인하면 자동으로 연결됩니다.', ''] : { prompt: ['공유 폴더를 다시 연결하세요', '브라우저가 물을 때 「방문할 때마다 허용」을 고르면 다음부터 묻지 않습니다.', '폴더 연결'],
+    bad: [BR, `Brity Drive에 로그인한 뒤 누르세요. ${HOME_PATH} 폴더가 보여야 합니다.`, '다시 연결'], login: [BR, `Brity Drive에 로그인한 뒤 누르세요. ${HOME_PATH} 폴더가 보여야 합니다.`, '다시 연결'],
     nosupport: ['Edge나 Chrome으로 여세요', '이 브라우저에서는 공유 폴더에 저장할 수 없습니다.', ''] }[VS.st]
-    || ['공유 폴더를 연결하세요', VS.wrong ? `${VS.wrong} 폴더를 골랐습니다. 아래 폴더로 다시 연결하세요.` : '이 PC에서 처음 한 번만 연결합니다.', '폴더 연결'], how = EXE ? `<div class="fw-how"><code>${esc(HOME_PATH)}</code></div>` : VS.st === 'none' ? `<div class="fw-how"><code>${esc(HOME_PATH)}</code><ol><li>브리티 드라이브 로그인 (K: 드라이브가 보여야 함)</li><li>「폴더 연결」 누르기 (위 경로가 복사됨)</li><li>열린 창의 「폴더」 칸에 붙여넣기 (Ctrl+V)</li><li>「폴더 선택」을 누르고 브라우저가 물으면 허용</li></ol></div>` : '';
+    || ['공유 폴더를 연결하세요', VS.wrong ? `${VS.wrong} 폴더를 골랐습니다. 아래 폴더로 다시 연결하세요.` : '이 PC에서 처음 한 번만 연결합니다.', '폴더 연결'], how = EXE ? `<div class="fw-how"><code>${esc(HOME_PATH)}</code></div>` : VS.st === 'none' ? `<div class="fw-how"><code>${esc(HOME_PATH)}</code><ol><li>Brity Drive 로그인 (K: 드라이브가 보여야 함)</li><li>「폴더 연결」 누르기 (위 경로가 복사됨)</li><li>열린 창의 「폴더」 칸에 붙여넣기 (Ctrl+V)</li><li>「폴더 선택」을 누르고 브라우저가 물으면 허용</li></ol></div>` : '';
   const R = RD(), cur = R ? `<div class="fw-hcur"><span>${rdAllIss(R) ? '발급완료한 측정' : '진행 중인 측정'}</span><b>${esc(R.site || '사업장 없음')}</b><span>${esc(rdWhen(R))}</span><button type="button" class="fp-q" data-go="labform" data-at="3"${rdAllIss(R) ? edR(R.id) : ''}>${rdAllIss(R) ? '수정하기' : '이어서 하기'}</button><button type="button" class="fp-q hm-del" data-cur-del>측정 삭제</button></div>` : '';
   return `<div class="fw-hero" id="vault"><h2>${esc(T[0])}</h2><p>${esc(T[1])}</p>${how}${T[2] ? `<button type="button" class="btn fill" data-vault>${T[2]}</button>` : ''}${cur}</div>`;
 }
@@ -1991,7 +1991,7 @@ async function vaultState() {
   try { const s = await LVShare.state(); VS.st = s.st; VS.name = s.dir ? s.dir.name : ''; VS.wrong = s.wrong || ''; } catch (e) { VS.st = 'bad'; } VS.seen = true;
   return VS;
 }
-const VTXT = { ok: ['ok', '연결됨'], prompt: ['warn', '폴더 다시 연결'], bad: ['bad', '폴더를 읽을 수 없음'], login: ['bad', '브리티 로그인 필요'], none: ['warn', '폴더 연결'], nosupport: ['', 'Edge, Chrome에서만 저장됨'] };
+const VTXT = { ok: ['ok', '연결됨'], prompt: ['warn', '폴더 다시 연결'], bad: ['bad', '폴더를 읽을 수 없음'], login: ['bad', 'Brity Drive 로그인 필요'], none: ['warn', '폴더 연결'], nosupport: ['', 'Edge, Chrome에서만 저장됨'] };
 function paintVault() {
   const t = EXE && VS.st !== 'ok' && VTXT[VS.st] ? VTXT.login : VTXT[VS.st] || ['', ''];
   document.querySelectorAll('.srvline[data-vault]').forEach(d => { d.className = 'srvline ' + t[0]; d.querySelector('.vt').textContent = t[1]; });

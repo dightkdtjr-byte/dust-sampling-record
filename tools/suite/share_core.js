@@ -63,7 +63,7 @@
     const h = await getDir0(); if (!h) return { st: 'none', dir: null };
     if (!homeOk(h)) return { st: 'none', dir: null, wrong: h.name };
     const p = await perm(h, false); if (p !== 'granted') return { st: p === 'prompt' ? 'prompt' : 'bad', dir: h };
-    // 정말 서버가 보이는지: 브리티 드라이브에 로그인하지 않으면 폴더가 비어 보이거나 못 읽음 → 연결됨으로 치지 않고, 아무것도 쓰지 않음
+    // 정말 서버가 보이는지: Brity Drive에 로그인하지 않으면 폴더가 비어 보이거나 못 읽음 → 연결됨으로 치지 않고, 아무것도 쓰지 않음
     try { let n = 0, mark = false; for await (const [name] of h.entries()) { n++; if (name === '읽어보기.txt' || name === P || /^\d{4}$/.test(name)) { mark = true; break; } if (n > 200) break; }
       if (mark) { try { localStorage.setItem(SEEN, '1'); } catch (e) {} }
       else if (!n && !window.__lvTestDir) { let seen = false; try { seen = localStorage.getItem(SEEN) === '1'; } catch (e) {} if (seen) return { st: 'login', dir: null }; }
@@ -653,7 +653,7 @@
   function paint(S) {
     const el = S.el, h = S.h;
     if (!h) {
-      const msg = { none: [`${HOME_PATH} 폴더를 고르세요. 처음 한 번만 합니다.`, '폴더 연결'], prompt: ['폴더를 다시 연결하세요 (브라우저를 새로 열 때마다 한 번).', '다시 연결'], bad: ['폴더를 읽지 못했습니다. 브리티 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['공유 폴더 내용이 보이지 않습니다. 브리티 드라이브에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['폴더 연결은 Edge나 Chrome에서만 됩니다.', ''] }[S.st] || ['', ''];
+      const msg = { none: [`${HOME_PATH} 폴더를 고르세요. 처음 한 번만 합니다.`, '폴더 연결'], prompt: ['폴더를 다시 연결하세요 (브라우저를 새로 열 때마다 한 번).', '다시 연결'], bad: ['폴더를 읽지 못했습니다. Brity Drive 로그인과 폴더 위치를 확인하세요.', '다른 폴더 고르기'], login: ['공유 폴더 내용이 보이지 않습니다. Brity Drive에 로그인한 뒤 다시 연결하세요.', '다시 연결'], nosupport: ['폴더 연결은 Edge나 Chrome에서만 됩니다.', ''] }[S.st] || ['', ''];
       el.innerHTML = `<div class="fs-head"><div class="fs-crumbs">LABVAULT 공유 폴더</div></div><div class="fs-empty"><p>${E(msg[0])}</p>${msg[1] ? `<button type="button" class="fs-b fill" data-fs-act="${S.st === 'prompt' ? 'again' : 'connect'}">${E(msg[1])}</button>` : ''}</div>`;
       return;
     }

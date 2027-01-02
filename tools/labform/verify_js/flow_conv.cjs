@@ -28,7 +28,7 @@ const H = require('./_flow.cjs');
   await f.evaluate(() => rdUse('#1')); await T.idle(f); await f.evaluate(() => rdSetStep('rep')); await p.waitForTimeout(3500); T.dialogs.length = 0; await r.click('#btnIssue', { clickCount: 2, delay: 20 }); await p.waitForTimeout(3000); const D = JSON.stringify(T.dialogs), txt = await r.evaluate(() => document.querySelector('#btnIssue').textContent);
   R.chk(T.dialogs.length === 1 && /분석기간이 빈 회차/.test(D) && /시험기록부와 다른 항목/.test(D) && /^수정하기$/.test(txt), '빠진 것을 한 번 묻고, 두 번 눌러도 발급완료로 남음', [T.dialogs, txt]);
   a = await f.evaluate(() => [...document.querySelectorAll('.rp-st [data-rd-use]')].map(b => !!b.querySelector('svg'))); R.chk(a[0] && !a[1], '발급한 배출구에만 체크', a); if (shot) await p.screenshot({ path: shot + '_c2.png' });
-  T.dialogs.length = 0; await r.click('#btnIssue'); await p.waitForTimeout(1500); R.chk(/취소할까요/.test(JSON.stringify(T.dialogs)), '발급 취소는 물음', T.dialogs);
+  T.dialogs.length = 0; await r.click('#btnIssue'); await p.waitForTimeout(1500); R.chk(/수정할까요/.test(JSON.stringify(T.dialogs)), '발급 취소는 물음', T.dialogs);
   // 검색
   await T.go(p, '#'); await p.waitForTimeout(2500); await p.fill('#fwQ', '가람 38'); await p.waitForTimeout(1500); a = await p.evaluate(() => [...document.querySelectorAll('#fwMain [data-fw-p]')].map(x => JSON.parse(x.dataset.fwP).pop())); R.chk(/^38\. /.test(a[0] || ''), '낱말로 찾음', a);
   R.chk(!T.errs.length, '화면 오류 없음', T.errs);
