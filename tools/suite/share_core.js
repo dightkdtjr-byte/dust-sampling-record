@@ -1,7 +1,13 @@
 // LABVAULT 서버(K:\협업 문서함\LABVAULT) 공통 코드 (tools/suite/공유폴더.md). LABVAULT 처음 화면·시험기록부(·성적서)가 같이 씀 → window.LVShare
 // 폴더 연결(FileSystemDirectoryHandle)은 IndexedDB 'suite-share' / 'h' / 'dir' 에 기억 (통합 화면 틀 안 프로그램도 같은 출처라 같이 봄)
 (function () {
+  // 파일 고르는 창이 떠 있는 동안 뒤 화면이 새로 그려지면, 고른 파일은 이미 화면에서 빠진 칸으로 들어가 아무도 받지 못함 → 같은 칸을 잠깐 붙여 다시 알림
+  const keepFiles = w => { const d = w.document; if (d.__lvFiles) return; d.__lvFiles = true;
+    d.addEventListener('click', e => { const i = e.target; if (!i || i.tagName !== 'INPUT' || i.type !== 'file' || i.__lvKeep) return; i.__lvKeep = true;
+      i.addEventListener('change', () => { if (i.isConnected || !i.files.length) return; const c = i.cloneNode(false); { const t = new w.DataTransfer(); for (const x of i.files) t.items.add(x); c.files = t.files; } c.hidden = true; c.style.display = 'none'; d.body.appendChild(c); c.dispatchEvent(new w.Event('change', { bubbles: true })); c.remove(); }); }, true); };
+  keepFiles(window);
   if (window.LVShare) return;
+  window.lvKeepFiles = keepFiles;
   const DBN = 'suite-share', WHO = 'suite-share-who', P = '_프로그램용';
   const db = () => new Promise((ok, no) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   // ── 실행 파일(LABVAULT 실행.bat)로 열었을 때: 이 PC의 작은 도우미(localhost)가 K:\협업 문서함\LABVAULT 를 대신 읽고 씀 → 폴더를 고를 필요가 없음

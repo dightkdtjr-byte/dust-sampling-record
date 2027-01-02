@@ -526,7 +526,7 @@ function frameOf(id) {
     $('#loading').classList.remove('on'); splashReady();
     try { f.contentWindow.addEventListener('keydown', homeKey, true); } catch (e) {}
     try { f.contentWindow.addEventListener('click', e => { dlClose(); if (VS.st === 'prompt' && e.isTrusted) vaultFix(); }, true); } catch (e) {}   // 틀 안 첫 누름에도 서버 허락
-    useFont(f.contentWindow); try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN + (id === 'report' ? PLAIN_REPORT : ''); f.contentDocument.head.appendChild(s); } catch (e) {}
+    useFont(f.contentWindow); try { window.lvKeepFiles(f.contentWindow); } catch (e) {} try { const s = f.contentDocument.createElement('style'); s.textContent = PLAIN + (id === 'report' ? PLAIN_REPORT : ''); f.contentDocument.head.appendChild(s); } catch (e) {}
   });
   $('.main').appendChild(f); frames[id] = f;
   appBytes(id).then(b => { if (!b) throw new Error('없음'); f.srcdoc = new TextDecoder('utf-8').decode(b); }).catch(e => { console.warn(e); $('#loading').classList.remove('on'); splashReady(); toast('프로그램을 읽지 못했습니다. 새로고침하세요'); });
