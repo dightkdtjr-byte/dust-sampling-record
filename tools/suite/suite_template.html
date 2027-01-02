@@ -16,7 +16,7 @@
   body { font-family:var(--font); color:var(--ink); background:var(--paper); font-size:14px; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere; }
   button { font:inherit; color:inherit; cursor:pointer; }
   svg { display:block; flex:none; }
-  :root { accent-color:#1f6b3a; } ::selection { background:#cfe5d7; }
+  input[type=search]::-webkit-search-cancel-button { filter:grayscale(1); } :root { accent-color:#1f6b3a; } ::selection { background:#cfe5d7; }
   :focus-visible { outline:2px solid rgba(31,107,58,.6); outline-offset:1px; }
   .grow { flex:1; }
   /* 왼쪽 사이드바 (노션 모양): 홈 · 새 측정 · 내려받기 · 하던 측정 · 사업장 폴더 나무 */
@@ -1592,6 +1592,7 @@ async function fwDo(act, t, xs) {   // xs = 여러 개 고른 채로 누른 것
   if (act === 'rename') {
     let n = prompt('새 이름', t.name); if (n == null) return; n = LVShare.safe(String(n).trim()); if (!n || n === t.name) return;
     if (!isDir) { const ext = (t.name.match(/\.[^.]+$/) || [''])[0]; if (ext && !n.toLowerCase().endsWith(ext.toLowerCase())) n += ext; if (n === t.name) return; }
+    if (n.toLowerCase() === t.name.toLowerCase()) { toast('대소문자만 다른 이름으로는 바꿀 수 없습니다'); return; }
     await LVShare.busy('이름 바꾸는 중', async step => { step(0, 3, t.name); try { const par = await LVShare.sub(R, t.path, false); const ex = await LVShare.there(R, t.path, n); if (ex !== false) { toast(ex ? '같은 이름이 이미 있습니다' : '폴더를 읽지 못해 이름을 바꾸지 않았습니다'); return; }
       if (await LVShare.rename(R, t.path, t.name, n)) { /* 이름만 바꿈 */ }
       else { if (isDir) await fwCopyTree(await par.getDirectoryHandle(t.name), await par.getDirectoryHandle(n, { create: true }));

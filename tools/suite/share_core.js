@@ -318,8 +318,11 @@
     // 측정 삭제: 그 측정이 만든 폴더만 지움. 폴더.json 의 측정 표식(rid)이 같거나, 시험기록부\_프로그램용\측정.json 의 id 가 이 측정 것일 때만 (같은 날 다른 측정·다른 PC의 측정은 그대로)
     root.dropMine = (rid, ids, at) => one(async () => { ids = Array.isArray(ids) ? ids.filter(Boolean) : []; if (!rid && !ids.length) return 0;
       let all = at ? await items(true) : null; if (!all || !all.some(i => i.y === at.y && i.dir === at.dir)) all = await scan();   // 고른 폴더 하나면 적어 둔 목록으로 (모두 다시 읽지 않음)
+      else { all = all.slice(); for (const y of (await names([], true)).filter(n => /^\d{4}$/.test(n))) { const ds = (await names([y], true)).filter(d => !all.some(i => i.y === y && i.dir === d)), ms = await pool(ds, 8, d => rjson([y, d, P], MF));   // 목록에 아직 없는 측정(다른 PC가 방금 만든 것)은 그 폴더만 읽어 더함: 같은 회차의 다른 배출구가 있는데 함께 쓰는 폴더를 지우지 않게
+        ds.forEach((dir, i) => { const m = ms[i]; if (m && m.site) all.push(Object.assign({ y, dir, site: m.site, round: m.round, stack: m.stack, no: +m.no || +((dir.match(/^(\d+)\. /) || [])[1] || 0) }, m.rid ? { rid: m.rid } : {})); }); } }
+      const r0 = rid || (at && (all.find(i => i.y === at.y && i.dir === at.dir) || {}).rid) || '';
       const gone = [], marks = [], twin = [];
-      const near = at ? all.filter(i => (i.y === at.y && i.dir === at.dir) || !i.rid || i.rid === rid) : all, read = await pool(near, 8, async it => [(await rjson([it.y, it.dir, P], MF)) || {}, await rjson([it.y, it.dir, '시험기록부', P], '측정.json')]);   // 고른 폴더를 지울 때는 그 측정의 폴더만 읽음 (측정이 수백 개여도 빠르게)
+      const near = at ? all.filter(i => (i.y === at.y && i.dir === at.dir) || !i.rid || i.rid === r0) : all, read = await pool(near, 8, async it => [(await rjson([it.y, it.dir, P], MF)) || {}, await rjson([it.y, it.dir, '시험기록부', P], '측정.json')]);   // 고른 폴더를 지울 때는 그 측정의 폴더만 읽음 (측정이 수백 개여도 빠르게)
       for (let k = 0; k < near.length; k++) { const it = near[k], [m, j] = read[k];
         const mine = j && j.id ? ids.includes(j.id) || (!!rid && j.round === rid && m.rid === rid) : !!rid && m.rid === rid; if (!mine) continue; if (at && (it.y !== at.y || it.dir !== at.dir)) { twin.push(j && j.id); continue; }   // at: 고른 폴더 하나만 (같은 측정의 옛 폴더·복사본은 둠)
         try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); gone.push(it); if (j && j.id) marks.push([j.id, it, j.round || m.rid || rid || '']); } catch (e) {} }
@@ -543,7 +546,7 @@
     if (!h) { say('먼저 공유 폴더를 연결하세요'); return null; }
     const raw = name != null ? name : window.prompt('새 폴더 이름', ''); if (raw == null || !String(raw).trim()) return null;
     const n = safe(raw); if (/^[_.]/.test(n)) { say('_ 나 . 으로 시작하는 이름은 쓸 수 없습니다'); return null; }
-    const there = await list(h, parts); if (there.some(x => x.name === n)) { say(`「${n}」 폴더가 이미 있습니다`); return null; }
+    const there = await list(h, parts); if (there.some(x => x.name.toLowerCase() === n.toLowerCase())) { say(`「${n}」 폴더가 이미 있습니다`); return null; }
     await sub(h, [...parts, n], true); return n;
   }
   async function readme(h) {

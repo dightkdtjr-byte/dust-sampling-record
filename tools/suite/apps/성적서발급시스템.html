@@ -2653,7 +2653,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   // 산소보정 대상(허가배출기준에 ( )가 있는 항목)은 측정결과 옆에 (표준산소농도)를 붙임. 예: 2.51(12)
   function o2OfLimit(limit) { const m = String(limit || '').match(/\(\s*(\d+(?:\.\d+)?)\s*%?\s*\)/); return m ? m[1] : ''; }
   function resultWithO2(it, measuredO2) {
-    const v = formatResult(it.result, it.dl, it.digits);
+    const o = o2OfLimit(it.limit), m = o && String(it.result ?? '').match(/^(\s*[\d.,\s]*\d)\s*\(\s*([\d.]+)\s*%?\s*\)\s*$/), v = formatResult(m && +m[2] === +o ? m[1] : it.result, it.dl, it.digits);   // 「30.04(12)」로 붙여 넣어도 (12)는 한 번만
     if (!o2OfLimit(it.limit) || v === '' || v == null || /불검출|^-$/.test(String(v))) return v;
     return `${v}(${o2OfLimit(it.limit)})`;
   }
@@ -2814,6 +2814,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         ws.getCell(tp.flow.o2).value = { formula: `IF(${fr.o2n || fr.o2 + '=""'},"",ROUND(${fr.o2},1))`, result: fr.vO2 };
         [tp.flow.before, tp.flow.after, tp.flow.o2].filter(Boolean).forEach((ad) => { const ce = ws.getCell(ad); ce.style = Object.assign({}, ce.style, { numFmt: '0.0' }); });
         if (fr.need) ws.getCell(tp.flow.std).value = { formula: fr.stdRef, result: fr.std }; else setN(tp.flow.std, '-');
+        { const c = ws.getCell(tp.flow.std); c.style = Object.assign({}, c.style, { numFmt: 'General' }); }   // 어느 장이나 「12」 (3번째 장만 12.0이던 것)
       } else {
         setN(tp.flow.before, numIfExactOr(fl.before, null));
         if (tp.flow.after) setN(tp.flow.after, numIfExactOr(fl.after, '-'));
@@ -2823,7 +2824,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const o2m = fr && fr.vO2 !== '' && fr.vO2 != null ? fr.vO2 : fl.o2;
       pg.items.forEach((it, k) => {
         const r = 13 + k, c = tp.cols;
-        setV(`${c.name}${r}`, richName(it.name)); { const q = ws.getCell(`${c.name}${r}`); q.alignment = Object.assign({}, q.alignment, { shrinkToFit: true, wrapText: false }); }   // 긴 이름은 칸에 맞게 줄임
+        setV(`${c.name}${r}`, richName(it.name)); { const q = ws.getCell(`${c.name}${r}`); const two = typeof q.value === 'string' && q.value.length > 11; q.alignment = Object.assign({}, q.alignment, { shrinkToFit: !two, wrapText: two }); if (two) q.font = Object.assign({}, q.font, { size: 8 }); }   // 긴 이름은 작은 글자 두 줄로
         setV(`${c.unit}${r}`, it.unit || '');
         setN(`${c.dl}${r}`, numIfExact(it.dlNote || it.dl));
         setN(`${c.limit}${r}`, numIfExact(it.limit));
@@ -4261,6 +4262,7 @@ function wantDigits(it, m){ const k=m && it.unit!==m.unit ? SGS.unitShift(m.unit
 function resultMismatch(it){
   const es = esRuleOf(it), v = es ? esInputOf(it) : it.result, dec = decimalsOf(v), want = es ? es.calc : wantDigits(it, master().find(x=>x.id===it.masterId));
   const mismatch = dec!==null && String(v==null?'':v).trim()!=='' && !isNaN(want) && dec!==want;   // 한 자리라도 다르면 노란색
+  const s = String(v==null?'':v).trim(); if(/\d/.test(s) && !/불검출|\(\s*[\d.]+\s*%?\s*\)$/.test(s) && isNaN(SGS.parseNum(s))) return { dec, mismatch:true, why:'숫자가 아닌 글자가 섞여 있음' };   // 「1.2O」「1.2.3」
   return { dec, mismatch, why: !mismatch ? '' : es ? `입력 자릿수(${dec})가 계산 자릿수(${want}, ng/Sm³)와 다릅니다` : `${dec ? `소수 ${dec}자리로` : '정수로'} 입력됨, ${digitsLabel(want)}까지 적어야 합니다` };
 }
 function dispOf(it, r){ const d=dispResult(it, r), {mismatch, why}=resultMismatch(it), over=!!d && itOver(it); return { text:(d||'\u00a0')+(over?' (초과)':''), cls:'disp'+(mismatch?' mismatch':'')+(d==='불검출'?' nd':'')+(over?' over':''), why }; }   // 화면의 표기값 칸 (인쇄 값은 dispResult 그대로)
