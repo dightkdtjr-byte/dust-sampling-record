@@ -5404,7 +5404,8 @@ async function shAutoRun() {
   let H = shHead(), path = LVShare.jobPath(H.date, H.site, H.stack, '시험기록부', H.round);
   if (!path) { SHV.msg = 'site'; shPaint(); return; }
   const kp = k => LVShare.kindPath(path, k), last = p => p[p.length - 1];
-  const h = await LVShare.ready(false); if (!h) { await shRefresh(); return; }
+  SHV.busy = true; let h = null; try { h = await LVShare.ready(false); } catch (e) { console.warn(e); }   // 폴더를 여는 동안도 저장 중: 이 사이에 배출구를 바꾸면 앞 배출구 값이 저장되지 않음
+  if (!h) { SHV.busy = SHV.again = false; await shRefresh(); return; }
   let key = path.join('/'), wOn = null, hOn = null; const P = LVShare.P, who = shWho(), cur0 = RD && RD.cur, msg0 = SHV.msg || {}, held = [], unread = [], aside = []; let oldMine = false, oldLeft = 0;
   SHV.busy = true; SHV.msg = null; SHV.dup = null; SHV.err = null; SHV.held = null; SHV.noBusy = 0; SHV.dayBusy = false; shPaint();
   try {
