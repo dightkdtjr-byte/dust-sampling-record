@@ -1420,9 +1420,9 @@ async function wipeAsk() {
 async function wipeRun(h, { ms, pm }) { let bad = [], n = 0, pbad = 0, began = false;
   try { await LVShare.busy('전체 삭제하는 중', async step => { step(0, 20, '준비'); await h.alive();
     let w = null; if (RD() || readLS(PSTORE, null)) w = await winOf('labform', lfReady, 30000).catch(() => null); if (w && w.shSettle) try { await w.shSettle(); } catch (e) {}   // 돌고 있는 저장을 끝낸 뒤에
-    { const R = RD(); if (R) for (const m of await h.rescan()) if (m.rid && m.rid === R.id && !ms.some(x => x.y === m.y && x.dir === m.dir)) ms.push(m); }   // 방금 저장돼 폴더가 새로 생긴 이 PC의 측정도
+    { const R = RD(); if (R) for (const m of await h.rescan()) if (m.rid && m.rid === R.id && !ms.some(x => x.y === m.y && x.dir === m.dir)) { ms.push(m); const k = pmKey(LVShare.safe(m.site)); if (!pm.some(q => pmKey(q.n) === k)) pm.push(...(await h.permitSites()).filter(q => pmKey(q.n) === k)); } }   // 방금 저장돼 폴더가 새로 생긴 이 PC의 측정도
     began = true; const r = await h.dropAll(ms, step.part(.05, .7)); bad = r.bad; n = r.gone.length; if (r.off) throw new Error('off'); const keep = new Set(bad.map(m => m.rid).filter(Boolean)), R = RD(); step(14, 20, '허가증');
-    const left = (await h.measures()).map(m => pmKey(LVShare.safe(m.site))), names = new Map(ms.map(m => [pmKey(LVShare.safe(m.site)), m.site])), by = new Map(); for (const q of pm) { const k = pmKey(q.n); if (left.includes(k)) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(q); } const pgone = [];
+    const left = [...await h.measures(), ...bad].map(m => pmKey(LVShare.safe(m.site))), names = new Map(ms.map(m => [pmKey(LVShare.safe(m.site)), m.site])), by = new Map(); for (const q of pm) { const k = pmKey(q.n); if (left.includes(k)) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(q); } const pgone = [];
     for (const [k, qs] of by) { let all = true; for (const q of qs) try { if (!(await h.permitDrop(q))) all = false; } catch (e) { all = false; pbad++; } if (all) pgone.push(names.get(k) || qs[0].n); }
     await h.alive(); step(15, 20, '이 PC의 기록');
     if (R && w) { const stay = R.stacks.filter(c => bad.some(m => m.rid === R.id && ckey(m.stack) === ckey(c))); if (!stay.length) { if (w.__lvDropRound) w.__lvDropRound(); } else if (w.__lvDropStack) for (const c of R.stacks.slice()) if (!stay.includes(c)) await w.__lvDropStack(c); }

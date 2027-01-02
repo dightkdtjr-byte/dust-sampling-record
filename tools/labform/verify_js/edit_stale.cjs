@@ -14,7 +14,7 @@ const H = require('./_flow.cjs');
   R.chk(ok && (await reps(r))[0].req === '대기총량과-777' && (await js())[0].req === '대기총량과-777' && !(await js())[0].iss, '1. 다른 PC가 고친 값을 받은 뒤에 풀림 (예전 사본으로 덮지 않음)', [await reps(r), await js()]);
   // 나눠 발급: -1, -2 모두 발급완료 → 자동으로 풀지 않고 알림
   await p.evaluate(() => { window.__t = []; const t0 = window.toast; window.toast = t => { window.__t.push(t); return t0(t); }; });
-  await r.evaluate(async () => { const s = window.__inboxState().reports, a = Object.values(s)[0], b = JSON.parse(JSON.stringify(a)); b.id = 'zz2'; a.splitBase = b.splitBase = a.issueNo; a.splitPart = 1; b.splitPart = 2; s[b.id] = b; for (const x of [a, b]) { x.issued = true; x.issueNo = x.splitBase + '-' + x.splitPart; } });
-  const rr = await r.evaluate(() => window.__lvReopen(Object.values(window.__inboxState().reports)[0].labRound, '#1')); R.chk(rr.have === 2 && rr.n === 0 && (await reps(r)).every(x => x.iss), '2. 나눠 발급한 성적서는 저절로 풀지 않음', [rr, await reps(r)]);
+  const rr = await r.evaluate(async () => { const a = Object.values(window.__inboxState().reports)[0], put = []; for (const k of [1, 2]) { const b = JSON.parse(JSON.stringify(a)); if (k === 2) b.id = 'zz2'; b.splitBase = a.issueNo; b.splitPart = k; b.issueNo = a.issueNo + '-' + k; b.issued = true; b.issuedAt = '2026-12-31'; b.updatedAt = new Date(Date.now() + 5000).toISOString(); put.push(await window.__lvPutReport({ report: b, permit: null })); } return [put, await window.__lvReopen(a.labRound, '#1'), Object.values(window.__inboxState().reports).map(x => !!x.issued)]; });
+  R.chk(rr[1].have === 2 && rr[1].n === 0 && rr[2].every(Boolean), '2. 나눠 발급한 성적서는 자동으로 풀지 않음', rr);
   R.chk(!T.errs.length, '3. 화면 오류 없음', T.errs.slice(0, 3));
 } catch (e) { R.chk(false, '시험이 끝까지 가지 못함', String(e.stack || e).slice(0, 600)); } R.done(); await T.close(); })();
