@@ -10,7 +10,7 @@ const H = require('./_flow.cjs'), shot = process.argv[3];
   await p.locator('#fwMain .fw-row').filter({ hasText: '#1' }).first().click(); R.chk(await till(/먼지\s+10\(12\) mg\/Sm³[^]*암모니아\s+20 ppm/), '② 측정 폴더: 그 배출구의 물질별 기준과 단위', await pv()); if (shot) await p.screenshot({ path: shot + 'ms.png' });
   await p.waitForTimeout(3500); const site = n => p.locator(`#sideCur [data-fw-site="${n}"]`).first(); await site('가람산업(주)').click();
   R.chk(await till(/배출구\s+2곳/) && /05\. 가람산업\(주\) #1/.test(await pv()) && /#2 허가배출기준/.test(await pv()), '③ 사업장: 배출구 수 · 측정 목록 · 배출구별 기준', await pv()); if (shot) await p.screenshot({ path: shot + 'site.png' });
-  await p.locator('[data-fp-m]').filter({ hasText: '#2' }).click(); R.chk(await till(/06\. 가람산업\(주\) #2[^]*측정 폴더|06\. 가람산업\(주\) #2[^]*이 PC에서/), '④ 목록의 측정을 누르면 그 측정으로', await pv());
+  await p.locator('[data-fp-m]').filter({ hasText: '#2' }).click(); R.chk(await till(/06\. 가람산업\(주\) #2\s*측정\s|06\. 가람산업\(주\) #2[^]*이 PC에서/), '④ 목록의 측정을 누르면 그 측정으로', await pv());
   await p.evaluate(() => { FW.path = [String(new Date().getFullYear())]; FW.site = '(주)가나다'; FW.dsel = null; FW.file = null; return fwLoad(); }); R.chk(await till(/제77호/) && /먼지\s+15\(12\) mg\/Sm³/.test(await pv()) && !/아연/.test(await pv()), '⑤ 측정이 없는 사업장도 허가증 정보: 지금 시기의 기준, 제외한 물질은 뺌', await pv());
   R.chk(!T.errs.length, '화면 오류 없음', T.errs);
 } catch (e) { console.log('ERR', String(e.stack || e).slice(0, 900)); } R.done(); await T.close(); })();

@@ -1125,6 +1125,7 @@ async function fwMetaRead(R, m) {   // 바뀌었으면 true
     const qk = Object.keys(en.quick && typeof en.quick === 'object' ? en.quick : {}).filter(k => !k.endsWith('|o2') && String((en.quick[k] || {}).v ?? '').trim() !== '');   // 값 칸에 바로 넣은 결과도 값이 있는 것으로 침
     const n = { t: Date.now(), round: (j && j.round) || '', info, tpl, on: tpl.filter(f => (wb[f] && wb[f].on) || qk.some(k => k.startsWith(f + '|'))), sp: ((en.job || {}).files || []).length, sd: entSpDays(en), saved: (j && j.saved) || '', who: (j && j.who) || '', issued, issuedAt, part, days: entDays(info, en), none: entNone(info, en), fm }; if (j && j.idays && typeof j.idays === 'object' && Object.keys(j.idays).length) n.idays = j.idays;   // 둘째 날에 채취한 물질의 채취일
     { const g = j && j.prog; if (g && Array.isArray(g.done) && Number.isInteger(g.n)) { n.prog = { n: g.n, left: Array.isArray(g.left) ? g.left.map(String) : [] }; n.any = n.on; n.on = [...new Set(g.done.map(String))]; } } const sig = x => JSON.stringify([x.prog, x.any, x.days, x.none, x.info, x.on, x.sp, x.saved, x.issued, x.issuedAt, x.part, x.idays]);
+    if (FW.ms && !FW.ms.some(i => i.y === m.y && i.dir === m.dir)) return false;   // 읽는 사이에 지운 측정: 되살리지 않음
     FW.meta[k] = n; FW.metaGap = Math.min(1200000, Math.max(120000, (Date.now() - tm) * (FW.ms || []).length * 8));   // 드라이브가 느리면 덜 자주
     return !o || sig(o) !== sig(n);
 }
