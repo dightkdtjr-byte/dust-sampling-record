@@ -49,8 +49,8 @@ if (require.main === module) (async () => { const T = await H.start(), R = H.rep
     if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}${w}.png` }); }
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(300);
   const side = await p.evaluate(() => document.querySelector('.cal-p').innerText); R.chk(side.includes(CORP) && side.includes(LONG), '오른쪽 목록: 누른 날의 업체명 전체', side.slice(0, 200).replace(/\s+/g, ' '));
-  const css = await p.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('#lv .cal, #lv .cal *')) { const s = getComputedStyle(e); if (parseFloat(s.borderTopLeftRadius) > 8 || s.boxShadow !== 'none' || /gradient/.test(s.backgroundImage) || (s.backdropFilter && s.backdropFilter !== 'none')) bad.push([e.tagName, e.className, s.borderTopLeftRadius, s.boxShadow, s.backgroundImage.slice(0, 30)].join(' ')); } return bad; });
-  R.chk(!css.length, '둥근 모서리 8px 이하 · 그림자·그러데이션 없음', css.slice(0, 5));
+  const css = await p.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('#lv .cal, #lv .cal *')) { const s = getComputedStyle(e); if (parseFloat(s.borderTopLeftRadius) > (e.matches('.cal-d') ? 14 : 8) || s.boxShadow !== 'none' || /gradient/.test(s.backgroundImage) || (s.backdropFilter && s.backdropFilter !== 'none')) bad.push([e.tagName, e.className, s.borderTopLeftRadius, s.boxShadow, s.backgroundImage.slice(0, 30)].join(' ')); } return bad; });
+  R.chk(!css.length, '둥근 모서리 8px 이하(큰 흰 판만 14px) · 그림자·그러데이션 없음', css.slice(0, 5));
   const pin = await p.evaluate(() => { const a = document.querySelector('.mtop .menuBtn').getBoundingClientRect(), c = document.querySelector('#crumb').getBoundingClientRect(), s = document.querySelector('.side').getBoundingClientRect(); return [a.width > 0, a.right <= c.left + 1, a.left >= s.right - 1]; }); R.chk(pin.every(Boolean), '왼쪽 메뉴 접기 단추가 다른 글자와 겹치지 않음', pin);
   R.chk(!T.errs.length, '화면 오류 없음', T.errs);
 } catch (e) { console.log('ERR 끝까지 돌지 못함', String(e.stack || e).slice(0, 700)); } R.done(); await T.close(); })();

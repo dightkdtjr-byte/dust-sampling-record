@@ -553,6 +553,67 @@
   #fwPv > .fp-sum > .fp-sub { bottom:0; margin:0 0 -24px; padding:8px 0 24px; } #fwPv > .fp-sum:has(> .fp-sub) > .fp-go { bottom:72px; box-shadow:0 0 0 10px #fff; } #fwPv > .fp-sum:has(> .fp-sub) { padding-bottom:24px; }
   @media (max-height:780px) { .fp-sum h3 .bn { display:inline; margin:0; padding:0; font-size:inherit; line-height:inherit; letter-spacing:inherit; } .fp-sum > .fp-ic + h3:has(.bn) { padding-right:66px; } #fwPv > .fp-sum { padding-top:22px; } .fp-sum > .fp-ic { top:20px; } .kv { margin-top:14px; padding-top:8px; } .kv > div { min-height:36px; padding:5px 0; } #fwPv > .fp-sum > .fp-go { height:48px; } }
   }
+@media screen {
+  /* ── 첫 연결 화면: 경로 칸은 면만, 글은 어절에서 고르게 나눔 ── */
+  .fw-how code { border:0; border-radius:8px; padding:16px 20px; background:#f3f3f3; font-size:17px; font-weight:700; letter-spacing:-.01em; }
+  .fw-hero p { max-width:40em; text-wrap:balance; word-break:keep-all; line-height:1.55; } .fw-hero .btn.fill { min-height:52px; min-width:168px; justify-content:center; font-weight:700; } .fw-hcur { font-size:14.5px; }
+  .srvline.warn { color:#96500a; }
+
+  /* ── 왼쪽 메뉴 「더 보기」 안: 위 메뉴와 같은 크기의 채운 그림, 같은 글자 자리 ── */
+  #sideMore .more .si > svg { display:none; }
+  #sideMore .more .si::before { content:""; flex:none; width:20px; height:20px; background:#b0b0b0; -webkit-mask:var(--m) center / 20px no-repeat; mask:var(--m) center / 20px no-repeat; }
+  #sideMore .more .si[data-rep="master"]::before { --m:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d='M4.500 3h11A2 2 0 0 1 17.500 5v2.200h-15V5a2 2 0 0 1 2-2zM2.500 8.800h4.400V17H4.500a2 2 0 0 1-2-2zM8.500 8.800h9V15a2 2 0 0 1-2 2h-7z'/%3E%3C/svg%3E"); }
+  #sideMore .more .si[data-rep="editions"]::before { --m:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath fill-rule='evenodd' d='M10 1.800a8.200 8.200 0 1 1 0 16.400 8.200 8.200 0 0 1 0-16.400zM9.100 5.600v5l3.700 2.400.9-1.400-2.900-1.900V5.600z'/%3E%3C/svg%3E"); }
+  #sideMore .more .si[data-dl]::before { --m:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d='M8.700 2.500h2.600v5.700h3.200L10 13 5.500 8.200h3.200zM3 14.600h14v2.700H3z'/%3E%3C/svg%3E"); }
+  #sideMore .more #newSite::before { --m:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d='M10 2.300 17.500 6v11.500h-5v-5h-5v5h-5V6z'/%3E%3C/svg%3E"); }
+
+  /* ── 목록 ── */
+  #fwMain .fw-put { font-size:13px; }
+  #fwMain .fw-row.hd > * { line-height:20px; }
+  #fwMain .fw-row.on:not(.hit):has(+ .fw-row.on) { border-bottom-left-radius:0; border-bottom-right-radius:0; } #fwMain .fw-row.on:not(.hit) + .fw-row.on { border-top-left-radius:0; border-top-right-radius:0; }   /* 이어서 고른 줄은 한 덩어리 */
+  .fw-grid .fw-it { align-self:start; }
+  /* 칸 보기: 보이는 칸 수에 꼭 맞춤 (반만 보이는 칸이 없게) */
+  .fw-col { width:max(33.3333%, 200px); } .fw-col:last-child { border-right-color:transparent; } @media (min-width:1700px) { .fw-col { width:max(25%, 200px); } }
+  /* 파일을 끌어 왔을 때: 놓을 줄은 연초록, 빈 곳이면 목록 전체 */
+  #fwBody.fw-over #fwMain { box-shadow:none; background:#eaf5ee; } #fwBody.fw-over #fwMain .fw-row { border-bottom-color:#d9eae0; } #fwBody.fw-over #fwMain .fw-row.hd { background:#eaf5ee; }
+  #fwMain .fw-row.fw-over, #fwMain .fw-row.fw-over:hover:not(.hd):not(.on) { background:#dff0e5; border-radius:8px; border-bottom-color:transparent; }
+  #fwMain .fw-it.fw-over { box-shadow:none; background:#dff0e5; } .side .fw-over { box-shadow:none; background:#d5eadd !important; }
+
+  /* ── 오른쪽 흰 판 ── */
+  .fp-sum > .fp-ic + h3:not(:has(.bn)) { display:block; min-height:0; } .fp-sum > .fp-ic + h3:not(:has(.bn)) + .fp-kind { min-height:24px; }
+  #fwPv > .fp-sum > .fp-cap:first-child { margin-top:0; }
+  .fp-ms b, .fp-many li, .fw-col .fw-it span { text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere; }
+  #fwPv .fp-no dd { gap:10px; } #fwPv .fp-no .fp-q { height:36px; }
+  .fp-img, .fp-pdf { border:0; } .fp-img { border-radius:8px; } .fp-pdf { background:#f6f6f6; } .fp-txt { border:0; border-radius:8px; background:#f6f6f6; padding:18px 20px; font-family:inherit; font-size:14px; line-height:1.7; } .fp-none, .fp-wait { font-size:14px; }
+
+  /* ── 아래 줄: 긴 이름이면 앞의 폴더 말고 그 이름만 줄임 ── */
+  .fw-crumb button { flex-shrink:1; } .fw-crumb b, .fw-crumb > button:last-child { flex-shrink:100000; }
+
+  /* ── 묻는 창 · 진행 창: 단추는 면만 ── */
+  .wq .fa-b, #fwAsk .fa-b { margin-top:24px; } .wq .fa-b .btn, #fwAsk .fa-b .btn { min-height:44px; min-width:92px; padding:0 20px; justify-content:center; border:0; border-radius:8px; font-size:15px; font-weight:600; } .wq .fa-b .btn:not(.fill, .wq-go), #fwAsk .fa-b .btn:not(.fill) { background:var(--fb); } .wq .fa-b .btn:not(.fill, .wq-go):hover, #fwAsk .fa-b .btn:not(.fill):hover { background:var(--fb2); } #fwAsk .fa-b .btn.fill:disabled { background:#f0f0f0; color:#767676; opacity:1; }
+  #fwAsk { width:min(800px, calc(100vw - 32px)); padding:28px; } #fwAsk h2 { font-size:22px; margin-bottom:18px; } .fa-r { font-size:14px; padding:16px 0; } .fa-r b { font-size:15.5px; font-weight:700; } .fa-r select { width:380px; height:44px; border:0; border-radius:8px; padding:0 34px 0 14px; font-size:14px; font-weight:600; text-overflow:clip; appearance:none; -webkit-appearance:none; background:#f2f2f2 url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d='m5.5 8 4.5 4.5L14.5 8' fill='none' stroke='%23666' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 9px center / 18px no-repeat; }
+  @media (max-width:760px) { .fa-r { flex-wrap:wrap; } .fa-r select { width:100%; } }
+  body #lvBusy { border:0; } body #lvBusy .bx button { min-height:38px; padding:0 16px; border:0; border-radius:8px; background:#f0f0f0; font-size:14px; font-weight:600; } body #lvBusy .bx button:hover { background:#e6e6e6; }
+  #swM { padding:8px; } #swM input:focus { outline:2px solid var(--acc); outline-offset:-2px; background-color:#fff; } #swM .sw-l { margin-top:6px; } #swM .sw-l > p { margin:0; padding:12px; font-size:14px; } .path .sep { color:#707070; }
+  .menu .mh, .menu button small { font-size:13px; }
+/* ── 전체 삭제 창: 글을 맞게 쓰면 빨간 단추로 (회색 단추 규칙에 덮여 흰 글자만 남던 것) ── */
+body.inner .wq .btn.wq-go:not(.fill), .wq .btn.wq-go { background:#b42318; color:#fff; font-weight:700; } body.inner .wq .btn.wq-go:not(.fill):hover, .wq .btn.wq-go:hover { background:#8f1b12; } body.inner .wq .btn.wq-go:not(.fill):disabled, .wq .btn.wq-go:disabled { background:#f0f0f0; color:#767676; }
+.wq .fa-b { gap:8px; } .wq input:focus-visible, .cal-o input:focus-visible, .set-c input:focus-visible, .fm-h input:focus-visible { outline-offset:-2px; background-color:#fff; } .wq input { border-radius:8px; }
+/* ── 달력: 위 막대 바로 아래라 달 이름 줄을 낮춤, 날짜와 「휴일 추가」는 한 줄 ── */
+body.inner .cal-h { height:60px; } .cal-n small { font-size:13px; }
+.cal-o input { min-width:0; } .cal-o { gap:6px; }
+@media (min-width:1181px) and (max-width:1300px) { .cal-ph h2 { font-size:21px; } .cal-ph { gap:6px; } .cal-ph .cal-o .btn { padding:0 10px; font-size:13.5px; } }
+/* ── 설정 · 시험기록부 목록 · 사업장 ── */
+.set-c .tag { font-size:14px; } .set-c .sub { font-size:14px; color:var(--soft); margin-right:4px; } #sitePermit .btn { margin-left:8px; } .tbl td.act .btn + .btn { margin-left:4px; }
+.cal-ph { column-gap:6px; } body.inner .cal-ph .cal-o .btn { padding:0 11px; }
+  #fw.dock #fwSort { background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d='m5.5 8 4.5 4.5L14.5 8' fill='none' stroke='%23666' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-position:right 10px center; background-size:17px; }
+/* ── 어느 화면이나 같은 자리 ── */
+.mtop { padding:0 14px 0 8px; } .mtop .path { margin-left:0; }
+@media (min-width:901px) { body.inner:not(.cal) .doc { max-width:1024px; padding:36px 32px 72px; } }
+#fw.dock:not(:has(#fwFoot:not([hidden]))) #fwBody, #fw.dock #fwBody:has(.fw-hero) { margin-bottom:var(--pad); }
+html body .wq .fa-b .btn.btn { min-height:44px; min-width:92px; font-size:15px; }
+#fwPv .fp-sub > :is(.fp-q, .fw-put):only-child { flex:1 1 100%; height:40px; justify-content:center; text-align:center; font-size:14px; }
+}
 </style>
 </head>
 <body>
@@ -1164,6 +1225,7 @@ async function fwLoad() {
   if (seq !== fwSeq) return; FW.top = top; if (FW.path.length !== 1) FW.site = '';
   { const cur = FW.cols[FW.cols.length - 1]; const at = fwAt(), k = at.join('/'), xs = cur && cur.path.join('/') === k ? cur.items.filter(x => !x.at) : cur && !cur.path.length && cur.items.some(x => x.at && x.at.join('/') === k) ? cur.items.filter(x => x.at && x.at.join('/') === k) : FW.kids[JSON.stringify(at)];
     if (FW.dsel && (FW.hits || !xs || !xs.some(x => x.kind !== 'file' && x.name === FW.dsel))) FW.dsel = null; }
+  if (FW.file && FW.hits) { const k = fwAt().join('/'); if (!FW.hits.some(x => x.kind === 'file' && x.name === FW.file.name && x.at.join('/') === k)) FW.file = null; }   // 찾은 것에 없는 파일은 고른 채로 두지 않음 (보이지 않는 파일이 지워지지 않게)
   fwFileNow();
   fwNow(true);   // 읽는 사이에 자리가 바뀌었으면(지워진 폴더 · 이름이 바뀐 측정) 기록을 고쳐 적음
   if (!FW.hits) { if (Object.keys(FW.lc).length > 300) FW.lc = {}; for (const c of FW.cols) if (!c.wait) FW.lc[c.path.length || FW.view === 'cols' ? JSON.stringify(c.path) : 'H'] = c.items; }   // 다음에 이 폴더로 오면 읽어 둔 목록을 먼저 보여 줌

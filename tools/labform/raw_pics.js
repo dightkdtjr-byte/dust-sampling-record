@@ -90,7 +90,7 @@ function picDrop(f) { const J = entry.job; for (const p of picsOf(f)) { if (J) r
 function picDraw(f) { const b = document.getElementById('picBox'); if (b && b.dataset.picF === f) b.outerHTML = picHtml(f); if (!route()) render(); }
 const picF = t => { const b = t && t.closest && t.closest('#picBox'); return (b && b.dataset.picF) || route(); };
 function picOpen(f) {   // 측정값 화면의 「로우데이터 넣기」: 창 하나에서 붙여넣기, 파일, 지우기
-  $('#modalTitle').textContent = `${plain(title(f))} 로우데이터`; $('#modalBody').innerHTML = picHtml(f) + (rawSlots(f).length ? '<p class="hint">기기에서 내보낸 표로 결과까지 계산하려면 「프로그램에서 입력」의 로우데이터 칸에 넣으세요.</p>' : ''); $('#modal').classList.add('open'); const t = document.querySelector('#picBox [data-pic-paste]'); if (t) t.focus();
+  $('#modalTitle').textContent = `${plain(title(f))} 로우데이터`; $('#modalBody').innerHTML = picHtml(f) + (rawSlots(f).length ? '<p class="hint">기기에서 내보낸 표로 결과까지 계산하려면 연필 단추의 로우데이터 칸에 넣으세요.</p>' : ''); $('#modal').classList.add('open'); const t = document.querySelector('#picBox [data-pic-paste]'); if (t) t.focus();
 }
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-rd-raw]'); if (!t) return; const i = t.dataset.rdRaw.indexOf('|'), c = t.dataset.rdRaw.slice(0, i), f = t.dataset.rdRaw.slice(i + 1); rdUse(c).then(() => picOpen(f)); });
 async function picGet(f, p) {   // 이 창 → 이 PC → 공유 폴더. 없으면 null
@@ -98,7 +98,7 @@ async function picGet(f, p) {   // 이 창 → 이 PC → 공유 폴더. 없으�
   if (!u8 && window.LVShare && SHV.path && SHV.path.length === 4 && key === picKey(f, p)) { try { const old = picName(f, p), n = p.fn || old, rp = LVShare.kindPath(SHV.path, '로우데이터'), at = rawAt(f, n, old), [dir, nm] = at ? rawSpot(rp, at) : [[...rp, rawDirOf(f)], n], h = await LVShare.ready(false), x = new Uint8Array(await (await fsFile(h, dir, nm)).arrayBuffer()); if (fnv(x) === p.k) { u8 = x; if (key === picKey(f, p)) await rawDb.put({ key, b: u8b64(u8), ext: p.ext }); } } catch (e) {} }
   if (u8) { if (RAWP.size > 120) RAWP.delete(RAWP.keys().next().value); RAWP.set(key, u8); } return u8;
 }
-// ── 화면: 「프로그램에서 입력」의 로우데이터 칸
+// ── 화면: 연필로 여는 입력 화면의 로우데이터 칸
 function picHtml(f) {
   const L = picsOf(f); if (L.length) setTimeout(() => picPaint(f), 0); return `<div class="rawbox" id="picBox" data-pic-f="${esc(f)}"><div class="rawbox-h"><b>그림, PDF</b><span class="hint">${L.length ? `${L.length}장. ` : ''}엑셀의 로우데이터 시트와 인쇄에 같이 나옵니다</span></div>
     <div class="rawpaste" tabindex="0" role="textbox" aria-label="로우데이터 그림 붙여넣기" data-pic-paste>기기 화면 그림이나 표 붙여넣기 (<b>Ctrl+V</b>), 그림이나 PDF 파일 넣기</div>
