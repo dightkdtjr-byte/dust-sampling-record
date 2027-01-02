@@ -17,5 +17,11 @@ const L = require('./_std.cjs');
   ok(a[1] && a[1].join() === '2.27', '#2 값이 #2 폴더에 저장됨', a); ok(!a[0] || !a[0].includes('2.27'), '#2 값이 #1 폴더에 들어가지 않음', a);
   await put('#1', '1.17'); await swap('#2'); await p.waitForTimeout(1500); const c = [await kept('#1'), await kept('#2')];
   ok(c[0] && c[0].join() === '1.17' && c[1].join() === '2.27', '반대로 옮겨도 저마다 제 값', c);
+  // 뒤에서 다른 배출구를 저장하는 사이 위 메뉴의 「하나씩 받기」: 보고 있던 배출구 것이 나옴
+  await f.evaluate(async () => { await rdUse('#1'); shAllBusy = true; await rdUse('#2'); }); await p.evaluate(() => { dlDo('pick'); }); await p.waitForTimeout(1200); const early = await f.evaluate(() => document.querySelectorAll('.onel').length);
+  await f.evaluate(async () => { await rdUse('#1'); shAllBusy = false; }); await f.waitForSelector('.onel', { timeout: 8000 }); const one = await f.evaluate(() => document.querySelector('.onel > div').innerText); ok(!early && one.includes('#1 측정 물질'), '받기 창은 보고 있던 배출구 것', [early, one]); await f.evaluate(() => closeModal());
+  // 엑셀을 만드는 사이 배출구를 바꾸면 다 만든 뒤에 바뀜
+  const mix = await f.evaluate(async () => { const log = [], a = buildFile(rdFilesSafe()[0]).then(() => log.push('파일 ' + RD.cur)); await new Promise(r => setTimeout(r, 20)); const u = rdUse('#2').then(() => log.push('배출구 ' + RD.cur)); await Promise.all([a, u]); return log; });
+  ok(mix.join() === '파일 #1,배출구 #2', '엑셀을 다 만든 뒤에 배출구가 바뀜', mix);
   ok(!errs.length, '오류 없음', errs); console.log(`save_switch: ${pass}/${pass + fail}`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

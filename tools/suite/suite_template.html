@@ -537,7 +537,7 @@ async function winOf(id, ok, ms = 60000) {
   for (let t = 0; t < ms; t += 100) { try { const w = f.contentWindow; if (w && w.document.readyState === 'complete' && ok(w)) return w; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   return null;
 }
-const lfReady = w => typeof w.spOpen === 'function' && typeof w.shOpenPath === 'function' && typeof w.readPermit === 'function' && typeof w.downloadAll === 'function';
+const lfReady = w => typeof w.spOpen === 'function' && typeof w.shOpenPath === 'function' && typeof w.readPermit === 'function' && typeof w.downloadAll === 'function' && !(w.__lvBack && w.__lvBack());   // 뒤에서 다른 배출구를 저장하는 동안은 기다림 (그 배출구의 기록부를 받지 않게)
 async function inLabform(fn) {   // 시험기록부 단계로 가서 fn(그 창)
   location.hash = '#work'; const w = await winOf('labform', lfReady);
   if (!w) { toast('시험기록부를 열지 못했습니다'); return; }

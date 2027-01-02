@@ -3129,7 +3129,9 @@ async function cleanForm(zip, f) {
   const sel = info.sel[f]; if (E.sel && sel && sel.length) { const on = r => sel.includes(String(r.row)), keep = new Set(E.results.filter(on).flatMap(r => [shOf(r.display), shOf(r.calc)])), hide = new Set(E.results.filter(r => !on(r)).flatMap(r => [shOf(r.display), shOf(r.calc)]).filter(n => !keep.has(n)));   // 재지 않는 물질의 시트는 숨김
     if (hide.size && keep.size) { let wb = await zip.file('xl/workbook.xml').async('string'); wb = wb.replace(/<sheet\b[^>]*>/g, t => { const n = xattr(t, 'name'); return hide.has(n) && !/\bstate=/.test(t) ? t.replace(/<sheet\b/, '<sheet state="hidden"') : t; }); zip.file('xl/workbook.xml', wb); } }
 }
-async function buildFile(name) {   // 내려받기 (v2.5 부터 결과 칸 저장값도 새로 계산해 씀)
+let building = 0;   // 엑셀을 만드는 중: 그동안 배출구를 바꾸지 않음 (두 배출구 값이 한 파일에 섞이지 않게)
+async function buildFile(name) { building++; try { return await buildFile1(name); } finally { building--; } }
+async function buildFile1(name) {   // 내려받기 (v2.5 부터 결과 칸 저장값도 새로 계산해 씀)
   const zip = await prepareZip(name); if (RD) await cleanForm(zip, name); await putPics(zip, name); await rawAreas(zip, name);
   await tidyBook(zip);
   { const r = await cwRun(zip, { build: 1 }); if (r) { if (r.bad) { console.warn(r.bad); toast('결과 칸은 엑셀에서 열면 계산됩니다'); } return r.u; } }
@@ -4054,7 +4056,7 @@ async function shSettle() { for (let i = 0; i < 900 && (SHV.busy || SHV.pending)
 async function rdUse(code) {   // 배출구 바꿈: 지금 값 저장 → 그 배출구 값으로 화면 전체를 바꿈
   if (!RD || !RD.jobs[code]) return;
   if (RD.cur === code) return;
-  await shSettle();   // 저장이 도는 중에 바꾸면 그 저장이 다른 배출구 값을 이 배출구 폴더에 씀
+  for (let i = 0; i < 600 && (!i || building || SHV.busy || SHV.pending); i++) { if (building) await new Promise(r => setTimeout(r, 100)); else await shSettle(); }   // 저장이 도는 중에 바꾸면 그 저장이 다른 배출구 값을 이 배출구 폴더에 씀
   if (!RD || !RD.jobs[code] || RD.cur === code) return;
   rdStash();
   const J = RD.jobs[code]; RD.cur = code;
