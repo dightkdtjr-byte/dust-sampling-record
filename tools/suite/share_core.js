@@ -306,6 +306,10 @@
       for (const [n, q] of reps) { const r = q.report; if (r.splitBase && r.splitPart) { r.splitBase = no; r.issueNo = no + '-' + r.splitPart; } else r.issueNo = no; r.lvIssue = no; r.lvAt = at; delete r.sugNo; r.updatedAt = later(r.updatedAt); q.saved = r.updatedAt; await wjson(rp, n, q); }
       const n = +((no.match(/(\d+)$/) || [])[1] || 0); let now = it, busy = false; if (n) { try { now = (await root.setNo(site, round, stack, n)) || it; } catch (e) { busy = true; } }
       return { it: now, prev, saved: j.saved, busy, reports: reps.map(([, q]) => q), same: await root.sameNo(now) }; };
+    root.putKind = async (site, round, stack, kind, o) => { const it = await find(site, round, stack, false); if (!it) return null; const mp = [it.y, it.dir, '시험기록부', P];   // 검사 구분만 바꿈 (성적서와 상관없어 발급완료한 측정도 됨)
+      for (let k = 0; ; k++) { const lk = await rjson(mp, '편집중.json'); if (!savingBy(lk)) break; if (k === 20) return { lock: lk }; await new Promise(r => setTimeout(r, 700)); }
+      const j = await rjson(mp, '측정.json'); if (!j || !j.info || (o && o.rid && j.round && j.round !== o.rid) || (o && o.id && j.id !== o.id)) return null; if ((j.info.kind || '') === kind) return { it }; const prev = j.saved || '';
+      j.info = Object.assign({}, j.info); if (kind) j.info.kind = kind; else delete j.info.kind; j.saved = new Date(Math.max(Date.now(), (Date.parse(j.saved || '') || 0) + 1)).toISOString(); await wjson(mp, '측정.json', j); return { it, prev, saved: j.saved }; };
     root.dropRound = (site, round) => one(async () => {   // 측정 하나(사업장·회차)를 서버에서 지움: 배출구별 측정 폴더 + 프로그램 자료. 지운 폴더 수
       let n = 0; for (const it of (await scan()).filter(i => nk(i.site) === nk(site) && i.round === round)) { try { await (await rsub([it.y], false)).removeEntry(it.dir, { recursive: true }); n++; } catch (e) {} }
       try { const b = base(site, round); await (await rsub(b.slice(0, -1), false)).removeEntry(b[b.length - 1], { recursive: true }); } catch (e) {}

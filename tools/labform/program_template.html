@@ -786,6 +786,8 @@
   .rcol .rcard { border:0; border-radius:0; padding:0; background:none; } .rcard + .rcard { border-top:1px solid var(--line); padding-top:12px; } .rc-v { font-size:22px; } .rcol, .rcol .btn.fill.rc-send { border-radius:4px; } .rcol .btn.fill.rc-send { height:38px; min-height:38px; font-size:14px; font-weight:600 !important; }
   body .rv .ck-top b { font-size:17px; }
   }
+  .kd { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .kd span { margin-right:6px; font-size:14px; color:var(--soft); } .kd button { min-height:40px; padding:0 16px; border:1px solid #cfcfcf; border-radius:6px; background:#fff; color:#1f1f1f; font:inherit; font-size:15px; font-weight:600; cursor:pointer; } .kd button:hover { background:#f4f4f4; } .kd button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  .kd button[aria-pressed="true"] { color:#fff; } .kd .k1[aria-pressed="true"] { background:#1f6b3a; border-color:#1f6b3a; } .kd .k2[aria-pressed="true"] { background:#262626; border-color:#262626; } .kd .k3[aria-pressed="true"] { background:#7a3b5c; border-color:#7a3b5c; } .rv-hd > .kd { margin-left:auto; } .info .kd { margin:0 0 22px; } @media (max-width:760px), (pointer:coarse) { .kd button { min-height:44px; } }
 </style>
 </head>
 <body>
@@ -864,6 +866,7 @@ const save = () => { try { localStorage.setItem(STORE, JSON.stringify(edits)); }
 // 기본정보 (의뢰기관·측정대상·날짜·허가배출기준·분석 항목): 채운 칸만 내려받는 기록부에 넣는다. 빈칸은 양식 예시 값 그대로
 const IFIELDS = ['client', 'site', 'stack', 'sample', 'receipt', 'hour', 'analysis', 'edition', 'tester', 'manager', 'repno', 'reqno', 'reqdate', 'ana1', 'ana2'];
 const IFIELD_NAME = { client: '의뢰기관', site: '사업장명', stack: '배출구', sample: '시료채취일', receipt: '시료인수일', hour: '인수 시간', analysis: '분석일자', edition: '공정시험기준 판', tester: '담당', manager: '기술책임자', repno: '성적서 번호', reqno: '의뢰문서 번호', reqdate: '의뢰문서 날짜', ana1: '분석기간 시작', ana2: '분석기간 끝' };
+const KINDS = ['정기검사', '가동개시', '개선이행'];   // 검사 구분: 성적서와 시험기록부에는 들어가지 않고 달력과 첫 화면에만 보임
 const DEFAULT_CLIENT = '수도권대기환경청 대기총량과';   // 의뢰기관 기본값 (고칠 수 있음, 비우면 다시 기본값)
 const emptyInfo = () => ({ client: DEFAULT_CLIENT, site: '', stack: '', sample: '', receipt: '', hour: '', analysis: '', edition: '', tester: '', manager: '', repno: '', reqno: '', reqdate: '', ana1: '', ana2: '', permit: {}, sel: {}, src: '', files: [], notes: [] });
 const FILE_NAMES = () => Object.keys(FILES);
@@ -879,6 +882,7 @@ function cleanInfo(o) {
   if (out.edition && !(REVISIONS.editions || []).some(e => e.date === out.edition) && !userEditions.some(e => e.date === out.edition)) out.edition = '';
   if (String(out.client).trim() === '') out.client = DEFAULT_CLIENT;
   if (typeof o.src === 'string') out.src = cut(o.src, 200);
+  if (KINDS.includes(o.kind)) out.kind = o.kind;
   if (o.dayHand) out.dayHand = '1';   // 채취일을 손으로 고침
   for (const q of ['cp', 'fr']) if (o[q] && typeof o[q] === 'object') { const c = {}; for (const k of IFIELDS) if (typeof o[q][k] === 'string' && o[q][k]) c[k] = cut(o[q][k], 80); if (Object.keys(c).length) out[q] = c; }   // cp: 다른 배출구 성적서에서 옮겨 온 값 · fr: 이 배출구의 성적서에서 온 값
   if (typeof o.repnoAt === 'string' && o.repnoAt) out.repnoAt = cut(o.repnoAt, 30);   // 성적서 번호를 고친 때 (성적서 쪽 번호와 어느 것이 나중인지)
@@ -1675,6 +1679,21 @@ function infoActs() { const pf = permitFiles();
   return `${pf.length ? `<button class="btn fill" id="btnPermitZip">허가 물질 기록부 ${pf.length}종 내려받기 (ZIP)</button>` : ''}${infoFilled() ? '<button class="btn" id="btnInfoClear">기본정보 지우기</button>' : ''}${dateNote()}`; }
 function dateNote() { const w = []; if (info.sample && info.receipt && info.receipt < info.sample) w.push('시료인수일이 채취일보다 앞섬'); if (info.analysis && (info.receipt || info.sample) && info.analysis < (info.receipt || info.sample)) w.push('분석일자가 인수일보다 앞섬');
   return w.length ? `<span class="note" style="margin:0">${w.join(', ')}</span>` : ''; }
+// 검사 구분 단추: 새 측정을 시작할 때는 이 측정의 배출구 모두, 기본정보에서는 보고 있는 배출구만. 다시 누르면 풀림
+const kindHtml = all => `<div class="kd" role="group" aria-label="검사 구분"><span>검사 구분</span>${KINDS.map((k, i) => `<button type="button" class="k${i + 1}" data-rd-kind="${k}"${all ? ' data-all' : ''} aria-pressed="${info.kind === k}">${k}</button>`).join('')}</div>`;
+const kindWait = new Set();   // 공유 폴더에 아직 적지 못한 배출구 (엑셀은 그대로라 뒤에서 저장하는 대상에 들지 않아 따로 적음)
+async function kindPut() {
+  if (kindPut.busy || !kindWait.size) return; kindPut.busy = true; try { for (const w of [...kindWait]) { const at = w.indexOf('|'), c = w.slice(at + 1), J = RD && RD.id === w.slice(0, at) && RD.jobs[c]; if (!J || c === RD.cur) { kindWait.delete(w); if (J && rdMadeOk()) shAuto(300); continue; }
+    const q = J.sh && J.sh.path; if (!Array.isArray(q) || q.length !== 4) { kindWait.delete(w); continue; } if (shAllBusy || SHV.st !== 'ok') return;   // 만들기 전이면 만들 때 함께 들어감
+    const k = (J.info || {}).kind || '', h = await LVShare.ready(false).catch(() => null), r = h && h.putKind ? await h.putKind(q[0], q[1], q[3], k, { id: J.sh.id }).catch(() => null) : null; if (!r || !r.it) return; if (((RD && RD.jobs[c] || {}).info || {}).kind === (k || undefined)) kindWait.delete(w); rdNoSeen(c, r); } } finally { kindPut.busy = false; } }
+setInterval(() => { kindPut().catch(() => {}); }, 5000);
+function rdSetKind(k, codes) {   // codes 를 안 주면 이 측정의 배출구 모두
+  k = KINDS.includes(k) ? k : ''; const put = I => { const was = I.kind || ''; if (k) I.kind = k; else delete I.kind; return was !== k; }, L = codes || (RD ? RD.stacks.slice() : []), cur = !RD || !RD.cur || L.includes(RD.cur); let other = false;
+  if (cur && put(info)) { saveInfo(); if (RD && RD.cur) { rdStash(); rdSave(); if (rdMadeOk()) shAuto(300); } }
+  if (RD) { for (const c of L) { const J = RD.jobs[c]; if (c === RD.cur || !J) continue; J.info = J.info || {}; if (put(J.info)) { delete J._info; other = true; kindWait.add(RD.id + '|' + c); } } if (other) { rdSave(); kindPut(); } }
+  for (const b of document.querySelectorAll('[data-rd-kind]')) b.setAttribute('aria-pressed', String(info.kind === b.dataset.rdKind));
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rd-kind]'); if (b) rdSetKind(b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.rdKind, b.dataset.all === undefined && RD && RD.cur ? [RD.cur] : null); });
 function infoPanel(slim) {
   const bad = f => (f === 'hour' && !hourOk(info[f])) || (['sample', 'receipt', 'analysis', 'reqdate', 'ana1', 'ana2'].includes(f) && info[f] && !dateOk(info[f]));
   const fld = (f, type, extra, hint, cls) => `<div class="field ${cls || ''}"><label for="ip-${f}">${IFIELD_NAME[f]}</label><input id="ip-${f}" data-i="${f}" type="${type}" ${extra || ''} class="${String(info[f]).trim() !== '' ? 'changed' : ''} ${bad(f) ? 'invalid' : ''}" value="${esc(info[f])}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
@@ -1685,6 +1704,7 @@ function infoPanel(slim) {
     <div class="info-h"><h2>기본정보</h2><span class="grow"></span>${info.src ? `<span class="pill permit">${esc(info.src)}</span>` : ''}</div>
     <div class="cols">
       <div>
+        ${kindHtml(false)}
         <div class="fields">
           ${fld('client', 'text', '', '', 'wide')}
           ${(ex => fld('repno', 'text', `placeholder="${ex}"`, `<button type="button" class="linkbtn" data-repno-ex="${ex}">${ex} 넣기</button> 끝 숫자가 측정 폴더 번호`, 'wide'))(repnoEx())}
@@ -4330,7 +4350,7 @@ function roundHtml() {
     ${iss ? '<p class="note">발급완료한 배출구입니다. 고치려면 성적서에서 「수정하기」를 누르세요.</p>' : ''}${iss ? infoPanel(true).replace(/<(input|select)\b/g, '<$1 disabled').replace(/<button type="button" class="linkbtn"[^>]*data-repno-ex[^>]*>[^<]*<\/button>[^<]*/, '') : infoPanel(true)}
     <div class="pmc-ft"><button type="button" class="rv-b ghost" data-rd-step="pm"${P ? '' : ' disabled'}>이전</button><span class="grow"></span><button type="button" class="rv-b pri" data-rd-step="in" id="rdInfoSave"${rdMakeOn ? ' disabled' : ''}>${rdMakeOn ? (RD.made ? '저장하는 중…' : '만드는 중…') : RD.made ? '저장하고 다음' : '만들기'}</button></div></section>`;
   if (step === 'ck') return `<section class="panel round rv" id="round" data-step="ck"><div class="rv-hd"><div><h2 class="rv-h1">${esc(RD.site || '측정')}</h2><p><span class="rv-day">${day}</span></p></div></div>${rdStepsHtml('ck')}<div class="shauto" id="shStop" hidden></div>${ckStepHtml()}</section>`;
-  if (step === 'pm') return `<section class="panel round rv" id="round" data-step="pm"><div class="rv-hd"><div><h2 class="rv-h1">${esc(P.site || (RD && RD.site) || '허가증')}</h2><p>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div></div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
+  if (step === 'pm') return `<section class="panel round rv" id="round" data-step="pm"><div class="rv-hd"><div><h2 class="rv-h1">${esc(P.site || (RD && RD.site) || '허가증')}</h2><p>${esc(pname)}${reading ? ` <i id="rdMsg">${esc(pm.msg)}</i>` : ''}</p></div>${RD ? kindHtml(true) : ''}</div>${rdStepsHtml('pm')}${pmStepHtml()}</section>`;
   return `<section class="panel round rv" id="round" data-step="in">
     <div class="rv-hd"><div><h2 class="rv-h1">${esc((RD && RD.site) || (P && P.site) || '측정')}</h2><p><span class="rv-day">${day}</span></p></div>
       <div class="rv-prog">${n ? `<span>배출구 ${n}곳 중 ${nd}곳 발급 준비 완료</span>` : ''}

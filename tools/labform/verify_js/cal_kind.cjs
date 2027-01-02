@@ -1,0 +1,39 @@
+// 검사 구분(정기검사·가동개시·개선이행): 새 측정을 시작할 때 고르고, 달력에 색과 성적서 번호로 보임. 성적서에는 들어가지 않음
+const H = require('./_flow.cjs');
+(async () => { const T = await H.start(), R = H.report('cal_kind'), shot = process.argv[3]; try {
+  const p = await T.newPage(true); await T.go(p, '#work'); const f = await T.lf(p), it = (name, l, masterId) => ({ name, unit: 'ppm', limits: [l], masterId });
+  const P = (id, site, st) => ({ id, site, permitNo: '1', periods: [], stacks: st.map(code => ({ code, items: [it('염화수소', '3', 'hcl')] })) }), Y = new Date().getFullYear(), day = `${Y}-${String(new Date().getMonth() + 1).padStart(2, '0')}-02`;
+  const meta = st => p.evaluate(async st => { const h = await LVShare.ready(false), m = (await h.measures()).find(i => i.stack === st && !/나다/.test(i.site)); let d = await navigator.storage.getDirectory(); for (const x of [m.y, m.dir, '시험기록부', '_프로그램용']) d = await d.getDirectoryHandle(x); return JSON.parse(await (await (await d.getFileHandle('측정.json')).getFile()).text()).info.kind || ''; }, st);
+  const wait = async (fn, ms = 30000) => { let v; for (let t = 0; t < ms; t += 400) { v = await fn().catch(e => ({ e: String(e).slice(0, 200) })); if (v && v.ok) return v; await p.waitForTimeout(400); } return v || {}; };
+  // ① 새 측정 첫 단계: 순서와 처음 상태, 배출구를 고르기 전에도 누를 수 있음
+  await f.evaluate(P => window.__labTest.setPermit(P), P('a', '가람산업(주)', ['#1', '#2'])); await f.waitForSelector('#round[data-step="pm"] [data-rd-kind]');
+  const bs = () => f.evaluate(() => [...document.querySelectorAll('#round [data-rd-kind]')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join());
+  R.chk(await bs() === '정기검사,가동개시,개선이행', '새 측정: 정기검사, 가동개시, 개선이행 순, 처음에는 아무것도 고르지 않음', await bs());
+  const bg = () => f.evaluate(() => [...document.querySelectorAll('#round [data-rd-kind]')].map(b => getComputedStyle(b).backgroundColor).join(' ')), g0 = await bg(); await f.click('#round [data-rd-kind="개선이행"]'); const g3 = await bg(); await f.click('#round [data-rd-kind="개선이행"]'); await p.mouse.move(5, 5); const off = await bs(), g4 = await bg(); await f.click('#round [data-rd-kind="가동개시"]'); R.chk(off === '정기검사,가동개시,개선이행' && await bs() === '정기검사,가동개시*,개선이행', '하나만 골라지고, 다시 누르면 풀림', [off, await bs()]); R.chk(new Set([g0, g3, await bg()]).size === 3 && g4 === g0, '고른 단추는 구분마다 다른 색', [g0, g3, await bg(), g4]);
+  for (const c of ['#1', '#2']) { await f.click(`.pmc-pick[data-rd-stack="${c}"]`); await p.waitForTimeout(400); } R.chk(await bs() === '정기검사,가동개시*,개선이행', '배출구를 골라도 그대로', await bs());
+  if (shot) await p.screenshot({ path: shot + 'pm.png' });
+  // ② 기본정보에서는 보고 있는 배출구만
+  await f.click('#rdStepNext'); await p.waitForTimeout(500); await f.click('.ri-st [data-rd-use="#2"]'); await p.waitForTimeout(700); const two = await bs(); await f.click('#round [data-rd-kind="개선이행"]'); await p.waitForTimeout(300); if (shot) await p.screenshot({ path: shot + 'info.png' });
+  await f.fill('#ip-repno', `MAMO-${Y}-38`); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(500); await f.click('.ri-st [data-rd-use="#1"]'); await p.waitForTimeout(700); await f.fill('#ip-repno', `MAMO-${Y}-37`); await f.dispatchEvent('#ip-repno', 'input'); await f.dispatchEvent('#ip-repno', 'change'); await p.waitForTimeout(500);
+  R.chk(two === '정기검사,가동개시*,개선이행' && await bs() === '정기검사,가동개시*,개선이행' && await f.evaluate(() => RD.jobs['#2'].info.kind) === '개선이행', '기본정보: 보고 있는 배출구만 바뀜', [two, await bs()]);
+  await T.day(f, day); await f.evaluate(d => { info.dayHand = '1'; saveInfo(); rdStash(); rdSave(); }, day); await f.click('#rdInfoSave'); await wait(async () => ({ ok: /시험기록부/.test(await f.evaluate(() => (document.querySelector('.rv-stp.on') || {}).innerText || '')) })); await T.idle(f);
+  let v = await wait(async () => { const a = [await meta('#1'), await meta('#2')]; return { ok: a.join() === '가동개시,개선이행', a }; }); R.chk(v.ok, '공유 폴더의 측정에 저장됨', v);
+  // ③ 달력: 색, 구분, 번호
+  await f.evaluate(d => { document.activeElement && document.activeElement.blur(); for (const c of ['#1', '#2']) rdSetMeta(c, { sample: d, dayHand: '1' }); }, day); await T.idle(f); await T.go(p, '#cal=' + day.slice(0, 7)); const cells = () => p.evaluate(() => [...document.querySelectorAll('.cal-e.s')].map(e => [e.className, (e.querySelector('small') || {}).textContent || '', getComputedStyle(e).backgroundColor, e.title]));
+  v = await wait(async () => { const c = await cells(); return { ok: c.length === 2, c }; }); const c1 = (v.c || []).find(c => /가동개시/.test(c[1])), c2 = (v.c || []).find(c => /개선이행/.test(c[1])); if (shot) await p.screenshot({ path: shot + 'cal.png' });
+  R.chk(c1 && c2 && c1[1] === `가동개시 MAMO-${Y}-37` && c2[1] === `개선이행 MAMO-${Y}-38` && c1[2] !== c2[2] && /가동개시, MAMO/.test(c1[3]), '달력: 구분마다 다른 색, 성적서 번호', v.c);
+  R.chk(await p.evaluate(() => [...document.querySelectorAll('.cal-k span')].map(x => x.textContent).join()) === '정기검사,가동개시,개선이행,발급기한', '달력 위 안내도 같은 순서', await p.evaluate(() => [...document.querySelectorAll('.cal-k span')].map(x => x.textContent).join()));
+  // ④ 같은 구분이면 한 줄로 묶이고 번호는 끝 숫자만 이어 적음
+  await f.evaluate(() => rdSetKind('정기검사')); await T.idle(f); v = await wait(async () => { await p.evaluate(() => calPaint()); const c = await cells(); return { ok: c.length === 1 && c[0][1] === `정기검사 MAMO-${new Date().getFullYear()}-37, 38`, c }; }); R.chk(v.ok, '같은 구분: 한 줄에 「정기검사 …-37, 38」', v.c);
+  v = await wait(async () => { const a = [await meta('#1'), await meta('#2')]; return { ok: a.join() === '정기검사,정기검사', a }; }); R.chk(v.ok, '모든 배출구에 바꾼 것도 공유 폴더에 저장됨', v);
+  // ⑤ 홈 오른쪽 칸: 열어 둔 측정 · 닫은 측정 · 발급완료한 측정
+  const pick = async re => { await p.locator('#fwMain .fw-row', { hasText: re }).first().click(); await p.waitForSelector('#fwPv [data-fw-kind]', { timeout: 30000 }); }, on = () => p.evaluate(() => (document.querySelector('#fwPv [data-fw-kind][aria-pressed="true"]') || {}).textContent || '');
+  await T.go(p, ''); await p.waitForFunction(() => (FW.ms || []).length === 2 && document.querySelector('#fwMain .fw-row'), null, { timeout: 60000 }); await pick(/가람산업.*#2/); const was = await on(); await p.click('#fwPv [data-fw-kind="개선이행"]'); if (shot) await p.screenshot({ path: shot + 'home.png' });
+  v = await wait(async () => ({ ok: await meta('#2') === '개선이행' && await f.evaluate(() => (RD.cur === '#2' ? info : RD.jobs['#2'].info).kind) === '개선이행' && await on() === '개선이행', on: await on(), m: await meta('#2') })); R.chk(was === '정기검사' && v.ok && await meta('#1') === '정기검사', '홈: 하던 측정을 열지 않고 바꿈 (그 배출구만)', [was, v]);
+  await T.go(p, '#work'); await T.make(p, f, { P: P('b', '(주)가나다', ['#5', '#6']), stacks: ['#5'], repno: {} }); R.chk(await f.evaluate(() => !info.kind), '다음 새 측정은 다시 고르지 않은 상태', await f.evaluate(() => info.kind || ''));
+  await T.go(p, ''); await p.waitForFunction(() => (FW.ms || []).length === 3, null, { timeout: 60000 }); await pick(/가람산업.*#1/); await p.click('#fwPv [data-fw-kind="가동개시"]'); v = await wait(async () => ({ ok: await meta('#1') === '가동개시', m: await meta('#1') })); R.chk(v.ok, '홈: 닫은 측정도 바로 바뀜', v);
+  await p.evaluate(() => fwLoad()); await p.waitForTimeout(1500); await p.fill('#fwQ', '가동개시'); v = await wait(async () => { const a = await p.evaluate(() => [...document.querySelectorAll('#fwMain .fw-row:not(.hd)')].map(x => x.innerText.replace(/\s+/g, ' '))); return { ok: a.length === 1 && /가람산업.*#1/.test(a[0]), a }; }, 12000); R.chk(v.ok, '홈 찾기에서 「가동개시」로 찾음', v);
+  // ⑥ 성적서와 시험기록부에는 들어가지 않음
+  const rep = await (await T.rep(p)).evaluate(() => JSON.stringify(window.__sgsTest.reports())); R.chk(!/가동개시|개선이행|정기검사/.test(rep), '성적서 자료에는 없음');
+  R.chk(!T.errs.length, '화면 오류 없음', T.errs.slice(0, 3));
+} catch (e) { if (shot) { const q = T.ctx.pages()[0]; await q.screenshot({ path: shot + 'err.png' }).catch(() => {}); } console.log('ERR', String(e.stack || e).slice(0, 900)); } R.done(); await T.close(); })();
