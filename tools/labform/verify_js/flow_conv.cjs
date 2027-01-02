@@ -26,7 +26,7 @@ const H = require('./_flow.cjs');
   a = await till(() => f.evaluate(() => withJob('#2', () => info.reqno) === '견본-77' && !withJob('#2', () => info.ana1))); R.chk(a, '의뢰문서는 빈 다른 배출구에도, 분석기간은 아님');
   // 발급: 빠진 것 묻기, 두 번 눌러도 취소되지 않음, 취소는 물음
   await f.evaluate(() => rdUse('#1')); await T.idle(f); await f.evaluate(() => rdSetStep('rep')); await p.waitForTimeout(3500); T.dialogs.length = 0; await r.click('#btnIssue', { clickCount: 2, delay: 20 }); await p.waitForTimeout(3000); const D = JSON.stringify(T.dialogs), txt = await r.evaluate(() => document.querySelector('#btnIssue').textContent);
-  R.chk(T.dialogs.length === 1 && /분석기간이 빈 회차/.test(D) && /시험기록부와 다른 항목/.test(D) && /^발급완료 취소 \(\d\d\. /.test(txt), '빠진 것을 한 번 묻고, 두 번 눌러도 발급완료로 남음', [T.dialogs, txt]);
+  R.chk(T.dialogs.length === 1 && /분석기간이 빈 회차/.test(D) && /시험기록부와 다른 항목/.test(D) && /^수정하기$/.test(txt), '빠진 것을 한 번 묻고, 두 번 눌러도 발급완료로 남음', [T.dialogs, txt]);
   a = await f.evaluate(() => [...document.querySelectorAll('.rp-st [data-rd-use]')].map(b => !!b.querySelector('svg'))); R.chk(a[0] && !a[1], '발급한 배출구에만 체크', a); if (shot) await p.screenshot({ path: shot + '_c2.png' });
   T.dialogs.length = 0; await r.click('#btnIssue'); await p.waitForTimeout(1500); R.chk(/취소할까요/.test(JSON.stringify(T.dialogs)), '발급 취소는 물음', T.dialogs);
   // 검색

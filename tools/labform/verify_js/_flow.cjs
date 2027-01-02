@@ -7,7 +7,7 @@ exports.PERMIT = (site = '가람산업(주)') => ({ id: 'x', site, permitNo: '1'
 exports.start = async (opt = {}) => {
   const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); fs.createReadStream(LV).pipe(r); }).listen(0);
   const url = `http://localhost:${srv.address().port}/`;
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: +process.env.DSF || 1 });
   const T = { b, ctx, srv, url, errs: [], dialogs: [] };
   await ctx.addInitScript(() => { window.__lvTestDir = async () => navigator.storage.getDirectory(); window.__LABFORM_TEST = true; });
   T.newPage = async (wipe) => { const p = await ctx.newPage(); p.on('pageerror', e => T.errs.push(String(e))); p.on('dialog', d => { T.dialogs.push(d.message().slice(0, 600)); (T.onDialog ? T.onDialog(d) : d.accept('시험자')); });

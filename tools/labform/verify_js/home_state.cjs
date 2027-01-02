@@ -1,5 +1,5 @@
 // 첫 화면의 상태 글: 왼쪽 칸 「측정 목록」은 배출구마다 한 줄 · 값 칸에 바로 넣은 결과도 「값을 넣은 시험기록부」로 셈 · 일부만 넣었으면 「결과 n/m」
-//   · 발급완료한 측정은 목록·미리보기·왼쪽 칸에 「발급완료 날짜」, 단추는 「열어 보기」 · 1280 폭에서도 측정 폴더 이름이 잘리지 않음
+//   · 발급완료한 측정은 목록·미리보기·왼쪽 칸에 「발급완료 날짜」, 단추는 「수정하기」 · 1280 폭에서도 측정 폴더 이름이 잘리지 않음
 //   node verify_js/home_state.cjs <LABVAULT.html> [화면 그림 앞글자]
 require('./_at.cjs');
 const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot = process.argv[3];
@@ -45,13 +45,13 @@ const H = require('./_flow.cjs'); const L = require('./_replv.cjs'); const shot 
     R.chk(!!xl, '준비: 발급완료 처리 → 성적서 폴더에 시험성적서 엑셀', xl);
     s = await home('51. 견본산업'); await snap('issued');
     R.chk(s.dir.rows.some(t => /^51\. .*#1 발급완료 \d\d\. \d+\. \d+\./.test(t)) && s.dir.rows.some(t => /^52\. .*#2 (?:\d단계|결과)/.test(t)), '목록 상태: 발급한 배출구는 「발급완료 날짜」, 다른 배출구는 단계 그대로', s.dir.rows);
-    R.chk(/단계 발급완료 \d\d\. \d+\. \d+\./.test(s.dir.pv) && s.dir.go === '열어 보기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === '', '미리보기: 단계 「발급완료 날짜」 · 단추 「열어 보기」 · 「N개 남음」 줄 없음 · 단계 막대 없음', [s.dir.pv, s.dir.go, s.dir.bar]);
+    R.chk(/단계 발급완료 \d\d\. \d+\. \d+\./.test(s.dir.pv) && s.dir.go === '수정하기' && !/남음|모두 넣음/.test(s.dir.pv) && !/이어서 하기/.test(s.dir.pv) && s.dir.bar === '', '미리보기: 단계 「발급완료 날짜」 · 단추 「수정하기」 · 「N개 남음」 줄 없음 · 단계 막대 없음', [s.dir.pv, s.dir.go, s.dir.bar]);
     R.chk(s.root.side.some(t => /#1.*발급완료/.test(t)) && s.root.side.some(t => /#2.*(?:\d단계|결과)/.test(t)), '왼쪽 칸: 발급한 배출구 줄은 「발급완료 날짜」', s.root.side);
     R.chk(/#1 발급완료 \d\d\. \d+\. \d+\./.test(s.root.pv), '맨 위 미리보기(이 PC에서 하던 측정): #1 발급완료', s.root.pv);
     { const at = async (q, site) => { await p.evaluate(async ([q, site]) => { FW.path = q; FW.site = site || ''; FW.dsel = null; FW.file = null; await fwLoad(); }, [q, site]); await p.waitForTimeout(1500); return p.evaluate(() => document.querySelector('#fwPv').innerText.replace(/\s+/g, ' ')); };
       const d1 = await p.evaluate(() => FW.ms.find(m => /^51\./.test(m.dir)).dir), q1 = [await at(['2026', d1, '시험기록부']), await at(['2026'], '견본산업(주)')];
-      R.chk(/열어 보기/.test(q1[0]) && !/이어서 하기/.test(q1[0]), '발급완료한 측정의 아래 폴더도 「열어 보기」', q1[0]);
-      R.chk(/#1[^#]*발급완료[^#]*열어 보기/.test(q1[1]) && /#2[^#]*이어서 하기/.test(q1[1]), '사업장 정보: 측정마다 단추, 발급완료는 「열어 보기」', q1[1]);
+      R.chk(/수정하기/.test(q1[0]) && !/이어서 하기/.test(q1[0]), '발급완료한 측정의 아래 폴더도 「수정하기」', q1[0]);
+      R.chk(/#1[^#]*발급완료[^#]*수정하기/.test(q1[1]) && /#2[^#]*이어서 하기/.test(q1[1]), '사업장 정보: 측정마다 단추, 발급완료는 「수정하기」', q1[1]);
       await p.locator('#fwPv [data-fp-job]').filter({ hasText: '이어서 하기' }).first().click(); await p.waitForTimeout(3000); const g = [await p.evaluate(() => location.hash), await f.evaluate(() => RD.cur)]; R.chk(g[0] === '#work' && g[1] === '#2', '사업장 정보의 「이어서 하기」로 그 측정이 열림', g); }
     // (4) 단계마다 제목 위치가 같은가 (1280 폭: 허가증 대조·기본정보·검증·성적서 모두 같은 왼쪽 선)
     const xs = {}; await T.go(p, '#work'); await p.waitForTimeout(600);
