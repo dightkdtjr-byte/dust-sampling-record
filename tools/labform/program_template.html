@@ -3833,8 +3833,8 @@ const FORM_BAD = 0.15;   // 이름표가 이보다 많이 다르면 양식이 �
 const FORM_SH = {};
 const formSheets = f => FORM_SH[f] || (FORM_SH[f] = [...new Set(unitsOf(f).map(u => u.c.slice(0, u.c.lastIndexOf('!'))))]);
 const formTxt = v => String(v ?? '').replace(/\s+/g, '');
-function formSkip(f) {   // 양식 글자가 아니라 값이 들어가는 칸 (견주지 않음): 값 칸·기본정보·허가배출기준
-  const s = new Set(unitsOf(f).map(u => u.c)), M = INFO[f];
+function formSkip(f) {   // 양식 글자가 아니라 값이 들어가는 칸 (견주지 않음): 값 칸·기본정보·허가배출기준·표준물질
+  const s = new Set(unitsOf(f).map(u => u.c)), M = INFO[f]; for (const e of STD[f] || []) for (const c of Object.values(e.c)) s.add(e.sheet + '!' + c);
   if (M) { for (const [sh, c] of Object.entries(M.sheets || {})) for (const e of Object.values(c)) if (e && e.cell) s.add(sh + '!' + e.cell);
     for (const p of Object.values(M.permit || {})) if (p && p.cell) s.add(p.sheet + '!' + p.cell); }
   return s;
@@ -3845,13 +3845,15 @@ async function formCheck(f, B) {   // 이름표 견주기 → { n, bad: [{ c, wa
   const rawSheets = new Set(rawSlots(f).filter(R => R.mode === 'sheet').map(R => R.sheet));
   for (const sh of formSheets(f)) {
     if (rawSheets.has(sh)) continue; const S = T.sheets[sh], U = B.sheets[sh]; if (!S || !U) continue;
+    const IS = (STD[f] || []).filter(e => e.sheet === sh && /^d\d+-/.test(e.d.name)), at = (X, r, c) => { const y = X.at(r, c); return y && y.t !== 'e' ? formTxt(y.v) : ''; };   // 내부표준물질 줄이 없던 예전 양식: 그 아래 표가 그만큼 위에 있음
+    const up = IS.length ? (([r, c]) => at(U, r, c) && at(U, r, c) === at(S, r + IS.length, c) ? IS.length : 0)(splitRef(IS[0].c.name)) : 0;
     for (const [r, m] of S.rows()) for (const [c, x] of m) {
-      if (x.t !== 's' || x.f) continue; const want = formTxt(x.v); if (want.length < 2 || /^[\d.,\-+%()]+$/.test(want)) continue;
+      if (x.t !== 's' || x.f) continue; const want = formTxt(x.v); if (want.length < 2 || want === '표준물질' || /^[\d.,\-+%()]+$/.test(want)) continue;   // 표준물질: 예전 머리글은 기록부마다 달랐음
       const ref = sh + '!' + colName(c) + r; if (skip.has(ref)) continue;
       if (regions.some(g => g[0] === sh && r >= g[1][0] && r <= g[2][0] && c >= g[1][1] && c <= g[2][1])) continue;
       if (S.merge(r, c) && (S.merge(r, c)[0] !== r || S.merge(r, c)[1] !== c)) continue;
       n++; const y = U.at(r, c), got = y && y.t !== 'e' ? formTxt(y.v) : '';
-      if (got !== want) bad.push({ c: ref, want: String(x.v).trim().slice(0, 30), got: y ? String(y.v).trim().slice(0, 30) : '' });
+      if (got !== want && !(up && at(U, r - up, c) === want)) bad.push({ c: ref, want: String(x.v).trim().slice(0, 30), got: y ? String(y.v).trim().slice(0, 30) : '' });
     }
   }
   return { n, bad };
